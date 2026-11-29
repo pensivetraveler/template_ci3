@@ -34,7 +34,7 @@ class ApiMethodTest extends ApiTestCase
         $hash = TestDb::value("SELECT password FROM tbl_user WHERE user_id = $otherId");
         $client = $this->login($me);
 
-        foreach (["/admin/api/auth/$otherId.json", "/admin/api/auth/index.json?user_id=$otherId"] as $path) {
+        foreach (["/admin/api/auth/$otherId.json", "/admin/api/auth/index.json?user_id=$otherId", "/admin/api/auth/{$otherId}e0", "/admin/api/auth/0{$otherId}x", "/admin/api/auth/index?user_id=$otherId"] as $path) {
             $this->assertSame(404, $client->request('PATCH', $path, ['password' => 'Nn9!changed1'])->status, $path);
         }
         $this->assertSame($hash, TestDb::value("SELECT password FROM tbl_user WHERE user_id = $otherId"), '남의 비밀번호가 바뀌면 안 됨');

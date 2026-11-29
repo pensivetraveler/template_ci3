@@ -900,6 +900,10 @@ class MY_Builder_API extends MY_Controller_API
         // /reset, /duplicate 처럼 다른 HTTP 메서드로만 있는 엔드포인트를 잘못된 메서드로 부르면,
         // index_{http} 의 식별자로 해석되지 않도록 405 로 막는다
         $http = strtolower($this->input->method());
+        // noIndexMethod 는 라우터 메서드 이름이 아니라 실제로 index_{http} 로 실행되는지로 본다 (v3.0 재감사).
+        // /auth/7e0 처럼 (:num) 라우트에 안 걸리는 식별자는 router->method 가 index 가 아니어서 차단을 지났다.
+        // 자식 생성자에서 켜는 경우(Setup)도 여기서 본다
+        if($this->noIndexMethod && (!is_string($object_called) || !method_exists($this, "{$object_called}_{$http}"))) show_404();
         if(is_string($object_called) && !method_exists($this, "{$object_called}_{$http}")) {
             foreach (['get', 'post', 'put', 'patch', 'delete'] as $other) {
                 if($other !== $http && method_exists($this, "{$object_called}_{$other}")) {
