@@ -72,4 +72,34 @@ class RequestConditionTest extends ApiTestCase
         $response = $sys->request('POST', '/admin/api/administrators/'.$adminId, ['user_id' => $otherUserId] + $data, [], ['Content-Type: application/json']);
         $this->assertSame(403, $response->status, '본문의 부모 키가 수정 대상과 다르면 JSON 이어도 거절: '.$response->body);
     }
+
+    public function testCreateModeIsDecidedByServer(): void
+    {
+        $sys = $this->systemAdmin();
+        $id = self::uniqueId('ad');
+        $data = ['user_cd' => 'USR001', 'id' => $id, 'name' => '관리', 'email' => $id.'@example.test', 'tel' => '01000001111'];
+        foreach (['edit', ''] as $mode) {
+            $response = $sys->request('POST', '/admin/api/administrators', $data + ['_mode' => $mode]);
+            $this->assertSame(422, $response->status, "_mode=$mode 로 등록 때 필수 비밀번호를 건너뛰면 안 됨: ".$response->body);
+        }
+        $this->assertSame(0, (int)TestDb::value("SELECT COUNT(*) FROM tbl_user WHERE id = '$id'"));
+    }
+
+    public function testOptionModeWriteIsLogged(): void
+    {
+        $sys = $this->systemAdmin();
+        $id = self::uniqueId('ad');
+        $pw = 'Qq7!plainPw1';
+        $this->assertSame(201, $sys->request('POST', '/admin/api/administrators', ['user_cd' => 'USR001', 'id' => $id, 'password' => $pw, 'password_confirm' => $pw, 'name' => '관리', 'email' => $id.'@example.test', 'tel' => '01000001111'])->status);
+        $adminId = (int)TestDb::value("SELECT a.administrator_id FROM tbl_administrator a JOIN tbl_user u ON u.user_id = a.user_id WHERE u.id = '$id'");
+        $count = function () { return (int)TestDb::value('SELECT COUNT(*) FROM tbl_user_logs'); };
+
+        // 운영 모드는 시스템 관리자의 로그를 남기지 않으므로 관리자 등급으로 고친다
+        self::grant('USR001', 'administrators');
+        $admin = $this->login($id, $pw);
+        $before = $count();
+        $response = $admin->request('PATCH', '/admin/api/administrators/'.$adminId.'?_mode=option', ['name' => '바꿈']);
+        $this->assertSame(200, $response->status, $response->body);
+        $this->assertGreaterThan($before, $count(), '_mode=option 을 붙인 쓰기도 사용자 로그를 남김');
+    }
 }

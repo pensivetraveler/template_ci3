@@ -359,16 +359,16 @@ method config 기본값은 `method_list_base_config` + `method_list_table_datata
    - 헤더 `getExportsHeader()`: `num => 'No.'` + `field => lang(label)`.
    - 데이터 타입 `getExportsDataTypes()`: `type`이 `int`/`float`/`date`인 필드는 숫자/날짜 셀, `option_attributes`가 있으면 옵션 텍스트로 치환, `type=checkbox`면 구분자(`option_attributes.seperator`, 기본 `,`)로 나눠 각각 치환.
    - 데이터 `getExportsDataset()` → `addExtraDataset()`(하위 컨트롤러 확장점).
-   - 파일 경로 `prepareExportsPath()`: `public/temps/` + `encryption->encrypt("{APP_NAME}_{class}_{YmdHis}.{ext}")` (`+`→`-`, `/`→`_`).
+   - 파일 경로 `prepareExportsPath()`: `application/cache/exports/`(`getExportsDir()`, 웹에서 직접 열 수 없음) + `encryption->encrypt("{APP_NAME}_{class}_{YmdHis}.{ext}")` (`+`→`-`, `/`→`_`).
    - xlsx: `prepareExcel()`(`Excel_lib`, xlsx, 헤더 굵게/회색, 열 너비 20, 테두리). csv: `prepareCSV()`(`fputcsv`, 콤마, BOM 없음).
    - 응답 `{code: FILE_CREATED, data: [{filename: "<암호화된 파일명>"}]}`.
 3. JS `downloadExports()`가 `{API_URI}/downloadExports?filename=…`을 AJAX로 받아(운영의 AJAX·API 키 검사 때문에 주소를 바로 열 수 없음) Blob으로 저장. 파일명은 `Content-Disposition`에서 읽는다.
 4. `MY_Builder_API::downloadExports_get()`: 파일 존재 확인 → 복호화해서 원래 파일명 획득(실패 시 JSON 오류 응답, 화면이 안내 표시) → 내용 읽고 **즉시 삭제** → `force_download(원래 이름)`.
 
 > **주의**
-> - 서버(`prepareExports_get()`)에 export 권한 검사가 없다. 버튼 노출만 `setListExports()`로 제어된다.
+> - 서버는 메뉴 권한의 export 자리를 검사한다(`permissionEndpointModes`의 `prepareExports`·`downloadExports`). 조건은 목록과 같이 데이터 범위 → `beforeList` → 데이터 범위를 거친다(`getExportsConditions()`).
 > - form config 전체가 기준이라 password·API key 같은 필드도 내보내질 수 있다.
-> - 임시 파일이 웹 공개 경로 `public/temps/`에 저장된다.
+> - 임시 파일은 `application/cache/exports/`에 두고 내려받을 때 지운다.
 > - CSV에 BOM이 없어 Excel에서 한글이 깨질 수 있다.
 
 ### 4-7. 사이드 폼 연동 (`properties.formExist = true`)

@@ -52,6 +52,8 @@ class MY_Builder_API extends MY_Controller_API
     protected bool $setConfig = true;
     protected array $listConfig = [];
     protected array $formConfig = [];
+    /** 서버가 정한 등록·수정 구분 (MY_Form_validation::requestMode 가 읽음). null 이면 요청의 _mode */
+    public ?string $validationMode = null;
     /** form 설정에 없어도 요청 본문에서 받아 저장할 모델 칸 (filterWritableRequestFields) */
     protected array $writableRequestFields = [];
     protected array $viewConfig = [];
@@ -487,6 +489,7 @@ class MY_Builder_API extends MY_Controller_API
 
         $this->checkIdentifierExist($key);
         $data = $this->filterWritableRequestFields($data, count($this->idData) > 0);
+        $this->validationMode = count($this->idData) > 0 ? 'edit' : 'add';
 
         foreach ($this->defaultList as $field=>$default) {
             if(!isset($data[$field])) $data[$field] = $default;
@@ -552,6 +555,7 @@ class MY_Builder_API extends MY_Controller_API
 
         $this->checkIdentifierExist($key);
         $data = $this->filterWritableRequestFields($data, count($this->idData) > 0);
+        $this->validationMode = count($this->idData) > 0 ? 'edit' : 'add';
 
         foreach ($this->defaultList as $field=>$default) {
             if(!isset($data[$field])) $data[$field] = $default;
@@ -590,6 +594,7 @@ class MY_Builder_API extends MY_Controller_API
         list($key, $data) = parent::beforePatch($key);
         $data = $this->removeHiddenTabFields($data);
         $data = $this->filterWritableRequestFields($data, true);
+        $this->validationMode = 'edit';
 
         if(is_array($data) && count($data)) {
             $this->validatePatchFormRules($data);
@@ -627,9 +632,10 @@ class MY_Builder_API extends MY_Controller_API
             if(is_array($data) && array_key_exists('list', $data)) {
                 $data['list'] = $this->getOptionsFromDBList($data['list'], $data['render'] ?? []);
             }
-        }else{
-            $this->loggingUserlog();
         }
+        // 사용자 로그는 선택지 조회(GET + _mode=option)만 건너뛴다 — 쓰기 요청에 _mode=option 을 붙여
+        // 로그를 남기지 않을 수 있었다 (v3.0 감사)
+        if(!($this->mode === 'option' && strtolower($this->input->method()) === 'get')) $this->loggingUserlog();
 
         return $data;
     }

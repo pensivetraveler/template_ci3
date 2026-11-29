@@ -239,10 +239,20 @@ class MY_Form_validation extends CI_Form_validation
         }
     }
 
+    /**
+     * 등록(add)·수정(edit) 구분. 빌더 API 는 식별자 유무로 정한 값(validationMode)을 쓴다 —
+     * 클라이언트가 보내는 _mode 를 믿으면 _mode 를 빼거나 edit 로 보내 등록 때 필수 비밀번호를 건너뛰었다 (v3.0 감사)
+     */
+    protected function requestMode()
+    {
+        if(property_exists($this->CI, 'validationMode') && $this->CI->validationMode !== null) return $this->CI->validationMode;
+        return $this->CI->input->get_post('_mode');
+    }
+
     public function required_mod($value, $params)
     {
         $modes = explode('|', $params);
-        if( in_array($this->CI->input->get_post('_mode'), $modes) ) {
+        if( in_array($this->requestMode(), $modes) ) {
             return is_array($value) ? (bool) count($value) : (trim($value) !== '');
         }else{
             return true;
@@ -268,7 +278,7 @@ class MY_Form_validation extends CI_Form_validation
     {
         list($table, $field, $identifier) = explode(".", $params);
 
-        if($this->CI->input->get_post('_mode') === 'add') {
+        if($this->requestMode() === 'add') {
             return !is_empty($value);
         }else{
             $query = $this->CI->db
@@ -285,7 +295,7 @@ class MY_Form_validation extends CI_Form_validation
         $name = $exploded[0];
         list($table, $field, $identifier) = explode(".", $exploded[1]);
 
-        if($this->CI->input->get_post('_mode') === 'add') {
+        if($this->requestMode() === 'add') {
             return is_file_posted($name);
         }else{
             if(empty($this->_field_data)) {
@@ -350,7 +360,7 @@ class MY_Form_validation extends CI_Form_validation
         $name = $value;
         list($table, $field, $identifier) = explode(".", $exploded[1]);
 
-        if($this->CI->input->get_post('_mode') === 'add') {
+        if($this->requestMode() === 'add') {
             return is_file_posted($name);
         }else{
             $query = $this->CI->db
@@ -367,7 +377,7 @@ class MY_Form_validation extends CI_Form_validation
 
     public function password_matches($value, $param)
     {
-        if($this->CI->input->get_post('_mode') === 'add') {
+        if($this->requestMode() === 'add') {
             return $this->matches($value, $param);
         }else{
             if(isset($value, $this->_field_data[$param], $this->_field_data[$param]['postdata'])) {
