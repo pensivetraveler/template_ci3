@@ -167,7 +167,8 @@ trait BuilderApiPermissionTrait
             $expected[$field] = is_object($row) ? ($row->{$field} ?? '') : '';
         }
 
-        $body = ($http === 'patch' ? $this->patch() : $this->input->post_put()) ?: [];
+        // 저장에 쓰는 본문과 같은 것을 본다 — JSON 본문이면 예전에는 빈 본문으로 보고 통과했다 (v3.0 감사)
+        $body = $this->getRequestBody($http);
         foreach ($expected as $field => $value) {
             if(!array_key_exists($field, $body) || $body[$field] === '') continue;
             if(!is_scalar($body[$field]) || trim((string)$body[$field]) !== (string)$value) $this->denyApiPermission('body_key');

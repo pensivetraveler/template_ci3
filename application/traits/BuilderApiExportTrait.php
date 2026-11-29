@@ -205,7 +205,7 @@ trait BuilderApiExportTrait
         }
         unset($data['exportType']);
 
-        $data = $this->applyDataScope($this->sanitizeRequestConditions(reformat_get_data($data, $this->exceptValidateKeys)));
+        $data = $this->getExportsConditions($data);
 //        if($this->Model->getCnt($data) === 0) {
 //            $this->response([
 //                'code' => EMPTY_CONTENT,
@@ -425,5 +425,16 @@ trait BuilderApiExportTrait
         @unlink($fullPath);
 
         force_download($filename, $fileContents, true);
+    }
+
+    /**
+     * 내보내기 조건: 목록(MY_Builder_API::list)과 같이 데이터 범위 → beforeList → 데이터 범위.
+     * 예전에는 beforeList 를 거치지 않아, 문서(api-hooks 5-2)대로 beforeList 에서 사용자별로 제한한 엔티티도
+     * 내보내기 파일에는 전체 행이 나왔다 (v3.0 감사)
+     */
+    protected function getExportsConditions(array $get): array
+    {
+        $data = $this->sanitizeRequestConditions(reformat_get_data($get, $this->exceptValidateKeys));
+        return $this->applyDataScope($this->beforeList($this->applyDataScope($data)));
     }
 }

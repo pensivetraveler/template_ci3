@@ -21,9 +21,10 @@ class ApiClient
         if ($env) $headers[] = 'X-Test-Env: '.base64_encode(json_encode($env));
 
         $options = ['method' => $method, 'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 30];
+        $isJson = (bool)preg_grep('#^Content-Type:\s*application/json#i', $extraHeaders);
         if ($data) {
-            $headers[] = 'Content-Type: application/x-www-form-urlencoded';
-            $options['content'] = http_build_query($data);
+            if (!$isJson) $headers[] = 'Content-Type: application/x-www-form-urlencoded';
+            $options['content'] = $isJson ? json_encode($data) : http_build_query($data);
         }
         $options['header'] = implode("\r\n", $headers);
 

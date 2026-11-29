@@ -57,4 +57,19 @@ class RequestConditionTest extends ApiTestCase
         $this->assertSame('N', $row['withdraw_yn']);
         $this->assertNotSame('zzinjected', $row['user_api_key']);
     }
+
+    public function testJsonBodyKeysAreChecked(): void
+    {
+        $sys = $this->systemAdmin();
+        $id = self::uniqueId('ad');
+        $pw = 'Qq7!plainPw1';
+        $data = ['user_cd' => 'USR001', 'id' => $id, 'password' => $pw, 'password_confirm' => $pw, 'name' => '관리', 'email' => $id.'@example.test', 'tel' => '01000001111'];
+        $this->assertSame(201, $sys->request('POST', '/admin/api/administrators', $data)->status);
+        $userId = (int)TestDb::value("SELECT user_id FROM tbl_user WHERE id = '$id'");
+        $adminId = (int)TestDb::value("SELECT administrator_id FROM tbl_administrator WHERE user_id = $userId");
+        [, $otherUserId] = self::makeUser('USR003');
+
+        $response = $sys->request('POST', '/admin/api/administrators/'.$adminId, ['user_id' => $otherUserId] + $data, [], ['Content-Type: application/json']);
+        $this->assertSame(403, $response->status, '본문의 부모 키가 수정 대상과 다르면 JSON 이어도 거절: '.$response->body);
+    }
 }
