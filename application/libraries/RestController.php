@@ -1185,12 +1185,9 @@ abstract class RestController extends \MY_Controller {
 
             case 'ROUTED_URL':
             default:
-                $limited_uri = $this->uri->ruri_string();
-                if (strpos(strrev($limited_uri), strrev($this->response->format)) === 0)
-                {
-                    $limited_uri = substr($limited_uri,0, -strlen($this->response->format) - 1);
-                }
-                $limited_uri = 'uri:'.$limited_uri.':'.$this->request->method; // It's good to differentiate GET from PUT
+                // 라우팅된 URI 전체(api/auth/login/1 …)로 세면 끝에 숫자를 붙일 때마다 새 카운터가 되어 제한을 피했다 (v3.0 감사).
+                // 디렉터리·클래스·실행 메서드(이름_http)로 센다. 대소문자도 하나로 본다
+                $limited_uri = 'uri:'.strtolower(trim((string)$this->router->directory, '/').'/'.$this->router->class.'/'.$controller_method);
                 break;
         }
 

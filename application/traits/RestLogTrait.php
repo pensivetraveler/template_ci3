@@ -23,7 +23,8 @@ trait RestLogTrait
                 'method' => $this->request->method,
                 // 요청 로그에 비밀번호·토큰이 평문으로 남지 않게 가린다
                 'params' => $this->_args ? ($this->config->item('rest_logs_json_params') === TRUE ? json_encode(mask_sensitive_fields($this->_args)) : serialize(mask_sensitive_fields($this->_args))) : NULL,
-                'api_key' => isset($this->rest->key) ? $this->rest->key : '',
+                // 키 원문은 남기지 않는다 — 로그를 읽는 사람이 그 키로 API 를 쓸 수 있었다 (v3.0 감사). 앞 8자로 구별만
+                'api_key' => !empty($this->rest->key) ? substr((string)$this->rest->key, 0, 8).'...' : '',
                 'ip_address' => $this->input->ip_address(),
                 'time' => time(),
                 'authorized' => $authorized
