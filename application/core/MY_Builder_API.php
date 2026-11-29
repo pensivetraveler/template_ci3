@@ -757,7 +757,22 @@ class MY_Builder_API extends MY_Controller_API
     public function checkDuplicate_get()
     {
         $dto = $this->input->get();
-        $unique = [$dto['field'] => $dto['value']];
+        // field 는 WHERE 의 칸 이름으로 들어가므로 이 API 모델들의 고유 칸만 받는다 (v3.0 감사)
+        $uniqueFields = [];
+        foreach (['Model', 'Model_Parent', 'Model_Child'] as $name) {
+            if(isset($this->{$name})) $uniqueFields = array_merge($uniqueFields, $this->{$name}->uniqueKeyList);
+        }
+        // 중복 확인 버튼(subtype unique)을 단 form 항목도 받는다
+        foreach ($this->formConfig as $item) {
+            if(($item['subtype'] ?? '') === 'unique' && isset($item['field'])) $uniqueFields[] = $item['field'];
+        }
+        $field = $dto['field'] ?? null;
+        $value = $dto['value'] ?? null;
+        if(!is_string($field) || !is_scalar($value) || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $field)
+            || in_array($field, $this->deniedRequestFields, true) || !in_array($field, $uniqueFields, true)) {
+            $this->response(['code' => BAD_REQUEST], RestController::HTTP_BAD_REQUEST);
+        }
+        $unique = [$field => $value];
         unset($dto['field'], $dto['value']);
         if($this->checkDuplicate($unique, null, $dto)){
             $this->response([

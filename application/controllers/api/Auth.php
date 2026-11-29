@@ -34,6 +34,9 @@ class Auth extends Common
                 'code' => EMPTY_REQUIRED_DATA,
                 'data' => $this->input->get(),
             ]);
+        }else if(!is_string($key) || !is_string($value) || !in_array($key, $this->Model->uniqueKeyList, true)){
+            // key 는 WHERE 의 칸 이름으로 들어가므로 회원 표의 고유 칸(id·email)만 받는다 (v3.0 감사)
+            $this->response(['code' => BAD_REQUEST], RestController::HTTP_BAD_REQUEST);
         }else{
             $count = $this->Model->getCntWhere([$key => $value]);
             if($count) {
