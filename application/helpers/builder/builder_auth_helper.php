@@ -73,3 +73,14 @@ function build_menu_auth_update(array $dto, string $current, string $cap): array
     return $out;
 }
 
+/**
+ * 권한 문자열을 상한 안으로 자른다(자리마다 둘 다 1 일 때만 1). 부모 메뉴 값을 자식에 퍼뜨릴 때 쓴다
+ */
+function cap_menu_auth(string $auth, string $cap): string
+{
+    $out = '';
+    foreach (array_keys(auth_char_map()) as $i) {
+        $out .= substr($auth, $i, 1) === '1' && substr($cap, $i, 1) === '1' ? '1' : '0';
+    }
+    return $out;
+}

@@ -170,6 +170,16 @@ class MenuAuth extends Common
         }
     }
 
+    /**
+     * 권한 행은 수정(PATCH ?키)·fillDefault 로만 만든다. 일반 등록(식별자 없는 POST·PUT)은 막는다 —
+     * 본문에 복합키를 넣으면 beforeModify 의 등급·상한 검사를 건너뛰고 menu_auth 를 그대로 저장했다 (v3.0 재감사)
+     */
+    protected function beforeAdd($dto, $model = null): array
+    {
+        $this->denyApiPermission('auth_add');
+        return [];
+    }
+
     protected function beforeModify($key, $dto): array
     {
         $this->requireGradeCd($this->idData['grade_cd'] ?? '');
@@ -202,7 +212,10 @@ class MenuAuth extends Common
             foreach ($subMenuList as $subMenuData) {
                 $subIdData = array_merge($this->idData, ['menu_id' => $subMenuData->menu_id]);
                 $this->ensureAuthRow($subIdData);
-                $this->Model->modData($dto, $subIdData);
+                // 자식 메뉴는 자기 base_auth 를 넘지 않게 다시 자른다 (v3.0 재감사)
+                $subDto = $dto;
+                if(isset($subDto['menu_auth'])) $subDto['menu_auth'] = cap_menu_auth((string)$subDto['menu_auth'], (string)$subMenuData->base_auth);
+                $this->Model->modData($subDto, $subIdData);
                 $menuIds[] = (int)$subMenuData->menu_id;
             }
         }

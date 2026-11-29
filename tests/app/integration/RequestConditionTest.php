@@ -102,4 +102,16 @@ class RequestConditionTest extends ApiTestCase
         $this->assertSame(200, $response->status, $response->body);
         $this->assertGreaterThan($before, $count(), '_mode=option 을 붙인 쓰기도 사용자 로그를 남김');
     }
+
+    public function testReadonlyAddressFieldIsSaved(): void
+    {
+        $sys = $this->systemAdmin();
+        $cd = (string)TestDb::value("SELECT cmb_cd FROM tbl_sys_code WHERE big_cd = 'COM' AND sml_cd <> '000' LIMIT 1");
+        TestDb::exec("INSERT INTO tbl_company (company_name, company_cd, created_id) VALUES ('주소시험', '".TestDb::esc($cd)."', 1)");
+        $companyId = (int)TestDb::conn()->insert_id;
+        $addr = '새기본주소'.bin2hex(random_bytes(3));
+        $response = $sys->request('PATCH', '/admin/api/companies/'.$companyId, ['company_addr1' => $addr]);
+        $this->assertSame(200, $response->status, $response->body);
+        $this->assertSame($addr, TestDb::value("SELECT company_addr1 FROM tbl_company WHERE company_id = $companyId"), '주소 검색이 채우는 readonly 칸은 저장');
+    }
 }

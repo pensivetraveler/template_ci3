@@ -182,6 +182,7 @@ class PartnerAuth extends Common
      */
     public function fillDefault_post()
     {
+        $this->requirePartnerAuthManager();
         $partnerId = $this->requirePartnerId($this->input->post('partner_id'));
 
         $filled = 0;
@@ -207,6 +208,16 @@ class PartnerAuth extends Common
         if(!$this->Model_Menu->getCnt(['where' => ['menu_id' => $menuId, 'is_super' => 0, 'is_auth' => 1, 'is_use' => 1]])) {
             $this->response(['code' => DATA_NOT_EXIST], RestController::HTTP_NOT_FOUND);
         }
+    }
+
+    /**
+     * 권한 행은 수정(PATCH ?키)·fillDefault 로만 만든다. 일반 등록(식별자 없는 POST·PUT)은 막는다 —
+     * 본문에 복합키를 넣으면 beforeModify 의 등급·상한 검사를 건너뛰고 menu_auth 를 그대로 저장했다 (v3.0 재감사)
+     */
+    protected function beforeAdd($dto, $model = null): array
+    {
+        $this->denyApiPermission('auth_add');
+        return [];
     }
 
     protected function beforeModify($key, $dto): array
@@ -240,7 +251,13 @@ class PartnerAuth extends Common
             foreach ($subMenuList as $subMenuData) {
                 $subIdData = array_merge($this->idData, ['menu_id' => $subMenuData->menu_id]);
                 $this->ensureAuthRow($subIdData);
-                $this->Model->modData($dto, $subIdData);
+                // 자식 메뉴는 그 메뉴의 파트너 등급(USR002) 권한을 넘지 않게 다시 자른다 (v3.0 재감사)
+                $subDto = $dto;
+                if(isset($subDto['menu_auth'])) {
+                    $cap = (string)$this->Model_Menu_Auth->getData(['menu_auth'], ['where' => ['menu_id' => $subMenuData->menu_id, 'grade_cd' => 'USR002']]);
+                    $subDto['menu_auth'] = cap_menu_auth((string)$subDto['menu_auth'], $cap ?: BASE_AUTH_CHAR);
+                }
+                $this->Model->modData($subDto, $subIdData);
             }
         }
         parent::afterModify($key, $dto);

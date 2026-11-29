@@ -704,7 +704,7 @@ class MY_Builder_API extends MY_Controller_API
     /**
      * 요청 본문에서 모델 칸이지만 form 설정에 없는 칸을 뺀다 (v3.0 감사: 대량 할당).
      * 예전에는 모델 칸이면 모두 저장돼, 수정 권한만으로 del_yn(삭제)·withdraw_yn·user_api_key 등을 바꿀 수 있었다.
-     * - subtype readonly(보여 주기만) 칸은 뺀다. form_attributes.editable === false(수정 화면 읽기 전용) 칸은 남긴다 — 수정 화면이 그 값을 보내고 required 검증이 본다
+     * - subtype readonly 이면서 deniedRequestFields 인 칸(user_api_key 등)은 뺀다. form_attributes.editable === false(수정 화면 읽기 전용) 칸은 남긴다 — 수정 화면이 그 값을 보내고 required 검증이 본다
      * - 수정이면 식별자는 남긴다(checkBodyKeys 가 대상과 같은지 본다). 등록이면 form 에 없는 식별자도 뺀다.
      * - 모델 칸이 아닌 키(_mode, 그룹 묶음 이름 등)는 건드리지 않는다. 기본값(defaultList)과 훅이 넣는 값은 이 뒤라 영향 없음.
      * - form 설정이 없는 엔티티(MenuAuth 등)는 거르지 않는다. 화면 밖에서 받아야 하는 칸은 $writableRequestFields 에 적는다
@@ -716,8 +716,9 @@ class MY_Builder_API extends MY_Controller_API
         $keep = $this->writableRequestFields;
         foreach ($this->formConfig as $item) {
             if(!isset($item['field']) || !is_string($item['field'])) continue;
-            // 보여 주기만 하는 칸(subtype readonly, 예: user_api_key)은 요청 값으로 저장하지 않는다
-            if(($item['subtype'] ?? '') === 'readonly') continue;
+            // 보여 주기만 하는 비밀 칸(subtype readonly 이고 deniedRequestFields, 예: user_api_key)은 요청 값으로 저장하지 않는다.
+            // readonly 라도 화면이 채워 보내는 칸(주소 검색 결과 company_addr1 등)은 저장한다 (v3.0 재감사)
+            if(($item['subtype'] ?? '') === 'readonly' && in_array($item['field'], $this->deniedRequestFields, true)) continue;
             $keep[] = $item['field'];
         }
 

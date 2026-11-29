@@ -40,4 +40,38 @@ class MenuAuthGuardTest extends ApiTestCase
         $menu = self::menuId('administrators');
         $this->assertSame(403, $partner->request('PATCH', "/admin/api/partnerAuth?partner_id=$partnerId&menu_id=$menu", ['create' => 1])->status);
     }
+
+    public function testNoAddPathAndChildCap(): void
+    {
+        $sys = $this->systemAdmin();
+        $menu = self::menuId('administrators');
+        TestDb::exec("DELETE FROM tbl_menu_auth WHERE grade_cd = 'USR003' AND menu_id = $menu");
+        $this->assertSame(403, $sys->request('POST', '/admin/api/menuAuth', ['grade_cd' => 'USR003', 'menu_id' => $menu, 'is_show' => 1, 'menu_auth' => '111111', 'scope_cd' => 'SCP001'], [], ['Content-Type: application/json'])->status, '일반 등록은 막음');
+        $this->assertSame(0, (int)TestDb::value("SELECT COUNT(*) FROM tbl_menu_auth WHERE grade_cd = 'USR003' AND menu_id = $menu"));
+
+        // 자식 메뉴는 부모 값이 와도 자기 base_auth 를 넘지 않음
+        $child = TestDb::row('SELECT c.menu_id, c.parent_id FROM tbl_menu c JOIN tbl_menu p ON p.menu_id = c.parent_id WHERE c.is_super = 0 AND c.is_auth = 1 AND c.is_use = 1 AND p.is_super = 0 AND p.is_auth = 1 AND p.is_use = 1 LIMIT 1');
+        if (!$child) $this->markTestSkipped('부모·자식 메뉴 없음');
+        $parent = (int)$child['parent_id'];
+        $childId = (int)$child['menu_id'];
+        $oldParent = TestDb::value("SELECT base_auth FROM tbl_menu WHERE menu_id = $parent");
+        $oldChild = TestDb::value("SELECT base_auth FROM tbl_menu WHERE menu_id = $childId");
+        try {
+            TestDb::exec("UPDATE tbl_menu SET base_auth = '111111' WHERE menu_id = $parent");
+            TestDb::exec("UPDATE tbl_menu SET base_auth = '010000' WHERE menu_id = $childId");
+            $this->assertSame(200, $sys->request('PATCH', "/admin/api/menuAuth?grade_cd=USR002&menu_id=$parent", ['is_show' => 1])->status);
+            $this->assertSame('010000', TestDb::value("SELECT menu_auth FROM tbl_menu_auth WHERE grade_cd = 'USR002' AND menu_id = $childId"));
+        } finally {
+            TestDb::exec("UPDATE tbl_menu SET base_auth = '".TestDb::esc((string)$oldParent)."' WHERE menu_id = $parent");
+            TestDb::exec("UPDATE tbl_menu SET base_auth = '".TestDb::esc((string)$oldChild)."' WHERE menu_id = $childId");
+        }
+    }
+
+    public function testPartnerCannotFillDefault(): void
+    {
+        [$id, $userId] = self::makeUser('USR002');
+        TestDb::exec("INSERT INTO tbl_partner (user_id) VALUES ($userId)");
+        $partnerId = (int)TestDb::conn()->insert_id;
+        $this->assertSame(403, $this->login($id)->request('POST', '/admin/api/partnerAuth/fillDefault', ['partner_id' => $partnerId])->status);
+    }
 }
