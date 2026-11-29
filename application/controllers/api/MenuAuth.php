@@ -53,6 +53,16 @@ class MenuAuth extends Common
     /**
      * 등급 코드가 sys_code USR 등급에 있어야 한다 (없거나 잘못된 값이면 400)
      */
+    /**
+     * 시스템 관리자가 아니면 자기 등급의 권한은 고칠 수 없다 (스스로 권한을 올리지 못하게, v3.0 감사)
+     */
+    protected function denySelfGrade($gradeCd): void
+    {
+        if(!$this->session->userdata('is_sys_admin') && (string)$gradeCd === (string)$this->session->userdata('user_cd')) {
+            $this->denyApiPermission('self_grade');
+        }
+    }
+
     protected function requireGradeCd($gradeCd): string
     {
         $this->load->model('Model_Sys_Code');
@@ -166,26 +176,11 @@ class MenuAuth extends Common
         $this->requireAuthMenu($this->idData['menu_id'] ?? 0);
         $this->ensureAuthRow($this->idData);
 
-        $field = array_key_first($dto);
+        $this->denySelfGrade($this->idData['grade_cd'] ?? '');
 
-        if(in_array($field, ['create','read','update','delete','export','import'])) {
-            $menuAuth = $this->Model->getData(['menu_auth'], [
-                'where' => $this->idData,
-            ]);
-            $mode = $field;
-            $value = $dto[$mode];
-            $dto['menu_auth'] = modify_auth_char($mode, $menuAuth, $value);
-        }else if($field === 'is_show') {
-            if((int)$dto['is_show'] !== 1)  {
-                $dto['menu_auth'] = BASE_AUTH_CHAR;
-            }else{
-                $dto['menu_auth'] = $this->Model_Menu->getData(['base_auth'], [
-                    'where' => [
-                        'menu_id' => $this->idData['menu_id'],
-                    ]
-                ]);
-            }
-        }
+        $current = (string)$this->Model->getData(['menu_auth'], ['where' => $this->idData]);
+        $cap = (string)$this->Model_Menu->getData(['base_auth'], ['where' => ['menu_id' => $this->idData['menu_id']]]);
+        $dto = build_menu_auth_update($dto, $current ?: BASE_AUTH_CHAR, $cap ?: BASE_AUTH_CHAR);
 
         return parent::beforeModify($key, $dto);
     }
@@ -243,6 +238,7 @@ class MenuAuth extends Common
     public function fillDefault_post()
     {
         $gradeCd = $this->requireGradeCd($this->input->post('grade_cd'));
+        $this->denySelfGrade($gradeCd);
 
         $filled = 0;
         foreach ($this->getAuthMenuList() as $menu) {
@@ -262,6 +258,8 @@ class MenuAuth extends Common
     // 메뉴·권한 테이블을 비우는 동작이라 GET(링크·프리페치로 실행될 수 있음)이 아닌 POST로만 받음
     public function reset_post()
     {
+        // 두 권한 표를 모두 비우므로 시스템 관리자만 (v3.0 감사)
+        if(!$this->session->userdata('is_sys_admin')) $this->denyApiPermission('super');
         $this->Model->truncate();
 
         /**

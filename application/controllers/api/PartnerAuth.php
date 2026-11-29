@@ -63,6 +63,15 @@ class PartnerAuth extends Common
 
     private int $listPartnerId = 0;
 
+    /**
+     * 파트너 권한은 시스템 관리자·관리자(USR000·USR001)만 고친다. 이 API 는 메뉴와 연결되지 않아
+     * 메뉴 권한 검사가 is_admin(USR002 포함)만 보므로 여기서 막는다 (v3.0 감사)
+     */
+    protected function requirePartnerAuthManager(): void
+    {
+        if(!in_array($this->session->userdata('user_cd'), ['USR000', 'USR001'], true)) $this->denyApiPermission('partner_auth');
+    }
+
     protected function requirePartnerId($partnerId): int
     {
         if(!is_numeric($partnerId) || !$this->Model_Partner->getCnt(['where' => ['partner_id' => (int)$partnerId]])) {
@@ -206,27 +215,11 @@ class PartnerAuth extends Common
         $this->requireAuthMenu($this->idData['menu_id'] ?? 0);
         $this->ensureAuthRow($this->idData);
 
-        $field = array_key_first($dto);
-
-        if(in_array($field, ['create','read','update','delete','export','import'])) {
-            $menuAuth = $this->Model->getData(['menu_auth'], [
-                'where' => $this->idData,
-            ]);
-            $mode = $field;
-            $value = $dto[$mode];
-            $dto['menu_auth'] = modify_auth_char($mode, $menuAuth, $value);
-        }else if($field === 'is_show') {
-            if((int)$dto['is_show'] !== 1)  {
-                $dto['menu_auth'] = BASE_AUTH_CHAR;
-            }else{
-                $dto['menu_auth'] = $this->Model_Menu_Auth->getData(['menu_auth'], [
-                    'where' => [
-                        'menu_id' => $this->idData['menu_id'],
-                        'grade_cd' => 'USR002'
-                    ]
-                ]);
-            }
-        }
+        // 상한은 파트너 등급(USR002) 권한. 파트너 회원은 고칠 수 없다 (v3.0 감사)
+        $this->requirePartnerAuthManager();
+        $current = (string)$this->Model->getData(['menu_auth'], ['where' => $this->idData]);
+        $cap = (string)$this->Model_Menu_Auth->getData(['menu_auth'], ['where' => ['menu_id' => $this->idData['menu_id'], 'grade_cd' => 'USR002']]);
+        $dto = build_menu_auth_update($dto, $current ?: BASE_AUTH_CHAR, $cap ?: BASE_AUTH_CHAR);
 
         return parent::beforeModify($key, $dto);
     }
@@ -256,6 +249,7 @@ class PartnerAuth extends Common
     // 메뉴·권한 테이블을 비우는 동작이라 GET(링크·프리페치로 실행될 수 있음)이 아닌 POST로만 받음
     public function reset_post()
     {
+        if(!$this->session->userdata('is_sys_admin')) $this->denyApiPermission('super');
         $this->Model->truncate();
         $this->response(['code' => DATA_PROCESSED]);
     }
