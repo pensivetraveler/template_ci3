@@ -211,7 +211,8 @@ $config['auth_library_function'] = '';
 | Array of usernames and passwords for login, if ldap is configured this is ignored
 |
 */
-$config['rest_valid_logins'] = ['admin' => '1234'];
+// 기본 계정을 두지 않는다 — auth => basic|digest 를 켜는 순간 admin/1234 가 유효해졌다 (v3.0 감사). 쓰는 프로젝트가 직접 채운다
+$config['rest_valid_logins'] = [];
 
 /*
 |--------------------------------------------------------------------------

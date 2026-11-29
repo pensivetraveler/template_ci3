@@ -541,7 +541,8 @@ trait RestAuthTrait
     {
         $whitelist = explode(',', $this->config->item('rest_ip_whitelist'));
 
-        array_push($whitelist, '127.0.0.1', '0.0.0.0');
+        // 0.0.0.0 은 넣지 않는다 — MY_Input::ip_address 는 REMOTE_ADDR 가 이상하면 0.0.0.0 을 돌려준다 (v3.0 감사)
+        array_push($whitelist, '127.0.0.1');
 
         foreach ($whitelist as &$ip)
         {
