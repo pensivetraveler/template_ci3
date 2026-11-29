@@ -296,8 +296,9 @@ class Auth extends Common
         if(signup_field_enabled('tel')) $params['tel'] = $this->input->post('tel');
         if($this->input->post('user_cd')) $params['user_cd'] = $this->input->post('user_cd');
 
-        // 찾기 방식은 환경값 SYS_USER_PASSWORD_FIND_MODE 로 정한다. 정하지 않았으면 비밀번호 표시 또는 문의
-        if(user_cfg('PASSWORD_FIND_MODE') === 'reset') $this->requestPasswordReset($params);
+        // 찾기 방식은 환경값 SYS_USER_PASSWORD_FIND_MODE 로 정한다. 정하지 않았으면 비밀번호 표시 또는 문의.
+        // 재설정은 메일로만 한다. 메일 설정이 없으면 비밀번호 표시로 넘어간다(id 외 고유 칸이 없으면 find_password_enabled 가 닫음)
+        if(user_cfg('PASSWORD_FIND_MODE') === 'reset' && password_reset_mail_ready()) $this->requestPasswordReset($params);
 
         if(!$this->Model->getCntWhere($params)) $this->response(['code' => USER_NOT_EXIST]);
 
@@ -325,8 +326,8 @@ class Auth extends Common
     }
 
     /**
-     * 메일 설정이 있으면 링크를 메일로 보내고(계정 유무와 관계없이 같은 응답), 없으면 재설정 화면으로 보낸다.
-     * 메일 없이는 시스템 관리자 계정을 재설정하지 않는다
+     * 재설정 링크를 메일로 보낸다(계정 유무와 관계없이 같은 응답). 메일 설정이 있을 때만 부른다 —
+     * 메일 없이 토큰을 응답으로 주면 아이디·이메일만 아는 사람이 계정을 바꿀 수 있었다 (v3.0 감사)
      */
     private function requestPasswordReset(array $params): void
     {
@@ -336,34 +337,21 @@ class Auth extends Common
         $user = $this->Model->getDataWhere([], array_merge($params, ['withdraw_yn' => 'N']));
         $path = $this->config->item('password_reset_path');
 
-        if(password_reset_mail_ready()) {
-            if($user && !$this->isPasswordResetCoolingDown($user->user_id)) {
-                $token = $this->createPasswordResetToken($user->user_id, 1800);
-                $this->sendEmail([
-                    'to' => $user->email,
-                    'subject' => '비밀번호 재설정 안내',
-                    'template' => 'password_reset',
-                    'doc_id' => $user->user_id,
-                    'no_bcc' => true,
-                    'link' => rtrim(getenv('APP_URL'), '/').'/'.$path.'?token='.$token,
-                    'minutes' => 30,
-                ]);
-            }
-            $this->response([
-                'code' => DATA_PROCESSED,
-                'msg' => '입력하신 정보가 맞으면 재설정 링크를 메일로 보냈습니다.',
+        if($user && !$this->isPasswordResetCoolingDown($user->user_id)) {
+            $token = $this->createPasswordResetToken($user->user_id, 1800);
+            $this->sendEmail([
+                'to' => $user->email,
+                'subject' => '비밀번호 재설정 안내',
+                'template' => 'password_reset',
+                'doc_id' => $user->user_id,
+                'no_bcc' => true,
+                'link' => rtrim(getenv('APP_URL'), '/').'/'.$path.'?token='.$token,
+                'minutes' => 30,
             ]);
         }
-
-        if(!$user) $this->response(['code' => USER_NOT_EXIST]);
-        if($user->user_cd === 'USR000') $this->askAdministrator();
-
-        $token = $this->createPasswordResetToken($user->user_id, 600);
         $this->response([
             'code' => DATA_PROCESSED,
-            'data' => [
-                'redirect_to' => base_url($path).'?token='.$token,
-            ],
+            'msg' => '입력하신 정보가 맞으면 재설정 링크를 메일로 보냈습니다.',
         ]);
     }
 

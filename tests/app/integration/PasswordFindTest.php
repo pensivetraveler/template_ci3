@@ -74,19 +74,25 @@ class PasswordFindTest extends ApiTestCase
         $this->assertSame(200, $response->status, $response->body);
     }
 
-    public function testResetWithoutMailShowsScreenButNotForSystemAdmin(): void
+    public function testResetWithoutMailNeverReturnsToken(): void
     {
+        // 메일 설정이 없으면 재설정 토큰을 응답으로 주지 않고 비밀번호 표시로 넘어간다 (2026-11-29 사용자 결정).
+        // 해시로 저장한 비밀번호는 보여 줄 수 없어 관리자 문의
         $this->setUserCfg(['PASSWORD_FIND_MODE' => 'reset']);
         [$id] = self::makeUser('USR001');
-        [$sys] = self::makeUser('USR000');
-
-        $this->assertSame(400, (new ApiClient())->request('POST', self::FIND_PASSWORD, $this->identity($sys))->status);
-        $this->assertSame(404, (new ApiClient())->request('POST', self::FIND_PASSWORD, ['id' => 'nobody', 'email' => 'a@b.test', 'tel' => '0'])->status);
 
         $response = (new ApiClient())->request('POST', self::FIND_PASSWORD, $this->identity($id));
-        $token = $this->token($response);
-        $this->assertSame(0, (int)TestDb::value("SELECT COUNT(*) FROM tbl_password_reset WHERE token_hash = '$token'"), '원문을 저장하면 안 됨');
-        $this->assertSame(200, (new ApiClient())->request('GET', '/admin/auth/resetPassword?token='.$token)->status);
+        $this->assertSame(400, $response->status, $response->body);
+        $this->assertStringNotContainsString('token=', $response->body);
+        $this->assertSame(0, (int)TestDb::value('SELECT COUNT(*) FROM tbl_password_reset'));
+        $this->assertSame(404, (new ApiClient())->request('POST', self::FIND_PASSWORD, ['id' => 'nobody', 'email' => 'a@b.test', 'tel' => '0'])->status);
+    }
+
+    private function mailedToken(string $id): string
+    {
+        @unlink(self::MAIL_FILE);
+        (new ApiClient())->request('POST', self::FIND_PASSWORD, $this->identity($id), $this->mailEnv());
+        return $this->token(new ApiResponse([], quoted_printable_decode((string)@file_get_contents(self::MAIL_FILE))));
     }
 
     public function testResetChangesPasswordOnceAndClosesOldSession(): void
@@ -94,7 +100,7 @@ class PasswordFindTest extends ApiTestCase
         $this->setUserCfg(['PASSWORD_FIND_MODE' => 'reset']);
         [$id, $userId] = self::makeUser('USR001');
         $old = $this->login($id);
-        $token = $this->token((new ApiClient())->request('POST', self::FIND_PASSWORD, $this->identity($id)));
+        $token = $this->mailedToken($id);
         $new = 'Nn9!resetOne';
 
         $this->assertSame(400, (new ApiClient())->request('POST', self::RESET, ['token' => 'bad', 'password' => $new, 'password_confirm' => $new])->status);
@@ -115,7 +121,7 @@ class PasswordFindTest extends ApiTestCase
     {
         $this->setUserCfg(['PASSWORD_FIND_MODE' => 'reset']);
         [$id] = self::makeUser('USR001');
-        $token = $this->token((new ApiClient())->request('POST', self::FIND_PASSWORD, $this->identity($id)));
+        $token = $this->mailedToken($id);
         TestDb::exec('UPDATE tbl_password_reset SET expires_dt = NOW() - INTERVAL 1 MINUTE');
         $new = 'Nn9!resetOne';
         $this->assertSame(400, (new ApiClient())->request('POST', self::RESET, ['token' => $token, 'password' => $new, 'password_confirm' => $new])->status);

@@ -395,7 +395,24 @@ if ( ! function_exists('find_password_enabled'))
 {
     function find_password_enabled(): bool
     {
-        return signup_field_enabled('email');
+        if(!signup_field_enabled('email')) return false;
+        if(user_cfg('PASSWORD_FIND_MODE') !== 'reset' || password_reset_mail_ready()) return true;
+        $CI =& get_instance();
+        $CI->load->model('Model_User');
+        return password_find_without_mail_allowed($CI->Model_User->uniqueKeyList);
+    }
+}
+
+if ( ! function_exists('password_find_without_mail_allowed'))
+{
+    /**
+     * 재설정 방식인데 메일을 보낼 수 없을 때 비밀번호 찾기를 열지 (2026-11-29 사용자 결정, v3.0 감사).
+     * 회원 표에 id 말고도 고유 칸(email 등)이 있으면 열고, 일부를 가린 비밀번호를 보여 준다. 없으면 닫는다.
+     * 재설정 토큰은 메일로만 보낸다
+     */
+    function password_find_without_mail_allowed(array $uniqueKeyList): bool
+    {
+        return count(array_diff($uniqueKeyList, ['id'])) > 0;
     }
 }
 
