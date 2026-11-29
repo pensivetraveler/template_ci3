@@ -1,0 +1,60 @@
+<?php
+require_once __DIR__.'/../support/ApiTestCase.php';
+
+/**
+ * 요청 조건으로 숨긴 칸을 찾거나 단건 제한을 건너뛰지 못한다 (v3.0 감사 2영역)
+ */
+class RequestConditionTest extends ApiTestCase
+{
+    public function testFullTextLikeSkipsSecretColumns(): void
+    {
+        $secret = 'zzkey'.bin2hex(random_bytes(6));
+        [$id, $userId] = self::makeUser('USR003', ['name' => '전체검색'.$secret]);
+        [$other, $otherId] = self::makeUser('USR003');
+        TestDb::exec("UPDATE tbl_user SET user_api_key = '$secret' WHERE user_id = $otherId");
+        $sys = $this->systemAdmin();
+
+        $search = function (string $value, array $extra = []) use ($sys) {
+            return $sys->request('GET', '/admin/api/users?'.http_build_query(['filters' => ['like' => [array_merge(['field' => '', 'value' => $value], $extra)]]]));
+        };
+        $byName = $search($secret);
+        $this->assertSame(200, $byName->status, $byName->body);
+        $this->assertStringContainsString($id, $byName->body, '이름은 전체 검색 대상');
+        $this->assertStringNotContainsString($other, $byName->body, 'API 키 칸으로 찾으면 안 됨');
+        $this->assertStringNotContainsString($other, $search($secret, ['fields' => ['user_api_key']])->body, '요청의 fields 는 쓰지 않음');
+    }
+
+    public function testOptionsDoesNotReturnSingleRow(): void
+    {
+        [$other, $otherId] = self::makeUser('USR003');
+        $secret = 'zzkey'.bin2hex(random_bytes(6));
+        TestDb::exec("UPDATE tbl_user SET user_api_key = '$secret' WHERE user_id = $otherId");
+        [$me] = self::makeUser('USR003');
+
+        $response = $this->login($me)->request('GET', '/admin/api/users/options?user_id='.$otherId);
+        $this->assertStringNotContainsString($secret, $response->body, '단건 view 로 가면 숨긴 칸까지 나옴');
+    }
+
+    public function testColumnsOutsideFormAreNotSaved(): void
+    {
+        // administrators 는 form 설정이 있는 엔티티 (users 는 form 이 없고 시스템 관리자가 상태 칸을 직접 다룬다)
+        $sys = $this->systemAdmin();
+        $id = self::uniqueId('ad');
+        $pw = 'Qq7!plainPw1';
+        $created = $sys->request('POST', '/admin/api/administrators', [
+            'user_cd' => 'USR001', 'id' => $id, 'password' => $pw, 'password_confirm' => $pw,
+            'name' => '관리', 'email' => $id.'@example.test', 'tel' => '01000001111',
+        ]);
+        $this->assertSame(201, $created->status, $created->body);
+        $userId = (int)TestDb::value("SELECT user_id FROM tbl_user WHERE id = '$id'");
+
+        $adminId = (int)TestDb::value("SELECT administrator_id FROM tbl_administrator WHERE user_id = $userId");
+        $response = $sys->request('PATCH', '/admin/api/administrators/'.$adminId, ['name' => '바꿈', 'del_yn' => 'Y', 'withdraw_yn' => 'Y', 'user_api_key' => 'zzinjected']);
+        $this->assertSame(200, $response->status, $response->body);
+        $row = TestDb::row("SELECT name, del_yn, withdraw_yn, user_api_key FROM tbl_user WHERE user_id = $userId");
+        $this->assertSame('바꿈', $row['name']);
+        $this->assertSame('N', $row['del_yn'], '수정 요청으로 삭제 표시를 바꾸면 안 됨');
+        $this->assertSame('N', $row['withdraw_yn']);
+        $this->assertNotSame('zzinjected', $row['user_api_key']);
+    }
+}

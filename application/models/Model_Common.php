@@ -501,7 +501,8 @@ class Model_Common extends MY_Model
                 if(!is_empty($item, 'field')) {
                     $this->like($table, [$item['field'] => $item['value']]);
                 }else{
-                    $this->orLike($table, $this->strList, $item['value']);
+                    // 전체 검색 칸은 API 가 허용 목록으로 정해 fields 로 넘긴다(MY_Builder_API::sanitizeRequestConditions)
+                    $this->orLike($table, array_values($item['fields'] ?? $this->strList), $item['value']);
                 }
             }
         }

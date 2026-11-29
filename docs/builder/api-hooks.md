@@ -664,6 +664,10 @@ $this->responseError(
 
 GET 요청이 조건으로 바뀌는 규칙(`reformat_get_data()` → `sanitizeRequestConditions()`): `exceptValidateKeys`(`_mode, _submode, _event, _, select, format, draw, pageNo, limit, searchWord, searchCategory, filters`)를 뺀 파라미터 중 **빈 값(null·''·[])이 아닌 것**은 `where[key] = value`(`'0'`도 조건으로 씀), `filters`는 `filter`, `render`는 그대로 전달된다. `select`는 `reformat_request_select()`가 단순 컬럼명만 남긴다. 그다음 `sanitizeRequestConditions()`가 허용 목록에 없는 `where`·`filters[where|whereIn|whereNot|like]` 키를 버리고, `filters[date]`는 `start_date`·`end_date`·`on_date`만 남긴다. 허용 목록은 `getAllowedRequestFields()`: 메인 `Model` 컬럼(`col`, `{table}.col`) + `Model_Parent`·`Model_Child` 컬럼(`{table}.col`만, 조건이 메인 테이블에 붙기 때문) + form/list/view 설정 필드(테이블 접두어가 있거나 메인 컬럼일 때) + filter 설정 필드(`filter_{class}_{method}_config` 등) + 컨트롤러의 `$allowedRequestFields`. `$deniedRequestFields`(`password`, `user_api_key`, `api_key`, `token`, `secret`, `salt`)와 form `type => 'password'` 필드는 접두어가 붙어도 항상 뺀다. hook에서 직접 넣는 조건은 거르지 않는다.
 
+`filters[like]` 의 `field` 를 비운 전체 검색은 메인 `Model`의 `strList` 중 위 허용 목록에 든 칸만 검색한다(요청의 `fields` 는 버림, v3.0 감사). `{엔티티}/options` 는 쿼리에 식별자가 있어도 단건 view 로 가지 않고 목록으로 답한다.
+
+쓰기 요청 본문(POST·PUT·PATCH)은 `filterWritableRequestFields()` 가 먼저 거른다: 모델 칸(파이프라인 모델의 `notNullList`·`nullList`·`del_yn`·`use_yn`) 중 form 설정에 없는 칸과 `subtype => 'readonly'` 칸을 뺀다. 수정이면 모델 식별자는 남긴다. 모델 칸이 아닌 키와 `defaultList`·hook 이 넣는 값은 영향이 없고, form 설정이 없는 엔티티는 거르지 않는다. 화면 밖에서 받아야 하는 칸은 컨트롤러의 `$writableRequestFields` 에 적는다. PATCH 는 보내지 않은 onoff 칸을 `'N'` 으로 채우지 않는다.
+
 > **주의**
 > - `getData()`/`getList()`의 두 번째 인자에 `['col' => v]`를 바로 넣으면 조건이 무시되고 첫 행이 나온다. 반드시 `['where' => …]` 또는 `*Where()` 메서드를 쓴다.
 > - `checkDuplicate()`는 `where()` 기본 조건을 끄고 센다. 미사용(`use_yn='N'`) 행도 포함하고, 삭제 행(`del_yn='Y'`)은 `isIncludeDeleted`(form `check_delete`)일 때만 포함한다.

@@ -34,4 +34,31 @@ class SetDataOnoffTest extends TestCase
             $api->run(['name' => '프레임', 'show_refresh_button' => 'Y'], $model)
         );
     }
+
+    public function testPatchKeepsMissingOnoff(): void
+    {
+        $model = new class {
+            public array $notNullList = ['name', 'devtool_onoff'];
+            public array $nullList = [];
+            public array $strList = [];
+            public array $intList = [];
+            public array $multilineList = [];
+            public bool $isDelYn = false;
+            public bool $isUseYn = false;
+        };
+        $api = new class {
+            use BuilderApiCrudTrait;
+            public $input;
+            public array $formConfig = [
+                ['field' => 'name', 'type' => 'text', 'subtype' => 'base'],
+                ['field' => 'devtool_onoff', 'type' => 'checkbox', 'subtype' => 'onoff'],
+            ];
+            public function run($data, $model) { return $this->setData($data, $model); }
+        };
+        $api->input = new class { public string $m = 'patch'; public function method() { return $this->m; } };
+
+        $this->assertSame(['name' => '바꿈'], $api->run(['name' => '바꿈'], $model), 'PATCH 는 보내지 않은 onoff 를 그대로 둠');
+        $api->input->m = 'put';
+        $this->assertSame(['name' => '바꿈', 'devtool_onoff' => 'N'], $api->run(['name' => '바꿈'], $model));
+    }
 }

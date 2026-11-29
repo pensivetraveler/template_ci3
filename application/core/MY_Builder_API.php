@@ -52,6 +52,8 @@ class MY_Builder_API extends MY_Controller_API
     protected bool $setConfig = true;
     protected array $listConfig = [];
     protected array $formConfig = [];
+    /** form 설정에 없어도 요청 본문에서 받아 저장할 모델 칸 (filterWritableRequestFields) */
+    protected array $writableRequestFields = [];
     protected array $viewConfig = [];
     protected string $listConfigName = '';
     protected string $formConfigName = '';
@@ -218,9 +220,15 @@ class MY_Builder_API extends MY_Controller_API
 
         if(isset($data['filter']['like']) && is_array($data['filter']['like'])) {
             foreach ($data['filter']['like'] as $key => $item) {
-                // {field, value} 목록 형식: field 가 비면 문자열 컬럼 전체 검색(setFilterLike)이라 허용
+                // {field, value} 목록 형식: field 가 비면 문자열 컬럼 전체 검색(setFilterLike).
+                // 전체 검색 칸은 여기서 정한다 — 모델 strList 그대로면 password·user_api_key 까지 검색돼
+                // 결과 유무로 값을 한 글자씩 알아낼 수 있었다 (v3.0 감사). 요청이 보낸 fields 는 쓰지 않는다
                 $field = is_array($item) ? ($item['field'] ?? '') : $key;
-                if($field !== '' && !$isAllowed($field)) {
+                if(is_array($item)) unset($data['filter']['like'][$key]['fields']);
+                if($field === '' && is_array($item)) {
+                    $data['filter']['like'][$key]['fields'] = property_exists($this, 'Model')
+                        ? array_values(array_filter($this->Model->strList, $isAllowed)) : [];
+                }else if(!$isAllowed($field)) {
                     unset($data['filter']['like'][$key]);
                 }
             }
@@ -478,6 +486,7 @@ class MY_Builder_API extends MY_Controller_API
         $data = $this->removeHiddenTabFields($data);
 
         $this->checkIdentifierExist($key);
+        $data = $this->filterWritableRequestFields($data, count($this->idData) > 0);
 
         foreach ($this->defaultList as $field=>$default) {
             if(!isset($data[$field])) $data[$field] = $default;
@@ -542,6 +551,7 @@ class MY_Builder_API extends MY_Controller_API
         $data = $this->removeHiddenTabFields($data);
 
         $this->checkIdentifierExist($key);
+        $data = $this->filterWritableRequestFields($data, count($this->idData) > 0);
 
         foreach ($this->defaultList as $field=>$default) {
             if(!isset($data[$field])) $data[$field] = $default;
@@ -579,6 +589,7 @@ class MY_Builder_API extends MY_Controller_API
 
         list($key, $data) = parent::beforePatch($key);
         $data = $this->removeHiddenTabFields($data);
+        $data = $this->filterWritableRequestFields($data, true);
 
         if(is_array($data) && count($data)) {
             $this->validatePatchFormRules($data);
@@ -684,6 +695,42 @@ class MY_Builder_API extends MY_Controller_API
     /**
      * 숨긴 탭의 값을 요청에서 뺀다. 수정이면 DB 의 기존 값이 남는다
      */
+    /**
+     * 요청 본문에서 모델 칸이지만 form 설정에 없는 칸을 뺀다 (v3.0 감사: 대량 할당).
+     * 예전에는 모델 칸이면 모두 저장돼, 수정 권한만으로 del_yn(삭제)·withdraw_yn·user_api_key 등을 바꿀 수 있었다.
+     * - subtype readonly(보여 주기만) 칸은 뺀다. form_attributes.editable === false(수정 화면 읽기 전용) 칸은 남긴다 — 수정 화면이 그 값을 보내고 required 검증이 본다
+     * - 수정이면 식별자는 남긴다(checkBodyKeys 가 대상과 같은지 본다). 등록이면 form 에 없는 식별자도 뺀다.
+     * - 모델 칸이 아닌 키(_mode, 그룹 묶음 이름 등)는 건드리지 않는다. 기본값(defaultList)과 훅이 넣는 값은 이 뒤라 영향 없음.
+     * - form 설정이 없는 엔티티(MenuAuth 등)는 거르지 않는다. 화면 밖에서 받아야 하는 칸은 $writableRequestFields 에 적는다
+     */
+    protected function filterWritableRequestFields($data, bool $isModify)
+    {
+        if(!is_array($data) || !count($this->formConfig)) return $data;
+
+        $keep = $this->writableRequestFields;
+        foreach ($this->formConfig as $item) {
+            if(!isset($item['field']) || !is_string($item['field'])) continue;
+            // 보여 주기만 하는 칸(subtype readonly, 예: user_api_key)은 요청 값으로 저장하지 않는다
+            if(($item['subtype'] ?? '') === 'readonly') continue;
+            $keep[] = $item['field'];
+        }
+
+        $columns = [];
+        foreach ($this->getModelPipeline() as $name) {
+            if(!isset($this->{$name})) continue;
+            $model = $this->{$name};
+            $columns = array_merge($columns, $model->notNullList, $model->nullList);
+            if($model->isDelYn) $columns[] = DEL_YN_COLUMN_NAME;
+            if($model->isUseYn) $columns[] = USE_YN_COLUMN_NAME;
+            if($isModify && $model->identifier) $keep[] = $model->identifier;
+        }
+
+        foreach (array_keys($data) as $field) {
+            if(in_array($field, $columns, true) && !in_array($field, $keep, true)) unset($data[$field]);
+        }
+        return $data;
+    }
+
     protected function removeHiddenTabFields($data)
     {
         if(!is_array($data) || !count($this->hiddenTabFields)) return $data;
@@ -789,8 +836,10 @@ class MY_Builder_API extends MY_Controller_API
 
     public function options_get()
     {
-        list($key, $data) = $this->beforeGet();
-        $this->afterGet($key, $data);
+        // 선택지 목록만 준다. 쿼리의 식별자로 단건 view 로 가면 데이터 범위·read 권한·본인 제한을 건너뛰었다 (v3.0 감사)
+        list(, $data) = $this->beforeGet();
+        $this->idData = [];
+        $this->afterGet(0, $data);
     }
 
     public function getMethodList_get()

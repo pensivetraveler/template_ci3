@@ -72,12 +72,20 @@ trait BuilderApiCrudTrait
 
         // 꺼진 onoff 는 값이 오지 않으므로 'N' 으로 채운다. 이 모델의 컬럼만 — 다른 표에 저장하는 칸(자식 표의 기능 칸 등)까지 채우면
         // executeAdd 가 결과를 dto 에 합칠 때 화면에서 온 'Y' 를 'N' 으로 덮는다
-        foreach ($onoff as $config) {
-            $field = $config['field'];
-            if(!array_key_exists($field, $data) && in_array($field, $columnList)) $data[$field] = 'N';
+        // PATCH 는 보낸 칸만 바꾼다 — 채우면 이름 하나만 고쳐도 기존 'Y' 스위치가 모두 꺼졌다 (v3.0 감사)
+        if(!$this->isPatchRequest()) {
+            foreach ($onoff as $config) {
+                $field = $config['field'];
+                if(!array_key_exists($field, $data) && in_array($field, $columnList)) $data[$field] = 'N';
+            }
         }
 
         return $data;
+    }
+
+    protected function isPatchRequest(): bool
+    {
+        return isset($this->input) && strtolower((string)$this->input->method()) === 'patch';
     }
 
     protected function setModData($data = [], $model = null)
