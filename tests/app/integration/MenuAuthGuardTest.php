@@ -26,6 +26,10 @@ class MenuAuthGuardTest extends ApiTestCase
         $menu = self::menuId('administrators');
 
         $this->assertSame(403, $admin->request('PATCH', "/admin/api/menuAuth?grade_cd=USR001&menu_id=$menu", ['create' => 1])->status, '자기 등급');
+        foreach (['usr001', 'USR001 '] as $grade) {
+            $this->assertNotSame(200, $admin->request('PATCH', '/admin/api/menuAuth?'.http_build_query(['grade_cd' => $grade, 'menu_id' => $menu]), ['create' => 1])->status, "대소문자·공백($grade)으로 자기 등급");
+            $this->assertNotSame(200, $admin->request('POST', '/admin/api/menuAuth/fillDefault', ['grade_cd' => $grade])->status);
+        }
         $this->assertSame(403, $admin->request('POST', '/admin/api/menuAuth/fillDefault', ['grade_cd' => 'USR001'])->status);
         $this->assertSame(403, $admin->request('POST', '/admin/api/menuAuth/reset')->status, '초기화는 시스템 관리자만');
         $this->assertSame(403, $admin->request('POST', '/admin/api/partnerAuth/reset')->status);

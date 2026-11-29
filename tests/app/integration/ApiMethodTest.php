@@ -53,4 +53,22 @@ class ApiMethodTest extends ApiTestCase
         $this->assertSame(403, $partner->request('DELETE', "/admin/api/partnerAuth?partner_id=$partnerId&menu_id=$menu")->status);
         $this->assertSame(403, $partner->request('GET', '/admin/api/partnerAuth')->status);
     }
+
+    public function testNumericIdentifierOnly(): void
+    {
+        [, $userId] = self::makeUser('USR003');
+        $sys = $this->systemAdmin();
+        $this->assertSame(200, $sys->request('GET', '/admin/api/users/'.$userId)->status);
+        foreach (["{$userId}e0", "{$userId}x"] as $key) {
+            $this->assertSame(404, $sys->request('GET', '/admin/api/users/'.$key)->status, $key);
+        }
+    }
+
+    public function testSelfCannotChangeEmail(): void
+    {
+        [$id, $userId] = self::makeUser('USR003');
+        $email = TestDb::value("SELECT email FROM tbl_user WHERE user_id = $userId");
+        $this->login($id)->request('PATCH', '/admin/api/users/'.$userId, ['email' => 'zz'.$userId.'@changed.test']);
+        $this->assertSame($email, TestDb::value("SELECT email FROM tbl_user WHERE user_id = $userId"));
+    }
 }

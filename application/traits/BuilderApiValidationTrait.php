@@ -420,6 +420,10 @@ trait BuilderApiValidationTrait
             $value = $key ?: $this->input->get($model->identifier);
 
             if ($value !== null && $value !== '') {
+                // 자동 증가 식별자는 숫자만 받는다 — '7e0'·'7x' 도 DB 비교에서 7 로 맞았다 (v3.0 재감사)
+                if (!is_int($value) && !(is_string($value) && ctype_digit($value))) {
+                    $this->response(['code' => DATA_NOT_EXIST], RestController::HTTP_NOT_FOUND);
+                }
                 $this->idData[$model->identifier] = $value;
             }
 

@@ -66,8 +66,11 @@ class MenuAuth extends Common
     protected function requireGradeCd($gradeCd): string
     {
         $this->load->model('Model_Sys_Code');
-        if(!is_string($gradeCd) || $gradeCd === ''
-            || !$this->Model_Sys_Code->getCnt(['where' => ['big_cd' => 'USR', 'cmb_cd' => $gradeCd]])) {
+        // DB 비교는 대소문자·끝 공백을 가리지 않아(utf8mb4_general_ci) 'usr001' 로 자기 등급 차단을 피했다.
+        // 저장된 코드와 글자 그대로 같을 때만 받는다 (v3.0 재감사)
+        $stored = is_string($gradeCd) && $gradeCd !== ''
+            ? $this->Model_Sys_Code->getData(['cmb_cd'], ['where' => ['big_cd' => 'USR', 'cmb_cd' => $gradeCd]]) : null;
+        if(!is_string($stored) || $stored !== $gradeCd) {
             $this->response(['code' => BAD_REQUEST, 'msg' => '등급을 선택해 주세요.']);
         }
         return $gradeCd;

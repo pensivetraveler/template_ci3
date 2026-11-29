@@ -13,7 +13,8 @@ require_once __DIR__.'/Common.php';
  */
 class Users extends Common
 {
-    protected array $selfProtectedFields = ['user_cd', 'id', 'del_yn', 'withdraw_yn', 'withdraw_dt', 'user_api_key'];
+    // email 은 내 정보 화면에서 읽기 전용 — 재설정 메일 주소라 본인 요청으로도 바꾸지 않는다 (v3.0 재감사)
+    protected array $selfProtectedFields = ['user_cd', 'id', 'email', 'del_yn', 'withdraw_yn', 'withdraw_dt', 'user_api_key'];
 
 	function __construct()
 	{

@@ -83,7 +83,7 @@ class PartnerAuth extends Common
 
     protected function requirePartnerId($partnerId): int
     {
-        if(!is_numeric($partnerId) || !$this->Model_Partner->getCnt(['where' => ['partner_id' => (int)$partnerId]])) {
+        if(!(is_int($partnerId) || (is_string($partnerId) && ctype_digit($partnerId))) || !$this->Model_Partner->getCnt(['where' => ['partner_id' => (int)$partnerId]])) {
             $this->response(['code' => BAD_REQUEST, 'msg' => '파트너를 선택해 주세요.']);
         }
         return (int)$partnerId;
@@ -262,9 +262,12 @@ class PartnerAuth extends Common
                 $this->ensureAuthRow($subIdData);
                 // 자식 메뉴는 그 메뉴의 파트너 등급(USR002) 권한을 넘지 않게 다시 자른다 (v3.0 재감사)
                 $subDto = $dto;
+                $grade = $this->Model_Menu_Auth->getData(['is_show', 'menu_auth'], ['where' => ['menu_id' => $subMenuData->menu_id, 'grade_cd' => 'USR002']]);
+                $gradeShown = is_object($grade) && (int)$grade->is_show === 1;
+                // 등급에서 숨긴 자식 메뉴는 파트너에게도 숨김·000000 (v3.0 재감사)
+                if(array_key_exists('is_show', $subDto) && !$gradeShown) $subDto['is_show'] = 0;
                 if(isset($subDto['menu_auth'])) {
-                    $cap = (string)$this->Model_Menu_Auth->getData(['menu_auth'], ['where' => ['menu_id' => $subMenuData->menu_id, 'grade_cd' => 'USR002']]);
-                    $subDto['menu_auth'] = cap_menu_auth((string)$subDto['menu_auth'], $cap ?: BASE_AUTH_CHAR);
+                    $subDto['menu_auth'] = $gradeShown ? cap_menu_auth((string)$subDto['menu_auth'], (string)$grade->menu_auth) : BASE_AUTH_CHAR;
                 }
                 $this->Model->modData($subDto, $subIdData);
             }
