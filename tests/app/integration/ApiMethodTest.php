@@ -26,4 +26,31 @@ class ApiMethodTest extends ApiTestCase
         $this->assertSame(404, $sys->request('GET', '/admin/api/users/CHECKDUPLICATE?field=id&value=nobody')->status);
         $this->assertSame(404, $sys->request('GET', '/admin/api/users/checkduplicate?field=id&value=nobody')->status);
     }
+
+    public function testFormatSuffixAndUnknownMethodAreRejected(): void
+    {
+        [$me] = self::makeUser('USR003');
+        [, $otherId] = self::makeUser('USR003');
+        $hash = TestDb::value("SELECT password FROM tbl_user WHERE user_id = $otherId");
+        $client = $this->login($me);
+
+        foreach (["/admin/api/auth/$otherId.json", "/admin/api/auth/index.json?user_id=$otherId"] as $path) {
+            $this->assertSame(404, $client->request('PATCH', $path, ['password' => 'Nn9!changed1'])->status, $path);
+        }
+        $this->assertSame($hash, TestDb::value("SELECT password FROM tbl_user WHERE user_id = $otherId"), '남의 비밀번호가 바뀌면 안 됨');
+        $this->assertSame(404, $client->request('GET', '/admin/api/users/checkDuplicate.json?field=id&value=x')->status);
+        // 시험 서버(php -S)는 모르는 메서드를 앱에 넘기기 전에 501 로 막는다. Apache·nginx 에서는 앱이 405
+        $this->assertContains($client->request('FOO', '/admin/api/users/'.$otherId)->status, [405, 501]);
+    }
+
+    public function testPartnerCannotUsePartnerAuthApi(): void
+    {
+        [$id, $userId] = self::makeUser('USR002');
+        TestDb::exec("INSERT INTO tbl_partner (user_id) VALUES ($userId)");
+        $partnerId = (int)TestDb::conn()->insert_id;
+        $partner = $this->login($id);
+        $menu = self::menuId('administrators');
+        $this->assertSame(403, $partner->request('DELETE', "/admin/api/partnerAuth?partner_id=$partnerId&menu_id=$menu")->status);
+        $this->assertSame(403, $partner->request('GET', '/admin/api/partnerAuth')->status);
+    }
 }

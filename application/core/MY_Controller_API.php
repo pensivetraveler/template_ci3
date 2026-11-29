@@ -80,6 +80,15 @@ class MY_Controller_API extends RestController
         $method = $router->method;
         $http = strtolower($input->method());
 
+        // 주소 검사와 실행이 같은 이름을 보게 한다 (v3.0 재감사).
+        // - 메서드 세그먼트의 형식 접미사(.json 등): RestController 는 떼고 실행하지만 설정·권한·noIndexMethod 검사는
+        //   붙은 이름으로 봐서 빠졌다(/auth/7.json 로 회원 수정 등). 접미사 주소는 받지 않는다
+        // - 클래스 이름 대소문자: 대소문자를 가리지 않는 파일 시스템에서 /ARTICLES 가 열리면 form 설정 이름이 달라져 검증이 빠진다
+        // - 허용 목록 밖 HTTP 메서드: RestController 가 get 으로 실행하지만 권한 자리는 비어 있었다
+        if(strpos((string)$method, '.') !== false || strpos((string)$class, '.') !== false) show_404();
+        if(lcfirst((string)$class) !== lcfirst(get_class($this))) show_404();
+        if(!in_array($http, ['get', 'post', 'put', 'patch', 'delete', 'options', 'head'], true)) show_error('Method Not Allowed', 405);
+
         // PHP 메서드 이름은 대소문자를 가리지 않아 /PREPAREEXPORTS 처럼 부르면 실행은 되지만 설정·권한·범위 검사는
         // 대소문자를 가려 빠진다 (v3.0 감사). 선언한 이름과 대소문자가 다르면 없는 주소로 본다
         if(method_exists($this, "{$method}_{$http}") && (new ReflectionMethod($this, "{$method}_{$http}"))->getName() !== "{$method}_{$http}") show_404();

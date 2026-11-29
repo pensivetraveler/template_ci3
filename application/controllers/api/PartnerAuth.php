@@ -64,6 +64,15 @@ class PartnerAuth extends Common
     private int $listPartnerId = 0;
 
     /**
+     * 조회·삭제를 포함한 이 API 전체를 USR000·USR001 만 쓴다 (v3.0 재감사: USR002 가 남의 파트너 권한 행을 지우거나 조회)
+     */
+    protected function checkApiPermission(string $http, string $object, array $arguments): void
+    {
+        parent::checkApiPermission($http, $object, $arguments);
+        $this->requirePartnerAuthManager();
+    }
+
+    /**
      * 파트너 권한은 시스템 관리자·관리자(USR000·USR001)만 고친다. 이 API 는 메뉴와 연결되지 않아
      * 메뉴 권한 검사가 is_admin(USR002 포함)만 보므로 여기서 막는다 (v3.0 감사)
      */

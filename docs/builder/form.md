@@ -573,7 +573,7 @@ $config['tabs_frames_config'] = [
 | `required_if` | 비어있으면 실패 |
 | `check_conditions[t.c\|cols\|vals]` | 조건부 중복 |
 | `edit_unique[t.f.id]` | id 제외 중복 |
-| `required_mod[m\|m]` | `_mode`(GET → POST) 가 m 에 있으면 필수 |
+| `required_mod[m\|m]` | 등록·수정 구분(빌더 API 는 서버의 `validationMode`, 그 밖은 요청 `_mode`)이 m 에 있으면 필수 |
 | `required_if_value[f\|v]` | f 값이 v 면 필수 |
 | `required_if_empty_data[t.f.id]` | add 면 필수, 아니면 DB 값도 비었을 때 필수 |
 | `required_if_empty_file[name\|t.f.id]` | add 면 파일 필수, 아니면 DB 값이 없을 때 파일 필수 |

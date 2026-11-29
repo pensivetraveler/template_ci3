@@ -92,7 +92,7 @@ class Companies extends Common   // admin/Common → MY_Builder_WEB
 | `foreignKeyList` | array `[]` | `['col' => ['table'=>, 'column'=>, 'model'=>]]` | `applyForeignKeyValues()`, `getGeneratedForeignKeyFields()`(부모-자식 저장) |
 | `notNullList` | array | 필수 컬럼 | `validateManually()`(POST만), `setData()` 허용 컬럼, int 기본값 0 |
 | `nullList` | array | 선택 컬럼 | `setData()` 허용 컬럼 |
-| `strList` | array | 문자열 컬럼 | `setData()`에서 빈 값 → `''`, 검색 `like`(필드 미지정 시 전체 strList OR) |
+| `strList` | array | 문자열 컬럼 | `setData()`에서 빈 값 → `''`, 검색 `like`(필드 미지정 시 요청 경로는 허용 목록에 든 strList 칸만 OR) |
 | `intList` | array | 정수 컬럼 | `setData()`에서 `(int)` 변환 |
 | `fileList` | array | 파일 id 컬럼 | `uploadFileInList()`(POST), `transformView()`가 파일 DTO 배열로 치환 |
 | `isAutoIncrement` | bool `false` | AI 여부 | 식별 방식, insert id 반환 |
@@ -173,7 +173,7 @@ index_get($key=0) → handleGet($key)
        │    $data['list'] = ★transformList($list)  → 행마다 ★transformView($row)   (3-7)
        └ afterList($data, $isResponse)
             $isResponse=false 이면 $data 반환(응답 없음)
-            ★beforeResponse($data, true)   _mode=option 이면 list → 옵션 맵(list 가 있을 때만), 아니면 loggingUserlog()
+            ★beforeResponse($data, true)   _mode=option 이면 list → 옵션 맵(list 가 있을 때만). 사용자 로그는 GET + _mode=option 만 건너뜀
             response(DATA_RETRIEVED, data=$data['list'], extra=$data['extraFields']) → exit
 ```
 
@@ -359,8 +359,8 @@ remove($key, $data, $bool=true)
 
 | 엔드포인트 | 동작 |
 |---|---|
-| `GET {api}/options?_mode=option&render[id]=&render[text]=` | `options_get()` → GET 목록 파이프라인 → `beforeResponse()`가 `[id => text]` 맵으로 변환. `MenuList`는 완전히 대체 |
-| `GET {api}/checkDuplicate?field=&value=` | `checkDuplicate()` → `DATA_ALREADY_EXIST` / `DATA_AVAILABLE` (둘 다 HTTP 409/200) |
+| `GET {api}/options?_mode=option&render[id]=&render[text]=` | `options_get()` → GET 목록 파이프라인(식별자가 있어도 단건으로 가지 않음) → `beforeResponse()`가 `[id => text]` 맵으로 변환. `MenuList`는 완전히 대체 |
+| `GET {api}/checkDuplicate?field=&value=` | `checkDuplicate()` → `DATA_ALREADY_EXIST` / `DATA_AVAILABLE` (둘 다 HTTP 409/200). `field` 는 Model·Model_Parent·Model_Child 의 `uniqueKeyList` 와 form 의 `subtype unique` 칸만, 그 밖은 400 |
 | `GET {api}/duplicate/{id}` | 행 복제. 현재 조건이 무시되는 버그가 있다(주의) |
 | `GET {api}/isMyData/{key}` | `created_id`가 세션 사용자인지 확인 |
 | `GET {api}/getMethodList?class=` | admin flag에서만. route config의 메서드 목록 |
@@ -741,7 +741,8 @@ $config['api_method_config'] = [
 
 > **주의**
 > - 우선순위: 컨트롤러가 `$this->methods`를 직접 지정하면 그 값 > `api_method_config` > `rest_config`.
-> - `auth`는 HTTP 메서드를 `$this->input->method()`(실제 요청 메서드)로 판단한다. `X-HTTP-Method-Override`로 메서드를 바꾸는 요청은 RestController와 판단이 다를 수 있다.
+> - `auth`는 HTTP 메서드를 `$this->input->method()`(실제 요청 메서드)로 판단한다. 메서드 덮어쓰기(`_method`·`X-HTTP-Method-Override`)는 끈다(`enable_emulate_request=false`, v3.0 감사).
+> - 메서드 이름 대소문자가 선언과 다르거나(`/PREPAREEXPORTS`), 메서드·클래스 세그먼트에 형식 접미사(`.json` 등)가 붙거나, 클래스 이름이 `lcfirst` 기준으로 선언과 다르면 404. 허용 목록 밖 HTTP 메서드는 405 (`MY_Controller_API::applyApiMethodAuth`).
 
 ### 8-1. 메뉴 권한 검사 (`checkApiPermission()`)
 

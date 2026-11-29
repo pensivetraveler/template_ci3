@@ -354,7 +354,7 @@ method config 기본값은 `method_list_base_config` + `method_list_table_datata
 1. JS `prepareExports()` (`app-page-common.js`): `GET {API_URI}/prepareExports?{API_PARAMS}` + `exportType = (kind === 'csv' ? 'csv' : 'xlsx')`, `filters`.
 2. `MY_Builder_API::prepareExports_get()`
    - `exportType`이 `csv|xlsx`가 아니면 BAD_REQUEST.
-   - `reformat_get_data()`로 where/filter 구성 — **limit 없음 → 필터된 전체 데이터**.
+   - `getExportsConditions()`(요청 조건 정리 → 데이터 범위 → `beforeList` → 데이터 범위)로 where/filter 구성 — **limit 없음 → 필터된 전체 데이터**.
    - **컬럼 결정 `getExportsConfig()`**: `form_{snakeize(class)}_config`가 있으면 그 form 컬럼 전체(`setFormColumns()`), 없으면 `list_{snakeize(class)}_config`. 이후 `type=common`, `type=file`, `subtype=identifier`만 제외한다. list 설정이나 `list` 플래그와 무관하며 hidden/password 필드도 포함된다.
    - 헤더 `getExportsHeader()`: `num => 'No.'` + `field => lang(label)`.
    - 데이터 타입 `getExportsDataTypes()`: `type`이 `int`/`float`/`date`인 필드는 숫자/날짜 셀, `option_attributes`가 있으면 옵션 텍스트로 치환, `type=checkbox`면 구분자(`option_attributes.seperator`, 기본 `,`)로 나눠 각각 치환.
@@ -367,7 +367,7 @@ method config 기본값은 `method_list_base_config` + `method_list_table_datata
 
 > **주의**
 > - 서버는 메뉴 권한의 export 자리를 검사한다(`permissionEndpointModes`의 `prepareExports`·`downloadExports`). 조건은 목록과 같이 데이터 범위 → `beforeList` → 데이터 범위를 거친다(`getExportsConditions()`).
-> - form config 전체가 기준이라 password·API key 같은 필드도 내보내질 수 있다.
+> - form config 전체가 기준이지만 `$hiddenResponseFields`·`$hiddenListFields`(password·API key 등)는 열에서 뺀다.
 > - 임시 파일은 `application/cache/exports/`에 두고 내려받을 때 지운다.
 > - CSV에 BOM이 없어 Excel에서 한글이 깨질 수 있다.
 
@@ -492,7 +492,7 @@ filters = {
 |---|---|---|
 | `where` | `null`, `''`, `'*'`(All) 값 제외 | `col = v` (배열이면 `IN`) — `MY_Model::where()` |
 | `whereIn` | 빈 값 제외(`'*'`는 제외 안 됨) | `col IN (…)` — `MY_Model::whereIn()` |
-| `like` | `value`가 빈 항목 제외 | `field`가 있으면 `col LIKE '%v%'`(`MY_Model::like()`), 없으면 모델 `strList` 전 컬럼 `OR LIKE` 그룹(`MY_Model::orLike()`) — `setFilterLike()` |
+| `like` | `value`가 빈 항목 제외 | `field`가 있으면 `col LIKE '%v%'`(`MY_Model::like()`), 없으면 API 가 정한 칸(`fields`: 모델 `strList` 중 허용 목록에 든 칸, 비밀 칸 제외) `OR LIKE` 그룹(`MY_Model::orLike()`) — `setFilterLike()` |
 | `date` | `date_range` 프리셋(`today, yesterday, last7days, last30days, currentMonth, lastMonth, thisYear, lastYear`) 처리 후 falsy 값 제외. **주의** — 프리셋 적용 조건이 반전되어 사실상 동작 안 함 | `DATE_FORMAT(filteringDateColumn, '%Y-%m-%d')`에 대해 `on_date`면 `=`, 아니면 `>= start_date`, `<= end_date` — `setFilterDate()` |
 | `whereNot` | JS가 만들지 않음 | `NOT IN` (서버만 지원) |
 
