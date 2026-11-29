@@ -319,7 +319,8 @@ class AdminRecordTest extends ApiTestCase
             TestDb::exec("UPDATE tbl_sys_cfg SET cfg_val = '0' WHERE cmb_cfg = 'SYS_USER_TOKEN_LIFETIME'");
             $this->assertSame(200, $client->request('GET', '/admin/api/administrators')->status, '0 은 만료 없음');
             TestDb::exec("UPDATE tbl_sys_cfg SET cfg_val = '3600' WHERE cmb_cfg = 'SYS_USER_TOKEN_LIFETIME'");
-            $this->assertSame(403, $client->request('GET', '/admin/api/administrators')->status, '1시간 지난 토큰은 만료');
+            // 세션으로 들어온 요청은 세션 토큰 확인(MY_Controller_API::checkSessionToken)이 먼저 401 로 막는다
+            $this->assertSame(401, $client->request('GET', '/admin/api/administrators')->status, '1시간 지난 토큰은 만료');
         } finally {
             TestDb::exec("UPDATE tbl_sys_cfg SET cfg_val = '".TestDb::esc((string)$before)."' WHERE cmb_cfg = 'SYS_USER_TOKEN_LIFETIME'");
         }

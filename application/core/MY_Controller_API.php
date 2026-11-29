@@ -26,6 +26,8 @@ class MY_Controller_API extends RestController
 
         $this->applyApiMethodFeatures();
 
+        $this->checkSessionToken();
+
         if(strcasecmp($this->router->class, 'common') === 0) redirect('/welcome');
 
         $this->lang->load('status_code', $this->config->item('language'));
@@ -78,6 +80,10 @@ class MY_Controller_API extends RestController
         $method = $router->method;
         $http = strtolower($input->method());
 
+        // PHP 메서드 이름은 대소문자를 가리지 않아 /PREPAREEXPORTS 처럼 부르면 실행은 되지만 설정·권한·범위 검사는
+        // 대소문자를 가려 빠진다 (v3.0 감사). 선언한 이름과 대소문자가 다르면 없는 주소로 본다
+        if(method_exists($this, "{$method}_{$http}") && (new ReflectionMethod($this, "{$method}_{$http}"))->getName() !== "{$method}_{$http}") show_404();
+
         // 없는 메서드는 RestController 가 index_{http} 로 처리하므로 설정도 index 기준으로 찾는다
         $featureMethod = method_exists($this, "{$method}_{$http}") ? $method : 'index';
 
@@ -94,6 +100,27 @@ class MY_Controller_API extends RestController
             // RestController::_auth_override_check() 는 router 의 class·method 원본 값으로 찾는다
             $overrides[$class][$method][$http] = $this->apiMethodFeature['auth'];
             $config->set_item('auth_override_class_method_http', $overrides);
+        }
+    }
+
+    /**
+     * 세션으로 들어온 요청은 세션 토큰이 그 회원의 현재 토큰이고, 보낸 API 키가 그 토큰일 때만 받는다 (v3.0 감사).
+     * 예전에는 세션은 user_id 유무만, 키는 키 행만 따로 봐서 남의 세션 쿠키 + 자기 토큰, 또는 다른 곳 로그인으로
+     * 밀려난 세션으로도 API 를 쓸 수 있었다. 로그인 전 엔드포인트(auth none)와 로그아웃은 보지 않는다
+     */
+    protected function checkSessionToken(): void
+    {
+        if(!$this->session->userdata('user_id')) return;
+        if(($this->apiMethodFeature['auth'] ?? null) === 'none') return;
+        if(($this->apiMethodFeature['_method'] ?? '') === 'logout') return;
+
+        $ok = $this->isSessionTokenCurrent();
+        if($ok && !empty($this->rest->key)) $ok = (string)$this->rest->key === (string)$this->session->userdata('token');
+        if(!$ok) {
+            $this->response([
+                $this->config->item('rest_status_field_name') => FALSE,
+                $this->config->item('rest_message_field_name') => $this->lang->line('text_rest_unauthorized'),
+            ], self::HTTP_UNAUTHORIZED);
         }
     }
 

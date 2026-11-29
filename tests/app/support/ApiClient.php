@@ -11,10 +11,11 @@ class ApiClient
 
     /**
      * @param array $env 이 요청에서만 쓸 환경 변수 (tests/app/router.php 가 적용)
+     * @param array $extraHeaders 'Name: value' 형식의 추가 헤더
      */
-    public function request(string $method, string $path, array $data = [], array $env = []): ApiResponse
+    public function request(string $method, string $path, array $data = [], array $env = [], array $extraHeaders = []): ApiResponse
     {
-        $headers = ['X-Requested-With: XMLHttpRequest'];
+        $headers = array_merge(['X-Requested-With: XMLHttpRequest'], $extraHeaders);
         if ($this->token) $headers[] = 'Authorization: '.$this->token;
         if ($this->cookies) $headers[] = 'Cookie: '.implode('; ', array_map(function ($k, $v) { return "$k=$v"; }, array_keys($this->cookies), $this->cookies));
         if ($env) $headers[] = 'X-Test-Env: '.base64_encode(json_encode($env));

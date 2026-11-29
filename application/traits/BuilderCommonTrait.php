@@ -14,6 +14,11 @@ trait BuilderCommonTrait
         }
         delete_cookie($cookieName);
 
+        // 이 세션의 API 토큰 행도 지운다. 토큰은 회원당 하나라, 다른 곳 로그인으로 바뀐 토큰(새 로그인)은 남긴다 (v3.0 감사)
+        $userId = $this->session->userdata('user_id');
+        $token = $this->session->userdata('token');
+        if($userId && $token) $this->Model_User_Token->delData(['user_id' => $userId, 'token' => $token]);
+
         parent::destroyUserData();
     }
 

@@ -624,6 +624,8 @@ class MY_Controller extends CI_Controller
      */
     protected function startUserSession(object $userData): void
     {
+        // 로그인 전 세션 ID 를 이어 쓰지 않는다 (세션 고정, v3.0 감사)
+        $this->session->sess_regenerate(true);
         $this->session->set_userdata([
             'name' => $userData->name,
             'id' => $userData->id,

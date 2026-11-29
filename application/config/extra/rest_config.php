@@ -82,7 +82,9 @@ $config['rest_message_field_name'] = 'msg';
 | Should we enable emulation of the request (e.g. used in Mootools request)
 |
 */
-$config['enable_emulate_request'] = true;
+// 끔: 권한·범위 검사는 실제 HTTP 메서드로, 실행은 _method·X-HTTP-Method-Override 로 정해져
+// 조회 권한만으로 삭제·등록을 실행할 수 있었다 (v3.0 감사). 템플릿 화면은 쓰지 않는다
+$config['enable_emulate_request'] = false;
 
 /*
 |--------------------------------------------------------------------------
