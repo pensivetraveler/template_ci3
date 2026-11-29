@@ -71,4 +71,30 @@ class ApiMethodTest extends ApiTestCase
         $this->login($id)->request('PATCH', '/admin/api/users/'.$userId, ['email' => 'zz'.$userId.'@changed.test']);
         $this->assertSame($email, TestDb::value("SELECT email FROM tbl_user WHERE user_id = $userId"));
     }
+
+    public function testNoIndexControllerHidesInheritedEndpoints(): void
+    {
+        [$me] = self::makeUser('USR003');
+        [, $otherId] = self::makeUser('USR003');
+        $client = $this->login($me);
+        $before = (int)TestDb::value('SELECT COUNT(*) FROM tbl_user');
+        $this->assertSame(404, $client->request('POST', "/admin/api/auth/duplicate/$otherId")->status);
+        $this->assertSame(404, $client->request('GET', '/admin/api/auth/options')->status);
+        $this->assertSame(404, $client->request('PATCH', '/admin/api/auth/deleteExcelFile', ['class' => 'x'])->status);
+        $this->assertSame($before, (int)TestDb::value('SELECT COUNT(*) FROM tbl_user'));
+        // 직접 선언한 엔드포인트는 그대로
+        $this->assertNotSame(404, (new ApiClient())->request('GET', '/admin/api/auth/idCheck?id=nobody')->status);
+    }
+
+    public function testGradeCodeMustMatchExactly(): void
+    {
+        [$id] = self::makeUser('USR002');
+        self::grant('USR002', 'administrators');
+        $client = $this->login($id);
+        $uid = self::uniqueId('ad');
+        $pw = 'Qq7!plainPw1';
+        $response = $client->request('POST', '/admin/api/administrators', ['user_cd' => 'usr001', 'id' => $uid, 'password' => $pw, 'password_confirm' => $pw, 'name' => '관리', 'email' => $uid.'@example.test', 'tel' => '01000001111']);
+        $this->assertNotSame(201, $response->status, $response->body);
+        $this->assertSame(0, (int)TestDb::value("SELECT COUNT(*) FROM tbl_user WHERE id = '$uid'"));
+    }
 }

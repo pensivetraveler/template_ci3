@@ -238,8 +238,11 @@ class PartnerAuth extends Common
         // 상한은 파트너 등급(USR002) 권한. 파트너 회원은 고칠 수 없다 (v3.0 감사)
         $this->requirePartnerAuthManager();
         $current = (string)$this->Model->getData(['menu_auth'], ['where' => $this->idData]);
-        $cap = (string)$this->Model_Menu_Auth->getData(['menu_auth'], ['where' => ['menu_id' => $this->idData['menu_id'], 'grade_cd' => 'USR002']]);
+        $grade = $this->Model_Menu_Auth->getData(['is_show', 'menu_auth'], ['where' => ['menu_id' => $this->idData['menu_id'], 'grade_cd' => 'USR002']]);
+        // 등급에서 숨긴 메뉴는 파트너도 숨김·000000 (v3.0 재감사)
+        $cap = is_object($grade) && (int)$grade->is_show === 1 ? (string)$grade->menu_auth : BASE_AUTH_CHAR;
         $dto = build_menu_auth_update($dto, $current ?: BASE_AUTH_CHAR, $cap ?: BASE_AUTH_CHAR);
+        if(array_key_exists('is_show', $dto) && $cap === BASE_AUTH_CHAR) $dto['is_show'] = 0;
 
         return parent::beforeModify($key, $dto);
     }

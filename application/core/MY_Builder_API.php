@@ -904,6 +904,9 @@ class MY_Builder_API extends MY_Controller_API
         // /auth/7e0 처럼 (:num) 라우트에 안 걸리는 식별자는 router->method 가 index 가 아니어서 차단을 지났다.
         // 자식 생성자에서 켜는 경우(Setup)도 여기서 본다
         if($this->noIndexMethod && (!is_string($object_called) || $object_called === 'index' || !method_exists($this, "{$object_called}_{$http}"))) show_404();
+        // noIndexMethod 컨트롤러(Auth·Logs·Setup)는 직접 선언한 엔드포인트만 연다. 빌더 공통 엔드포인트(duplicate·options·
+        // prepareExports·deleteExcelFile …)를 물려받아 permission.public 아래에서 회원 행을 복제·조회할 수 있었다 (v3.0 재감사)
+        if($this->noIndexMethod && in_array((new ReflectionMethod($this, "{$object_called}_{$http}"))->class, ['MY_Builder_API', 'MY_Controller_API', 'RestController', 'MY_Controller'], true)) show_404();
         if(is_string($object_called) && !method_exists($this, "{$object_called}_{$http}")) {
             foreach (['get', 'post', 'put', 'patch', 'delete'] as $other) {
                 if($other !== $http && method_exists($this, "{$object_called}_{$other}")) {

@@ -695,7 +695,7 @@ hook 안에서 읽을 수 있는 프로퍼티. "설정 시점"이 생성자보�
 | `$this->exceptValidateKeys` | 부모 생성자에서 대입 | GET에서 where로 바꾸지 않을 키. 추가하려면 parent 생성자 **이후**에 `[] =` |
 | `$this->validateMessages`, `validateCallback` | 부모 생성자에서 `[]`로 초기화 | 필수값 메시지 / 필수 검사를 대신할 메서드명(`[col => 'methodName']`, 인자 없이 호출). parent 이후에 설정 |
 | `$this->transTargetKeys` | 부모 생성자에서 `[]` | `['list' => [col…], 'view' => [col…]]`: 해당 모드에서 옵션 값을 텍스트로 치환. parent 이후에 설정 |
-| `$this->noIndexMethod` | 부모 생성자 **안에서** 검사 | `true`면 `index` 경로 404. 프로퍼티 기본값으로 선언해야 효과가 있다 |
+| `$this->noIndexMethod` | 부모 생성자와 `_remap()` | `true`면 `index_*` 로 떨어지는 요청(식별자 주소 포함)과 빌더 공통 엔드포인트(`duplicate`·`options`·`prepareExports` 등 물려받은 것)를 404. 그 컨트롤러가 직접 선언한 엔드포인트만 열린다 |
 | `$this->apiRoute`, `apiBaseUri`, `apiUri` | `api/Common` 생성자, `_remap()` | `apiUri` = `base_url({flag}/api/{class})` |
 | `$this->methods['{name}_{http}']` | 엔티티 생성자 | RestController 메서드별 `key`(API key 필요 여부), `log`(요청 로그) |
 | `$this->devMode` | `MY_Controller` | `ENVIRONMENT !== 'production'` |
@@ -703,7 +703,7 @@ hook 안에서 읽을 수 있는 프로퍼티. "설정 시점"이 생성자보�
 
 > **주의**
 > - 생성자에서 `$this->mode`로 분기하면 항상 `''`이다. 모드 분기는 hook 안에서 한다.
-> - `noIndexMethod`를 생성자에서 parent 이후에 `true`로 바꾸면 이미 검사가 끝난 뒤라 무시된다. `protected bool $noIndexMethod = true;`로 선언한다(`Logs`, `Auth`).
+> - `noIndexMethod`는 `_remap()`에서도 보므로 생성자에서 parent 이후에 켜도 된다(`Setup`). 프로퍼티 기본값 선언(`Logs`, `Auth`)도 같다.
 > - `validateMessages`, `validateCallback`, `transTargetKeys`, `exceptValidateKeys`를 프로퍼티 기본값으로 선언하면 부모 생성자가 덮어쓴다.
 > - `MY_Builder_API`의 `table`, `notNullList`, `nullList`, `strList`, `intList` 프로퍼티는 선언만 있고 채워지지 않는다. 모델 값은 `$this->Model->…`로 읽는다.
 

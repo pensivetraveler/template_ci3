@@ -180,8 +180,15 @@ trait BuilderApiPermissionTrait
      */
     protected function checkUserGradeValue(array $dto): void
     {
-        $grade = (string)($dto[USER_CD_COLUMN_NAME] ?? '');
-        if($grade === '' || $this->session->userdata('is_sys_admin')) return;
+        if(!array_key_exists(USER_CD_COLUMN_NAME, $dto)) return;
+        $grade = $dto[USER_CD_COLUMN_NAME];
+        if($this->session->userdata('is_sys_admin')) return;
+        // 등급 코드는 저장된 코드와 글자 그대로 같아야 한다 — 'usr001' 은 strcmp 로는 USR002 보다 낮지만
+        // DB 비교(utf8mb4_general_ci)에서는 USR001 권한 행과 맞았다 (v3.0 재감사)
+        if(!is_string($grade) || $grade === '') $this->denyApiPermission('grade');
+        $this->load->model('Model_Sys_Code');
+        $stored = $this->Model_Sys_Code->getData(['cmb_cd'], ['where' => ['big_cd' => 'USR', 'cmb_cd' => $grade]]);
+        if(!is_string($stored) || $stored !== $grade) $this->denyApiPermission('grade');
         if(strcmp($grade, (string)$this->session->userdata('user_cd')) < 0) $this->denyApiPermission('grade');
     }
 
