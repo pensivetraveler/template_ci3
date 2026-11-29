@@ -446,7 +446,7 @@ trait BuilderApiValidationTrait
             // 기본키가 하나뿐이면 URL 키(/sysCode/ABC001)를 그 값으로 쓴다. 없으면 쿼리 파라미터
             // (전에는 URL 키를 무시해 SysCode::beforeRemove 처럼 idData 와 $key 가 다른 출처에서 올 수 있었음)
             if (count($model->primaryKeyList) === 1 && $key !== null && $key !== '' && $key !== 0 && $key !== '0') {
-                $this->idData = [$model->primaryKeyList[0] => $key];
+                $this->idData = $this->useStoredKeyValues($model, [$model->primaryKeyList[0] => $key]);
                 return $this->idData;
             }
 
@@ -459,7 +459,7 @@ trait BuilderApiValidationTrait
             }
 
             if (count($found) === count($model->primaryKeyList)) {
-                $this->idData = $found;
+                $this->idData = $this->useStoredKeyValues($model, $found);
                 return $this->idData;
             }
 
@@ -487,6 +487,24 @@ trait BuilderApiValidationTrait
         }
 
         return [];
+    }
+
+    /**
+     * 문자열 키는 DB 비교(utf8mb4_general_ci)가 대소문자·끝 공백을 가리지 않아, 'BRD000 ' 처럼 보내면 행은 찾고
+     * PHP 의 보호 조건(SysCode 카테고리 삭제 금지 등)은 다른 값으로 봐서 지났다 (v3.0 재감사).
+     * 행이 있으면 저장된 키 값으로 바꿔 쓴다. 배열 값은 받지 않는다
+     */
+    protected function useStoredKeyValues($model, array $idData): array
+    {
+        foreach ($idData as $value) {
+            if (!is_scalar($value)) $this->response(['code' => DATA_NOT_EXIST], RestController::HTTP_NOT_FOUND);
+        }
+        $row = $this->db->select(array_keys($idData))->where($idData)->limit(1)->get($model->table)->row_array();
+        if (!is_array($row)) return $idData;
+        foreach (array_keys($idData) as $field) {
+            if (array_key_exists($field, $row)) $idData[$field] = $row[$field];
+        }
+        return $idData;
     }
 
     protected function checkDataExist($data, $model = null, $exit = false): bool

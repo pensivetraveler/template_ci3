@@ -114,4 +114,15 @@ class RequestConditionTest extends ApiTestCase
         $this->assertSame(200, $response->status, $response->body);
         $this->assertSame($addr, TestDb::value("SELECT company_addr1 FROM tbl_company WHERE company_id = $companyId"), '주소 검색이 채우는 readonly 칸은 저장');
     }
+
+    public function testStringKeyWithTrailingSpaceUsesStoredKey(): void
+    {
+        // 하위 코드가 있는 카테고리(USR000)는 지울 수 없다 — 끝 공백·소문자로 보내도 같다
+        $sys = $this->systemAdmin();
+        foreach (['USR000 ', 'usr000'] as $code) {
+            $response = $sys->request('DELETE', '/admin/api/sysCode?'.http_build_query(['cmb_cd' => $code]));
+            $this->assertNotSame(200, $response->status, "'$code' : ".$response->body);
+        }
+        $this->assertSame(1, (int)TestDb::value("SELECT COUNT(*) FROM tbl_sys_code WHERE cmb_cd = 'USR000'"));
+    }
 }
