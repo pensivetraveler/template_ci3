@@ -831,8 +831,9 @@ class MY_Builder_API extends MY_Controller_API
         $data = $model->getDataWhere([], $this->getIdentifierData($key, $model->primaryKeyList));
 
         if(!$data) $this->response(['code' => DATA_NOT_EXIST]);
-        // 서버 작성자 검사(checkOwnerTarget)와 같은 기준: 시스템 관리자만 예외 (재감사 1회차)
-        if(!$this->session->userdata('is_sys_admin') && (string)$data->{CREATED_ID_COLUMN_NAME} !== (string)$this->session->userdata('user_id')){
+        // 서버 작성자 검사를 켠 엔티티($checkOwner)는 그 검사와 같은 기준(시스템 관리자만 예외), 꺼져 있으면 관리자도 통과(예전과 같음)
+        $exempt = $this->checkOwner ? $this->session->userdata('is_sys_admin') : $this->session->userdata('is_admin');
+        if(!$exempt && (string)$data->{CREATED_ID_COLUMN_NAME} !== (string)$this->session->userdata('user_id')){
             $this->response(['code' => NO_PERMISSION]);
         }
 

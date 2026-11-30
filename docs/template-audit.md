@@ -46,9 +46,16 @@ template_ci3 는 수정할 때마다가 아니라 **정해진 단계에서** 외
 | 영역 | 기준 → 마지막 커밋 | 감사(종류·감사자·회차) | 결과 | 날짜 |
 |---|---|---|---|---|
 | 1 인증·세션·권한, 2 입력·검증·DB | cddd975 → 4368c93 (수정 15커밋, 1236273..4368c93) | 의도 불일치+보안, Codex(codex-subscription 등)+Fable 병행, 1차+재감사 4회. 4회차에 둘 다 새 high 없음 → 종료 | 아래 "남은 것" | 2026-11-29~30 |
-| 3 파일 업로드·다운로드·저장소 | | | | |
-| 4 보안 헤더·CSP·출력 | | | | |
-| 5 빌더 화면 스크립트 | | | | |
+| 3 파일 업로드·다운로드·저장소 | e4f61c2 → (이 기록 커밋) (수정 7f2b682·4008502·8923476·788ee3d·이 커밋) | 의도 불일치+보안, Codex+Fable 병행, 1차+재감사 2회. 2회차에 둘 다 새 high 없음 → 종료 | 아래 "영역 3·4·5 결과" | 2026-11-30 |
+| 4 보안 헤더·CSP·출력 | (영역 3 과 함께) | (영역 3 과 함께) | 아래 | 2026-11-30 |
+| 5 빌더 화면 스크립트 | (영역 3 과 함께) | (영역 3 과 함께) | 아래 | 2026-11-30 |
+
+영역 3·4·5 결과 (2026-11-30):
+- 해결한 high: 파일 칸에 본문으로 남의 file_id 를 넣고 deleteFile 로 그 파일 삭제(영역 3, 엑셀 가져오기 경로 포함), form_dropdown·checkbox·radio 선택지 글자 미이스케이프 — DB 이름 저장형 XSS(영역 4), showAlert 가 text 를 HTML 로 넣어 서버 msg DOM XSS(영역 5), 재감사 1회차 \$checkOwner 가 실제 모델(isCreatedId)에서 건너뜀·첨부 삭제/순서 경로 누락.
+- 회차별: 1차 high 3(Codex·Fable 모두 같은 3건) → 재감사 1회차 high 2(Codex, 이번에 넣은 작성자 검사의 빈틈) → 2회차 high 0(Codex medium 1: reorder 데이터 범위, Fable low 5) → 종료.
+- 함께 고친 것: CSV 수식, 첨부 한도(저장 전·작은 한도), 편집기 js·html 시스템 관리자 전용·create 형식, module beacon 기본 끔, 로그 날짜, 내려받기 이름, tmp_name 응답, 메뉴 미리보기·href 스킴, 보안 헤더 pre_system 전송(API·redirect·alert·오류·라우터 404), CSP frame-ancestors·cspExtra 검사, X-XSS-Protection 0, FormValidation·차트·댓글 이스케이프, 엑셀 정화·중복 저장·열 찾기, data-full-item, 식별자 인코딩, js_string(alert 류), PHPtoJS UTF-8, .env.example CSP_REPORT_ONLY=true, 서버 작성자 검사(\$checkOwner, 기본 꺼짐), bizsoft-1(생성자 전 exit 500).
+- 보류(medium 이하): 비공개 파일 downloader 의 행 단위·데이터 범위 확인(canDownloadFile 기본 true — 문서상 재정의 지점, 빠뜨리면 그 화면 읽기 권한자 모두 받음), 파일 교체·행 삭제·업로드 실패 때 남는 파일, nginx·S3/CDN 의 application/uploads 차단(서버 설정), CSP cdnjs 전체·img-src https:·style unsafe-inline, 기본 ENVIRONMENT=development, base_url 의 Host 헤더, data-cell-click 전역 함수 허용 목록, popup iframe sandbox, 부모·자식 모델 파일 칸 업로드 미지원, 편집기 css·json 은 메뉴 권한자도 씀, cspExtra 는 post_controller 에서만.
+- 로그인한 실제 화면(알림창·선택지·엑셀 저장·파일 삭제)은 아직 브라우저로 확인하지 않았다(JS 시험 도구 없음, Node 로 함수만 확인).
 
 영역 1·2 결과 (2026-11-30):
 - 해결한 high: 중복 확인 API 조건 주입(로그인 없이), 메일 없는 재설정 토큰 응답, 메서드 덮어쓰기·대소문자·형식 접미사·지수 표기 식별자로 권한·noIndexMethod 우회(`/auth/7.json`·`/auth/7e0` 로 남의 비밀번호 변경), 세션·토큰 미결합, 대량 할당, 전체 검색 비밀 칸, options 단건, 권한 표 자기 등급 상향(등록 경로·대소문자 등급 코드 포함), noIndexMethod 컨트롤러의 물려받은 엔드포인트, 등급 코드 소문자.

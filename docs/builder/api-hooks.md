@@ -366,8 +366,9 @@ remove($key, $data, $bool=true)
 | `GET {api}/getMethodList?class=` | admin flag에서만. route config의 메서드 목록 |
 | `GET {api}/prepareExports?exportType=csv\|xlsx`, `GET {api}/downloadExports?filename=` | 내보내기 → [list-filter.md](list-filter.md) |
 | `POST {api}/validateExcel`, `POST {api}/uploadExcel` | 엑셀 가져오기 → [view-excel.md](view-excel.md) |
-| `PATCH {api}/deleteFile?type=` (body `file_id`) | `delFileData()`로 파일 행과 스토리지 삭제 |
-| `PATCH {api}/reorder`, `PATCH {api}/deleteRepeater/{id}` | 스텁(동작 없음). 필요하면 엔티티에서 구현 |
+| `PATCH {api}/deleteFile/{id}?type=` (body `file_id`) | 그 행의 파일 칸에 있는 파일만 `delFileData()`로 파일 행과 스토리지 삭제. 별도 표 첨부는 엔티티의 `deleteOtherFile()`. 데이터 범위·`$checkOwner` 검사 대상 |
+| `PATCH {api}/reorder/{id}?type=` (body `file_ids`) | 첨부 순서. 저장은 엔티티의 `reorderFiles()`(예: Articles). 데이터 범위·`$checkOwner` 검사 대상 |
+| `PATCH {api}/deleteRepeater/{id}` | 스텁(동작 없음). 필요하면 엔티티에서 구현 |
 
 엔티티 전용 엔드포인트는 `{name}_{http}` 메서드를 추가하면 된다(`MenuList::saveAll_post`, `Logs::userAccess_get`).
 

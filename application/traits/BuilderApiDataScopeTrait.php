@@ -14,7 +14,7 @@ trait BuilderApiDataScopeTrait
     /**
      * 첫 인자가 이 엔티티의 식별자인 이름 있는 엔드포인트 (범위 검사 대상). 프로젝트 엔드포인트는 엔티티에서 추가
      */
-    protected array $scopeKeyEndpoints = ['duplicate', 'deleteFile', 'deleteRepeater', 'isMyData'];
+    protected array $scopeKeyEndpoints = ['duplicate', 'deleteFile', 'deleteRepeater', 'isMyData', 'reorder'];
 
     private ?array $dataScope = null;
 

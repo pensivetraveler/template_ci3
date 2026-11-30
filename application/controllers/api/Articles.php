@@ -28,9 +28,11 @@ class Articles extends Common
 
 	protected function beforePost($key = 0, $model = null): array
 	{
+		// 썸네일(파일 칸)은 parent::beforePost 에서 올라가므로, 첨부 한도는 그 전에 본다 — 400 때 파일이 남지 않게
+		$idData = $this->checkIdentifierExist($key);
+		$this->checkAttachLimit($idData['article_id'] ?? 0, $this->input->post('board_id'));
 		list($key, $data) = parent::beforePost($key, $model);
 		$this->checkBoardExist($data);
-		$this->checkAttachLimit($this->idData['article_id'] ?? 0, $data['board_id'] ?? null);
 		return [$key, $data];
 	}
 
@@ -162,18 +164,26 @@ class Articles extends Common
 		$newCount = $this->countPostedFiles('uploads');
 		if(!$newCount) return 0;
 
+		// 본문 게시판(옮겨 갈 곳)과 저장된 게시판 중 더 작은 한도로 본다
+		$boardIds = [];
+		if(is_scalar($boardId) && ctype_digit((string)$boardId)) $boardIds[] = (string)$boardId;
 		if($articleId) {
 			$article = $this->Model->getDataWhere(['board_id'], ['article_id' => $articleId]);
 			$storedBoardId = is_object($article) ? ($article->board_id ?? null) : $article;
-			if($storedBoardId) $boardId = $storedBoardId;
+			if($storedBoardId) $boardIds[] = (string)$storedBoardId;
 		}
-		$boardData = $boardId ? $this->Model_Board->getDataWhere([], ['board_id' => $boardId]) : null;
+		$limit = 0;
+		foreach (array_unique($boardIds) as $id) {
+			$boardData = $this->Model_Board->getDataWhere([], ['board_id' => $id]);
+			$max = $boardData ? (int)$boardData->attach_max : 0;
+			if($max > 0 && ($limit === 0 || $max < $limit)) $limit = $max;
+		}
 		$existing = $articleId ? (int)$this->Model_Article_Attachment->getCntWhere(['article_id' => $articleId]) : 0;
-		if($boardData && $boardData->attach_max && $existing + $newCount > (int)$boardData->attach_max) {
+		if($limit > 0 && $existing + $newCount > $limit) {
 			$this->responseError([
 				'location' => __METHOD__,
 				'param' => 'uploads',
-				'msg' => '첨부는 최대 '.(int)$boardData->attach_max.'개까지 올릴 수 있습니다.',
+				'msg' => '첨부는 최대 '.$limit.'개까지 올릴 수 있습니다.',
 			], [], RestController::HTTP_BAD_REQUEST);
 		}
 		return $existing;

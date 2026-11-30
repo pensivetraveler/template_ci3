@@ -141,6 +141,8 @@ trait BuilderApiFileTrait
         $idData = $this->checkIdentifierExist($key, false, $model);
         if(!count($idData)) $this->response(['code' => EMPTY_REQUIRED_DATA]);
         if($model === $this->Model) $this->checkOwnerTarget($idData);
+        // 부모·자식 표의 파일 칸은 메인 행 작성자와 이을 수 없다 — 작성자 검사를 켠 엔티티에서는 받지 않는다
+        else if($this->checkOwner && !$this->session->userdata('is_sys_admin')) $this->denyApiPermission('owner');
 
         // 미사용(use_yn='N') 행도 관리 화면에서 수정하므로 use_yn 기본 조건 없이 조회·수정 (삭제된 행은 그대로 제외)
         $useUseYnAsBase = $model->useUseYnAsBase;
