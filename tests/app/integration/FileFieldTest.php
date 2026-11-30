@@ -40,7 +40,7 @@ class FileFieldTest extends ApiTestCase
     public function testSecurityHeadersOnEarlyExitResponses(): void
     {
         $sys = $this->systemAdmin();
-        foreach (['/admin/api/users', '/admin/api/auth/1.json'] as $path) {
+        foreach (['/admin/api/users', '/admin/api/auth/1.json', '/no-such-route/x'] as $path) {
             $res = $sys->request('GET', $path);
             $this->assertNotEmpty(preg_grep('/^X-Content-Type-Options:\s*nosniff/i', $res->headers), $path);
             $this->assertNotEmpty(preg_grep('/^X-Frame-Options:/i', $res->headers), $path);

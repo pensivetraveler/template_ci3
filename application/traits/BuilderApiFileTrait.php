@@ -89,6 +89,7 @@ trait BuilderApiFileTrait
             $this->response(['code' => BAD_REQUEST], RestController::HTTP_BAD_REQUEST);
         }
 
+        if($this->checkOwner) $this->checkOwnerTarget($this->checkIdentifierExist($key, false));
         if(!$this->reorderFiles($key, $type, $fileIds)) {
             $this->response(['code' => BAD_REQUEST], RestController::HTTP_BAD_REQUEST);
         }
@@ -129,7 +130,8 @@ trait BuilderApiFileTrait
             }
         }
         if(!$model) {
-            // 파일 필드가 아닌 첨부(별도 테이블 등)는 엔티티의 deleteOtherFile() 이 처리
+            // 파일 필드가 아닌 첨부(별도 테이블 등)는 엔티티의 deleteOtherFile() 이 처리. 작성자 검사는 메인 행 기준으로 먼저
+            if($this->checkOwner) $this->checkOwnerTarget($this->checkIdentifierExist($key, false));
             if(!$this->deleteOtherFile($key, $type, (string)$file_id)) {
                 $this->response(['code' => BAD_REQUEST], RestController::HTTP_BAD_REQUEST);
             }

@@ -30,6 +30,7 @@ class Articles extends Common
 	{
 		list($key, $data) = parent::beforePost($key, $model);
 		$this->checkBoardExist($data);
+		$this->checkAttachLimit($this->idData['article_id'] ?? 0, $data['board_id'] ?? null);
 		return [$key, $data];
 	}
 
@@ -37,6 +38,7 @@ class Articles extends Common
 	{
 		list($key, $data) = parent::beforePut($key, $model);
 		$this->checkBoardExist($data);
+		$this->checkAttachLimit($this->idData['article_id'] ?? 0, $data['board_id'] ?? null);
 		return [$key, $data];
 	}
 
@@ -44,6 +46,7 @@ class Articles extends Common
 	{
 		list($key, $data) = parent::beforePatch($key, $model);
 		$this->checkBoardExist($data);
+		$this->checkAttachLimit($this->idData['article_id'] ?? 0, $data['board_id'] ?? null);
 		return [$key, $data];
 	}
 
@@ -151,20 +154,21 @@ class Articles extends Common
 		return true;
 	}
 
-	protected function saveAttachments($articleId, $boardId): void
+	/**
+	 * 첨부 한도: 글을 저장하기 전에(before 훅) 기존+새 파일 수로 본다. 넘으면 400 (v3.0 감사 영역 3)
+	 */
+	protected function checkAttachLimit($articleId, $boardId): int
 	{
-		if(!$articleId) return;
-
-		// 한도는 올리기 전에 기존+새 파일 수로 본다. 예전에는 기존 수만 봐 한 번에 한도를 넘겼고,
-		// 한도에 닿으면 기존 연결만 지워 tbl_file 행·실제 파일이 남았다 (v3.0 감사 영역 3)
 		$newCount = $this->countPostedFiles('uploads');
-		if(!$newCount) return;
+		if(!$newCount) return 0;
 
-		$article = $this->Model->getDataWhere(['board_id'], ['article_id' => $articleId]);
-		$storedBoardId = is_object($article) ? ($article->board_id ?? null) : $article;
-		if($storedBoardId) $boardId = $storedBoardId;
+		if($articleId) {
+			$article = $this->Model->getDataWhere(['board_id'], ['article_id' => $articleId]);
+			$storedBoardId = is_object($article) ? ($article->board_id ?? null) : $article;
+			if($storedBoardId) $boardId = $storedBoardId;
+		}
 		$boardData = $boardId ? $this->Model_Board->getDataWhere([], ['board_id' => $boardId]) : null;
-		$existing = (int)$this->Model_Article_Attachment->getCntWhere(['article_id' => $articleId]);
+		$existing = $articleId ? (int)$this->Model_Article_Attachment->getCntWhere(['article_id' => $articleId]) : 0;
 		if($boardData && $boardData->attach_max && $existing + $newCount > (int)$boardData->attach_max) {
 			$this->responseError([
 				'location' => __METHOD__,
@@ -172,6 +176,16 @@ class Articles extends Common
 				'msg' => '첨부는 최대 '.(int)$boardData->attach_max.'개까지 올릴 수 있습니다.',
 			], [], RestController::HTTP_BAD_REQUEST);
 		}
+		return $existing;
+	}
+
+	protected function saveAttachments($articleId, $boardId): void
+	{
+		if(!$articleId) return;
+
+		if(!$this->countPostedFiles('uploads')) return;
+		// before 훅에서 이미 봤지만, 훅을 거치지 않는 호출을 위해 한 번 더 (같은 요청이라 값은 같다)
+		$existing = $this->checkAttachLimit($articleId, $boardId);
 
 		$fileList = $this->uploader('uploads');
 		if(count($fileList) > 0) {

@@ -10,6 +10,7 @@ class Logger extends Common
     public function __construct()
     {
         $this->accessWays = ['ajax'];
+        $this->allowBeacon = true; // 로그는 navigator.sendBeacon(X-Requested-With 없음)으로 보낼 수 있다
 
         parent::__construct();
 

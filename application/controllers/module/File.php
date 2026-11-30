@@ -50,7 +50,6 @@ class File extends Common
     public function __construct()
     {
         $this->accessWays = ['ajax'];
-        $this->allowBeacon = false;
 
         parent::__construct();
 

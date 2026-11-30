@@ -45,6 +45,14 @@ $hook['pre_system'][] = array(
 	'filepath' => 'hooks',
 	'params'   => array()
 );
+// 보안 헤더를 가장 먼저 보낸다 — 점검 화면·IP 거부·라우터 404 처럼 컨트롤러 전에 끝나는 응답에도 붙게 (v3.0 감사 영역 4)
+$hook['pre_system'][] = array(
+	'class'    => 'MY_Hooks',
+	'function' => 'sendSecurityHeaders',
+	'filename' => 'MY_Hooks.php',
+	'filepath' => 'hooks',
+	'params'   => array()
+);
 
 
 /**
@@ -112,15 +120,8 @@ $hook['post_controller_constructor'][] = array (
 
 
 /**
- * header security — pre_controller 에서 먼저 보내 중간 exit 응답에도 붙이고, post_controller 에서 화면별 CSP(cspExtra)로 다시 보낸다
+ * header security — pre_system(loadEnv 바로 뒤)에서 먼저 보내 중간 exit 응답에도 붙이고, post_controller 에서 화면별 CSP(cspExtra)로 다시 보낸다
  */
-$hook['pre_controller'][] = array(
-	'class'    => 'MY_Hooks',
-	'function' => 'sendSecurityHeaders',
-	'filename' => 'MY_Hooks.php',
-	'filepath' => 'hooks',
-	'params'   => array()
-);
 $hook['post_controller'][] = array(
 	'class'    => 'MY_Hooks',
 	'function' => 'setHeaderSecure',

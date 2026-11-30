@@ -493,6 +493,8 @@ class MY_Builder_API extends MY_Controller_API
         $data = $this->removeHiddenTabFields($data);
 
         $this->checkIdentifierExist($key);
+        // 남의 행이면 파일을 올리기 전에 막는다 — modify 에서 막으면 올린 파일이 남았다 (재감사 1회차)
+        $this->checkOwnerTarget();
         $data = $this->filterWritableRequestFields($data, count($this->idData) > 0);
         $this->validationMode = count($this->idData) > 0 ? 'edit' : 'add';
 
@@ -829,7 +831,8 @@ class MY_Builder_API extends MY_Controller_API
         $data = $model->getDataWhere([], $this->getIdentifierData($key, $model->primaryKeyList));
 
         if(!$data) $this->response(['code' => DATA_NOT_EXIST]);
-        if(!$this->session->userdata('is_admin') && (string)$data->{CREATED_ID_COLUMN_NAME} !== (string)$this->session->userdata('user_id')){
+        // 서버 작성자 검사(checkOwnerTarget)와 같은 기준: 시스템 관리자만 예외 (재감사 1회차)
+        if(!$this->session->userdata('is_sys_admin') && (string)$data->{CREATED_ID_COLUMN_NAME} !== (string)$this->session->userdata('user_id')){
             $this->response(['code' => NO_PERMISSION]);
         }
 

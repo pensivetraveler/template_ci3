@@ -9,7 +9,7 @@ require_once APPPATH.'traits/BuilderApiPermissionTrait.php';
  */
 class CheckOwnerTest extends TestCase
 {
-    private function api(bool $checkOwner, $sessionUser, bool $sysAdmin, $owner)
+    private function api(bool $checkOwner, $sessionUser, bool $sysAdmin, $owner, bool $isCreatedId = true)
     {
         $api = new class {
             use BuilderApiPermissionTrait;
@@ -27,12 +27,14 @@ class CheckOwnerTest extends TestCase
             public function __construct($u, $s) { $this->d = ['user_id' => $u, 'is_sys_admin' => $s]; }
             public function userdata($k) { return $this->d[$k] ?? null; }
         };
-        $api->Model = new class($owner) {
-            public array $notNullList = ['subject', 'created_id'];
+        // 실제 모델(Model_Article 등)처럼 created_id 는 목록에 없고 isCreatedId 로 관리한다
+        $api->Model = new class($owner, $isCreatedId) {
+            public array $notNullList = ['subject'];
             public array $nullList = [];
             public bool $useUseYnAsBase = true;
+            public bool $isCreatedId;
             private $owner;
-            public function __construct($o) { $this->owner = $o; }
+            public function __construct($o, $c) { $this->owner = $o; $this->isCreatedId = $c; }
             public function getDataWhere($select, $where) { return $this->owner === null ? null : (object)['created_id' => $this->owner]; }
         };
         return $api;
@@ -45,5 +47,6 @@ class CheckOwnerTest extends TestCase
         $this->assertSame('owner', $this->api(true, 5, false, null)->run(), '없는 행');
         $this->assertNull($this->api(true, 5, true, '6')->run(), '시스템 관리자');
         $this->assertNull($this->api(false, 5, false, '6')->run(), '꺼져 있으면 검사 안 함');
+        $this->assertSame('owner', $this->api(true, 5, false, '5', false)->run(), '작성자 칸이 없는 엔티티에 켜면 막는다');
     }
 }

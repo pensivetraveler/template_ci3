@@ -137,7 +137,7 @@ class MY_Hooks
     }
 
     /**
-     * 보안 헤더를 바로 보낸다(header()). pre_controller 에서 한 번 보내 두므로 컨트롤러가 중간에 exit 하는 응답
+     * 보안 헤더를 바로 보낸다(header()). pre_system(loadEnv 뒤)에서 한 번 보내 두므로 컨트롤러가 중간에 exit 하는 응답
      * (API JSON, redirect, alert, show_error, 내려받기)에도 붙는다. 예전에는 post_controller 에서 output->set_header 로만
      * 붙여 이런 응답에는 모두 빠졌다 (v3.0 감사 영역 4)
      */

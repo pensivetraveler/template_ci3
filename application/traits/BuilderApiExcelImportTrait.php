@@ -198,7 +198,8 @@ trait BuilderApiExcelImportTrait
         // 저장 전 값 정리(형 변환·비밀번호 해시 등)는 일반 등록과 같은 setData()
         $rows = array_map(function ($row) {
             // 에디터(quill) 칸은 일반 등록처럼 정화한다 — 빠져 있어 엑셀로 넣은 HTML 이 화면에서 실행됐다 (v3.0 감사 영역 5)
-            return $this->setData($this->sanitizeRichTextFields($row));
+            // 파일 칸은 엑셀 값으로 넣지 않는다 — 남의 file_id 를 넣고 deleteFile 로 지울 수 있었다 (재감사 1회차)
+            return $this->setData($this->sanitizeRichTextFields($this->removeFileFieldValues($row)));
         }, $data);
 
         // 데이터 범위 밖 값이 있으면 저장하지 않음

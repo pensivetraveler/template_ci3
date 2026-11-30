@@ -200,7 +200,9 @@ trait BuilderApiPermissionTrait
         $idData = $idData ?? $this->idData;
         if(!($this->checkOwner ?? false) || !count($idData) || $this->session->userdata('is_sys_admin')) return;
         $model = $this->Model;
-        if(!in_array(CREATED_ID_COLUMN_NAME, array_merge($model->notNullList, $model->nullList), true)) return;
+        // 작성자 칸은 보통 isCreatedId 로 관리한다(notNullList·nullList 에 없음). 둘 다 아니면 이 검사를 쓸 수 없는 엔티티 — 켜 두었으면 막는다
+        $hasCreatedId = !empty($model->isCreatedId) || in_array(CREATED_ID_COLUMN_NAME, array_merge($model->notNullList, $model->nullList), true);
+        if(!$hasCreatedId) $this->denyApiPermission('owner');
 
         $useUseYnAsBase = $model->useUseYnAsBase;
         $model->useUseYnAsBase = false;
