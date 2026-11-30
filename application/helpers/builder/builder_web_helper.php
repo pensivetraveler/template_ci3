@@ -99,11 +99,13 @@ if ( ! function_exists('show_alert'))
     {
         $func = $parent?'window.parent.showAlert':'showAlert';
         $nonce = csp_nonce_attr();
+        $typeJs = js_string($type);
+        $textJs = js_string($text);
         echo "
         <script{$nonce}>
             $func({
-                type: '$type',
-                text: '$text',
+                type: $typeJs,
+                text: $textJs,
             });
         </script>
         ";

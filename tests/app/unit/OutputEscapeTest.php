@@ -7,6 +7,7 @@ require_once APPPATH.'helpers/MY_form_helper.php';
 require_once BASEPATH.'helpers/form_helper.php';
 require_once APPPATH.'helpers/builder/builder_base_helper.php';
 require_once APPPATH.'traits/BuilderApiExportTrait.php';
+require_once APPPATH.'helpers/common_helper.php';
 
 /**
  * v3.0 감사 영역 3·4: 선택지·메뉴 이름 이스케이프, 메뉴 주소 스킴, CSV 수식
@@ -43,5 +44,13 @@ class OutputEscapeTest extends TestCase
         $this->assertSame('-5', $api->n('-5'));
         $this->assertSame('일반', $api->n('일반'));
         $this->assertSame(3, $api->n(3));
+    }
+
+    public function testJsStringIsSafeInScript(): void
+    {
+        $js = js_string("a\"</script><b>&'한");
+        $this->assertStringNotContainsString('</script', $js);
+        $this->assertStringNotContainsString('"a"', $js);
+        $this->assertSame("a\"</script><b>&'한", json_decode($js));
     }
 }

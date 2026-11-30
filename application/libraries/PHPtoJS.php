@@ -147,7 +147,9 @@ class PHPtoJS
     protected function transformArray($value)
     {
         if (is_array($value)) {
-            return json_encode($value, JSON_HEX_TAG);
+            // 잘못된 UTF-8 이면 json_encode 가 false → 'NS.KEY = ;' 로 화면 스크립트 전체가 멈췄다 (v3.0 감사 영역 4)
+            $json = json_encode($value, JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE);
+            return $json === false ? 'null' : $json;
         }
     }
 

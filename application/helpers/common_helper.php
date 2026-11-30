@@ -295,6 +295,17 @@ if ( ! function_exists('mask_sensitive_fields'))
     }
 }
 
+if ( ! function_exists('js_string')) {
+    /**
+     * script 블록 안 JS 문자열 리터럴(따옴표 포함). 따옴표·</script>·& 를 \u 로 바꾼다 (v3.0 감사 영역 4)
+     */
+    function js_string($value): string
+    {
+        $json = json_encode((string)$value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        return $json === false ? '""' : $json;
+    }
+}
+
 if ( ! function_exists('uploaded_files_summary'))
 {
     /**
