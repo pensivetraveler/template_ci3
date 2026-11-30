@@ -225,6 +225,7 @@ trait BuilderApiCrudTrait
 
         $this->checkDataScopeValues($dto, false);
         $this->checkUserGradeTarget();
+        $this->checkOwnerTarget();
         $this->checkUserGradeValue($dto);
 
         $dto = $this->executeModify($key, $dto, $bool);
@@ -278,6 +279,7 @@ trait BuilderApiCrudTrait
     protected function remove($key, $data, $bool)
     {
         $this->checkUserGradeTarget();
+        $this->checkOwnerTarget();
 
         $data = $this->beforeRemove($key, $data);
 

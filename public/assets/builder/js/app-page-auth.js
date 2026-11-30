@@ -138,7 +138,7 @@ $(function() {
 				}else{
 					showAlert({
 						type: 'success',
-						html: response.msg,
+						text: response.msg,
 					})
 				}
 			},

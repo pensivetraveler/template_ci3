@@ -145,10 +145,11 @@ function deleteFile(btn, type = '') {
     const listWrap = btn.closest('ul');
     const itemWrap = btn.closest('.form-list-item');
     if(!itemWrap.hasAttribute('data-full-item')) return;
-    const item = JSON.parse(itemWrap.getAttribute('data-full-item').replace(/'/g, '"'));
+    // 속성에는 escapeHtml(JSON) 을 그대로 넣는다 — 따옴표를 바꿔치기하면 이름에 ' 가 있는 파일이 깨졌다 (v3.0 감사 영역 5)
+    const item = JSON.parse(itemWrap.getAttribute('data-full-item'));
 
     executeAjax({
-        url : common.API_URI + '/deleteFile/' + identifier + (type ? '?type='+type : ''),
+        url : common.API_URI + '/deleteFile/' + encodeURIComponent(identifier) + (type ? '?type='+encodeURIComponent(type) : ''),
         method : 'patch',
         data : item,
         success: function(response) {
@@ -182,7 +183,7 @@ function deleteRepeater(repeater, deleteElement) {
     });
 
     executeAjax({
-        url : common.API_URI + '/deleteRepeater/' + identifier,
+        url : common.API_URI + '/deleteRepeater/' + encodeURIComponent(identifier),
         method : 'patch',
         data : data,
         success: function(response) {
@@ -333,13 +334,14 @@ function getUrlWithIdentifiers(url, identifierData = {}, addParams = {}) {
     if(isObject(identifierData)){
         if(Object.keys(identifierData).length) {
             if(Object.keys(identifierData).length === 1 && !isNaN(Object.values(identifierData)[0])){
-                url += '/' + Object.values(identifierData)[0];
+                url += '/' + encodeURIComponent(Object.values(identifierData)[0]);
             }else{
                 Object.assign(params, identifierData);
             }
         }
     }else{
-        url += '/' + identifierData;
+        // 경로 조각으로 붙이므로 인코딩한다 — '../users/5' 같은 키가 다른 API 주소가 됐다 (v3.0 감사 영역 5)
+        url += '/' + encodeURIComponent(identifierData);
     }
 
     if(Object.keys(params).length)

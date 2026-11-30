@@ -150,7 +150,8 @@ function getSwalOption(obj) {
     if(obj.type === undefined) obj.type = 'success';
     if(!['success', 'warning', 'error', 'delete', 'confirm'].includes(obj.type)) throw new Error(`showAlert : Type is not allowed. ${obj.type}`);
     if(obj.title !== undefined) title = getLocale(obj.title, common.LOCALE);
-    if(obj.text !== undefined || obj.html !== undefined) text = getLocale(obj.text, common.LOCALE);
+    // html 만 준 호출에서 getLocale(undefined) 가 ReferenceError 로 가짜 오류를 쌓았다 (v3.0 감사 영역 5)
+    if(obj.text !== undefined) text = getLocale(obj.text, common.LOCALE);
 
     switch (obj.type) {
         case 'delete' :
@@ -201,8 +202,12 @@ function getSwalOption(obj) {
     obj.title = title;
     if(obj.html === undefined) obj.text = text;
 
+    // text 는 글자로만 보인다(서버 msg·DB 값이 섞임 — v3.0 감사 영역 5 DOM XSS). HTML 이 필요한 호출은 html 을 직접 준다
     let html = null;
-    if(obj.text || obj.html) html = nl2br(obj.text??obj.html);
+    if(obj.html !== undefined) html = nl2br(obj.html);
+    else if(obj.text) html = nl2br(escapeHtml(obj.text));
+    delete obj.text;
+    delete obj.html;
 
     return Object.assign({
         title: obj.title,

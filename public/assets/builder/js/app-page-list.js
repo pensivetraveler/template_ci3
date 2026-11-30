@@ -77,7 +77,8 @@ $(function () {
                     return req;
                 },
                 complete: function(jqXHR) {
-                    const code = jqXHR.responseJSON.code;
+                    // 세션 만료·HTML 오류 화면처럼 JSON 이 아닌 응답도 안내한다 (v3.0 감사 영역 5)
+                    const code = jqXHR.responseJSON?.code;
                     if(Math.floor(code/10) !== 200) {
                         showAlert({
                             type: 'warning',
@@ -524,7 +525,8 @@ $(function () {
 								return;
 							}
 							// 서버 메시지 i18n(선택)
-							const msg = getLocale ? getLocale(error.msg, common.LOCALE) : error.msg;
+							// FormValidation 은 메시지를 innerHTML 로 그린다 — 서버 문구는 이스케이프 (v3.0 감사 영역 5)
+							const msg = escapeHtml(getLocale ? getLocale(error.msg, common.LOCALE) : error.msg);
 							// 서버 type → FV validator 매핑 (있으면 사용)
 							const map = { password_matches: 'identical', required: 'notEmpty' /* ... */ };
 							const vKey = map[error.type];

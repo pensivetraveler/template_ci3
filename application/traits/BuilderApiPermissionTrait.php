@@ -193,6 +193,25 @@ trait BuilderApiPermissionTrait
     }
 
     /**
+     * $checkOwner 가 켜진 엔티티: 시스템 관리자가 아니면 자기가 만든 행만 수정·삭제한다
+     */
+    protected function checkOwnerTarget(?array $idData = null): void
+    {
+        $idData = $idData ?? $this->idData;
+        if(!($this->checkOwner ?? false) || !count($idData) || $this->session->userdata('is_sys_admin')) return;
+        $model = $this->Model;
+        if(!in_array(CREATED_ID_COLUMN_NAME, array_merge($model->notNullList, $model->nullList), true)) return;
+
+        $useUseYnAsBase = $model->useUseYnAsBase;
+        $model->useUseYnAsBase = false;
+        $row = $model->getDataWhere([CREATED_ID_COLUMN_NAME], $idData);
+        $model->useUseYnAsBase = $useUseYnAsBase;
+
+        $owner = is_object($row) ? ($row->{CREATED_ID_COLUMN_NAME} ?? null) : $row;
+        if($owner === null || (string)$owner !== (string)$this->session->userdata('user_id')) $this->denyApiPermission('owner');
+    }
+
+    /**
      * 자기보다 높은 등급의 회원 행은 수정·삭제할 수 없다 (회원 등급 컬럼이 있는 엔티티만)
      */
     protected function checkUserGradeTarget(): void

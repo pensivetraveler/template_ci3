@@ -300,17 +300,13 @@ $(function() {
 			});
 
 			$('#inline-editable').on('change', 'input.tabledit-input', function() {
-				const index = getIndexInParent(this);
-				const required = requiredList.includes(fieldList[index-1]);
+				// 열은 td 의 위치로 찾는다(input 의 td 안 위치가 아님). 고친 칸의 서버 오류 표시는 지우고 필수만 다시 본다 (v3.0 감사 영역 5)
 				const wrap = this.closest('td');
+				const th = document.querySelectorAll('#inline-editable thead th')[wrap.cellIndex];
+				const field = th ? th.getAttribute('data-field') : null;
+				const required = field !== null && excelHeaders.some(item => item.field === field && item.required);
 				this.value = this.value.trim();
-				if(required) {
-					if(!this.value.length) {
-						if(!wrap.classList.contains('edit-required')) wrap.classList.add('edit-required');
-					}else{
-						if(wrap.classList.contains('edit-required')) wrap.classList.remove('edit-required');
-					}
-				}
+				wrap.classList.toggle('edit-required', required && !this.value.length);
 
 				refreshExcelErrorState();
 			});
@@ -336,7 +332,10 @@ $(function() {
 		}, 500);
 	});
 
+	// 응답 전에 다시 누르면 같은 행을 두 번 보냈다 — 실행 중에는 잠근다 (v3.0 감사 영역 5)
+	let excelSubmitting = false;
 	$('#excelFormSubmit').on('click', async function () {
+		if(excelSubmitting) return;
 		const ths = Array.from(document.querySelectorAll('#inline-editable thead th'));
 		const editedData = [];
 
@@ -352,8 +351,16 @@ $(function() {
 		});
 		if(!editedData.length) return;
 
-		const valid = await validateData(editedData, 50);
-		if(valid) await submitData(editedData, 50);
+		excelSubmitting = true;
+		this.setAttribute('disabled', 'disabled');
+		try {
+			const valid = await validateData(editedData, 50);
+			if(valid) await submitData(editedData, 50);
+		} finally {
+			excelSubmitting = false;
+			// 남은 오류·보낼 행 수로 버튼 상태를 다시 정한다
+			refreshExcelErrorState();
+		}
 	});
 
 	$('#resetExcelForm').on('click', function() {

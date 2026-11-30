@@ -638,24 +638,24 @@ const VisitorCharts = (function () {
                     let rows = '';
 
                     w.globals.seriesNames.forEach((name, index) => {
-                        const value = series[index][dataPointIndex] || 0;
+                        const value = Number(series[index][dataPointIndex]) || 0;
                         total += value;
 
                         rows += `
                 <div style="display:flex;justify-content:space-between;gap:16px;">
-                    <span>${name}</span>
-                    <strong>${value}</strong>
+                    <span>${escapeTooltipHtml(name)}</span>
+                    <strong>${escapeTooltipHtml(value)}</strong>
                 </div>
             `;
                     });
 
                     return `
             <div class="apexcharts-tooltip-custom" style="padding:8px 10px;">
-                <div style="font-weight:600;margin-bottom:6px;">${category}</div>
+                <div style="font-weight:600;margin-bottom:6px;">${escapeTooltipHtml(category)}</div>
                 ${rows}
                 <div style="border-top:1px solid #ddd;margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;gap:16px;">
                     <span>Total</span>
-                    <strong>${total}</strong>
+                    <strong>${escapeTooltipHtml(total)}</strong>
                 </div>
             </div>
         `;

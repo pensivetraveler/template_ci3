@@ -44,7 +44,7 @@ function setCommentList(comments) {
 			const replyTime = reply.created_dt.substring(11, reply.created_dt.length);
 			const replyBtns = getCommentBtns(reply, true);
 			replyList += `
-				<li class="ms-8 py-4" data-comment-id="${reply.comment_id}" data-mine-yn="${reply.mine_yn}" data-comment-depth="1">
+				<li class="ms-8 py-4" data-comment-id="${escapeHtml(reply.comment_id)}" data-mine-yn="${escapeHtml(reply.mine_yn)}" data-comment-depth="1">
 					<i class="ri-corner-down-right-line"></i>
 					<div class="d-flex comment-wrap">
 						<div class="comment-info">
@@ -53,7 +53,7 @@ function setCommentList(comments) {
 						</div>
 						<div class="d-flex justify-content-end align-items-center comment-btns">
 							<div class="btn-wrap">${replyBtns}</div>
-							<div class="text-end w-px-100 comment-time">${replyDate}<br>${replyTime}</div>
+							<div class="text-end w-px-100 comment-time">${escapeHtml(replyDate)}<br>${escapeHtml(replyTime)}</div>
 						</div>
 					</div>
 				</li>
@@ -61,7 +61,7 @@ function setCommentList(comments) {
 		}
 
 		const commentHTML = `
-			<li class="py-6" data-comment-id="${comment.comment_id}" data-mine-yn="${comment.mine_yn}" data-commen-depth="0" data-is-admin="${comment.is_admin}">
+			<li class="py-6" data-comment-id="${escapeHtml(comment.comment_id)}" data-mine-yn="${escapeHtml(comment.mine_yn)}" data-commen-depth="0" data-is-admin="${escapeHtml(comment.is_admin)}">
 				<div class="d-flex comment-wrap">
 					<div class="comment-info">
 						<div class="w-px-200 me-4 comment-creater">${escapeCommentText(comment.creater.name)} (${escapeCommentText(comment.creater.id)})</div>
@@ -69,7 +69,7 @@ function setCommentList(comments) {
 					</div>
 					<div class="d-flex justify-content-end align-items-center comment-btns">
 						<div class="btn-wrap">${btnHTML}</div>
-						<div class="text-end w-px-100 comment-time">${date}<br>${time}</div>
+						<div class="text-end w-px-100 comment-time">${escapeHtml(date)}<br>${escapeHtml(time)}</div>
 					</div>
 				</div>
 				<ul class="comment-reply-list list-unstyled rounded-2">${replyList}</ul>

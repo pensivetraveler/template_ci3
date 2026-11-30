@@ -79,7 +79,7 @@
 | `resourceConfig` | `''` | view 설정을 다른 이름에서 빌려 올 때 |
 | `actions` | `list`·`edit`·`delete` true | 화면 아래 버튼. `edit`은 route에 `edit` 메서드가 있고 수정 권한이 있을 때, `delete`는 삭제 권한이 있을 때만 표시 |
 | `properties.formConfig` | `''` | view 설정이 없을 때 필드를 가져올 form 설정 이름 |
-| `properties.checkOwner` | (없음, false) | true면 작성자(`isMyData`)일 때만 수정·삭제 버튼 표시 — 게시판처럼 본인 글만 고치는 화면용 |
+| `properties.checkOwner` | (없음, false) | true면 작성자(`isMyData`)일 때만 수정·삭제 버튼 표시 — 게시판처럼 본인 글만 고치는 화면용. **버튼만 숨긴다** — 서버에서도 막으려면 그 엔티티 API 에 `protected bool $checkOwner = true;` (시스템 관리자 외에는 created_id 가 자기인 행만 수정·삭제·파일 삭제, 아니면 403) |
 | `properties.isComments` | `false` | 댓글 영역(`view_comments`)과 `app-page-comment.js` |
 
 ### 6. 값 표시 (`app-page-view.js`)

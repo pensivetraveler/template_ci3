@@ -56,6 +56,11 @@ class MY_Builder_API extends MY_Controller_API
     public ?string $validationMode = null;
     /** form 설정에 없어도 요청 본문에서 받아 저장할 모델 칸 (filterWritableRequestFields) */
     protected array $writableRequestFields = [];
+    /**
+     * true 면 시스템 관리자가 아닌 사용자는 자기가 만든 행(created_id)만 수정·삭제한다 (checkOwnerTarget).
+     * 화면 설정 properties.checkOwner 는 버튼만 숨기므로, 본인 글만 고치게 할 엔티티는 API 에서 이것을 켠다 (v3.0 감사 영역 5)
+     */
+    protected bool $checkOwner = false;
     protected array $viewConfig = [];
     protected string $listConfigName = '';
     protected string $formConfigName = '';
@@ -824,7 +829,7 @@ class MY_Builder_API extends MY_Controller_API
         $data = $model->getDataWhere([], $this->getIdentifierData($key, $model->primaryKeyList));
 
         if(!$data) $this->response(['code' => DATA_NOT_EXIST]);
-        if(!$this->session->userdata('is_admin') && $data->{CREATED_ID_COLUMN_NAME} !== $this->session->userdata('user_id')){
+        if(!$this->session->userdata('is_admin') && (string)$data->{CREATED_ID_COLUMN_NAME} !== (string)$this->session->userdata('user_id')){
             $this->response(['code' => NO_PERMISSION]);
         }
 

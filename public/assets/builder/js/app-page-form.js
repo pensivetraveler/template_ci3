@@ -926,7 +926,7 @@ function setFormListItem(selector, data, field) {
 }
 
 function setFormListItemFile(field, item, identifier = '') {
-    const fullItem = escapeHtml(JSON.stringify(item).replace(/"/g, "'"));
+    const fullItem = escapeHtml(JSON.stringify(item));
     const articleId = item.article_id ?? '';
     const fileId = item.file_id;
     if(Object.hasOwn(field.form_attributes, 'list_sorter') && field.form_attributes.list_sorter) {
@@ -970,7 +970,7 @@ function setFormListItemFile(field, item, identifier = '') {
 
 function setFormListItemThumbnail(field, item, identifier = '') {
     const url = common.CURRENT_URI;
-    const fullItem = escapeHtml(JSON.stringify(item).replace(/"/g, "'"));
+    const fullItem = escapeHtml(JSON.stringify(item));
     return `
         <div class="form-list-item d-flex align-items-start flex-column justify-content-center" data-identifier-val="${escapeHtml(identifier)}" data-full-item="${fullItem}">
             <div class="d-flex align-items-center justify-content-between w-100 mb-2">
@@ -993,7 +993,7 @@ function setFormListItemThumbnail(field, item, identifier = '') {
 
 function setFormListItemPreview(field, item, identifier = '') {
     const url = common.CURRENT_URI;
-    const fullItem = escapeHtml(JSON.stringify(item).replace(/"/g, "'"));
+    const fullItem = escapeHtml(JSON.stringify(item));
     return `
         <div class="form-list-item d-flex align-items-center" data-identifier-val="${escapeHtml(identifier)}" data-full-item="${fullItem}">
             <div class="badge text-body text-truncate">
@@ -1008,7 +1008,7 @@ function setFormListItemPreview(field, item, identifier = '') {
 
 function setFormListItemYoutube(field, item, identifier = '') {
     const url = location.origin+location.pathname;
-    const fullItem = escapeHtml(JSON.stringify(item).replace(/"/g, "'"));
+    const fullItem = escapeHtml(JSON.stringify(item));
     return `
         <div class="d-flex align-items-center" data-identifier-val="${escapeHtml(identifier)}" data-full-item="${fullItem}">
             <div class="badge text-body text-truncate">
@@ -1023,7 +1023,7 @@ function setFormListItemYoutube(field, item, identifier = '') {
 
 function setFormListItemReplyList(field, item, identifier = '') {
     const url = location.origin+location.pathname;
-    const fullItem = escapeHtml(JSON.stringify(item).replace(/"/g, "'"));
+    const fullItem = escapeHtml(JSON.stringify(item));
     return `
         <li class="form-list-item mb-1 ps-0 p-2" data-identifier-val="${escapeHtml(identifier)}" data-full-item="${fullItem}">
             <p class="h6 mb-1">${escapeHtml(item.content)}</p>

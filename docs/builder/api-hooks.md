@@ -696,6 +696,7 @@ hook 안에서 읽을 수 있는 프로퍼티. "설정 시점"이 생성자보�
 | `$this->validateMessages`, `validateCallback` | 부모 생성자에서 `[]`로 초기화 | 필수값 메시지 / 필수 검사를 대신할 메서드명(`[col => 'methodName']`, 인자 없이 호출). parent 이후에 설정 |
 | `$this->transTargetKeys` | 부모 생성자에서 `[]` | `['list' => [col…], 'view' => [col…]]`: 해당 모드에서 옵션 값을 텍스트로 치환. parent 이후에 설정 |
 | `$this->noIndexMethod` | 부모 생성자와 `_remap()` | `true`면 `index_*` 로 떨어지는 요청(식별자 주소 포함)과 빌더 공통 엔드포인트(`duplicate`·`options`·`prepareExports` 등 물려받은 것)를 404. 그 컨트롤러가 직접 선언한 엔드포인트만 열린다 |
+| `$this->checkOwner` | 수정·삭제·파일 삭제 (`checkOwnerTarget`) | `true`면 시스템 관리자가 아닌 사용자는 `created_id` 가 자기인 행만 바꾼다(아니면 403 `owner`). 화면 `properties.checkOwner` 는 버튼만 숨긴다 |
 | `$this->apiRoute`, `apiBaseUri`, `apiUri` | `api/Common` 생성자, `_remap()` | `apiUri` = `base_url({flag}/api/{class})` |
 | `$this->methods['{name}_{http}']` | 엔티티 생성자 | RestController 메서드별 `key`(API key 필요 여부), `log`(요청 로그) |
 | `$this->devMode` | `MY_Controller` | `ENVIRONMENT !== 'production'` |

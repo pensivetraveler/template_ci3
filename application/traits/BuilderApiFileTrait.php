@@ -138,6 +138,7 @@ trait BuilderApiFileTrait
 
         $idData = $this->checkIdentifierExist($key, false, $model);
         if(!count($idData)) $this->response(['code' => EMPTY_REQUIRED_DATA]);
+        if($model === $this->Model) $this->checkOwnerTarget($idData);
 
         // 미사용(use_yn='N') 행도 관리 화면에서 수정하므로 use_yn 기본 조건 없이 조회·수정 (삭제된 행은 그대로 제외)
         $useUseYnAsBase = $model->useUseYnAsBase;
