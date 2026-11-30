@@ -397,11 +397,21 @@ trait BuilderApiExportTrait
 
         // fputcsv 로 한 줄씩 쓰기
         foreach ($dataset as $row) {
-            $row = array_values($row);
+            $row = array_map([$this, 'neutralizeCsvFormula'], array_values($row));
             fputcsv($fp, $row);  // 기본 구분자: 콤마 (,)
         }
 
         fclose($fp);
+    }
+
+    /**
+     * 스프레드시트가 수식으로 읽는 글자(= + - @ 탭 CR)로 시작하는 문자열 앞에 ' 를 붙인다 (v3.0 감사 영역 3, CSV 수식 주입).
+     * 숫자(-5, +3 등)는 그대로 둔다. xlsx 는 setCellValueExplicit(TYPE_STRING) 이라 해당 없음
+     */
+    protected function neutralizeCsvFormula($value)
+    {
+        if(!is_string($value) || $value === '' || is_numeric($value)) return $value;
+        return in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true) ? "'".$value : $value;
     }
 
     public function downloadExports_get(): void

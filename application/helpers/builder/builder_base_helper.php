@@ -85,8 +85,9 @@ function get_menu_item_tree($item, $depth, $srt = 1)
     $html .= '<div class="menu-header">';
     $html .= '<span class="menu-title">';
     if($item['icon'])
-        $html .= '<i class="icon-base me-2 '.$item['icon'].'"></i>';
-    $html .= $item['title'].'</span>';
+        $html .= '<i class="icon-base me-2 '.html_escape($item['icon']).'"></i>';
+    // 메뉴 이름·아이콘은 DB(메뉴 관리) 값이라 이스케이프한다 (v3.0 감사 영역 4)
+    $html .= html_escape($item['title']).'</span>';
     $html .= '</div>'; // menu-header
     $html .= '<div class="menu-container submenu-container">';
     if(!empty($item['subMenu']) && is_array($item['subMenu'])) {
@@ -104,6 +105,9 @@ function get_menu_href($href = '', $params = [])
     $url = '#';
     if($href) {
         $parsed = parse_url($href);
+        if($parsed === false) return '#';
+        // 바깥 주소는 http(s) 만 — javascript://x/%0a... 는 host 가 잡혀 그대로 href 가 됐다 (v3.0 감사 영역 4)
+        if(array_key_exists('scheme', $parsed) && !in_array(strtolower($parsed['scheme']), ['http', 'https'], true)) return '#';
         if(!array_key_exists('host', $parsed)) {
             $url = base_url(
                 $href.'?'.http_build_query($params)

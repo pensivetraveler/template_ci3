@@ -234,7 +234,9 @@ class MY_Controller extends CI_Controller
 
         try {
             $this->Model_File->modNumb('download_cnt', 1, ['file_id' => $key]);
-            force_download($data->client_name, $content);
+            // 원래 이름은 클라이언트가 보낸 값 — 따옴표·제어 문자·경로 구분자를 빼고 내려준다 (v3.0 감사 영역 3)
+            $downloadName = preg_replace('#["\\\\/\x00-\x1F\x7F]#', '', (string)$data->client_name);
+            force_download($downloadName !== '' ? $downloadName : 'download', $content);
         } catch (Exception $e) {
             log_message('error', 'downloader : modNumb error ' . $this->db->last_query());
             return [

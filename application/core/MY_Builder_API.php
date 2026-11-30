@@ -712,7 +712,9 @@ class MY_Builder_API extends MY_Controller_API
      */
     protected function filterWritableRequestFields($data, bool $isModify)
     {
-        if(!is_array($data) || !count($this->formConfig)) return $data;
+        if(!is_array($data)) return $data;
+        $data = $this->removeFileFieldValues($data);
+        if(!count($this->formConfig)) return $data;
 
         $keep = $this->writableRequestFields;
         foreach ($this->formConfig as $item) {
@@ -744,6 +746,19 @@ class MY_Builder_API extends MY_Controller_API
 
         foreach (array_keys($data) as $field) {
             if(in_array($field, $columns, true) && !in_array($field, $keep, true)) unset($data[$field]);
+        }
+        return $data;
+    }
+
+    /**
+     * 파일 칸(모델 fileList)은 요청 본문 값으로 저장하지 않는다 — 값은 이번 요청에서 올린 파일(uploadFileInList)로만 정해지고,
+     * 수정이면 기존 값이 남는다. 본문으로 남의 file_id 를 넣은 뒤 deleteFile 로 그 파일을 지울 수 있었다 (v3.0 감사 영역 3)
+     */
+    protected function removeFileFieldValues(array $data): array
+    {
+        foreach ($this->getModelPipeline() as $name) {
+            if(!isset($this->{$name}) || !is_object($this->{$name})) continue;
+            foreach ((array)($this->{$name}->fileList ?? []) as $field) unset($data[$field]);
         }
         return $data;
     }

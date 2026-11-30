@@ -3,6 +3,9 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 class Common extends MY_Controller
 {
+    /** ajax 접근에서 본문 transport=beacon 도 받을지 (로그 전송용). X-Requested-With 없이 통과하므로 상태를 바꾸는 모듈은 끈다 (v3.0 감사 영역 3) */
+    protected bool $allowBeacon = true;
+
     public array $accessWays = [];
 
     function __construct()
@@ -27,7 +30,7 @@ class Common extends MY_Controller
                     $transport = strtolower(
                         trim((string) $this->input->post('transport', true))
                     );
-                    $is_beacon = $transport === 'beacon';
+                    $is_beacon = $this->allowBeacon && $transport === 'beacon';
                     $is_ajax = is_ajax();
                     $valid = $is_ajax||$is_beacon;
                     break;

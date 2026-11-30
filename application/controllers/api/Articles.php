@@ -155,16 +155,28 @@ class Articles extends Common
 	{
 		if(!$articleId) return;
 
+		// 한도는 올리기 전에 기존+새 파일 수로 본다. 예전에는 기존 수만 봐 한 번에 한도를 넘겼고,
+		// 한도에 닿으면 기존 연결만 지워 tbl_file 행·실제 파일이 남았다 (v3.0 감사 영역 3)
+		$newCount = $this->countPostedFiles('uploads');
+		if(!$newCount) return;
+
+		$article = $this->Model->getDataWhere(['board_id'], ['article_id' => $articleId]);
+		$storedBoardId = is_object($article) ? ($article->board_id ?? null) : $article;
+		if($storedBoardId) $boardId = $storedBoardId;
+		$boardData = $boardId ? $this->Model_Board->getDataWhere([], ['board_id' => $boardId]) : null;
+		$existing = (int)$this->Model_Article_Attachment->getCntWhere(['article_id' => $articleId]);
+		if($boardData && $boardData->attach_max && $existing + $newCount > (int)$boardData->attach_max) {
+			$this->responseError([
+				'location' => __METHOD__,
+				'param' => 'uploads',
+				'msg' => '첨부는 최대 '.(int)$boardData->attach_max.'개까지 올릴 수 있습니다.',
+			], [], RestController::HTTP_BAD_REQUEST);
+		}
+
 		$fileList = $this->uploader('uploads');
 		if(count($fileList) > 0) {
-			$boardData = $boardId ? $this->Model_Board->getDataWhere([], ['board_id' => $boardId]) : null;
-			if($boardData && $boardData->attach_max) {
-				if($this->Model_Article_Attachment->getCntWhere(['article_id' => $articleId]) >= (int)$boardData->attach_max) {
-					$this->Model_Article_Attachment->delData(['article_id' => $articleId]);
-				}
-			}
 			// 새 첨부는 기존 첨부 뒤 순서
-			$start = (int)$this->Model_Article_Attachment->getCntWhere(['article_id' => $articleId]);
+			$start = $existing;
 			$set = array_map(function($item, $i) use ($articleId, $start) {
 				$item['article_id'] = $articleId;
 				$item['sort_order'] = $start + $i + 1;
@@ -172,5 +184,18 @@ class Articles extends Common
 			}, $fileList, array_keys($fileList));
 			$this->Model_Article_Attachment->addList($set);
 		}
+	}
+
+	private function countPostedFiles(string $name): int
+	{
+		if(empty($_FILES[$name]['name'])) return 0;
+		$names = (array)$_FILES[$name]['name'];
+		$errors = (array)($_FILES[$name]['error'] ?? []);
+		$count = 0;
+		foreach ($names as $i => $fileName) {
+			if($fileName === '' || ($errors[$i] ?? UPLOAD_ERR_OK) === UPLOAD_ERR_NO_FILE) continue;
+			$count++;
+		}
+		return $count;
 	}
 }

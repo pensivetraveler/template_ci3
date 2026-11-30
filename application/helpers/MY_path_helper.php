@@ -133,7 +133,8 @@ if( ! function_exists('get_safe_path'))
         /**
          * basePath 밖으로 나가는지 확인
          */
-        if (strpos($real_path, $base_real_path) !== 0) {
+        $base_prefix = rtrim($base_real_path, '/\\').DIRECTORY_SEPARATOR;
+        if ($real_path !== rtrim($base_real_path, '/\\') && strpos($real_path, $base_prefix) !== 0) {
             return false;
         }
 

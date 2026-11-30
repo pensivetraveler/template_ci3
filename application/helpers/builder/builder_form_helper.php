@@ -118,7 +118,7 @@ function get_admin_form_checkbox($item, $value, $text, $id = null)
     ], '', false, $item['attributes']);
 
     if($text) {
-        $output .= "<span class='form-check-label'>".lang($text)."</span>";
+        $output .= "<span class='form-check-label'>".html_escape(lang($text))."</span>";
     }
 
     return $output;
@@ -136,7 +136,7 @@ function get_admin_form_radio($item, $value, $text, $id = null)
         'id' => $id,
         'class' => 'form-check-input',
     ], '', false, $item['attributes']);
-    $output .= "<span class='form-check-label'>".lang($text)."</span>";
+    $output .= "<span class='form-check-label'>".html_escape(lang($text))."</span>";
     return $output;
 }
 

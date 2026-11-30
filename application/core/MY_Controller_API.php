@@ -402,7 +402,7 @@ class MY_Controller_API extends RestController
                 $this->response([
                     'code' => $response['code'],
                     'msg' => strip_tags($response['message']),
-                    'data' => $_FILES,
+                    'data' => uploaded_files_summary(),
                     'errors' => [[
                         'location' => __METHOD__,
                         'param' => $name,

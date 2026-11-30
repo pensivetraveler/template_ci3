@@ -220,14 +220,14 @@ trait BuilderApiExcelImportTrait
 
     public function deleteExcelFile_patch()
     {
-        $class = $this->input->patch('class') ?? null;
-        if(!$class) $this->response(['code' => EMPTY_REQUIRED_DATA]);
+        // 권한은 이 API 의 import 자리로 보므로 지울 대상도 이 API 의 샘플만 (본문 class 는 무시, v3.0 감사 영역 3)
+        $class = $this->router->class;
         // 경로 조작 방지: 클래스 이름 형식만 허용
         if(!is_string($class) || !preg_match('/^[A-Za-z][A-Za-z0-9_]*$/', $class)) $this->response(['code' => BAD_REQUEST]);
 
         $filename = $class.'_upload_sample.xlsx';
         $filepath = 'public'.DIRECTORY_SEPARATOR.'sample'.DIRECTORY_SEPARATOR;
-        if(!unlink(FCPATH.$filepath.$filename)) $this->response(['code' => INTERNAL_SERVER_ERROR]);
+        if(is_file(FCPATH.$filepath.$filename) && !unlink(FCPATH.$filepath.$filename)) $this->response(['code' => INTERNAL_SERVER_ERROR]);
 
         $this->response([
             'code' => DATA_DELETED,

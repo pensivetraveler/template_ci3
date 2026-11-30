@@ -72,6 +72,8 @@ class Logs extends Common
 
         // 날짜 필터 없이 부르면 오늘 (전에는 Undefined index 로 500)
         $date = ($filters['date']['on_date'] ?? '') ?: date('Y-m-d');
+        // 날짜는 파일 이름에 붙으므로 형식만 받는다 (v3.0 감사 영역 3, 경로 조작)
+        if(!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) $this->response(['code' => BAD_REQUEST], RestController::HTTP_BAD_REQUEST);
         $logThreshold = $filters['whereIn']['log_threshold'] ?? [];
         $keyword = $filters['like'][0]['value'] ?? '';
         $isToday = $date === date('Y-m-d');

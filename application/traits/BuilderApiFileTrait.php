@@ -65,7 +65,7 @@ trait BuilderApiFileTrait
             ], [
                 'code' => $e->getCode(),
                 'msg' => strip_tags($e->getMessage()),
-                'data' => $_FILES,
+                'data' => uploaded_files_summary(),
             ]);
         }
 

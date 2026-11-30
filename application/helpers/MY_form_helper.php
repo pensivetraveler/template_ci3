@@ -190,3 +190,64 @@ if (!function_exists('generate_api_key')) {
         return bin2hex(random_bytes($length / 2));
     }
 }
+
+/**
+ * CI3 form_dropdown 은 option value 만 이스케이프하고 보이는 글자(·optgroup 이름)는 그대로 낸다.
+ * 선택지는 DB 값(회원 이름·회사명·코드명 등)에서 오므로 글자도 이스케이프한다 (v3.0 감사 영역 4, 저장형 XSS).
+ * 시스템 form_helper 보다 먼저 불러와지므로 이 정의가 쓰인다. 나머지 동작은 CI3 3.1 원본과 같다.
+ */
+if ( ! function_exists('form_dropdown'))
+{
+    function form_dropdown($data = '', $options = array(), $selected = array(), $extra = '')
+    {
+        $defaults = array();
+
+        if (is_array($data)) {
+            if (isset($data['selected'])) {
+                $selected = $data['selected'];
+                unset($data['selected']);
+            }
+            if (isset($data['options'])) {
+                $options = $data['options'];
+                unset($data['options']);
+            }
+        } else {
+            $defaults = array('name' => $data);
+        }
+
+        is_array($selected) OR $selected = array($selected);
+        is_array($options) OR $options = array($options);
+
+        if (empty($selected)) {
+            if (is_array($data)) {
+                if (isset($data['name'], $_POST[$data['name']])) $selected = array($_POST[$data['name']]);
+            } elseif (isset($_POST[$data])) {
+                $selected = array($_POST[$data]);
+            }
+        }
+
+        $extra = _attributes_to_string($extra);
+        $multiple = (count($selected) > 1 && stripos($extra, 'multiple') === FALSE) ? ' multiple="multiple"' : '';
+        $form = '<select '.rtrim(_parse_form_attributes($data, $defaults)).$extra.$multiple.">\n";
+
+        foreach ($options as $key => $val) {
+            $key = (string) $key;
+            if (is_array($val)) {
+                if (empty($val)) continue;
+                $form .= '<optgroup label="'.html_escape($key)."\">\n";
+                foreach ($val as $optgroup_key => $optgroup_val) {
+                    $sel = in_array($optgroup_key, $selected) ? ' selected="selected"' : '';
+                    $form .= '<option value="'.html_escape($optgroup_key).'"'.$sel.'>'
+                        .html_escape((string) $optgroup_val)."</option>\n";
+                }
+                $form .= "</optgroup>\n";
+            } else {
+                $form .= '<option value="'.html_escape($key).'"'
+                    .(in_array($key, $selected) ? ' selected="selected"' : '').'>'
+                    .html_escape((string) $val)."</option>\n";
+            }
+        }
+
+        return $form."</select>\n";
+    }
+}

@@ -112,8 +112,15 @@ $hook['post_controller_constructor'][] = array (
 
 
 /**
- * header security
+ * header security — pre_controller 에서 먼저 보내 중간 exit 응답에도 붙이고, post_controller 에서 화면별 CSP(cspExtra)로 다시 보낸다
  */
+$hook['pre_controller'][] = array(
+	'class'    => 'MY_Hooks',
+	'function' => 'sendSecurityHeaders',
+	'filename' => 'MY_Hooks.php',
+	'filepath' => 'hooks',
+	'params'   => array()
+);
 $hook['post_controller'][] = array(
 	'class'    => 'MY_Hooks',
 	'function' => 'setHeaderSecure',

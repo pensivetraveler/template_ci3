@@ -592,7 +592,9 @@ abstract class RestController extends \MY_Controller {
         $this->_end_rtime = microtime(TRUE);
 
         // Log the loading time to the log table
+        // 생성자 전에 exit 한 요청(MY_Controller_API::applyApiMethodAuth 의 404·405)은 config 가 없다 — 읽으면 Notice 로 500 (bizsoft-1)
         if (
+            isset($this->config) &&
             $this->config->item('rest_enable_logging') === TRUE &&
             !empty($this->_insert_id) &&
             isset($this->rest) &&

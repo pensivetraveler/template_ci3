@@ -136,6 +136,16 @@ class MY_Hooks
         }
     }
 
+    /**
+     * 보안 헤더를 바로 보낸다(header()). pre_controller 에서 한 번 보내 두므로 컨트롤러가 중간에 exit 하는 응답
+     * (API JSON, redirect, alert, show_error, 내려받기)에도 붙는다. 예전에는 post_controller 에서 output->set_header 로만
+     * 붙여 이런 응답에는 모두 빠졌다 (v3.0 감사 영역 4)
+     */
+    public function sendSecurityHeaders()
+    {
+        $this->emitSecurityHeaders([]);
+    }
+
     public function setHeaderSecure()
     {
         // Get CI instance
@@ -145,13 +155,22 @@ class MY_Hooks
         $CI->config->set_item('cookie_secure', TRUE);
         $CI->config->set_item('cookie_httponly', TRUE);
 
-        // Set headers
-        $CI->output->set_header("Strict-Transport-Security: max-age=31536000")
-            ->set_header("X-Content-Type-Options: nosniff")
-            ->set_header("Referrer-Policy: strict-origin")
-            // 같은 사이트만 iframe 허용 (목록 셀 onclick popup 이 같은 사이트 화면을 띄움). 다른 사이트의 iframe(클릭재킹)은 막음
-            ->set_header("X-Frame-Options: SAMEORIGIN")
-            ->set_header("X-XSS-Protection: 1; mode=block");
+        // 화면별 CSP 추가: 컨트롤러 메서드에서 $this->cspExtra = ['media-src' => ['blob:']] (이 훅은 post_controller 라 메서드 뒤에 돈다).
+        // 같은 이름 헤더는 header() 가 바꿔 쓴다
+        $this->emitSecurityHeaders((array)($CI->cspExtra ?? []));
+    }
+
+    private function emitSecurityHeaders(array $cspExtra): void
+    {
+        if (is_cli() || headers_sent()) return;
+
+        header("Strict-Transport-Security: max-age=31536000");
+        header("X-Content-Type-Options: nosniff");
+        header("Referrer-Policy: strict-origin");
+        // 같은 사이트만 iframe 허용 (목록 셀 onclick popup 이 같은 사이트 화면을 띄움). 다른 사이트의 iframe(클릭재킹)은 막음
+        header("X-Frame-Options: SAMEORIGIN");
+        // 옛 브라우저의 XSS 필터는 오히려 부작용이 있어 끈다(현재 권고값)
+        header("X-XSS-Protection: 0");
 
         // CSP: CSP_ENFORCE 는 차단, CSP_REPORT_ONLY 는 위반을 브라우저 콘솔로 보기만 한다
         $cspHeader = '';
@@ -161,8 +180,8 @@ class MY_Hooks
             $cspHeader = 'Content-Security-Policy-Report-Only';
         }
         if($cspHeader !== '') {
-            // 화면별 추가: 컨트롤러 메서드에서 $this->cspExtra = ['media-src' => ['blob:']] (이 훅은 post_controller 라 메서드 뒤에 돈다)
-            $CI->output->set_header($cspHeader.': '.csp_policy(csp_nonce(), (array)($CI->cspExtra ?? [])));
+            if(!function_exists('csp_policy')) require_once APPPATH.'helpers/common_helper.php';
+            header($cspHeader.': '.csp_policy(csp_nonce(), $cspExtra));
         }
     }
 

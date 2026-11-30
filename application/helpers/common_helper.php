@@ -295,6 +295,26 @@ if ( ! function_exists('mask_sensitive_fields'))
     }
 }
 
+if ( ! function_exists('uploaded_files_summary'))
+{
+    /**
+     * 오류 응답에 실을 업로드 정보: 이름·크기·오류 코드만. $_FILES 를 그대로 실으면 서버 임시 경로(tmp_name)가 나간다 (v3.0 감사 영역 3)
+     */
+    function uploaded_files_summary(): array
+    {
+        $out = [];
+        foreach ($_FILES as $field => $file) {
+            if(!is_array($file)) continue;
+            $out[$field] = [
+                'name' => $file['name'] ?? null,
+                'size' => $file['size'] ?? null,
+                'error' => $file['error'] ?? null,
+            ];
+        }
+        return $out;
+    }
+}
+
 if ( ! function_exists('csp_nonce_attr'))
 {
     /**
@@ -338,8 +358,15 @@ if ( ! function_exists('csp_policy'))
             'object-src' => ["'none'"],
             'base-uri' => ["'self'"],
             'form-action' => ["'self'"],
+            // X-Frame-Options 와 같은 뜻(같은 사이트만 iframe). CSP 를 따르는 브라우저는 이쪽을 본다 (v3.0 감사 영역 4)
+            'frame-ancestors' => ["'self'"],
         ];
         foreach ($extra as $name => $sources) {
+            // 지시어 이름·출처에 ; , 공백 조각이 있으면 지시어가 늘어난다 — 코드에서만 넣는 값이지만 형식만 받는다
+            if(!is_string($name) || !preg_match('/^[a-z-]+$/', $name)) continue;
+            $sources = array_values(array_filter((array)$sources, function ($s) {
+                return is_string($s) && $s !== '' && !preg_match('/[;,\s]/', $s);
+            }));
             $directives[$name] = array_values(array_unique(array_merge($directives[$name] ?? $directives['default-src'], (array)$sources)));
         }
 

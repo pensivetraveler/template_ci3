@@ -264,7 +264,8 @@ class Storage
     public function delete($key): bool
     {
         $key = $this->normalize($key);
-        if (!$this->isS3()) return is_file(FCPATH . $key) && unlink(FCPATH . $key);
+        // 이미 없는 파일은 지운 것으로 본다 — 실패로 보면 행을 지울 수 없게 된다 (v3.0 감사 영역 3)
+        if (!$this->isS3()) return !is_file(FCPATH . $key) || unlink(FCPATH . $key);
 
         try {
             $this->client->deleteObject([

@@ -50,6 +50,7 @@ class File extends Common
     public function __construct()
     {
         $this->accessWays = ['ajax'];
+        $this->allowBeacon = false;
 
         parent::__construct();
 
@@ -352,7 +353,8 @@ class File extends Common
 
         $ext = strtolower(pathinfo($targetPath, PATHINFO_EXTENSION));
 
-        if (!$this->isEditableExtension($ext) && !$this->isImageExtension($ext)) {
+        // 이미지는 upload_image(실제 이미지 검사)로만 올린다 — 여기서 만들면 임의 내용의 .png 가 생겼다 (v3.0 감사 영역 3)
+        if (!$this->isEditableExtension($ext)) {
             $this->json_response(false, '생성할 수 없는 파일 형식입니다.');
         }
 
@@ -516,9 +518,18 @@ class File extends Common
         return false;
     }
 
+    /**
+     * 스크립트로 실행되는 형식(js·html)은 시스템 관리자만 쓴다. 메뉴 권한자가 같은 출처에 html·js 를 쓰면
+     * 시스템 관리자가 그 파일을 열 때 관리자 세션으로 실행된다 (v3.0 감사 영역 3)
+     */
+    private $adminOnlyExtensions = ['js', 'html'];
+
     private function isEditableExtension($ext)
     {
-        return in_array(strtolower($ext), $this->editableExtensions);
+        $ext = strtolower($ext);
+        if (!in_array($ext, $this->editableExtensions, true)) return false;
+        if (in_array($ext, $this->adminOnlyExtensions, true) && !$this->session->userdata('is_sys_admin')) return false;
+        return true;
     }
 
     private function isImageExtension($ext)

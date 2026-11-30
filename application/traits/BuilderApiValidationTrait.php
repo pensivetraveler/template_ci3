@@ -347,7 +347,7 @@ trait BuilderApiValidationTrait
                     if(count($model->fileList) > 0 && in_array($key, $model->fileList)){
                         if(!is_file_posted($key) && is_empty($data, $key) && !count($this->idData)) {
                             $errorMsg = "File Data {$key} Is Missing.";
-                            $data = $_FILES;
+                            $data = uploaded_files_summary();
                             $msg = $this->josa->__conv("$lang{을} 업로드하세요.");
                         }
                     }else{
