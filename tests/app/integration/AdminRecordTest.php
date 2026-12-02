@@ -13,7 +13,8 @@ class AdminRecordTest extends ApiTestCase
         parent::setUp();
         if (!self::$granted) {
             self::grant('USR001', 'administrators');
-            self::grant('USR001', 'articles');
+            // 게시판 메뉴를 뺀 파생 프로젝트에서도 나머지 시험은 돈다 (articles 를 쓰는 시험만 그 안에서 건너뜀)
+            if (self::menuExists('articles')) self::grant('USR001', 'articles');
             self::$granted = true;
         }
     }

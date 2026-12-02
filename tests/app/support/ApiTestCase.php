@@ -65,7 +65,14 @@ abstract class ApiTestCase extends TestCase
 
     protected static function menuId(string $class, string $method = 'index'): int
     {
-        return (int)TestDb::value("SELECT menu_id FROM tbl_menu WHERE class = '$class' AND method = '$method'");
+        $id = (int)TestDb::value("SELECT menu_id FROM tbl_menu WHERE class = '$class' AND method = '$method'");
+        if (!$id) self::markTestSkipped("메뉴 없음: $class/$method (이 프로젝트 nav 에 없는 메뉴)");
+        return $id;
+    }
+
+    protected static function menuExists(string $class, string $method = 'index'): bool
+    {
+        return (int)TestDb::value("SELECT COUNT(*) FROM tbl_menu WHERE class = '$class' AND method = '$method'") > 0;
     }
 
     /**
@@ -74,6 +81,8 @@ abstract class ApiTestCase extends TestCase
     protected static function grant(string $grade, string $class, string $auth = '111111', string $method = 'index'): void
     {
         $row = TestDb::row("SELECT menu_id, parent_id FROM tbl_menu WHERE class = '$class' AND method = '$method'");
+        // 파생 프로젝트가 쓰지 않는 템플릿 메뉴를 nav 에서 뺐으면(docs/new-project.md 7) 그 메뉴의 시험은 건너뛴다
+        if (!$row) self::markTestSkipped("메뉴 없음: $class/$method (이 프로젝트 nav 에 없는 메뉴)");
         foreach (array_filter([$row['parent_id'], $row['menu_id']]) as $menuId) {
             $value = (int)$menuId === (int)$row['menu_id'] ? $auth : '111111';
             TestDb::exec("REPLACE INTO tbl_menu_auth (menu_id, grade_cd, is_show, menu_auth, scope_cd) VALUES ($menuId, '$grade', 1, '$value', 'SCP001')");
