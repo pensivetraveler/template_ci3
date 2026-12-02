@@ -29,7 +29,8 @@ class Common extends MY_Builder_WEB
         if($this->isLoggedIn){
             $valid = true;
             $userCd = $this->sessionData['user_cd'] ?? null;
-            if(!in_array($userCd, ['USR000','USR001','USR002'])) $valid = false;
+            $allowed = (array)$this->config->get('platform_config.allowedUserCds', ['USR000', 'USR001', 'USR002']);
+            if(!in_array($userCd, $allowed, true)) $valid = false;
 
             if(!$valid) {
                 $this->destroyUserData();

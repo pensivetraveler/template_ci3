@@ -105,4 +105,15 @@ class AuthApiTest extends ApiTestCase
             'tel' => '01055550000',
         ], $override);
     }
+
+    public function testAdminScreensOnlyForAllowedGrades(): void
+    {
+        // admin_base_config platform_config.allowedUserCds 기본값(USR000~USR002) 밖의 등급은 화면에서 로그아웃된다
+        [$id] = self::makeUser('USR003');
+        $client = $this->login($id);
+        $res = $client->request('GET', '/admin/myInfo');
+        $this->assertNotEmpty(preg_grep('#^Location:.*/admin/auth#i', $res->headers), '허용 목록 밖 등급');
+        [$adminId] = self::makeUser('USR001');
+        $this->assertSame(200, $this->login($adminId)->request('GET', '/admin/myInfo')->status);
+    }
 }

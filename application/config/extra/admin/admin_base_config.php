@@ -11,5 +11,8 @@ $config['platform_config'] = [
     ],
     'notAllowAccess' => [
         'common',
-    ]
+    ],
+    // 관리자 화면에 로그인할 수 있는 회원 등급(user_cd). 없는 등급은 로그인 직후 로그아웃된다.
+    // 업무 등급(영업·출고 등)을 관리자 화면에서 메뉴 권한으로 쓰는 프로젝트는 그 코드를 더한다 (예: 'USR003', 'USR004')
+    'allowedUserCds' => ['USR000', 'USR001', 'USR002'],
 ];
