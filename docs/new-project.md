@@ -134,4 +134,4 @@ scripts/test.sh all
 |---|---|---|---|---|
 | koreadesk (외주개발) | `~/Programming/Projects/koreadesk` | "koreadesk 외주 개발" | upstream merge | `05c7a0d` (2026-11-10, koreadesk `0dd248d`) |
 | bizsoft | bizsoft-mig | "프레임 관리 다운로드 버튼" 등 | diff 적용(`core: <이전>..<새>`) | `e467804` (2026-11-04, bizsoft-mig `158598a2` = `1f90a21..e467804`). 먼저 가져온 것: `8bffbd3` 중 common_helper·MY_Hooks·MY_Controller(bizsoft `0ce52cb8`), `a947d75` 와 같은 수정(bizsoft `30dba5b9`) |
-| erp-bench (판매 흐름 ERP, 자체 제품) | `~/Programming/Projects/erp-bench-server` | "ecount 분석 ERP 구축 프로젝트 시작"(erp-bench) | upstream merge | `35827d3` (2026-12-03, 골격 `aab0151`) |
+| histable-erp (판매 흐름 ERP, 자체 제품) | `~/Programming/Projects/histable-erp` (github pensivetraveler/histable-erp, 비공개) | "ecount 분석 ERP 구축 프로젝트 시작"(erp-bench) | upstream merge | `35827d3` (2026-12-03, 골격 `aab0151`·이름 바꿈 `a30db56`) |
