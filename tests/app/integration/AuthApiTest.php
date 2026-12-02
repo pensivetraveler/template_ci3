@@ -108,8 +108,8 @@ class AuthApiTest extends ApiTestCase
 
     public function testAdminScreensOnlyForAllowedGrades(): void
     {
-        // admin_base_config platform_config.allowedUserCds 기본값(USR000~USR002) 밖의 등급은 화면에서 로그아웃된다
-        [$id] = self::makeUser('USR003');
+        // platform_config.allowedUserCds 밖의 등급은 화면에서 로그아웃된다 (파생 프로젝트가 업무 등급을 더해도 안 겹치는 코드로 시험)
+        [$id] = self::makeUser('USR099');
         $client = $this->login($id);
         $res = $client->request('GET', '/admin/myInfo');
         $this->assertNotEmpty(preg_grep('#^Location:.*/admin/auth#i', $res->headers), '허용 목록 밖 등급');
