@@ -361,7 +361,7 @@ remove($key, $data, $bool=true)
 |---|---|
 | `GET {api}/options?_mode=option&render[id]=&render[text]=` | `options_get()` → GET 목록 파이프라인(식별자가 있어도 단건으로 가지 않음) → `beforeResponse()`가 `[id => text]` 맵으로 변환. `MenuList`는 완전히 대체 |
 | `GET {api}/checkDuplicate?field=&value=` | `checkDuplicate()` → `DATA_ALREADY_EXIST` / `DATA_AVAILABLE` (둘 다 HTTP 409/200). `field` 는 Model·Model_Parent·Model_Child 의 `uniqueKeyList` 와 form 의 `subtype unique` 칸만, 그 밖은 400 |
-| `GET {api}/duplicate/{id}` | 행 복제. 현재 조건이 무시되는 버그가 있다(주의) |
+| `POST {api}/duplicate/{id}` | 행 복제(파일 칸은 비움, 권한 자리 create, 데이터 범위 검사) |
 | `GET {api}/isMyData/{key}` | `created_id`가 세션 사용자인지 확인 |
 | `GET {api}/getMethodList?class=` | admin flag에서만. route config의 메서드 목록 |
 | `GET {api}/prepareExports?exportType=csv\|xlsx`, `GET {api}/downloadExports?filename=` | 내보내기 → [list-filter.md](list-filter.md) |
@@ -698,6 +698,7 @@ hook 안에서 읽을 수 있는 프로퍼티. "설정 시점"이 생성자보�
 | `$this->transTargetKeys` | 부모 생성자에서 `[]` | `['list' => [col…], 'view' => [col…]]`: 해당 모드에서 옵션 값을 텍스트로 치환. parent 이후에 설정 |
 | `$this->noIndexMethod` | 부모 생성자와 `_remap()` | `true`면 `index_*` 로 떨어지는 요청(식별자 주소 포함)과 빌더 공통 엔드포인트(`duplicate`·`options`·`prepareExports` 등 물려받은 것)를 404. 그 컨트롤러가 직접 선언한 엔드포인트만 열린다 |
 | `$this->checkOwner` | 수정·삭제·파일 삭제 (`checkOwnerTarget`) | `true`면 시스템 관리자가 아닌 사용자는 `created_id` 가 자기인 행만 바꾼다(아니면 403 `owner`). 화면 `properties.checkOwner` 는 버튼만 숨긴다 |
+| `$this->disabledEndpoints` | `_remap()` (권한 검사 전) | 끌 엔드포인트 `'{메서드}_{http}'` 목록 → 404. 공통 엔드포인트를 리소스별로 끌 때(예: `['index_delete', 'duplicate_post', 'validateExcel_post', 'uploadExcel_post', 'deleteExcelFile_patch']`). 식별자 주소는 `index_{http}` 로 본다. 화면 버튼은 route·list 설정에서 따로 끈다 |
 | `$this->apiRoute`, `apiBaseUri`, `apiUri` | `api/Common` 생성자, `_remap()` | `apiUri` = `base_url({flag}/api/{class})` |
 | `$this->methods['{name}_{http}']` | 엔티티 생성자 | RestController 메서드별 `key`(API key 필요 여부), `log`(요청 로그) |
 | `$this->devMode` | `MY_Controller` | `ENVIRONMENT !== 'production'` |

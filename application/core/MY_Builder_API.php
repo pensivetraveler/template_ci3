@@ -912,7 +912,24 @@ class MY_Builder_API extends MY_Controller_API
      */
     protected array $noTransactionEndpoints = ['reset'];
 
+    /**
+     * 이 컨트롤러에서 끌 엔드포인트 '{메서드}_{http}' (404). 공통 엔드포인트를 리소스별로 끌 때 쓴다.
+     * 예: ['index_delete', 'duplicate_post', 'validateExcel_post', 'uploadExcel_post', 'deleteExcelFile_patch']
+     * 식별자 주소(/partnerErp/5)는 index_{http} 로 본다
+     */
+    protected array $disabledEndpoints = [];
+
     private bool $wantRequestTransaction = false;
+
+    /**
+     * 요청이 $disabledEndpoints 에 있는 엔드포인트로 실행되는지 (식별자 주소는 index_{http})
+     */
+    protected function isDisabledEndpoint($object_called, string $http): bool
+    {
+        if(!count($this->disabledEndpoints)) return false;
+        $endpoint = (is_string($object_called) && method_exists($this, "{$object_called}_{$http}")) ? "{$object_called}_{$http}" : "index_{$http}";
+        return in_array($endpoint, $this->disabledEndpoints, true);
+    }
 
     protected function beforeControllerMethod(string $controller_method): void
     {
@@ -942,6 +959,8 @@ class MY_Builder_API extends MY_Controller_API
                 }
             }
         }
+
+        if($this->isDisabledEndpoint($object_called, $http)) show_404();
 
         // 메뉴 권한 검사 (/admin/api/* 등 permissionFlags 플랫폼)
         $this->checkApiPermission($http, (string)$object_called, $arguments);
