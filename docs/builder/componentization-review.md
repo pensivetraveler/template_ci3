@@ -1,9 +1,15 @@
 # 컴포넌트화 검토 (빌더-98)
 
-- 날짜: 2026-12-03, 기준 커밋 v3 `0824a46`
+- 날짜: 2026-12-03, 기준 커밋 v3 `0824a46`(1차), `888b544`(2차 개정)
 - 범위: **화면 조각** — 폼 칸·목록·상세·필터·탭·모달을 서버 뷰, 화면 스크립트, 설정을 묶은 재사용 단위로 보는 검토(사용자 확인 2026-12-03).
+- **2차 개정(같은 날)**: 사용자 방향 — "컴포넌트화는 결국 WordPress Elementor 같은 빌더 형태로 연결돼야 한다. v3.0 에서 이 논의를 진행한다." 그래서 1차의 방안 비교(칸 하나 추가 비용 줄이기)를 **시각 빌더가 다룰 수 있는 컴포넌트 모델**이라는 기준으로 다시 봤다(3~4장 새로 씀, 5장 이후 개정).
 - 이 문서는 검토만 한다. 코드는 바꾸지 않았고, 구현은 방향을 정한 뒤 별도 이슈로 한다.
-- 판단 기준: **IA 항목 → 설정 → 화면**으로 가는 길이 짧아지는가. 템플릿 원칙(과한 추상화 없음, 한 파일에 몰지 않음, 설정 키 지우지 않음, 파생 프로젝트 훅 유지, v3.0 감사의 출력 이스케이프·CSP 유지)을 지킨다.
+- 판단 기준
+  1. **IA 항목 → 설정 → 화면**으로 가는 길이 짧아지는가(템플릿 목적: 빠른 MVP).
+  2. 나중에 **시각 편집기가 같은 컴포넌트·같은 데이터를 다룰 수 있는가**(2차 기준).
+  3. 템플릿 원칙(과한 추상화 없음, 한 파일에 몰지 않음, 설정 키 지우지 않음, 파생 프로젝트 훅 유지, v3.0 감사의 출력 이스케이프·CSP 유지)을 지키는가.
+
+**목차**: 1 현재 구조 · 2 칸 하나 추가 비용 · 3 Elementor 구조 요약 · 4 Elementor ↔ 템플릿 대응과 간극 · 5 방안 비교(개정) · 6 보안·CSP · 7 권장안과 단계 · 8 열린 질문 · 9 확인 못 한 것 · 부록 1차 방안 원문
 
 ---
 
@@ -81,11 +87,221 @@ v3 코드에서 해당 subtype 이름·동작이 나오는 곳을 셌다(문서�
 
 ---
 
-## 3. 방안 비교
+
+---
+
+## 3. Elementor 구조 요약 (비교 기준)
+
+공식 개발자 문서(developers.elementor.com, elementor/elementor 저장소 docs)와 대조용으로 Gutenberg·Budibase 문서를 봤다. 확인 못 한 것은 [미확인]으로 적는다.
+
+| 개념 | Elementor 에서 | 출처 |
+|---|---|---|
+| 위젯 | PHP 클래스 하나: `get_name()`(저장 id), `get_title/icon/categories`, `register_controls()`(설정 schema), `render()`(PHP 출력), `content_template()`(편집기 미리보기용 JS 템플릿) | developers.elementor.com/docs/widgets/ |
+| 컨트롤(설정 schema) | `add_control(id, [type, label, default, condition, dynamic, global, selectors])`. 타입 TEXT·SELECT·SWITCHER·MEDIA·REPEATER·COLOR… 섹션·탭(Content/Style/Advanced)으로 묶음. 반응형 값은 키 접미사(`_tablet`, `_mobile`) | …/docs/editor-controls/ |
+| 저장 | 페이지 = **요소 트리 JSON** `{id, elType(container/section/column/widget), widgetType, settings, elements[]}` 를 게시물 메타에 저장(키 이름 `_elementor_data` 는 [미확인: 문서 직접 확인 못 함]) | …/docs/data-structure/ |
+| 렌더 | 프론트: 서버가 트리를 재귀로 `render()`. 편집기(V3): `content_template()` 으로 즉시 다시 그림 → **PHP·JS 이중 구현**. 신형 Atomic(V4)은 twig 템플릿 하나를 PHP Twig·JS Twing 이 같이 씀 | …/docs/widgets/widget-rendering/, 저장소 docs/atomic-builder/atomic-widgets/rendering.md |
+| V4 의 교훈 | **데이터 schema(`define_props_schema`)와 편집 UI(`define_atomic_controls`, `bind_to`)를 나눔**. 값에 타입 태그 `{ $$type, value }` | docs/atomic-builder/ |
+| 데이터 바인딩 | Dynamic Tag: 컨트롤 값 자리에 "데이터 출처 + 인자" 참조. 출처의 반환 범주(TEXT·URL·IMAGE…)가 컨트롤의 `dynamic.categories` 와 맞을 때만 선택 가능. Loop Grid: 항목 템플릿 하나 + 질의(WP_Query) → 반복, 항목 안의 태그는 현재 레코드를 문맥으로 | …/docs/dynamic-tags/, elementor.com/help/loop-grid/ |
+| 전역 스타일 | Kit: 전역 색·글꼴 토큰. 값 대신 참조(`__globals__: {title_color: "globals/colors?id=primary"}`) 저장. 인스턴스 스타일은 `{{WRAPPER}}` 로 위젯 범위 한정, 게시물별 CSS 파일 생성 | …/docs/editor-controls/global-style/, selectors/ |
+| 등록·자산 | `elementor/widgets/register` 훅에 위젯 등록. `get_script_depends()/get_style_depends()` — **그 위젯이 페이지에 있을 때만 자산 로드** | …/docs/managers/registering-widgets/, scripts-styles/widget-scripts/ |
+| 버전·이행 | 일반 이행 틀은 문서에서 못 찾음. 관례는 "**컨트롤 id 를 바꾸지 말고 새 id 를 더한다**"(아이콘 전환 사례). Gutenberg 는 `deprecated[]`(attributes·migrate)로 명시적 이행 | developers.elementor.com/new-control-icons/, Gutenberg block-deprecation |
+| 보안 | 반복된 저장형 XSS(CVE-2025-4566·11220·14732, CVE-2026-6127): 위젯 설정 값이 이스케이프 없이 속성·DOM 으로 출력. 서드파티 "HTML tag" 설정 — **태그 이름 같은 구조 값은 허용 목록으로 검사해야 한다**. raw HTML 은 별도 권한(unfiltered_html) | Wordfence·WPScan 공지 |
+| CSP | 공식 CSP 지원 문서 없음 [미확인]. 편집기는 iframe·인라인 설정 스크립트에 기대고, Underscore 템플릿 컴파일은 `new Function`(= unsafe-eval)일 가능성이 큼 [추론] | — |
+
+대조:
+
+- **Gutenberg**: `block.json` 의 `attributes` 가 타입 선언. 동적 블록은 속성만 저장하고 서버 `render.php` 로 그림(편집기는 React `edit()`). Block Bindings 가 Dynamic Tag 에 해당.
+- **Budibase(데이터 앱 빌더)**: 컴포넌트 정의 `schema.json` 의 `settings[]` 에 `dataProvider`(데이터 출처)·`field`(필드 고르기)·`event`(동작) 같은 **데이터 앱용 설정 타입**이 있고, `context[]` 로 자식에게 레코드를 넘긴다. 화면은 컴포넌트 트리 JSON.
+
+**핵심 관찰**: Elementor 는 "내용(게시물) 중심" 빌더라 데이터 바인딩이 WordPress 게시물·WP_Query 에 묶여 있다. 템플릿은 반대로 "엔티티 CRUD 중심"이다. 따라서 목표 모양은 **Elementor 의 편집 경험(위젯 패널·트리·속성 패널·미리보기) + Budibase 의 데이터 모델(엔티티·필드·질의 바인딩)** 이다.
+
+---
+
+## 4. Elementor ↔ 템플릿 대응과 간극
+
+### 4-1. 대응표
+
+| Elementor | 템플릿에 지금 있는 것 | 상태 |
+|---|---|---|
+| 위젯(widget) | 칸 종류(type/subtype), 화면 블록(list·form·view·filter·tabs·excel) | 개념은 있음. 목록이 코드 switch 에만 있음(2장) |
+| 컨트롤 schema | 칸 항목 키(form.md 3장 표), 기본값 `builder_form_base*`, 메서드 키(route-method-nav.md 표) | **사람이 읽는 문서로만 있음**. 기계가 읽는 schema 없음 |
+| 요소 트리 JSON | 통합형 리소스 파일 `config/extra/{flag}/resources/{클래스}.php`(엔티티 하나 = 배열 하나) | 있음. 함수 없는 순수 배열이라 JSON 으로 바꿀 수 있음. 단 **트리가 아니라 평평함**(아래) |
+| container/section/column | 폼 grid 의 `colspan`, `tab_index`/탭 정의, 그룹(`group_attributes`) | 평평한 칸 목록에 배치 정보를 섞어 둠 |
+| 페이지에 위젯 여러 개 | 메서드 설정 `widgets => []`, 화면 종류 `type => 'widgetGroup'` | **자리만 있음 — 읽는 코드 없음**(route-method-nav.md "미구현") |
+| 같은 위젯을 다른 틀에 | 메서드 설정 `layout => {default, allowed: [base, page, modal, offcanvas, fragment]}` | **자리만 있음 — 읽는 코드 없음**. 지금은 목록 사이드 폼(offcanvas)·목록 모달 상세가 각자 특례 |
+| render() | 레이아웃 뷰 + `builder_form_helper` 함수 + `builder_view()` | 있음. 하지만 화면 블록을 **하나만 따로** 그리는 길은 없음(화면 전체 단위) |
+| content_template()(편집기 미리보기) | 없음 | 4-2 참고 |
+| Dynamic Tag | `option_attributes`(option_type db·api·script), 목록 열 = 모델 필드, `identifier`, 화면 JS 의 `render.callback` | 데이터 바인딩이 **기본**이라 오히려 Elementor 보다 앞섬. 다만 "출처 범주 ↔ 칸 타입" 검사가 없음 |
+| Loop Grid | 목록(datatable) + `renderColumn{Field}`·`render.callback` | 있음(표 형태만). 카드형 반복 등 다른 모양 없음 |
+| Kit(전역 토큰) | 테마(관리자 템플릿) CSS 와 `custom.css` | 토큰 참조 개념 없음 [자세히 안 봄] |
+| 반응형 | `col-md-{colspan}` 하나 | 기기별 값 없음 |
+| 위젯 등록 훅 | 없음(switch). `addFormAssets()` 가 `get_script_depends` 와 비슷 | 2장 참고 |
+| 버전·이행 | 없음. 대신 원칙 "쓰이지 않는 빌더 설정 키는 지우지 않는다" | Elementor 관례("id 를 바꾸지 말고 더한다")와 같은 방향 |
+
+### 4-2. 간극 — 시각 빌더로 가려면 없는 것
+
+1. **기계가 읽는 컴포넌트 schema**: 칸·블록마다 "어떤 설정을 받는지(타입·기본값·허용 값·바인딩 가능 여부)"를 데이터로 갖고 있어야 속성 패널을 그리고 값을 검사할 수 있다. 지금은 문서 표와 switch 뿐이다.
+2. **트리 모양의 화면 데이터**: 화면 = 블록 트리(행·칸·탭·블록). 지금은 메서드 하나 = 블록 하나(category/type)이고, 폼 안 배치는 칸 항목에 섞인 `colspan`·`tab_index` 다. `widgets`·`layout` 자리를 살리는 것이 가장 자연스럽다.
+3. **블록 단독 렌더**: 편집기 미리보기의 바탕. 템플릿 CSP(스크립트는 nonce 만, eval 계열 금지)에서는 Elementor V3 식 JS 템플릿 미리보기가 맞지 않으므로 **서버 렌더 결과를 받아 끼우는 방식**이 맞다. 이를 위해 "블록 하나를 `fragment` 틀로 그리는 주소"가 필요하다 — `layout.allowed` 에 `fragment` 가 이미 적혀 있다.
+4. **설정 저장소**: 지금 설정의 원본은 PHP 파일이고, 바꾸는 길은 사람·에이전트의 편집과 CLI 변환(`resource_to_merged` 등)뿐이다. 편집기가 쓰려면 "JSON 으로 내보내기·검사·적용" 길과, 원본을 파일로 둘지 DB 로 둘지의 결정이 필요하다(8장 질문). 웹 요청이 PHP 파일을 직접 쓰는 것은 피한다(실행 코드 쓰기).
+5. **설정 값의 신뢰 경계**: 지금 설정은 개발자만 쓰므로 믿고 쓴다. 그런데 설정 값이 **파일 경로·함수 이름**으로 쓰이는 곳이 있다 — `builder_view("…custom_".$item['view'])`, `window[column.render.callback]`, option `script` 의 함수 이름, 메서드 `properties.perform`(PHP 메서드 이름). 편집기로 설정을 바꿀 수 있게 되는 순간 이것들은 공격 면이 된다(Elementor CVE 들의 교훈). schema 의 허용 목록 검사가 먼저 있어야 한다.
+6. **스타일 토큰·반응형**: 관리자 CRUD 화면에는 급하지 않다. 사용자 앞 화면(`web` 플랫폼, 지금 `views/web/page/home.php` 하나)을 빌더로 만들 계획이면 필요하다(8장 질문).
+
+---
+
+## 5. 방안 비교 (2차 개정)
+
+1차의 A·B·C(부록)를 "시각 빌더로 이어지는가"로 다시 보면:
+
+| | A 규약 정리 | B 칸 종류 등록표 (1차 권장) | **B+ schema 있는 컴포넌트 등록표 (2차 권장)** | C 칸 단위 폴더·클래스 |
+|---|---|---|---|---|
+| 시각 빌더 연결 | 안 됨 | 부분 — 등록표가 위젯 목록이 되지만 설정 schema·트리가 없음 | **됨** — 등록표 = 위젯 패널, schema = 속성 패널·검사, `widgets` 트리 = 캔버스, fragment 렌더 = 미리보기 | 됨(Elementor V3 와 가장 닮음) |
+| IA→설정→화면 | 그대로 | 짧아짐 | 짧아짐 + **schema 검사기**로 설정 실수를 바로 잡음(에이전트에 특히 유리) | 짧아짐 |
+| 바뀌는 것 | 문서 | switch → 등록표 | B + schema 형식, 검사 CLI, `widgets`·`layout` 구현, fragment 렌더 | 거의 전부 재작성 |
+| 원칙 부합 | 부합 | 부합 | 부합 — 더하는 층은 "등록표(데이터)" 하나. 컴포넌트는 클래스가 아니라 **설정 배열 + 뷰 조각 + JS 항목** | 얇은 추상 층 여러 개(기반 클래스·로더·등록기) — 충돌 |
+| 파생 프로젝트 | 영향 없음 | 필드 이름 훅 우선이라 그대로 | 같음. 설정이 schema 검사를 통과하지 않으면 개발 환경에서만 경고(처음엔 막지 않음) | 훅·공통 함수 대부분 깨짐 |
+| 위험 | 낮음 | 중간 | 중간 — 단계별로 멈출 수 있음. 편집기(설정을 웹에서 쓰기)는 맨 뒤·별도 감사 | 높음 |
+
+**왜 C 가 아니라 B+ 인가**: Elementor V3 의 "위젯 = PHP 클래스 + JS 템플릿" 은 이중 구현 비용 때문에 Elementor 스스로 V4 에서 "schema(데이터)와 UI 분리, 템플릿 하나"로 옮겼다. 템플릿은 이미 "설정 배열이 원본" 인 구조라 V4 쪽 모델에 더 가깝다. 클래스 계층 없이 **schema 를 데이터로** 두면 Elementor V4 의 장점을 얻으면서 템플릿 원칙을 지킨다.
+
+### 5-1. B+ 의 모양
+
+**컴포넌트 두 층**
+
+| 층 | 예 | 지금 이름 |
+|---|---|---|
+| 칸 컴포넌트 | text·select·onoff·dropzone-single·quill·tag… | 칸 type/subtype |
+| 블록 컴포넌트 | list(표)·form·view·filter·tabs·excel·(새) 카드 반복·통계·HTML 글 | 메서드 category/type |
+
+**컴포넌트 정의 = 설정 배열 하나**(예: `config/extra/builder/components/` 아래, 컴포넌트당 파일 하나 — 사람이 찾기 쉽고 한 파일에 몰리지 않게):
+
+```php
+// config/extra/builder/components/field.dropzone-single.php (예시 — 이름·위치는 결정 필요)
+return [
+    'name' => 'field.dropzone-single',       // 저장 id. 한 번 정하면 바꾸지 않는다
+    'title' => 'File (single, dropzone)',
+    'category' => 'file',
+    'version' => 1,
+    'props' => [                             // 데이터 schema (편집 UI 와 분리)
+        'field'    => ['type' => 'field', 'required' => true],            // 엔티티 필드 고르기 (Budibase field)
+        'label'    => ['type' => 'text', 'default' => ''],
+        'rules'    => ['type' => 'rules', 'default' => ''],
+        'colspan'  => ['type' => 'int', 'enum' => [1,2,3,4,5,6,7,8,9,10,11,12], 'default' => 12],
+        'max_size' => ['type' => 'int', 'bindable' => false],
+    ],
+    'controls' => [ /* 선택: 속성 패널 묶음·표시 조건 — 편집기 단계에서 */ ],
+    'render' => ['view' => 'fields/dropzone-single', 'form_types' => ['base', 'grid']],
+    'assets' => ['dropzone'],
+    'js' => 'field.dropzone-single',         // 화면 등록표 항목 이름
+    'save' => [],                            // 저장 의미 표시(onoff 'N', quill 정화) — 판정은 API 에 그대로
+];
+```
+
+- 지금 칸 항목 키(`field`, `label`, `rules`, `attributes`, `form_attributes`, `option_attributes`, `group`…)는 **모든 칸 컴포넌트의 공통 props** 로 한 번만 적는다(`components/field._base.php`). 컴포넌트별 파일은 더하는 것만.
+- 블록 컴포넌트의 props 는 지금 메서드 키(`actions`, `buttons`, `exports`, `properties.*`)와 리소스 섹션(`form`·`list`·`view`…) 참조다. 예: `block.list` 의 props `{resource: {type: 'resource-config', kind: 'list'}, actions: {…}, filter: {…}}`.
+- 화면 JS 등록표(1차 B 의 `BuilderFieldTypes`)는 그대로 쓰고, 이름을 컴포넌트 `name` 과 맞춘다.
+
+**화면 트리 = 메서드의 `widgets`**(지금 자리만 있는 키를 구현):
+
+```php
+'methods' => [
+    'list' => [
+        'category' => 'list', 'type' => 'table', 'subtype' => 'datatable',   // widgets 가 없으면 지금처럼 블록 하나
+    ],
+    'dashboard' => [
+        'type' => 'widgetGroup',
+        'widgets' => [
+            ['id' => 'w1', 'component' => 'block.stat',  'settings' => ['resource' => 'projects', 'metric' => 'count'], 'colspan' => 4],
+            ['id' => 'w2', 'component' => 'block.list',  'settings' => ['resource' => 'projects', 'limit' => 5],     'colspan' => 8],
+        ],
+    ],
+],
+```
+
+- `widgets` 가 비면 category/type 으로 블록 하나를 만든 것과 같다 → **기존 화면·파생 프로젝트는 그대로**.
+- 폼 안 칸 배치(`colspan`·`tab_index`·group)도 같은 트리 표현으로 읽을 수 있게 **변환 함수**를 둔다(원본 형식은 바꾸지 않음). 편집기는 트리로 보여 주고, 저장은 지금 형식으로 되돌린다.
+- `layout`(page·modal·offcanvas·fragment) 를 구현하면 목록 사이드 폼·모달 상세 특례를 "같은 블록, 다른 틀" 로 정리할 수 있고, `fragment` 가 미리보기 렌더가 된다.
+
+**데이터 바인딩**: 템플릿은 이미 엔티티 바인딩이 기본이다. schema 의 prop 타입에 `field`·`resource-config`·`options-source`(지금 `option_attributes`)를 두고, 검사기가 "그 필드가 모델·설정에 있는지, 칸 타입과 맞는지"를 본다(Elementor 의 범주 맞추기, Budibase 의 field 타입). 카드형 반복(Loop Grid)은 블록 컴포넌트 하나(`block.repeat`: 질의 = list 설정 재사용, 항목 = 칸 컴포넌트 트리)로 나중에 더한다.
+
+---
+
+## 6. 보안·CSP (방안별 + 빌더 단계)
+
+v3.0 감사에서 고친 것: `form_dropdown` 덮어쓰기(옵션 이스케이프), `showAlert` text 이스케이프, `escapeHtml`, CSP nonce·인라인 코드 없음, quill HTML 정화(등록·엑셀 가져오기).
+
+| 항목 | 지켜야 할 것 | B+ 에서 어떻게 |
+|---|---|---|
+| 서버 출력 | 값은 CI `form_*` 헬퍼(덮어쓴 `form_dropdown`)·`html_escape` 로만 | 뷰 조각 규칙. **컴포넌트 정의에는 HTML 조각을 넣지 않는다**(클래스·속성 이름·에셋 이름·enum 만). 마크업은 뷰 조각 파일에만 |
+| 구조 값 | 경로·함수 이름·태그 이름이 되는 설정 값 | schema 에서 `enum`(등록된 이름만) 또는 패턴(`^[a-z0-9_-]+$`)으로 검사. 대상: `view`, `render.callback`, option `script` 함수 이름, `perform`, `html_tag` 류. 1단계에서는 개발 환경 경고, 편집기 단계 전에는 **거부** |
+| 화면 스크립트 | 값은 `textContent`/`escapeHtml` | 등록표 머리 주석·문서 규칙. quill 은 정화된 HTML 만 `innerHTML` (예외를 그 항목에 적음) |
+| 템플릿 CSP | 스크립트 nonce 만, eval 계열 없음, 인라인 코드 없음 | 설정은 지금처럼 `addJsVars`(nonce 블록), 등록표 JS 는 외부 파일. 미리보기는 **서버 fragment 렌더를 받아 끼움** — JS 템플릿 컴파일 없음 |
+| 편집기 화면 | (아직 없음) | 편집기 화면만 CSP 를 따로 정할 수 있게 하되, 기본은 같은 정책으로 시작(번들러가 없으므로 eval 이 필요 없는 방식 선택). 편집기는 **설정을 직접 실행하지 않고 JSON 초안 → 서버 검사 → 적용** |
+| 저장 의미 | quill 정화, onoff 'N' | API 판정 그대로. 컴포넌트 `save` 는 표시만. 판정을 옮기는 것은 별도 단계·위험 대상 감사 |
+| 편집 권한 | (아직 없음) | 편집기는 별도 권한(예: 개발 모드·최고 관리자). raw HTML 을 받는 컴포넌트는 그보다 높은 권한(Elementor unfiltered_html 에 해당) |
+
+---
+
+## 7. 권장안과 단계 계획 (2차 개정)
+
+**권장: B+ (schema 있는 컴포넌트 등록표)**. 1차의 B 단계(등록표로 switch 줄이기)를 그대로 포함하되, 처음부터 컴포넌트 정의를 "schema 를 가진 설정 배열"로 만든다. 편집기는 맨 뒤 별도 단계다 — 그 전 단계들만으로도 칸 추가 비용과 설정 실수가 줄어 템플릿 목적(빠른 MVP)에 바로 도움이 된다.
+
+v3.0 에서 하는 이유(사용자 판단에 동의하는 근거): v3.0 은 감사로 출력·CSP 를 정리한 직후라 "컴포넌트 정의에 HTML 을 넣지 않는다", "구조 값은 허용 목록" 같은 규칙을 기준선으로 박기 좋다. 또 파생 프로젝트가 아직 둘(bizsoft·koreadesk)이고 전용 칸이 두 개뿐이라 형식을 정하는 비용이 가장 싸다.
+
+| 단계 | 할 일 | 바뀌는 곳 | 확인 | 감사 |
+|---|---|---|---|---|
+| 0 | 규약: 컴포넌트 이름 규칙(`field.*`·`block.*`, 한 번 정하면 안 바꿈), 파생 프로젝트 전용 칸은 `views/{플랫폼}/…`(`builder_view` 폴백), 칸 추가 체크리스트, `get_admin_form_textarea` 처리 | 문서 | — | — |
+| 1 | **schema 형식 + 칸 공통 props**: `components/field._base.php` 에 form.md 3장 표를 데이터로 옮김. 꾸밈 칸(cleave·flatpickr·coloris·select2·selectpicker·autosize)을 컴포넌트 파일로, `get_admin_form_attributes` switch 는 폴백 | builder 설정(새), builder_form_helper.php | 옮기기 전후 칸 HTML 같음(시험) | — |
+| 2 | **schema 검사 CLI**: `resource_check` 를 넓혀 모든 엔티티 설정을 schema 로 검사(모르는 키·타입·enum·없는 필드·구조 값 패턴). 개발 환경에서는 화면에도 경고 | Resource_loader/cli | 일부러 틀린 설정 시험 | — |
+| 3 | 화면 JS 등록표 + 자기 마크업 칸 이행(dropzone·onoff·quill), 뷰 조각 하나로 | app-page-form.js, 새 JS, 뷰 조각 | 화면 시험·브라우저 | 다음 태그 감사 범위 |
+| 4 | **블록 컴포넌트 + `widgets` 트리 구현**: 기존 list·form·view 를 `block.*` 로 등록, `widgets` 가 있으면 여러 블록을 칸 배치로 그림(없으면 지금과 같음). 첫 사용처는 비어 있는 대시보드(`dashboard.php` 1줄) | MY_Builder_WEB, BuilderWebFormTrait/ListTrait, 레이아웃 뷰 | 기존 화면 회귀 + 대시보드 | 감사 |
+| 5 | **`layout` 구현 + fragment 렌더**: 블록 하나를 page·modal·offcanvas·fragment 로. 사이드 폼·모달 상세 특례를 이것으로 정리 | MY_Builder_WEB, 레이아웃 | 시험·브라우저 | 감사(새 주소) |
+| 6 | **JSON 내보내기·검사·적용**: 리소스 ↔ JSON(`resource_export`/`resource_apply`, schema 검사 + `php -l` + 되돌리기 — 지금 변환 명령의 안전장치 재사용) | cli | 왕복 시험(내보냈다 넣으면 같음) | — |
+| 7 | **편집기 시제품**(별도 이슈 묶음): 위젯 패널(등록표), 트리, 속성 패널(schema → 입력), 미리보기(fragment), 저장(JSON 초안 → 6단계 적용). 대상 화면·권한·저장소는 8장 결정에 따름 | 새 화면 | — | **위험 대상 감사** |
+| (선택) | 저장 의미를 `save` 로, 스타일 토큰·반응형, `block.repeat`(카드 반복), 필터·탭·모달 조각 | | | |
+
+1~3단계는 1차 권장안(B)과 같은 일이라 바로 시작해도 버려지는 것이 없다. 4~6단계가 빌더의 뼈대, 7단계가 편집기다.
+
+---
+
+## 8. 열린 질문 (사용자 결정)
+
+빌더 방향에 관한 것(2차에서 새로):
+
+1. **누가 편집기를 쓰나**: (a) 개발자·에이전트가 화면 초안을 빨리 만드는 도구, (b) 고객사 관리자가 운영 중에 화면을 바꾸는 도구. (b) 면 권한·저장소·감사 요구가 훨씬 커진다.
+2. **무엇부터 빌더로**: 관리자 CRUD 화면(목록·폼·상세·대시보드)인가, 사용자 앞 페이지(`web` 플랫폼, 지금 home 하나 — Elementor 가 원래 하는 일)인가. 후자면 스타일 토큰·반응형·HTML 글 블록이 앞으로 온다.
+3. **설정 원본**: 파일(git 으로 검토·이력, 지금 방식)을 원본으로 두고 편집기는 초안 → 파일 적용만 할지, DB 를 원본으로 둘지(운영 중 변경). 둘을 섞으면 "어느 쪽이 이기나" 규칙이 필요하다.
+4. **편집기 기술**: 템플릿에는 번들러가 없다(일반 스크립트 파일). 편집기도 그 방식으로 갈지, 편집기만 빌드 도구를 들일지.
+5. **컴포넌트 정의 위치·이름**: `config/extra/builder/components/{name}.php`(컴포넌트당 파일) 제안. 파생 프로젝트 전용은 `config/extra/{플랫폼}/components/`.
+
+1차에서 이어지는 것:
+
+6. 범위 순서: 칸 → 블록 순서가 맞는지.
+7. bizsoft 전용 칸 뷰 2개를 `views/admin/layout/` 으로 옮기도록 bizsoft 세션에 요청할지(지금도 가능).
+8. quill·tagify 상시 로드를 "쓰는 화면만"으로 바꿔도 되는지(bizsoft 확인 필요).
+9. 저장 의미(onoff 'N', quill 정화)를 컴포넌트로 옮길지, API 에 계속 둘지.
+10. `get_admin_form_textarea()`(쓰이지 않음, `sub_type` 오타) — 지울지, 고칠지.
+
+---
+
+## 9. 확인하지 못한 것
+
+- 브라우저로 화면을 띄워 보지 않았다(코드 읽기만). 2장 파일 수는 이름 검색과 읽기로 센 것이라 ±1~2 차이가 있을 수 있다.
+- filter.php·form_modal.php·view_grid 의 칸 생성 경로, 관리자 테마의 CSS 변수(토큰으로 쓸 수 있는지)는 자세히 보지 않았다.
+- bizsoft 의 app-page-form.js·builder_form_helper.php 사본이 템플릿과 어떻게 다른지(차이 내용)는 보지 않았다.
+- Elementor: 메타 키 이름, content_template 이 없을 때 서버 렌더 대체 여부, CSP 대응은 공식 문서로 확인하지 못했다(3장 [미확인]). Appsmith·Retool 은 조사하지 않았다.
+
+---
+
+## 부록. 1차 방안 원문 (A·B·C)
+
+2차 개정 전의 비교. B+ 는 아래 B 를 포함한다.
+
+### 부록-1. 방안 비교 (1차)
 
 세 방안 모두 **화면 조각 = (설정 기본값) + (서버 마크업) + (화면 동작)** 을 한 이름(subtype)으로 묶는 것을 목표로 한다. 저장 의미(API)는 컴포넌트 밖에 둔다.
 
-### 방안 A — 규약 정리 (코드 거의 그대로)
+#### 방안 A — 규약 정리 (코드 거의 그대로)
 
 - 지금의 파일 이름 규약과 `builder_view()` 플랫폼 폴백을 "컴포넌트 규약"으로 문서화한다.
   - 파생 프로젝트 전용 칸은 `views/{플랫폼}/layout/form_{formType}_custom_{name}.php` + `public/assets/{플랫폼}/js/…` 에 둔다.
@@ -94,7 +310,7 @@ v3 코드에서 해당 subtype 이름·동작이 나오는 곳을 셌다(문서�
 - 바뀌는 파일: 문서 2~3, app-page-form.js 몇 줄.
 - 효과: 파생 프로젝트 충돌은 줄지만, 템플릿 칸 하나 추가 비용(약 10곳)은 그대로.
 
-### 방안 B — 칸 종류 등록표 (권장)
+#### 방안 B — 칸 종류 등록표 (1차 권장)
 
 한 subtype 의 규칙을 **서버 등록표 한 곳 + 화면 등록표 한 곳 + 뷰 조각 하나**로 모은다. 기존 switch 는 등록표에 없는 subtype 의 폴백으로 남기고 하나씩 옮긴다.
 
@@ -135,14 +351,14 @@ v3 코드에서 해당 subtype 이름·동작이 나오는 곳을 셌다(문서�
 - 바뀌는 파일(전부 옮겼을 때): 새 파일 2(서버·화면 등록표) + 조각 폴더, builder_form_helper.php·BuilderWebFormTrait.php·MY_Builder_WEB.php·app-page-form.js 의 switch 축소, form_base/side/tabs 래퍼 정리, 문서.
 - 효과: 꾸밈 칸은 **등록표 PHP 1줄 + (필요하면) JS 1줄**, 자기 마크업 칸은 **등록표 1줄 + 조각 1개 + JS 항목 1개 + 문서**(약 10곳 → 4곳). 칸 목록이 설정에 드러나 IA → 설정 단계에서 에이전트·사람이 쓸 수 있는 칸을 바로 본다.
 
-### 방안 C — 칸 단위 폴더 (완전 컴포넌트)
+#### 방안 C — 칸 단위 폴더 (완전 컴포넌트)
 
 - `components/{name}/` 아래 `component.php`(PHP 클래스: defaults·attributes·render)·`component.js`(클래스: init/apply/read/reset)·`style.css`·`README.md`. 빌더가 폴더를 훑어 등록한다.
 - 화면·목록·상세·필터·탭·모달도 같은 방식으로 클래스화.
 - 바뀌는 파일: builder_form_helper.php·app-page-form.js·app-page-list.js 대부분 재작성, 레이아웃 뷰 47개, 자산 로딩 방식(번들 또는 동적 로드).
 - 효과: 구조는 가장 깔끔하지만 템플릿 원칙과 부딪친다 — 얇은 추상 층(Component 기반 클래스·로더·등록기)이 여러 개 생기고, 파생 프로젝트가 덮어쓴 함수들이 대부분 사라진다.
 
-### 비교 표
+#### 비교 표
 
 | | A 규약 정리 | **B 칸 종류 등록표** | C 칸 단위 폴더 |
 |---|---|---|---|
@@ -157,9 +373,8 @@ v3 코드에서 해당 subtype 이름·동작이 나오는 곳을 셌다(문서�
 | 위험 | 낮음 | 중간: 등록표와 switch 가 공존하는 동안 "어디가 이기나" 규칙 필요(필드 이름 훅 > 등록표 > 기존 switch) | 높음: 회귀 범위가 화면 전체, 재감사 필요 |
 | 원칙 부합 | 부합(효과 작음) | 부합 — 층 하나(등록표)만 더하고, 데이터라 추상 클래스 없음 | 얇은 추상 층 여러 개 — 원칙과 충돌 |
 
----
 
-## 4. 출력 이스케이프·CSP 유지 (방안별)
+### 부록-2. 출력 이스케이프·CSP 유지 (1차)
 
 v3.0 감사에서 고친 것: `form_dropdown` 덮어쓰기(옵션 이스케이프), `showAlert` text 이스케이프, `escapeHtml`, CSP nonce·인라인 코드 없음, quill HTML 정화(등록·엑셀 가져오기).
 
@@ -170,41 +385,4 @@ v3.0 감사에서 고친 것: `form_dropdown` 덮어쓰기(옵션 이스케이�
 | CSP | 변화 없음 | 변화 없음: 설정은 지금처럼 `addJsVars`(nonce 붙은 head.php 블록)로 내려가고, 등록표 JS 는 외부 파일(`addJS`) — 인라인 없음 | 번들·동적 import 를 쓰면 nonce/`strict-dynamic` 검토 필요 |
 | quill 정화 | 그대로 | 저장 의미는 API 에 그대로 두고, 1~4단계에서는 등록표 `save.sanitize` 를 **표시만** 한다. API 판정을 등록표로 바꾸는 단계(5)는 따로 이슈로, 위험 대상 감사 | 재작성 범위에 들어감 |
 
----
 
-## 5. 권장안과 단계 계획
-
-**권장: 방안 B(칸 종류 등록표)를 폼 칸부터, 방안 A 의 규약 정리를 0단계로 함께.**
-이유: 칸 하나 추가 비용이 비싼 칸에서 크게 줄고, 칸 목록이 설정에 드러나 "IA → 설정" 단계가 짧아진다. 기존 switch 를 폴백으로 두므로 아무 단계에서 멈춰도 동작하고, 파생 프로젝트의 필드 이름 훅이 그대로 이긴다. 더하는 층은 등록표 하나(설정 파일 + JS 객체)뿐이다.
-
-단계(각각 이슈 하나 크기):
-
-| 단계 | 할 일 | 바뀌는 곳 | 확인 |
-|---|---|---|---|
-| 0 | 규약 문서화: 칸 추가 체크리스트(2장 표), 파생 프로젝트 전용 칸은 `views/{플랫폼}/layout` 에(`builder_view` 폴백), `get_admin_form_textarea`(`sub_type` 오타) 처리 결정 | form.md, (bizsoft 에 안내 요청) | 문서 |
-| 1 | 서버 등록표 도입 + `builder_assets` 로 `addFormAssets` switch 를 데이터로. 꾸밈 칸(cleave·flatpickr·coloris·select2·selectpicker·autosize)부터 옮김. 기존 case 는 폴백 | builder_field_types_config.php(새), builder_form_helper.php, BuilderWebFormTrait.php | 옮기기 전후 칸 HTML 비교 시험(칸별 렌더 결과가 같음) |
-| 2 | 화면 등록표 `app-page-field-types.js` + app-page-form.js 네 함수가 등록표를 먼저 보게. 우선순위(필드 이름 훅 > 등록표 > switch) 시험 | app-page-field-types.js(새), app-page-form.js | 화면 스크립트 시험, 브라우저(add·edit·side) |
-| 3 | 자기 마크업 칸 이행: dropzone-single·dropzone-full(에셋 특례 제거), onoff, quill(textarea→custom 예외 제거, `form_types`·`side_fallback`). 뷰는 조각 하나로, 기존 `form_*_custom_*` 파일은 폴백으로 남김 | 칸별 2~4 파일 | 칸별 회귀 시험 + 브라우저 |
-| 4 | 목록·상세: 등록표 `list`·`view` 키로 renderColumn·renderViewValue switch 축소 | app-page-list.js, app-page-view.js | 목록·상세 시험 |
-| 5 (선택) | 저장 의미를 등록표 `save` 로(onoff 'N', quill 정화) — 위험 대상 감사 | MY_Builder_API, BuilderApiCrudTrait, BuilderApiExcelImportTrait | 감사(`AUDIT_TARGET=risk`) |
-| 6 (선택) | 필터·탭·모달 조각: 필터 칸이 같은 등록표를 쓰도록(filter.php 가 폼 칸과 같은 입력 생성 경로를 쓰는지 먼저 확인) | filter.php, app-page-form.js 필터 부분 | 시험 |
-
-코드 diff 가 쌓이므로 `docs/template-audit.md` 기준에 따라 3단계 뒤 또는 5단계 전에 다음 태그 감사를 넣는 것이 맞다.
-
----
-
-## 6. 열린 질문 (사용자 결정)
-
-1. **방향**: 방안 B(권장)로 갈지, A 만 할지, C 를 원하는지.
-2. **범위 순서**: 폼 칸 → 목록·상세 순서가 맞는지, 아니면 목록 열(renderColumn)을 먼저 원하는지.
-3. **bizsoft 전용 칸 위치**: bizsoft 의 `form_grid_custom_frame_categories.php`·`form_grid_custom_match_columns.php` 를 `views/admin/layout/` 으로 옮기도록 bizsoft 세션에 요청할지(템플릿 변경 없이 지금도 가능 — `builder_view` 폴백. 옮기기 전에 bizsoft 에서 폴백이 실제로 도는지 브라우저 확인 필요).
-4. **에셋 상시 로드**: quill·tagify 를 모든 폼 화면에서 붙이는 지금 방식(addFormScripts)을 이행 때 "쓰는 화면만"으로 바꿔도 되는지(파생 프로젝트가 화면 JS 에서 Quill·Tagify 를 칸 없이 쓰고 있으면 깨짐 — bizsoft 확인 필요).
-5. **조각 폴더 이름**: `views/builder/fields/` 로 할지, 기존 `views/builder/custom/`(onoff·group_addr_daum 가 이미 있음)을 넓혀 쓸지.
-6. **저장 의미(5단계)** 를 컴포넌트화에 넣을지, API 쪽에 계속 따로 둘지.
-7. `get_admin_form_textarea()` — 쓰는 곳이 없고 `sub_type` 오타로 quill 분기가 동작하지 않는다. 지울지, 고쳐서 둘지(보관용 파일 규칙에 해당하지 않음, 판단 필요).
-
-## 7. 확인하지 못한 것
-
-- 브라우저로 화면을 띄워 보지 않았다(코드 읽기만). 2장의 파일 수는 이름 검색과 읽기로 센 것이라 ±1~2 차이가 있을 수 있다.
-- filter.php·form_modal.php·view_grid 의 칸 생성 경로는 자세히 읽지 않았다(6단계 전에 확인).
-- bizsoft 의 app-page-form.js·builder_form_helper.php 사본이 템플릿과 얼마나 다른지(차이 내용)는 보지 않았다 — 파일이 다르다는 것만 확인.
