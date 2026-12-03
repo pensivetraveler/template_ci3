@@ -8,13 +8,13 @@ class CspPolicyTest extends TestCase
         // 화면별 추가가 없을 때는 전과 글자 하나까지 같다
         $expected = implode('; ', [
             "default-src 'self'",
-            "script-src 'self' 'nonce-N' https://t1.daumcdn.net https://cdnjs.cloudflare.com",
+            "script-src 'self' 'nonce-N' https://t1.kakaocdn.net https://t1.daumcdn.net https://cdnjs.cloudflare.com",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
             "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
             "worker-src 'self' blob:",
             "img-src 'self' data: blob: https:",
             "connect-src 'self'",
-            "frame-src 'self' https://www.youtube.com https://*.daum.net",
+            "frame-src 'self' https://www.youtube.com https://*.daum.net postcode.map.kakao.com",
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",
@@ -22,6 +22,17 @@ class CspPolicyTest extends TestCase
         ]);
         $this->assertSame($expected, csp_policy('N'));
         $this->assertSame($expected, csp_policy('N', []));
+    }
+
+    public function testDaumPostcodeFrameAllowed(): void
+    {
+        // 다음 우편번호 서비스는 iframe 을 postcode.map.kakao.com 에서 띄운다 (2026-12-03 CSP_ENFORCE 브라우저 확인, 빌더-9).
+        // 빠지면 주소 검색 버튼이 아무것도 띄우지 못한다
+        preg_match('/frame-src ([^;]+)/', csp_policy('N'), $m);
+        $this->assertContains('postcode.map.kakao.com', explode(' ', $m[1]));
+        // 스크립트는 t1.kakaocdn.net 에서 받는다 (form_*_group_addr_daum.php)
+        preg_match('/script-src ([^;]+)/', csp_policy('N'), $m);
+        $this->assertContains('https://t1.kakaocdn.net', explode(' ', $m[1]));
     }
 
     public function testExtraAddsSources(): void

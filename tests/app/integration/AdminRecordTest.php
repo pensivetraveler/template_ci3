@@ -453,4 +453,22 @@ class AdminRecordTest extends ApiTestCase
         if (!self::devMode()) $this->assertSame(0, preg_match('/\\son[a-z]+\\s*=\\s*["\']/i', $response->body), '인라인 on* 속성');
         $this->assertStringNotContainsString('javascript:', $response->body);
     }
+
+    public function testRouter404WithCspStays404(): void
+    {
+        // CSP 를 켜면 pre_system 훅이 common_helper 를 통째로 불러 is_ajax()(get_instance 사용)가 먼저 정의됐고,
+        // 컨트롤러 전에 끝나는 라우터 404 가 CI 인스턴스 없이 그 함수를 불러 빈 500 이 됐다 (빌더-9, 운영 모드 CSP_ENFORCE 확인 중 발견)
+        foreach ([[], ['CSP_ENFORCE' => 'TRUE'], ['CSP_REPORT_ONLY' => 'TRUE']] as $env) {
+            $headers = $env ? 'X-Test-Env: '.base64_encode(json_encode($env)) : '';
+            $body = file_get_contents(ApiClient::BASE.'/no/such/page', false, stream_context_create(['http' => ['ignore_errors' => true, 'header' => $headers]]));
+            $response = new ApiResponse($http_response_header ?? [], (string)$body);
+            $label = json_encode($env);
+            $this->assertSame(404, $response->status, $label.' 화면 404');
+            $this->assertStringContainsString('404', $response->body, $label);
+            $this->assertNotEmpty(preg_grep('/^X-Frame-Options:/i', $response->headers), $label);
+
+            $response = (new ApiClient())->request('GET', '/no/such/page', [], $env);
+            $this->assertSame(404, $response->status, $label.' AJAX 404');
+        }
+    }
 }

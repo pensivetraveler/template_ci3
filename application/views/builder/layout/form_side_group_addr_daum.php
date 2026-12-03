@@ -45,8 +45,8 @@
 	<?=get_admin_form_text($item)?>
 	<div class="daum-addr-container">
 		<div id="daumAddrWrap_<?=$item['group']?>" data-group-name="<?=$item['group']?>">
-			<img src="https://t1.daumcdn.net/postcode/resource/images/close.png" id="btnFoldWrap" data-action="fold-parent" alt="접기 버튼">
+			<img src="https://t1.kakaocdn.net/postcode/resource/images/close.png" id="btnFoldWrap" data-action="fold-parent" alt="접기 버튼">
 		</div>
 	</div>
-	<script src="https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
+	<script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </div>

@@ -180,7 +180,7 @@ class MY_Hooks
             $cspHeader = 'Content-Security-Policy-Report-Only';
         }
         if($cspHeader !== '') {
-            if(!function_exists('csp_policy')) require_once APPPATH.'helpers/common_helper.php';
+            require_once APPPATH.'helpers/csp_helper.php';
             header($cspHeader.': '.csp_policy(csp_nonce(), $cspExtra));
         }
     }

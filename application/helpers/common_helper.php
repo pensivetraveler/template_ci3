@@ -326,66 +326,7 @@ if ( ! function_exists('uploaded_files_summary'))
     }
 }
 
-if ( ! function_exists('csp_nonce_attr'))
-{
-    /**
-     * 인라인 <script> 에 붙이는 nonce 속성. 요청마다 값이 하나다 (CSP 헤더는 MY_Hooks)
-     */
-    function csp_nonce_attr(): string
-    {
-        return ' nonce="'.csp_nonce().'"';
-    }
-}
-
-if ( ! function_exists('csp_nonce'))
-{
-    function csp_nonce(): string
-    {
-        static $nonce = null;
-        if ($nonce === null) $nonce = base64_encode(random_bytes(16));
-        return $nonce;
-    }
-}
-
-if ( ! function_exists('csp_policy'))
-{
-    /**
-     * CSP 헤더 값 (MY_Hooks::setHeaderSecure).
-     * $extra: 화면별로 더할 출처 ['지시문' => [출처, ...]]. 컨트롤러에서 $this->cspExtra 로 넣는다.
-     * 기본 목록에 없는 지시문은 default-src 값에서 시작한다 ('self' 가 빠지지 않게)
-     */
-    function csp_policy(string $nonce, array $extra = []): string
-    {
-        $directives = [
-            'default-src' => ["'self'"],
-            'script-src' => ["'self'", "'nonce-".$nonce."'", 'https://t1.daumcdn.net', 'https://cdnjs.cloudflare.com'],
-            'style-src' => ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://cdnjs.cloudflare.com'],
-            'font-src' => ["'self'", 'data:', 'https://fonts.gstatic.com', 'https://cdnjs.cloudflare.com'],
-            // Monaco 편집기는 다른 출처의 워커 코드를 blob 워커로 띄운다. 막히면 메인 스레드에서 돌며 오류를 낸다
-            'worker-src' => ["'self'", 'blob:'],
-            'img-src' => ["'self'", 'data:', 'blob:', 'https:'],
-            'connect-src' => ["'self'"],
-            'frame-src' => ["'self'", 'https://www.youtube.com', 'https://*.daum.net'],
-            'object-src' => ["'none'"],
-            'base-uri' => ["'self'"],
-            'form-action' => ["'self'"],
-            // X-Frame-Options 와 같은 뜻(같은 사이트만 iframe). CSP 를 따르는 브라우저는 이쪽을 본다 (v3.0 감사 영역 4)
-            'frame-ancestors' => ["'self'"],
-        ];
-        foreach ($extra as $name => $sources) {
-            // 지시어 이름·출처에 ; , 공백 조각이 있으면 지시어가 늘어난다 — 코드에서만 넣는 값이지만 형식만 받는다
-            if(!is_string($name) || !preg_match('/^[a-z-]+$/', $name)) continue;
-            $sources = array_values(array_filter((array)$sources, function ($s) {
-                return is_string($s) && $s !== '' && !preg_match('/[;,\s]/', $s);
-            }));
-            $directives[$name] = array_values(array_unique(array_merge($directives[$name] ?? $directives['default-src'], (array)$sources)));
-        }
-
-        $parts = [];
-        foreach ($directives as $name => $sources) $parts[] = $name.' '.implode(' ', $sources);
-        return implode('; ', $parts);
-    }
-}
+require_once __DIR__.'/csp_helper.php';
 
 if ( ! function_exists('user_cfg'))
 {
