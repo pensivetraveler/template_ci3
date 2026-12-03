@@ -1,43 +1,52 @@
 <?php
-function get_admin_form_textarea($item, $formType = '')
+/**
+ * 칸·블록 컴포넌트 정의 [이름 => 정의] (docs/builder/components.md).
+ * config/extra/builder/components/{이름}.php 다음 config/extra/{PLATFORM_NAME}/components/{이름}.php 를 읽고, 같은 이름은 플랫폼 것이 이긴다.
+ * 파일은 `return [...];` 로 배열을 돌려주고 그 'name' 이 파일 이름과 같아야 한다. 요청마다 한 번만 읽는다.
+ */
+function get_builder_components(): array
 {
-    if($item['sub_type'] === 'quill') {
-        if($formType === 'side') {
-            return form_textarea(
-                [
-                    'name' => $item['field'],
-                    'id' => $item['id'],
-                    'rows' => $item['attributes']['rows']
-                ],
-                set_admin_form_value($item['field'], $item['default'], null),
-                $item['attributes']
-            );
-        }else{
-            $output = form_input(
-                [
-                    'type' => 'hidden',
-                    'name' => $item['field'],
-                    'id'   => $item['id'],
-                ],
-                set_admin_form_value($item['field'], $item['default'], null),
-                [
-                    'data-textarea-id' => "{$item['id']}-quill",
-                ]
-            );
-            $output .= convert_selector_to_html("div#{$item['id']}-quill.textarea-quill.ms-0", true, set_admin_form_value($item['field'], $item['default'], null));
-            return $output;
-        }
-    }else{
-        return form_textarea(
-            [
-                'name' => $item['field'],
-                'id' => $item['id'],
-                'rows' => $item['attributes']['rows']
-            ],
-            set_admin_form_value($item['field'], $item['default'], null),
-            $item['attributes']
-        );
+    static $components = null;
+    if($components !== null) return $components;
+
+    $components = [];
+    $dirs = [APPPATH.'config/extra/builder/components/'];
+    if(defined('PLATFORM_NAME') && preg_match('/^[a-z0-9_]+$/', PLATFORM_NAME) && PLATFORM_NAME !== 'builder') {
+        $dirs[] = APPPATH.'config/extra/'.PLATFORM_NAME.'/components/';
     }
+    foreach ($dirs as $dir) {
+        foreach (glob($dir.'*.php') ?: [] as $file) {
+            $name = basename($file, '.php');
+            $definition = preg_match('/^(field|block)\.[a-z0-9_][a-z0-9_-]*$/', $name) ? include $file : null;
+            if(!is_array($definition) || ($definition['name'] ?? null) !== $name) {
+                $message = "Invalid component file (name must match the file and be field.*|block.*): {$file}";
+                if(defined('ENVIRONMENT') && ENVIRONMENT === 'development' && function_exists('show_error')) show_error($message);
+                if(function_exists('log_message')) log_message('error', $message);
+                continue;
+            }
+            $components[$name] = $definition;
+        }
+    }
+    return $components;
+}
+
+/**
+ * 칸 type.subtype 을 맡은 칸 컴포넌트의 variant: ['component' => 이름, 'assets' => 컴포넌트 기본 에셋, 'variant' => [...]], 없으면 null.
+ * 없으면 get_admin_form_attributes() 의 type/subtype switch 가 폴백으로 처리한다.
+ */
+function get_field_component_variant(string $type, string $subtype): ?array
+{
+    static $index = null;
+    if($index === null) {
+        $index = [];
+        foreach (get_builder_components() as $name => $component) {
+            if(strpos($name, 'field.') !== 0) continue;
+            foreach ($component['variants'] ?? [] as $key => $variant) {
+                $index[$key] = ['component' => $name, 'assets' => $component['assets'] ?? [], 'variant' => $variant];
+            }
+        }
+    }
+    return $index[$type.'.'.$subtype] ?? null;
 }
 
 function get_admin_form_choice($item, $formType = '')
@@ -359,27 +368,31 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
         $attributes['autocomplete'] = 'false';
     }
 
-    // add attr by subtype and type
-    if($item['type'] === 'text') {
+    // 칸 컴포넌트(config/extra/{builder,플랫폼}/components/field.*.php 의 variants)에 type.subtype 이 있으면 그것으로,
+    // 없으면 아래 type/subtype switch(폴백)로 클래스·속성·에셋을 더한다 (docs/builder/components.md)
+    $component = get_field_component_variant((string)$item['type'], (string)$item['subtype']);
+    $fallbackType = $component === null ? $item['type'] : null;
+    if($component !== null) {
+        $variant = $component['variant'];
+        foreach ($variant['class'] ?? [] as $class) $classList[] = $class;
+        if(!empty($variant['remove_class'])) $classList = array_diff($classList, $variant['remove_class']);
+        $variantAttributes = array_replace($variant['attributes'] ?? [], $variant['form_types'][$form_type]['attributes'] ?? []);
+        foreach ($variantAttributes as $key => $val) $attributes[$key] = $val;
+        if(!empty($variant['input_type'])) $item['type'] = $variant['input_type'];
+        foreach ($variant['assets'] ?? $component['assets'] as $asset) $ci->addFormAssets($asset);
+    }
+
+    // add attr by subtype and type (폴백 — 컴포넌트로 옮기지 않은 type/subtype)
+    // cleave·flatpickr·coloris·select2·selectpicker·autosize·textarea(base) 는 컴포넌트로 옮겼다 (field.*.php)
+    if($fallbackType === 'text') {
         switch ($item['subtype']) {
             case 'readonly' :
                 $attributes['readonly'] = 'readonly';
                 break;
-            case 'cleave-bizno' :
-                $classList[] = 'cleave cleave-bizno';
-                $attributes['placeholder'] = '123-45-67890';
-                $ci->addFormAssets('cleave');
-                break;
-            case 'cleave-version' :
-                // app-page-utils.js setCleave 가 이 클래스로 1.2.3 형식 입력을 건다 (전에는 클래스를 붙이지 않아 동작 안 함)
-                $classList[] = 'cleave form-input_text-cleave-version';
-                if(!isset($attributes['placeholder'])) $attributes['placeholder'] = '1.0.0';
-                $ci->addFormAssets('cleave');
-                break;
         }
     }
 
-    if($item['type'] === 'number') {
+    if($fallbackType === 'number') {
         switch ($item['subtype']) {
             case 'readonly' :
                 $attributes['readonly'] = 'readonly';
@@ -387,133 +400,17 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
         }
     }
 
-    if($item['type'] === 'color') {
-        switch ($item['subtype']) {
-            case 'coloris' :
-                $item['type'] = 'text';
-                $classList[] = 'coloris';
-                $attributes['data-coloris'] = 1;
-                $ci->addFormAssets('coloris');
-                break;
-        }
-    }
-
-    if($item['type'] === 'select') {
+    if($fallbackType === 'select') {
         $classList[] = 'form-select';
-        switch ($item['subtype']) {
-            case 'selectpicker' :
-                $classList = array_diff(array_merge($classList, [
-                    'w-100', 'selectpicker',
-                ]), ['form-control']);
-                $ci->addFormAssets('selectpicker');
-                break;
-            case 'select2' :
-                $classList = array_diff(array_merge($classList, [
-                    'select2',
-                ]), ['form-control']);
-                $ci->addFormAssets('select2');
-                break;
-            case 'select2-repeater' :
-                $classList = array_diff(array_merge($classList, [
-                    'select2-repeater',
-                ]), ['form-control']);
-                $ci->addFormAssets('select2');
-                break;
-        }
     }
 
-    if($item['type'] === 'textarea') {
-        switch ($item['subtype']) {
-            case 'autosize' :
-                $classList[] = 'textarea-autosize';
-                $attributes['rows'] = 2;
-                break;
-            default :
-                $classList[] = 'h-px-100';
-                $attributes['rows'] = $form_type === 'side'?3:5;
-                break;
-        }
+    if($fallbackType === 'textarea') {
+        // textarea.base·autosize 밖의 subtype(quill 등)
+        $classList[] = 'h-px-100';
+        $attributes['rows'] = $form_type === 'side'?3:5;
     }
 
-    if($item['type'] === 'tel') {
-        switch ($item['subtype']) {
-            case 'cleave-hp' :
-                $classList[] = 'cleave cleave-hp';
-                $attributes['placeholder'] = '010-1234-5678';
-                $ci->addFormAssets('cleave');
-                break;
-            case 'cleave-fulldate' :
-                $classList[] = 'cleave cleave-fulldate';
-                $attributes['placeholder'] = 'YYYY-MM-DD';
-                $ci->addFormAssets('cleave');
-                break;
-            default :
-                break;
-        }
-    }
-
-    if($item['type'] === 'date') {
-        switch ($item['subtype']) {
-            case 'flatpickr' :
-                $classList[] = 'flatpickr flatpickr-date';
-                $attributes['placeholder'] = 'YYYY-MM-DD';
-                $ci->addFormAssets('flatpickr');
-                break;
-            case 'cleave-year' :
-                $classList[] = 'cleave cleave-year';
-                $attributes['placeholder'] = 'YYYY';
-                $ci->addFormAssets('cleave');
-                break;
-            case 'cleave-month' :
-                $classList[] = 'cleave cleave-month';
-                $attributes['placeholder'] = 'MM';
-                $ci->addFormAssets('cleave');
-                break;
-            case 'cleave-date' :
-                $classList[] = 'cleave cleave-date';
-                $attributes['placeholder'] = 'DD';
-                $ci->addFormAssets('cleave');
-                break;
-            default :
-                break;
-        }
-    }
-
-    if($item['type'] === 'time') {
-        switch ($item['subtype']) {
-            case 'flatpickr' :
-                $classList[] = 'flatpickr flatpickr-time';
-                $ci->addFormAssets('flatpickr');
-                break;
-            case 'cleave-time' :
-                $classList[] = 'cleave cleave-time';
-                $attributes['placeholder'] = 'hh:mm';
-                $ci->addFormAssets('cleave');
-                break;
-            case 'cleave-hour' :
-                $classList[] = 'cleave cleave-hour';
-                $attributes['placeholder'] = 'hh';
-                $ci->addFormAssets('cleave');
-                break;
-            case 'cleave-minute' :
-                $classList[] = 'cleave cleave-minute';
-                $attributes['placeholder'] = 'mm';
-                $ci->addFormAssets('cleave');
-                break;
-            default :
-                break;
-        }
-    }
-
-    if($item['type'] === 'year_month') {
-        switch ($item['subtype']) {
-            case 'flatpickr' :
-                $classList[] = 'flatpickr flatpickr-year-month';
-                break;
-        }
-    }
-
-    if($item['type'] === 'file') {
+    if($fallbackType === 'file') {
         switch ($item['subtype']) {
             case 'base' :
             case 'single' :
@@ -532,7 +429,7 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
         }
     }
 
-    if($item['type'] === 'checkbox') {
+    if($fallbackType === 'checkbox') {
         switch ($item['subtype']) {
             case 'onoff' :
                 $attributes['data-custom-toggle'] = 1;
@@ -544,7 +441,7 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
         }
     }
 
-    if($item['type'] === 'custom') {
+    if($fallbackType === 'custom') {
         $classList[] = 'form-input_custom';
         switch ($item['subtype']) {
             case 'tag-base' :

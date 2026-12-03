@@ -165,13 +165,15 @@ JS 는 `[max]` 속성이 있는 input/textarea 의 입력 길이를 `max` 로 �
 
 PHP 클래스는 공통으로 `form-control dt-{field} form-input_{category} form-input_{type}-{subtype}` 가 붙는다(`get_admin_form_attributes()`). 아래 표는 그 외 추가분이다. "값 적용"은 `app-page-form.js` `applyFrmValuesByCategory()` 의 분기다.
 
+꾸밈 칸(cleave·flatpickr·coloris·select2·selectpicker·autosize, textarea base)의 추가 클래스·속성·에셋은 v4 에서 칸 컴포넌트 정의 `config/extra/builder/components/field.*.php` 의 `variants` 에 있다. 나머지는 `get_admin_form_attributes()` 의 type/subtype switch(폴백)다 — [components.md](components.md) 4장.
+
 | type | subtype | 렌더링 HTML / PHP 처리 | JS 플러그인 (preparePlugins / refreshPlugins) | 값 적용 | reset | 제출 |
 |---|---|---|---|---|---|---|
 | `text` (기본) | `base` | `<input type=text>` | - | `inputs`: 값이 truthy 이고 `'0000-00-00'` 이 아닐 때 대입 | value='' | 변경/필수일 때 `name=value` |
 | `text` | `readonly` | `readonly` 속성 + `detect_changed=0` 강제 | - | 동일 | 동일 | detect_changed=0 → 항상 전송 |
 | `text` | `identifier` | 일반 input. `IDENTIFIER` 목록에 포함(`MY_Builder_WEB::setIdentifier()`), 페이지 폼에서 URI 마지막 세그먼트를 default 로(`setFormData()`) | - | 동일 | 동일 | 동일 |
 | `text` | `cleave-bizno` | class `cleave cleave-bizno`, placeholder `123-45-67890` | `app-page-utils.js` `setCleave()` (blocks 3-2-5) | inputs | 동일 | 동일 |
-| `text` | `cleave-version` | `.cleave.form-input_text-cleave-version` + cleave 에셋, placeholder 기본 `1.0.0` | `setCleave()` 버전 형식(1.2.3, 숫자만) | inputs | | |
+| `text` | `cleave-version` | `.cleave.form-input_text-cleave-version` + cleave 에셋. **주의** — placeholder `1.0.0` 기본값은 붙지 않는다(조건이 늘 거짓, [components.md](components.md) 7장) | `setCleave()` 버전 형식(1.2.3, 숫자만) | inputs | | |
 | `text` | `zipcode` | 일반 input (addr_daum 그룹 뷰에서 사용) | - | inputs | | |
 | `hidden` | `base`/`identifier` | 폼 상단 hidden. `detect_changed=0` 강제 | - | inputs | value='' (default 있으면 유지) | 항상 전송 (`checkInputSubmittable()`) |
 | `password` | `base`/`password_confirm` | `form_password` | - | **적용하지 않음**(`excepts`) | value='' | 변경 시 전송. 서버에서 빈 값이면 제거, 있으면 `create_hash` (`MY_Builder_API::setData()`) |
