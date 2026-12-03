@@ -1,0 +1,162 @@
+<?php
+use PHPUnit\Framework\TestCase;
+
+// html_escape 가 config_item('charset') 으로 설정 파일을 읽는다 (단위 시험 bootstrap 에는 ENVIRONMENT 가 없다)
+defined('ENVIRONMENT') or define('ENVIRONMENT', 'testing');
+defined('VIEWPATH') or define('VIEWPATH', APPPATH.'views/');
+require_once APPPATH.'helpers/MY_form_helper.php';
+require_once BASEPATH.'helpers/form_helper.php';
+require_once BASEPATH.'helpers/language_helper.php';
+require_once APPPATH.'helpers/builder/builder_base_helper.php';
+require_once APPPATH.'helpers/MY_html_helper.php';
+require_once APPPATH.'helpers/builder/builder_web_helper.php';
+require_once APPPATH.'helpers/builder/builder_form_helper.php';
+
+/**
+ * 칸 컴포넌트(빌더-122, componentization-review.md 7-1 1단계): 꾸밈 칸을 get_admin_form_attributes 의 switch 에서
+ * config/extra/builder/components/*.php 로 옮긴 전후로 칸 HTML 이 같은지 본다.
+ * 고정 파일 tests/app/fixtures/field_html.json 은 옮기기 전 코드(v4 6f234fe)로 만들었다.
+ * 칸 출력을 일부러 바꿀 때만 FIELD_HTML_WRITE=1 로 다시 만든다(바뀐 줄은 git diff 로 확인).
+ */
+class FieldComponentHtmlTest extends TestCase
+{
+    const FIXTURE = __DIR__.'/../fixtures/field_html.json';
+
+    public static function setUpBeforeClass(): void
+    {
+        FieldHtmlFakeCi::$ci = new FieldHtmlFakeCi();
+    }
+
+    /** type => subtypes (form.md 4-2 매트릭스 + get_admin_form_attributes 의 case) */
+    private static function pairs(): array
+    {
+        return [
+            'text' => ['base', 'readonly', 'identifier', 'cleave-bizno', 'cleave-version', 'zipcode'],
+            'hidden' => ['base'],
+            'password' => ['base'],
+            'email' => ['base'],
+            'number' => ['base', 'readonly', 'unit'],
+            'tel' => ['base', 'cleave-hp', 'cleave-fulldate'],
+            'date' => ['base', 'flatpickr', 'cleave-year', 'cleave-month', 'cleave-date'],
+            'time' => ['flatpickr', 'cleave-time', 'cleave-hour', 'cleave-minute'],
+            'year_month' => ['flatpickr'],
+            'color' => ['base', 'coloris'],
+            'select' => ['base', 'selectpicker', 'select2', 'select2-repeater'],
+            'textarea' => ['base', 'autosize', 'quill'],
+            'checkbox' => ['base', 'single', 'onoff'],
+            'radio' => ['base', 'single'],
+            'file' => ['base', 'single', 'thumbnail', 'multiple', 'readonly', 'dropzone-full', 'dropzone'],
+            'custom' => ['tag-base', 'domain_register', 'ip_register', 'dropzone', 'unique', 'quill'],
+        ];
+    }
+
+    private static function cases(): array
+    {
+        $cases = [];
+        foreach (self::pairs() as $type => $subtypes) {
+            foreach ($subtypes as $subtype) {
+                foreach (['side', 'page', 'common'] as $formType) {
+                    $cases["$type.$subtype/$formType/plain"] = [$formType, ['type' => $type, 'subtype' => $subtype]];
+                    $cases["$type.$subtype/$formType/full"] = [$formType, [
+                        'field' => 'email', 'type' => $type, 'subtype' => $subtype, 'label' => 'lang:sample.email',
+                        'rules' => 'trim|required|min_length[2]|max_length[10]|min[1]|max[9]', 'default' => 'a"b',
+                        'attributes' => ['placeholder' => 'email', 'class' => 'extra-class', 'data-x' => '<y>'],
+                        'form_attributes' => ['with_btn' => true, 'btn_type' => 'dup_check', 'unit' => 'kg'],
+                        'options' => ['1' => 'One', '2' => '<Two>'],
+                    ]];
+                    if ($type === 'select') {
+                        $cases["$type.$subtype/$formType/repeater"] = [$formType, [
+                            'type' => $type, 'subtype' => $subtype, 'group' => 'g1',
+                            'group_attributes' => ['group_repeater' => true], 'options' => ['a' => 'A'],
+                        ]];
+                    }
+                }
+            }
+        }
+        return $cases;
+    }
+
+    private static function render(string $formType, array $override): array
+    {
+        $config = [];
+        include APPPATH.'config/extra/builder/builder_form_config.php';
+        $item = array_merge($config['builder_form_base'], ['field' => 'sample_field'], $override);
+        $item['form_attributes'] = array_merge($config['builder_form_base_form_attributes'], $item['form_attributes']);
+        $item['group_attributes'] = array_merge($config['builder_form_base_group_attributes'], $item['group_attributes']);
+        if (!isset($item['options'])) $item['options'] = ['1' => 'One'];
+        if ($item['subtype'] === 'unit') $item['form_attributes'] += ['unit' => 'kg'];
+        $item['id'] = 'form_'.$formType.'-'.$item['field'];
+        $item['name'] = $item['field'];
+        $item['view'] = $item['subtype'];
+
+        $ci = FieldHtmlFakeCi::$ci;
+        $ci->assets = [];
+        $item = get_admin_form_attributes($item, $formType);
+        if ($formType === 'side') $html = get_side_form_input_by_type($item, $formType);
+        elseif ($formType === 'page') $html = get_page_form_input_by_type($item, $formType);
+        else $html = get_form_input_by_type($item, $formType);
+
+        // attributes 는 html 에 그대로 나오므로 따로 적지 않는다 (onoff 뷰처럼 일부만 쓰는 곳은 options·type 이 남는 값)
+        return ['type' => $item['type'], 'options' => $item['options'],
+            'assets' => $ci->assets, 'html' => $html];
+    }
+
+    public function testFieldHtmlUnchangedByComponents(): void
+    {
+        $actual = [];
+        foreach (self::cases() as $name => $case) $actual[$name] = self::render($case[0], $case[1]);
+
+        if (getenv('FIELD_HTML_WRITE')) {
+            file_put_contents(self::FIXTURE, json_encode($actual, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n");
+            $this->markTestSkipped('고정 파일을 새로 썼다: '.self::FIXTURE);
+        }
+
+        $expected = json_decode(file_get_contents(self::FIXTURE), true);
+        $this->assertSame(array_keys($expected), array_keys($actual), '시험 경우 목록이 고정 파일과 다르다');
+        foreach ($expected as $name => $row) {
+            $this->assertSame($row, $actual[$name], "칸 출력이 바뀜: $name");
+        }
+    }
+}
+
+/** get_instance() 대역: 언어 줄·에셋 기록·POST 없음·뷰 그리기만 */
+class FieldHtmlFakeCi
+{
+    /** @var FieldHtmlFakeCi */
+    public static $ci;
+    public $assets = [];
+    public $lang;
+    public $input;
+    public $load;
+
+    public function __construct()
+    {
+        $this->lang = new class {
+            public function line($line) { return 'L('.$line.')'; }
+        };
+        $this->input = new class {
+            public function post($field = null, $xss = false) { return null; }
+        };
+        $this->load = new class {
+            public function view($path, $vars = [], $return = false)
+            {
+                extract($vars);
+                ob_start();
+                include VIEWPATH.$path.'.php';
+                return ob_get_clean();
+            }
+        };
+    }
+
+    public function addFormAssets($name)
+    {
+        if (!in_array($name, $this->assets, true)) $this->assets[] = $name;
+    }
+}
+
+if (!function_exists('get_instance')) {
+    function &get_instance()
+    {
+        return FieldHtmlFakeCi::$ci;
+    }
+}
