@@ -480,22 +480,46 @@ trait BuilderApiCrudTrait
     }
 
     /**
-     * 자식 모델 foreignKeyList 중 메인 Model(표 또는 모델 클래스)을 가리키는 FK 를 메인 행 값으로 채운 삭제 조건.
-     * 메인 행에 참조 컬럼 값이 없으면 그 FK 는 쓰지 않는다 (빈 조건이면 호출부가 식별자 방식으로 돌아감)
+     * 자식 행을 메인 행에 딸린 것으로 지울 조건 (FK = 메인 키 값). 쓸 수 없으면 빈 배열 → 호출부가 자식 식별자 방식으로 돌아간다.
+     *
+     * 소유 FK 고르기 (v3.1 감사 — 메인을 가리키는 FK 가 모두 "소유" 는 아니다. 예: recommender_id → user.user_id):
+     * 1. 메인 Model 의 PK(primaryKeyList·identifier) 컬럼을 가리키는 FK 만 후보.
+     * 2. 후보 중 'owner' => true 인 것이 있으면 그것만 쓴다(파생 프로젝트가 명시).
+     * 3. 명시가 없으면 자식이 자기 자동 증가 키를 가질 때만(식별자 방식으로는 못 지우는 경우), 메인 PK 컬럼마다 후보가
+     *    정확히 하나일 때 쓴다. 한 PK 컬럼을 가리키는 FK 가 둘 이상이면(어느 쪽이 소유인지 모름) 쓰지 않는다.
+     * 값은 요청 식별자($this->idData) 우선, 없으면 메인 행. 하나라도 비면 쓰지 않는다(복합 키 일부로 지우면 다른 메인의 자식까지 지워짐)
      */
     protected function makeChildDeleteIdData(object $model, $baseRow): array
     {
         if (!property_exists($model, 'foreignKeyList') || !property_exists($this, 'Model')) return [];
 
-        $idData = [];
+        $mainKeys = array_values(array_unique(array_filter(array_merge(
+            (array)($this->Model->primaryKeyList ?? []), [(string)($this->Model->identifier ?? '')]
+        ), 'strlen')));
+        if (!count($mainKeys)) return [];
+
+        $candidates = [];
         foreach ($model->foreignKeyList as $field => $fk) {
-            $refColumn = $fk['column'] ?? null;
             $refersMain = (isset($fk['model']) && $fk['model'] === get_class($this->Model))
                 || (isset($fk['table']) && $fk['table'] === $this->Model->table);
-            if (!$refersMain || !$refColumn || !property_exists($baseRow, $refColumn)) continue;
-            if ($baseRow->{$refColumn} === null || $baseRow->{$refColumn} === '') continue;
+            if ($refersMain && in_array($fk['column'] ?? null, $mainKeys, true)) $candidates[$field] = $fk;
+        }
 
-            $idData[$field] = $baseRow->{$refColumn};
+        $owners = array_filter($candidates, function ($fk) { return !empty($fk['owner']); });
+        if (count($owners)) {
+            $candidates = $owners;
+        } else {
+            if (empty($model->isAutoIncrement)) return [];
+            $columns = array_column($candidates, 'column');
+            if (count($columns) !== count(array_unique($columns)) || count(array_diff($mainKeys, $columns))) return [];
+        }
+
+        $idData = [];
+        foreach ($candidates as $field => $fk) {
+            $column = $fk['column'];
+            $value = $this->idData[$column] ?? (property_exists($baseRow, $column) ? $baseRow->{$column} : null);
+            if ($value === null || $value === '') return [];
+            $idData[$field] = $value;
         }
 
         return $idData;

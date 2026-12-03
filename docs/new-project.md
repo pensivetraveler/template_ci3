@@ -135,10 +135,11 @@ nginx 예시(Apache 의 `.htaccess` 가 하던 차단과 index.php 로 넘기기
 root /var/www/app;
 index index.php;
 # 코드·설정·비공개 업로드(application/uploads)·CI 본체는 웹으로 열지 않는다
-location ~ ^/(application|system|docs|docker|tests|scripts|logs|graphify-out|vendor|node_modules)(/|$) { return 404; }
+location ~* ^/(application|system|docs|docker|tests|scripts|logs|graphify-out|vendor|node_modules)(/|$) { return 404; }
 location ~ /\.(?!well-known) { return 404; }          # .env·.git 등
-location ~ \.(md|lock|bak|sql|sh|dist)$ { return 404; } # composer.lock·README·phpunit.xml.dist 등
-location ~ ^/public/.*\.php$ { return 404; }           # public 아래 PHP(라이브러리 예제)는 실행하지 않는다 — 아래 \.php$ 보다 먼저
+location ~* \.(md|lock|bak|sql|sh|dist)$ { return 404; } # composer.lock·README·phpunit.xml.dist 등
+location ~* ^/(composer|package|package-lock)\.json$|^/phpunit\.xml$ { return 404; }
+location ~* ^/public/.*\.(php[0-9]*|phtml|phar|pht)$ { return 404; } # public 아래 PHP 류는 실행하지 않는다 — 아래 \.php$ 보다 먼저
 location / { try_files $uri $uri/ /index.php$is_args$args; }
 location ~ \.php$ {
     try_files $uri =404;

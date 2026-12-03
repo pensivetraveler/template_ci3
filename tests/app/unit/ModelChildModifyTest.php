@@ -178,6 +178,65 @@ class ModelChildModifyTest extends TestCase
         $this->assertSame([['del', ['company_id' => 7]]], $child->writes);
     }
 
+    public function testRemoveCompositeForeignKeyWithMissingValueDoesNotNarrow(): void
+    {
+        // 자식이 (tenant_id, company_id) 로 메인을 가리키는데 메인 행에 tenant_id 가 없으면,
+        // company_id 만으로(또는 tenant_id 만으로) 지우지 않고 식별자 방식으로 돌아간다 (v3.1 감사)
+        $main = $this->mainModel(['company_id' => 7, 'name' => '회사', 'detail_id' => 30]);
+        $main->primaryKeyList = ['tenant_id', 'company_id'];
+        $child = $this->childModel(true);
+        $child->foreignKeyList = [
+            'tenant_id'  => ['table' => 'company', 'column' => 'tenant_id'],
+            'company_id' => ['table' => 'company', 'column' => 'company_id'],
+        ];
+        $api = $this->api($main, $child);
+        $api->idData = ['company_id' => 7];
+        $api->remove();
+
+        $this->assertSame([['del', ['detail_id' => 30]]], $child->writes);
+    }
+
+    /**
+     * 메인 PK 를 가리키는 FK 가 둘(소유 company_id, 다른 뜻 ref_company_id)이면 어느 쪽이 소유인지 모르므로 FK 로 지우지 않는다.
+     * 'owner' => true 로 명시하면 그 FK 로 지운다 (v3.1 감사)
+     */
+    public function testRemoveAmbiguousForeignKeysNeedOwner(): void
+    {
+        $fks = [
+            'company_id'     => ['table' => 'company', 'column' => 'company_id'],
+            'ref_company_id' => ['table' => 'company', 'column' => 'company_id'],
+        ];
+        $main = $this->mainModel(['company_id' => 7, 'name' => '회사', 'detail_id' => 30]);
+        $child = $this->childModel(true);
+        $child->foreignKeyList = $fks;
+        $api = $this->api($main, $child);
+        $api->idData = ['company_id' => 7];
+        $api->remove();
+        $this->assertSame([['del', ['detail_id' => 30]]], $child->writes, '모호하면 식별자 방식');
+
+        $fks['company_id']['owner'] = true;
+        $main = $this->mainModel(['company_id' => 7, 'name' => '회사']);
+        $child = $this->childModel(true);
+        $child->foreignKeyList = $fks;
+        $api = $this->api($main, $child);
+        $api->idData = ['company_id' => 7];
+        $api->remove();
+        $this->assertSame([['del', ['company_id' => 7]]], $child->writes, 'owner 로 명시한 FK');
+    }
+
+    public function testRemoveOneToOneChildIgnoresNonOwnerForeignKey(): void
+    {
+        // 1:1 확장 표(PK = company_id)에 다른 뜻의 FK(ref_company_id → company.company_id)만 선언돼 있어도 PK 로 지운다
+        $main = $this->mainModel(['company_id' => 7, 'name' => '회사']);
+        $child = $this->childModel(false);
+        $child->foreignKeyList = ['ref_company_id' => ['table' => 'company', 'column' => 'company_id']];
+        $api = $this->api($main, $child);
+        $api->idData = ['company_id' => 7];
+        $api->remove();
+
+        $this->assertSame([['del', ['company_id' => 7]]], $child->writes);
+    }
+
     public function testModifyAutoIncrementChildJoinedIntoMainRow(): void
     {
         // 메인 모델 getData 가 자식 표를 join 해 detail_id 를 같이 돌려주는 경우

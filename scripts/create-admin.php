@@ -29,6 +29,10 @@ if (PHP_SAPI !== 'cli') {
 function create_admin_validate(array $in): array
 {
     $errors = [];
+    foreach (['id', 'name', 'email', 'password'] as $key) {
+        if (isset($in[$key]) && !is_string($in[$key])) $errors[] = $key.' 은 문자열';
+    }
+    if ($errors) return $errors;
     $id = (string)($in['id'] ?? '');
     $name = trim((string)($in['name'] ?? ''));
     $email = trim((string)($in['email'] ?? ''));
@@ -51,6 +55,9 @@ function create_admin_validate(array $in): array
 function create_admin_insert(mysqli $db, string $prefix, array $in): string
 {
     $table = '`'.str_replace('`', '', $prefix).'user`';
+    // 동시에 두 번 실행해도 하나만: 이름 잠금 (FOR UPDATE 의 갭 잠금은 격리 수준·색인에 달려 있다, v3.1 감사)
+    $lock = $db->query("SELECT GET_LOCK('template_create_admin', 10)");
+    if ($lock === false || (int)$lock->fetch_row()[0] !== 1) throw new RuntimeException('잠금을 얻지 못함 — 다른 실행이 끝난 뒤 다시');
     $db->begin_transaction();
     try {
         $row = $db->query("SELECT COUNT(*) FROM {$table} WHERE user_cd = 'USR000' FOR UPDATE");
@@ -74,16 +81,25 @@ function create_admin_insert(mysqli $db, string $prefix, array $in): string
     } catch (Throwable $e) {
         $db->rollback();
         throw $e;
+    } finally {
+        $db->query("SELECT RELEASE_LOCK('template_create_admin')");
     }
 }
 
+/**
+ * 한 줄 입력. $hidden 이면 stty 로 화면 표시를 끄고, 끄지 못하면 입력을 받지 않고 RuntimeException
+ * (숨김 입력이라고 안내하고 비밀번호를 화면·터미널 기록에 남기지 않게, v3.1 감사)
+ */
 function create_admin_prompt(string $label, bool $hidden = false): string
 {
+    if ($hidden) {
+        exec('stty -echo 2>/dev/null', $out, $rc);
+        if ($rc !== 0) throw new RuntimeException('비밀번호를 숨길 수 없는 터미널 — 표준 입력 JSON 으로 실행한다(파일 머리 주석)');
+    }
     fwrite(STDOUT, $label);
-    if ($hidden) shell_exec('stty -echo 2>/dev/null');
     $line = fgets(STDIN);
     if ($hidden) {
-        shell_exec('stty echo 2>/dev/null');
+        exec('stty echo 2>/dev/null');
         fwrite(STDOUT, "\n");
     }
     return rtrim((string)$line, "\r\n");
@@ -110,17 +126,24 @@ function create_admin_main(array $argv): int
         fwrite(STDERR, ".env.{$env} 문법 오류: ".$e->getMessage()."\n");
         return 2;
     }
-    if (filter_var($config['PASSWORD_DECRYPTABLE'] ?? '', FILTER_VALIDATE_BOOLEAN)) {
+    $decryptable = getenv('PASSWORD_DECRYPTABLE') !== false ? getenv('PASSWORD_DECRYPTABLE') : ($config['PASSWORD_DECRYPTABLE'] ?? '');
+    if (filter_var($decryptable, FILTER_VALIDATE_BOOLEAN)) {
         fwrite(STDERR, "PASSWORD_DECRYPTABLE=true 설치는 이 스크립트를 쓰지 않는다 (개발에서 만든 DB 를 옮기거나 개발 환경 설치 화면)\n");
         return 2;
     }
 
     if (function_exists('posix_isatty') ? posix_isatty(STDIN) : stream_isatty(STDIN)) {
-        $in = ['id' => create_admin_prompt('관리자 아이디(영문·숫자·_ 4~20자): ')];
-        $in['name'] = create_admin_prompt('이름: ');
-        $in['email'] = create_admin_prompt('메일(없으면 비움): ');
-        $in['password'] = create_admin_prompt('비밀번호(8자 이상, 영문·숫자 포함): ', true);
-        if (create_admin_prompt('비밀번호 다시: ', true) !== $in['password']) {
+        try {
+            $in = ['id' => create_admin_prompt('관리자 아이디(영문·숫자·_ 4~20자): ')];
+            $in['name'] = create_admin_prompt('이름: ');
+            $in['email'] = create_admin_prompt('메일(없으면 비움): ');
+            $in['password'] = create_admin_prompt('비밀번호(8자 이상, 영문·숫자 포함): ', true);
+            $confirm = create_admin_prompt('비밀번호 다시: ', true);
+        } catch (RuntimeException $e) {
+            fwrite(STDERR, $e->getMessage()."\n");
+            return 2;
+        }
+        if ($confirm !== $in['password']) {
             fwrite(STDERR, "두 비밀번호가 다름\n");
             return 2;
         }
@@ -138,8 +161,16 @@ function create_admin_main(array $argv): int
         return 2;
     }
 
+    // 앱의 Dotenv 처럼 이미 있는 환경 변수(컨테이너가 준 DB_*)가 파일 값보다 앞선다 — 앱과 다른 DB 에 만들지 않게
+    $value = function (string $key, string $default = '') use ($config): string {
+        $env = getenv($key);
+        return $env !== false ? (string)$env : (string)($config[$key] ?? $default);
+    };
+    $host = $value('DB_HOST', 'localhost');
+    $database = $value('DB_DATABASE');
+    fwrite(STDOUT, "대상 DB: {$database} @ {$host}\n");
     mysqli_report(MYSQLI_REPORT_OFF);
-    $db = @new mysqli($config['DB_HOST'] ?? 'localhost', $config['DB_USERNAME'] ?? '', $config['DB_PASSWORD'] ?? '', $config['DB_DATABASE'] ?? '', (int)(($config['DB_PORT'] ?? '') ?: 3306));
+    $db = @new mysqli($host, $value('DB_USERNAME'), $value('DB_PASSWORD'), $database, (int)($value('DB_PORT') ?: 3306));
     if ($db->connect_errno) {
         fwrite(STDERR, "DB 연결 실패\n");
         return 1;
@@ -147,7 +178,7 @@ function create_admin_main(array $argv): int
     $db->set_charset('utf8mb4');
 
     try {
-        $result = create_admin_insert($db, (string)($config['DB_PREFIX'] ?? ''), $in);
+        $result = create_admin_insert($db, $value('DB_PREFIX'), $in);
     } catch (Throwable $e) {
         fwrite(STDERR, $e->getMessage()."\n");
         return 1;

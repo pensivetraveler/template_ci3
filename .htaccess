@@ -32,15 +32,23 @@
     RewriteBase /
     DirectoryIndex index.php
     #저장소 루트가 웹 루트라 문서·시험·스크립트·로그와 public 아래 PHP(라이브러리 예제 등)를 웹으로 열지 않는다 (histable-1, 2026-12-03)
-    RewriteRule ^(docs|tests|scripts|docker|logs|graphify-out)(/|$) - [F,L]
-    RewriteRule ^public/.*\.php$ - [F,L]
+    RewriteRule ^(docs|tests|scripts|docker|logs|graphify-out|vendor|node_modules)(/|$) - [F,L,NC]
+    #점 파일·폴더(.git·.env.*·.idea·.claude·.dev-vendor 등). .well-known 은 인증서 발급용으로 연다 (v3.1 감사)
+    RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
+    #public 아래 PHP 류는 확장자·대소문자·PATH_INFO(x.php/foo) 모두 막는다 (업로드 폴더가 public 아래라 마지막 방어선)
+    RewriteRule ^public/.*\.(php[0-9]*|phtml|phar|pht)(/|$) - [F,L,NC]
     RewriteCond $1 !^(index\.php|images|robots\.txt|css|docs|js|system|public)
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^(.*)$ index.php/$1 [L,QSA]
-    #<Files ~ "\.(env|env.development|env.production|json|config.js|md|gitignore|gitattributes|lock)$">
-    <Files ~ "\.(env|env.development|env.production|config.js|md|gitignore|gitattributes|lock|bak|sql|sh)$">
+</IfModule>
+#mod_rewrite 가 없어도 막히게 IfModule 밖에 둔다. 2.4(authz_core)·2.2 둘 다 (v3.1 감사)
+<FilesMatch "(?i)(^\.env|\.(config\.js|md|lock|bak|sql|sh|dist)$|^(composer|package|package-lock)\.json$|^phpunit\.xml$)">
+    <IfModule authz_core_module>
+        Require all denied
+    </IfModule>
+    <IfModule !authz_core_module>
         Order allow,deny
         Deny from all
-    </Files>
-</IfModule>
+    </IfModule>
+</FilesMatch>
