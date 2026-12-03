@@ -1729,7 +1729,7 @@
         "assets": [
             "select2"
         ],
-        "html": "<select name=\"sample_field\" id=\"form_side-sample_field\" data-style=\"btn-default\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"sample_field-ico\" class=\"dt-sample_field form-input_base form-input_select-select2 form-select 5-repeater\">\n<option value=\"a\">A</option>\n</select>\n<label for=\"form_side-sample_field\">L()</label>"
+        "html": "<select name=\"sample_field\" id=\"form_side-sample_field\" data-style=\"btn-default\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"sample_field-ico\" class=\"dt-sample_field form-input_base form-input_select-select2 form-select select2-repeater\">\n<option value=\"a\">A</option>\n</select>\n<label for=\"form_side-sample_field\">L()</label>"
     },
     "select.select2/page/plain": {
         "type": "select",
@@ -1760,7 +1760,7 @@
         "assets": [
             "select2"
         ],
-        "html": "<select name=\"sample_field\" id=\"form_page-sample_field\" data-style=\"btn-default\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"sample_field-ico\" class=\"dt-sample_field form-input_base form-input_select-select2 form-select 5-repeater\">\n<option value=\"a\">A</option>\n</select>\n"
+        "html": "<select name=\"sample_field\" id=\"form_page-sample_field\" data-style=\"btn-default\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"sample_field-ico\" class=\"dt-sample_field form-input_base form-input_select-select2 form-select select2-repeater\">\n<option value=\"a\">A</option>\n</select>\n"
     },
     "select.select2/common/plain": {
         "type": "select",
@@ -1791,7 +1791,7 @@
         "assets": [
             "select2"
         ],
-        "html": "<select name=\"sample_field\" id=\"form_common-sample_field\" data-style=\"btn-default\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"sample_field-ico\" class=\"dt-sample_field form-input_base form-input_select-select2 form-select 5-repeater\">\n<option value=\"a\">A</option>\n</select>\n"
+        "html": "<select name=\"sample_field\" id=\"form_common-sample_field\" data-style=\"btn-default\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"sample_field-ico\" class=\"dt-sample_field form-input_base form-input_select-select2 form-select select2-repeater\">\n<option value=\"a\">A</option>\n</select>\n"
     },
     "select.select2-repeater/side/plain": {
         "type": "select",

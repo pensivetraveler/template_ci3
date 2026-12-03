@@ -119,38 +119,41 @@ class FieldComponentHtmlTest extends TestCase
     }
 }
 
-/** get_instance() 대역: 언어 줄·에셋 기록·POST 없음·뷰 그리기만 */
-class FieldHtmlFakeCi
-{
-    /** @var FieldHtmlFakeCi */
-    public static $ci;
-    public $assets = [];
-    public $lang;
-    public $input;
-    public $load;
-
-    public function __construct()
+// FormRepeaterClassTest(v3) 도 같은 대역을 쓴다 — 먼저 읽힌 쪽이 정의한다
+if (!class_exists('FieldHtmlFakeCi')) {
+    /** get_instance() 대역: 언어 줄·에셋 기록·POST 없음·뷰 그리기만 */
+    class FieldHtmlFakeCi
     {
-        $this->lang = new class {
-            public function line($line) { return 'L('.$line.')'; }
-        };
-        $this->input = new class {
-            public function post($field = null, $xss = false) { return null; }
-        };
-        $this->load = new class {
-            public function view($path, $vars = [], $return = false)
-            {
-                extract($vars);
-                ob_start();
-                include VIEWPATH.$path.'.php';
-                return ob_get_clean();
-            }
-        };
-    }
+        /** @var FieldHtmlFakeCi */
+        public static $ci;
+        public $assets = [];
+        public $lang;
+        public $input;
+        public $load;
 
-    public function addFormAssets($name)
-    {
-        if (!in_array($name, $this->assets, true)) $this->assets[] = $name;
+        public function __construct()
+        {
+            $this->lang = new class {
+                public function line($line) { return 'L('.$line.')'; }
+            };
+            $this->input = new class {
+                public function post($field = null, $xss = false) { return null; }
+            };
+            $this->load = new class {
+                public function view($path, $vars = [], $return = false)
+                {
+                    extract($vars);
+                    ob_start();
+                    include VIEWPATH.$path.'.php';
+                    return ob_get_clean();
+                }
+            };
+        }
+
+        public function addFormAssets($name)
+        {
+            if (!in_array($name, $this->assets, true)) $this->assets[] = $name;
+        }
     }
 }
 
