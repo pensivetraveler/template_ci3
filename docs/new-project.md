@@ -78,7 +78,10 @@ docker compose -f docker/docker-compose.yml up -d --build
 - `.env.example` 을 복사해 `.env.development` / `.env.production` 을 만든다. `.env.*` 는 커밋하지 않는다. 로컬 docker 는 `docker/.env.docker` 가 `.env.development` 자리에 겹쳐진다.
 - 필수: `ENCRYPTION_KEY`(`hex:` + 64자리), `JWT_KEY`, `DB_*`, `APP_URL`, `IS_ADMIN=1`(관리자 화면을 쓰면. 없으면 /admin 이 404)
 - 거의 항상 켜는 것: `CACHING_MENU=true` — 시스템 관리자가 아닌 계정(USR001·USR002)을 쓰려면 필요하다. false 면 메뉴 권한이 없어 무한 redirect 가 난다
-- 프로젝트가 정할 것: `PASSWORD_DECRYPTABLE`, `MAIL_*`, `AWS_*`(S3), `WEB_AUTH_API`·`SIGNUP_USER_CD`(웹 로그인·회원가입이 있을 때만), `CSP_REPORT_ONLY`/`CSP_ENFORCE`
+- 프로젝트가 정할 것: `PASSWORD_DECRYPTABLE`, `MAIL_*`, `AWS_*`(S3), `WEB_AUTH_API`·`SIGNUP_USER_CD`(웹 로그인·회원가입이 있을 때만), `CSP_REPORT_ONLY`/`CSP_ENFORCE`(아래 CSP)
+- CSP(Content-Security-Policy): 템플릿 기본은 `CSP_REPORT_ONLY=true`(보고 모드 — 막지 않고 위반을 **브라우저 콘솔에만** 보인다. 서버로 모으는 report-uri 는 없다). `CSP_ENFORCE=true` 면 실제로 막는다. 정책은 `common_helper` `csp_policy()`, 한 화면에만 출처를 더하려면 컨트롤러 메서드에서 `$this->cspExtra`(`.env.example` 주석).
+  - 운영에서 차단 모드를 켤지는 파생 프로젝트가 정한다(2026-12-03 사용자 결정: 템플릿은 보고 모드 기본 유지, bizsoft 운영은 끈 채로 둠). 켜려면: ① 개발 서버에서 `CSP_ENFORCE=true` 로 로그인·목록·등록/수정·편집기와 프로젝트가 더한 화면(외부 CDN·동영상·지도·iframe)을 열어 콘솔 위반 0 을 확인 → ② 위반은 정책을 넓히지 말고 그 화면의 `cspExtra` 로 → ③ 운영 환경값에 `CSP_ENFORCE=true` 를 넣고 배포, 문제가 나면 값을 지워 되돌린다.
+  - 켜도 남는 약점(v3.0 감사 영역 4 에서 medium 이하로 보류, `docs/template-audit.md`): script/style/font 의 `https://cdnjs.cloudflare.com` 전체 허용, `img-src https:` 전체, `style-src 'unsafe-inline'`. 즉 스크립트 nonce 로 인라인 주입은 막지만 cdnjs 의 다른 라이브러리 경로, 외부 이미지, 인라인 스타일은 막지 못한다. 출력 이스케이프가 1차 방어다.
 - 각 키 설명은 `.env.example` 주석과 README "환경 설정"
 
 ## 6. DB와 설치 화면
