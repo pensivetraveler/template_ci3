@@ -87,7 +87,7 @@ docker compose -f docker/docker-compose.yml up -d --build
 ## 6. DB와 설치 화면
 
 1. docker 는 빈 볼륨으로 처음 뜰 때 `docs/schema/schema.sql` → `seed.sql` 을 실행한다. 다른 서버는 직접 같은 순서로 실행한다.
-2. `http://localhost:<포트>/admin/auth` 를 열면 설치 화면이 나온다. 시스템 관리자(USR000)를 만든다. 설치 화면은 개발 환경에서만 열린다 — 운영 서버는 개발에서 설치한 DB 를 옮기거나 USR000 을 SQL 로 넣은 뒤 띄운다(관리자 없는 DB 로 띄우면 503).
+2. `http://localhost:<포트>/admin/auth` 를 열면 설치 화면이 나온다. 시스템 관리자(USR000)를 만든다. 설치 화면은 개발 환경에서만 열린다 — 운영 서버는 표를 만든 뒤 `php scripts/create-admin.php`(docker 면 `docker exec -it <웹 컨테이너> php scripts/create-admin.php`)로 USR000 을 만든다 — `.env.production` 을 읽고 아이디·이름·메일·비밀번호를 묻는다(비밀번호는 화면에 안 보임, 이미 있으면 만들지 않음). 개발에서 설치한 DB 를 옮겨도 된다. 관리자 없는 DB 로 띄우면 503. `PASSWORD_DECRYPTABLE=true` 설치는 이 스크립트를 쓰지 않는다.
 3. 테스트 계정은 `docker/.env.docker` 의 `TEST_ADMIN_ID`·`TEST_ADMIN_PASSWORD` 에 적어 둔다(커밋하지 않음).
 4. 프로젝트 전용 표·컬럼은 `docs/migrations/<YYYY-MM-DD>-<프로젝트>-<주제>.sql` 로 만든다. 템플릿의 `schema.sql` 은 고치지 않는다(템플릿 merge 때 충돌). 규칙은 `docs/schema/README.md`
 

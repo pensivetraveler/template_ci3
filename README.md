@@ -59,7 +59,7 @@ Sentry 로그(`config/extra/sentry_config.php`)는 기본으로 꺼져 있고 �
 ### DB 준비
 
 1. 빈 DB에 [docs/schema/schema.sql](docs/schema/schema.sql)(표 구조) → [docs/schema/seed.sql](docs/schema/seed.sql)(기본 코드·환경값) 순서로 실행한다.
-2. 처음 접속하면 설치 화면에서 시스템 관리자(USR000)를 만든다. 설치 화면에 schema.sql을 붙여 넣어 표를 만들 수도 있다(표 구조만이라 seed.sql은 따로 실행). 설치 화면·API는 개발 환경에서만 열린다 — 운영은 DB와 USR000을 미리 준비한다.
+2. 처음 접속하면 설치 화면에서 시스템 관리자(USR000)를 만든다. 설치 화면에 schema.sql을 붙여 넣어 표를 만들 수도 있다(표 구조만이라 seed.sql은 따로 실행). 설치 화면·API는 개발 환경에서만 열린다 — 운영은 표를 만든 뒤 `php scripts/create-admin.php` 로 USR000을 만든다([docs/new-project.md](docs/new-project.md) 6).
 3. DB 구조를 바꾸면 `schema.sql`과 `docs/migrations/<날짜>-<주제>.sql`을 같이 고친다. 자세한 규칙은 [docs/schema/README.md](docs/schema/README.md)
 4. 로컬 검증 서버(Docker): [docker/README.md](docker/README.md) — 빈 DB에서 설치부터 화면까지 확인할 때
 
