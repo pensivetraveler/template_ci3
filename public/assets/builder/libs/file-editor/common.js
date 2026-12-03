@@ -13,6 +13,8 @@ function fetchData(url, options = {}, method = 'GET') {
             'X-Requested-With': 'XMLHttpRequest',
         }
     }, options);
+    // FormData(이미지 교체)는 브라우저가 multipart 경계를 붙인 Content-Type 을 직접 정해야 한다. JSON 으로 보내면 서버가 path·파일을 못 읽었다
+    if (options.body instanceof FormData) delete options.headers['Content-Type'];
 
     return fetch(url, options)
         .then(function (res) {
@@ -238,7 +240,9 @@ function saveCurrentFile() {
             content: content
         })
     })
-        .then(function () {
+        .then(function (data) {
+            // 실패는 fetchData 가 이미 알리고 undefined 를 돌려준다 (JSON 문법 오류인데 '저장되었습니다' 가 이어 뜨던 것)
+            if (data === undefined) return;
             alert('저장되었습니다.');
         })
         .catch(function (err) {

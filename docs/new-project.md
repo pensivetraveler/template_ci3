@@ -152,7 +152,7 @@ location ~ \.php$ {
 
 템플릿에서 로컬로는 확인했지만 운영 서버에서만 볼 수 있는 것들이다(빌더-9, 2026-12-03). 첫 운영 배포 때 이 순서로 보고 결과를 `docs/<프로젝트>-setup.md` 에 적는다.
 
-로컬에서 확인한 것: `scripts/test.sh all`(개발·운영 모드), 운영 모드 + `CSP_ENFORCE` 로 관리자 화면 전체와 다음 주소 검색(검색·결과 선택)을 브라우저로 열어 CSP 위반 없음, 비공개 업로드 직접 접근 차단(Apache), 메뉴 마이그레이션(`2026-11-01-user-cfg-*`) 두 번 실행해도 한 번만 반영.
+로컬에서 확인한 것: `scripts/test.sh all`(개발·운영 모드), 운영 모드 + `CSP_ENFORCE` 로 관리자 화면 전체, 다음 주소 검색(검색·결과 선택), 파일 편집기(표시·저장·이미지 교체, Chrome)를 브라우저로 열어 CSP 위반 없음, 비공개 업로드 직접 접근 차단(Apache), 메뉴 마이그레이션(`2026-11-01-user-cfg-*`) 두 번 실행해도 한 번만 반영.
 
 1. **운영 모드**: 없는 주소(`/admin/없는화면`)가 404 화면이고 경로·SQL·스택이 보이지 않는다. 응답 헤더에 `Strict-Transport-Security`·`X-Frame-Options`·`X-Content-Type-Options`·`Referrer-Policy` 가 있다(`curl -I https://<도메인>/admin/auth`). 화면 아래에 CI 프로파일러가 없다.
 2. **CSP**: 처음에는 `CSP_REPORT_ONLY=true` 로 배포해 브라우저 개발자 도구 콘솔의 위반을 며칠 본다. 프로젝트가 더한 외부 스크립트·iframe(지도, 결제, 분석 도구 등)은 컨트롤러 `$this->cspExtra` 로 더한다. 위반이 없으면 `CSP_ENFORCE=true`.
@@ -161,6 +161,7 @@ location ~ \.php$ {
 5. **마이그레이션**: 운영 DB 에 `docs/migrations` 를 날짜 순으로, 메뉴 행이 이미 있는 DB 에서 실행한다. 메뉴 SQL 뒤에는 `application/cache/menu_done` 을 지운다.
 6. **비공개 업로드**: `'private' => true` 칸에 올린 파일을 로그아웃 상태로 `https://<도메인>/application/uploads/...` 로 열면 404/403, 화면의 내려받기 링크(`.../downloader/{file_id}`)는 로그인·권한이 있을 때만 받아진다.
 7. **S3·CDN**(`AWS_*` 를 쓸 때): 공개 업로드 URL 이 CDN 주소로 열리고, 버킷·CDN 에서 `application/uploads/` 경로는 막혀 있다(버킷 정책 또는 CDN 경로 차단). 버킷 목록 보기(ListBucket)가 익명으로 열리지 않는다.
+8. **파일 편집기**(`file_editor_roots` 를 쓰는 프로젝트만): `CSP_ENFORCE=true` 인 화면에서 Chrome·Safari 로 편집기가 뜨고(Monaco, cdnjs), JSON·CSS 저장, 이미지 교체가 된다. JSON 문법 오류는 오류만 뜨고 파일이 바뀌지 않는다.
 
 ## 파생 프로젝트 (core 동기화 기준점)
 
