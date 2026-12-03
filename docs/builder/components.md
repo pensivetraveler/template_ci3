@@ -142,5 +142,5 @@ v4 컴포넌트화([componentization-review.md](componentization-review.md) 방�
 - 옮기면서 출력을 그대로 둔 옛 동작(고치려면 결함 수정으로 따로):
   - `text.cleave-version` 의 placeholder `1.0.0` 은 붙은 적이 없다 — 예전 조건 `!isset($attributes['placeholder'])` 이 늘 거짓.
   - `year_month.flatpickr` 는 에셋을 붙이지 않는다.
-  - 그룹 리피터 안 `select2` 클래스가 `select2-repeater` 가 아니라 `{위치 번호}-repeater`(예 `5-repeater`)로 바뀐다 — `get_admin_form_attributes()` "group category" 부분이 `array_search` 결과(번호)로 이름을 만든다. v3 에도 있다.
+  - (고침) 그룹 리피터 안 `select2` 클래스가 `{위치 번호}-repeater`(예 `5-repeater`)가 되던 결함은 v3 `d0f122d` 에서 고쳐 `select2-repeater` 가 된다(빌더-122 에서 발견, 고정 파일 3줄 갱신).
 - 에셋 이름 중 `addFormAssets()` switch 에 파일이 적힌 것은 `select2`·`coloris`·`custom-toggle`·`custom-carousel-simple`·`domain-register`·`ip-register` 뿐이다. `cleave`·`flatpickr`·`selectpicker` 등은 이름만 기록된다(파일은 화면 공통 로드).
