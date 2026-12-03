@@ -1,9 +1,10 @@
 # 컴포넌트화 검토 (빌더-98)
 
-- 날짜: 2026-12-03, 기준 커밋 v3 `0824a46`(1차), `888b544`(2차 개정), `180dbcf`(3차 개정), `a84524c`(4차 개정), `c751886`(5차 개정 — 로드맵 확인 답 0-1)
+- 날짜: 2026-12-03, 기준 커밋 v3 `0824a46`(1차), `888b544`(2차 개정), `180dbcf`(3차 개정), `a84524c`(4차 개정), `c751886`(5차 개정 — 로드맵 확인 답 0-1), `160af51`(6차 개정 — 화면 문맥·프리셋 5-2)
 - 범위: **화면 조각** — 폼 칸·목록·상세·필터·탭·모달을 서버 뷰, 화면 스크립트, 설정을 묶은 재사용 단위로 보는 검토(사용자 확인 2026-12-03).
 - **2차 개정(같은 날)**: 사용자 방향 — "컴포넌트화는 결국 WordPress Elementor 같은 빌더 형태로 연결돼야 한다. v3.0 에서 이 논의를 진행한다." 그래서 1차의 방안 비교(칸 하나 추가 비용 줄이기)를 **시각 빌더가 다룰 수 있는 컴포넌트 모델**이라는 기준으로 다시 봤다(3~4장 새로 씀, 5장 이후 개정).
 - **3차 개정(같은 날)**: 사용자가 용어와 버전 로드맵을 정했다(아래 0장). Elementor 같은 빌더는 **시각 빌더**라 부르고, 시각 빌더 개발은 **v6.0** 에서 한다. 그래서 7장 단계를 버전별로 다시 나누고, 8장 질문 중 답이 나온 것을 정리했다.
+- **6차 개정(같은 날)**: 컴포넌트 정의 위치를 `config/extra/builder/components` 로 정했다(사용자). 화면 기본값을 "빈 화면(blank) + widgets" 로 둘 때 list·add·edit·view 를 어떻게 정의하나 — **화면 = 문맥, 내용 = widgets, list 같은 이름 = 프리셋** 으로 정했다(사용자 동의, 5-2).
 - **4차 개정(같은 날)**: 사용자가 로드맵 버전을 **하나씩 올렸다**(컴포넌트화 v3.0 → **v4.0**, … PMS 연결 v7.0 → **v8.0**). 이 문서의 로드맵 번호는 모두 새 번호다. 2차 개정 줄의 "v3.0 에서 이 논의를 진행" 은 당시 말 그대로 둔다. "v3.0 감사"·"v3 코드"·"기준 커밋 v3" 는 지금 템플릿(브랜치 v3, 감사 태그 `v3.0`)을 말한다.
 - 이 문서는 검토만 한다. 코드는 바꾸지 않았고, 구현은 방향을 정한 뒤 별도 이슈로 한다.
 - 판단 기준
@@ -216,10 +217,10 @@ v3 코드에서 해당 subtype 이름·동작이 나오는 곳을 셌다(문서�
 | 칸 컴포넌트 | text·select·onoff·dropzone-single·quill·tag… | 칸 type/subtype |
 | 블록 컴포넌트 | list(표)·form·view·filter·tabs·excel·(새) 카드 반복·통계·HTML 글 | 메서드 category/type |
 
-**컴포넌트 정의 = 설정 배열 하나**(예: `config/extra/builder/components/` 아래, 컴포넌트당 파일 하나 — 사람이 찾기 쉽고 한 파일에 몰리지 않게):
+**컴포넌트 정의 = 설정 배열 하나** — 위치는 `config/extra/builder/components/{name}.php`(사용자 결정 2026-12-03), 컴포넌트당 파일 하나(사람이 찾기 쉽고 한 파일에 몰리지 않게). 파생 프로젝트 전용은 `config/extra/{플랫폼}/components/`:
 
 ```php
-// config/extra/builder/components/field.dropzone-single.php (예시 — 이름·위치는 결정 필요)
+// config/extra/builder/components/field.dropzone-single.php (예시)
 return [
     'name' => 'field.dropzone-single',       // 저장 id. 한 번 정하면 바꾸지 않는다
     'title' => 'File (single, dropzone)',
@@ -252,6 +253,7 @@ return [
         'category' => 'list', 'type' => 'table', 'subtype' => 'datatable',   // widgets 가 없으면 지금처럼 블록 하나
     ],
     'dashboard' => [
+        'category' => 'blank',                                                 // 문맥: 빈 화면 (5-2)
         'type' => 'widgetGroup',
         'widgets' => [
             ['id' => 'w1', 'component' => 'block.stat',  'settings' => ['resource' => 'projects', 'metric' => 'count'], 'colspan' => 4],
@@ -261,11 +263,73 @@ return [
 ],
 ```
 
-- `widgets` 가 비면 category/type 으로 블록 하나를 만든 것과 같다 → **기존 화면·파생 프로젝트는 그대로**.
+- `widgets` 가 비면 그 화면 프리셋의 기본 구성(5-2)을 쓴다 — 지금의 category/type 으로 블록 하나를 만든 것과 같다 → **기존 화면은 그대로**.
 - 폼 안 칸 배치(`colspan`·`tab_index`·group)도 같은 트리 표현으로 읽을 수 있게 **변환 함수**를 둔다(원본 형식은 바꾸지 않음). 편집기는 트리로 보여 주고, 저장은 지금 형식으로 되돌린다.
 - `layout`(page·modal·offcanvas·fragment) 를 구현하면 목록 사이드 폼·모달 상세 특례를 "같은 블록, 다른 틀" 로 정리할 수 있고, `fragment` 가 미리보기 렌더가 된다.
 
 **데이터 바인딩**: 템플릿은 이미 엔티티 바인딩이 기본이다. schema 의 prop 타입에 `field`·`resource-config`·`options-source`(지금 `option_attributes`)를 두고, 검사기가 "그 필드가 모델·설정에 있는지, 칸 타입과 맞는지"를 본다(Elementor 의 범주 맞추기, Budibase 의 field 타입). 카드형 반복(Loop Grid)은 블록 컴포넌트 하나(`block.repeat`: 질의 = list 설정 재사용, 항목 = 칸 컴포넌트 트리)로 나중에 더한다.
+
+### 5-2. 화면 = 문맥 + 프리셋 + widgets (6차, 사용자 동의)
+
+컴포넌트로 화면을 조립하면 **화면의 기본 상태는 빈 화면(blank)에 widgets 를 조합하는 형태**가 된다. 그러면 지금 빌더 설정의 list·add·edit·view 를 무엇으로 정의하나가 문제다. 답: **화면 종류가 아니라 "화면 문맥 + 기본 widgets 프리셋"** 이다.
+
+**지금 list·add·edit·view 가 한 이름에 묶어 둔 네 가지**
+
+| 역할 | 예 | 갈 곳 |
+|---|---|---|
+| ① 주소·권한 | `/admin/projects/edit/3`, mode `update` → 메뉴 권한 비트, 식별자 필요 여부 | **화면(메서드)에 남음** |
+| ② 데이터 문맥 | list = 목록 질의, add = 새 레코드, edit·view = 식별자로 찾은 레코드 하나 | **화면이 제공**, widget 이 받아 씀 |
+| ③ 기본 구성 | list = 필터 + 표 + 사이드 폼, add·edit = 폼, view = 상세 | **widgets** |
+| ④ 화면 간 연결 | 목록 행 수정 → edit, 폼 저장 뒤 → list | 블록 props(버튼·동작)로 옮길 수 있음(8장 질문) |
+
+지금은 ③이 화면 종류에 고정돼 있어 빈 화면을 표현할 수 없다. 그래서 대시보드는 `view` 메서드에 `category => 'view', type => 'dashboard'` 를 빌려 쓰고(`admin_route_config.php`), 로그인처럼 엔티티 없는 화면은 `form/auth` 특례로 그린다.
+
+**1. 화면 문맥(context)** — 화면이 무엇을 제공하는지만 정한다. 지금의 `category` + `mode` 가 이 역할을 한다.
+
+| 문맥 | 지금 이름 | 식별자 | 권한(mode) | widget 에 넘기는 것 |
+|---|---|---|---|---|
+| `blank` (**기본값**) | (새로) | 없음 | `read` 또는 `''` | 없음 — 각 widget 이 스스로 리소스를 고름 |
+| `collection` | list | 없음 | `read` | 리소스 + 필터 상태 |
+| `record.new` | add | 없음 | `create` | 리소스 + 빈 레코드 |
+| `record.edit` | edit | 필요 | `update` | 리소스 + 레코드 |
+| `record.read` | view | 필요 | `read` | 리소스 + 레코드 |
+| `action` | action | 상관없음 | 지정 | 화면 없음 |
+
+(문맥 이름은 설명용이다. 설정 키로는 지금 `category` 값 — `list`·`form`·`view`·`action` — 을 그대로 쓰고 `blank` 하나를 더하는 것이 이행 비용이 가장 적다. 이름을 새로 붙일지는 구현 이슈에서 정한다.)
+
+**2. 프리셋** — `list`·`add`·`edit`·`view` 는 "문맥 + 기본 widgets" 에 붙인 이름이다. 이미 있는 겹쳐 쌓기(`method_{category}_{type}_{subtype}_config`, route-method-nav.md)가 사실상 프리셋 구조라, 기본값 파일에 `widgets` 기본값만 더하면 된다.
+
+```php
+// builder_method_config.php (예시)
+$config['method_list_base_config'] = [
+    'category' => 'list', 'mode' => 'read',             // 문맥
+    'widgets' => [                                       // 프리셋 기본 구성
+        ['id' => 'filter', 'component' => 'block.filter'],
+        ['id' => 'table',  'component' => 'block.table', 'settings' => ['sideForm' => true]],
+    ],
+    // actions·buttons·properties 는 지금처럼 — 기본 블록의 props 로 넘긴다
+];
+$config['method_blank_base_config'] = [
+    'category' => 'blank', 'mode' => 'read',
+    'widgets' => [],                                     // 빈 화면
+];
+```
+
+**3. 규칙**
+
+- `widgets` 를 적지 않으면 **프리셋 기본 구성**을 쓴다 → 지금 설정·화면은 그대로 동작한다.
+- `widgets` 를 적으면 프리셋 기본 구성을 **대신**한다. 문맥(주소·권한·레코드)은 그대로다. 예: edit 화면에 폼 + 관련 하위 목록 + 변경 이력.
+- 블록은 데이터를 **화면 문맥에서 받는 것이 기본**이고, props 로 다른 리소스를 지정할 수 있다(Elementor 의 "현재 게시물" 문맥, Budibase 의 data provider 와 같은 방식).
+  - 빈 화면 대시보드: `block.table {resource: 'projects', limit: 5}`
+  - view 화면의 하위 목록: `block.table {resource: 'tasks', filter: {project_id: '{record.id}'}}` — 문맥 값 참조 형식(`{record.id}`)은 구현 때 schema 의 바인딩 타입으로 정한다.
+- 권한·메뉴·식별자 검사는 지금처럼 **화면 단위**로 남는다(보안 경계 그대로). 문맥 밖 리소스를 쓰는 widget 의 권한은 8장 질문.
+
+**4. 결과**
+
+- 화면의 기본값은 `blank`, `list` 등은 자주 쓰는 조합의 줄임말. 시각 빌더(v6)의 흐름은 "새 화면 → 문맥 고르기 → 프리셋으로 시작하거나 빈 화면에서 시작".
+- 대시보드의 `view` 빌려 쓰기, 엔티티 없는 폼(`form/auth`) 같은 특례를 `blank` + widgets 로 정리할 수 있다.
+- 쓰이지 않던 `type => 'widgetGroup'`·`widgets` 키(확장 지점)가 이 구조의 자리다 — 키를 지우지 않고 의미를 채운다.
+- 7-1 의 4단계(블록 컴포넌트 + `widgets` 트리)가 이 프리셋 구조를 구현하는 단계다.
 
 ---
 
@@ -337,11 +401,18 @@ v4.0 의 끝 상태: 관리자 화면(빌더 CRUD·전용 관리 화면·대시�
 
 v4.0 착수 전에(v3.0 태그 뒤) 정할 것:
 
-1. **컴포넌트 정의 위치·이름**: `config/extra/builder/components/{name}.php`(컴포넌트당 파일) 제안. 파생 프로젝트 전용은 `config/extra/{플랫폼}/components/`.
-2. **v3 유지 기간·범위**: 기존 프로젝트가 v3 에 남으므로 v3 에 무엇을 계속 넣는가(보안·결함 수정만? 작은 기능도?), v4 에서 고친 결함을 v3 로 되가져오는 규칙.
+1. ~~컴포넌트 정의 위치~~ → `config/extra/builder/components/{name}.php` 로 결정(사용자 2026-12-03).
+2. ~~v3 유지 기간·범위~~ → docs/template-audit.md 1-1 "브랜치와 버전"(v3 는 태그 뒤 수정·보안만, v3 → v4 한 방향 merge).
 3. 범위 순서: 칸 → 블록 → 전용 화면 → 대시보드 순서가 맞는지.
 4. 저장 의미(onoff 'N', quill 정화)를 컴포넌트로 옮길지, API 에 계속 둘지.
 5. `get_admin_form_textarea()`(쓰이지 않음, `sub_type` 오타) — 지울지, 고칠지(v3 결함 수정이면 v3 에서).
+
+화면 문맥·프리셋(5-2)에서 이어지는 것(v4.0):
+
+11. **add 와 edit 를 하나로 합칠지**: 같은 폼 설정을 쓰고 mode·식별자 여부만 다르다. 하나의 문맥으로 합쳐도 되지만 권한 비트(create/update)가 다르므로 **화면은 둘로 두는 것을 권장**.
+12. **문맥 밖 리소스를 쓰는 widget 의 권한**: 그 리소스 메뉴의 read 권한(목록·상세) 또는 create/update 권한(폼)을 따로 요구할지, 화면 권한만으로 볼지. 권장: 따로 요구 — 대시보드 하나로 권한 없는 엔티티를 볼 수 있으면 안 된다.
+13. **화면 간 연결(④)을 언제 블록으로 옮길지**: 지금 `actions`·`buttons` 는 화면에 있다. v4 에서 블록 props 로 옮길지, 화면에 두고 기본 블록에 넘기기만 할지.
+14. **문맥 이름**: 설정 키로 지금 `category` 값을 그대로 쓰고 `blank` 만 더할지, `collection`·`record.*` 같은 새 이름을 쓸지.
 
 기존 프로젝트가 v3 에 남으므로 덜 급해진 것:
 
