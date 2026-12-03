@@ -26,6 +26,8 @@ class MY_Controller_API extends RestController
 
         $this->applyApiMethodFeatures();
 
+        $this->checkRequestOrigin();
+
         $this->checkSessionToken();
 
         if(strcasecmp($this->router->class, 'common') === 0) redirect('/welcome');
@@ -131,6 +133,50 @@ class MY_Controller_API extends RestController
                 $this->config->item('rest_message_field_name') => $this->lang->line('text_rest_unauthorized'),
             ], self::HTTP_UNAUTHORIZED);
         }
+    }
+
+    /**
+     * 로그인 세션으로 들어온 GET 외 요청은 다른 사이트에서 보낸 것이면 403 (CSRF, v3.0 감사 사용자 결정 2026-12-03).
+     * 세션 쿠키는 SameSite=Lax 라 대부분의 브라우저가 다른 사이트의 POST 에 쿠키를 붙이지 않지만, 같은 사이트의 다른
+     * 하위 도메인·옛 브라우저와 세션만으로 통과하는 엔드포인트(key=false: withdraw·passwordCheck 등, 개발 모드는 전체)를 막는다.
+     * Origin(없으면 Referer)의 호스트가 요청 Host·APP_URL·CORS_ALLOWED_ORIGINS 중 하나여야 한다.
+     * 둘 다 없는 요청(서버 간 호출·앱)과 세션 없는 요청(API 키만 쓰는 클라이언트)은 보지 않는다
+     */
+    protected function checkRequestOrigin(): void
+    {
+        if(in_array(strtolower($this->input->method()), ['get', 'head', 'options'], true)) return;
+        if(!$this->session->userdata('user_id')) return;
+
+        $source = (string)$this->input->server('HTTP_ORIGIN');
+        if($source === '') $source = (string)$this->input->server('HTTP_REFERER');
+        if($source === '') return;
+
+        $allowed = array_merge(
+            [(string)$this->input->server('HTTP_HOST'), (string)getenv('APP_URL')],
+            (array)($this->config->item('allowed_cors_origins') ?: [])
+        );
+        $sourceHost = self::originHost($source);
+        foreach ($allowed as $item) {
+            if($sourceHost !== '' && $sourceHost === self::originHost((string)$item)) return;
+        }
+
+        $this->response([
+            $this->config->item('rest_status_field_name') => FALSE,
+            $this->config->item('rest_message_field_name') => 'Forbidden origin',
+        ], self::HTTP_FORBIDDEN);
+    }
+
+    /**
+     * 주소·Origin·Host 값을 비교용 "호스트[:포트]" 로 (기본 포트 80·443 은 뺌). 호스트가 없으면 빈 문자열 (Origin: null 은 호스트 "null" 로 읽혀 어느 값과도 맞지 않음)
+     */
+    protected static function originHost(string $value): string
+    {
+        $value = trim($value);
+        if($value === '') return '';
+        $parts = parse_url(strpos($value, '://') === false ? 'http://'.$value : $value);
+        if(!is_array($parts) || empty($parts['host'])) return '';
+        $port = isset($parts['port']) && !in_array((int)$parts['port'], [80, 443], true) ? ':'.$parts['port'] : '';
+        return strtolower($parts['host']).$port;
     }
 
     /**

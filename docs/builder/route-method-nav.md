@@ -351,7 +351,7 @@ admin에서 실제로 쓰는 조합: `list/table/datatable`(administrators 등),
 
 | 키 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
-| `code` | string | `''` | `<li data-menu-code>`. DB 저장 뒤 `MenuList::generateMenuCode_get()`이 `M{srt}0000` 형식으로 갱신 |
+| `code` | string | `''` | `<li data-menu-code>`. DB 저장 뒤 `MenuList::generateMenuCode_post()`가 `M{srt}0000` 형식으로 갱신 |
 | `icon` | string | `''` | `<i class="menu-icon tf-icons {icon}">`(remixicon 클래스) |
 | `title` | string | `''` | 표시명. `__('nav.'.title)`로 번역, 번역이 없으면 title 그대로(`MY_language_helper.php` `__()`). 번역 파일: `language/{lang}/admin/nav_lang.php` |
 | `class` | string | `''` | 컨트롤러 클래스(= `route_config` 키). href 생성, 현재 메뉴 판정, base_auth 계산에 쓴다 |

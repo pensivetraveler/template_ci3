@@ -12,7 +12,7 @@ class RestLimitLogTest extends ApiTestCase
         for ($i = 1; $i <= 11; $i++) {
             $statuses[] = (new ApiClient())->request('POST', '/admin/api/auth/login/'.$i, ['id' => 'nobody', 'password' => 'x'])->status;
         }
-        // 제한을 넘으면 RestController 는 401 로 답한다(없는 계정은 404)
+        // 제한을 넘으면 RestController 는 401 로 답한다(로그인 실패는 LOGIN_FAILED)
         $this->assertNotSame(401, $statuses[0], implode(',', $statuses));
         $this->assertSame(401, end($statuses), '60초 10회를 넘으면 주소 끝 숫자와 관계없이 막혀야 함: '.implode(',', $statuses));
     }

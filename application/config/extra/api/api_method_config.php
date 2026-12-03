@@ -71,9 +71,10 @@ $config['api_method_config'] = [
     // 웹 로그인 화면이 없으면 쓰는 곳이 없어 /api/auth/* 는 .env WEB_AUTH_API 를 켠 프로젝트만 연다
     'auth' => [
         '*'             => ['*' => ['permission' => ['public' => true, 'web' => filter_var(getenv('WEB_AUTH_API'), FILTER_VALIDATE_BOOLEAN)]]],
-        'dupCheck'      => ['get'  => ['auth' => 'none', 'key' => false, 'log' => false]],
-        'idCheck'       => ['get'  => ['auth' => 'none', 'key' => false, 'log' => false]],
-        'emailCheck'    => ['get'  => ['auth' => 'none', 'key' => false, 'log' => false]],
+        // 중복 확인은 가입 화면에 필요하지만 계정이 있는지 알려 주므로 IP 별 60초에 30회 (계정 열거 속도 제한, 2026-12-03)
+        'dupCheck'      => ['get'  => ['auth' => 'none', 'key' => false, 'log' => false, 'limit' => 30, 'time' => 60]],
+        'idCheck'       => ['get'  => ['auth' => 'none', 'key' => false, 'log' => false, 'limit' => 30, 'time' => 60]],
+        'emailCheck'    => ['get'  => ['auth' => 'none', 'key' => false, 'log' => false, 'limit' => 30, 'time' => 60]],
         // 로그인·아이디/비밀번호 찾기: IP 별 60초에 10회 (무차별 대입 방지, RestController user_limits).
         // log 는 끈 채 둔다 — rest_logs 는 요청 파라미터를 그대로 저장해 비밀번호가 남는다
         'login'         => ['post' => ['auth' => 'none', 'key' => false, 'log' => false, 'limit' => 10, 'time' => 60]],
@@ -91,7 +92,7 @@ $config['api_method_config'] = [
     ],
 
     // 설치 API: 설치 전에는 로그인할 계정이 없어 auth none (전에는 세션 인증을 요구해 빈 DB 에서 설치할 수 없었음).
-    // 설치가 끝나면(표와 USR000 이 있으면) Setup 생성자가 403, addTables 는 production 에서 403. 비밀번호를 받으므로 log 끔
+    // 설치가 끝나면(표와 USR000 이 있으면) Setup 생성자가 403, production 에서는 둘 다 403(2026-12-03 결정). 비밀번호를 받으므로 log 끔
     'setup' => [
         '*'             => ['*' => ['permission' => ['public' => true]]],
         'addSystemUser' => ['post' => ['auth' => 'none', 'key' => false, 'log' => false, 'limit' => 10, 'time' => 60]],

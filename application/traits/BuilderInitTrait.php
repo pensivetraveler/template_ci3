@@ -10,6 +10,12 @@ trait BuilderInitTrait
             return true;
         }
 
+        // 개발 환경이 아니면 설치 화면을 띄우지 않는다 (설치 API 도 403, api/Setup). 개발에서 설치한 DB 를 옮기거나 SQL 로 준비
+        if(ENVIRONMENT !== 'development'
+            && ((int)$this->Model_Common->getTableCount() === 0 || !$this->Model_Common->checkSystemUserExist())) {
+            show_error('Not installed: prepare the database and the system administrator (USR000) before running in production.', 503);
+        }
+
         // 2. DB 테이블 존재 여부 확인
         if((int)$this->Model_Common->getTableCount() === 0) {
             $this->setupBuilderDB();

@@ -104,14 +104,20 @@ class Auth extends Common
 
         $password = $this->input->post('password');
 
-        $count = $this->Model->getCntWhere($params);
-        if(!$count) $this->response(['code' => USER_NOT_EXIST,]);
-
-        $userData = $this->Model->getDataWhere([], $params);
-        if($userData->withdraw_yn === 'Y') $this->response(['code' => WITHDRWAN_USER]);
+        // 없는 계정과 비밀번호 틀림을 같은 코드로 답한다 (계정 열거 방지, v3.0 감사 사용자 결정 2026-12-03).
+        // 없는 계정도 비밀번호 검증을 한 번 해서 응답 시간 차를 줄이고, 탈퇴 안내는 비밀번호가 맞은 뒤에만 한다
+        $userData = $this->Model->getCntWhere($params) ? $this->Model->getDataWhere([], $params) : null;
+        if(!is_object($userData)) {
+            // 해시 모드는 이 PHP 의 기본 비용으로 해시 한 번(검증과 같은 비용), 복호화 모드는 암호화 값 복호화로 실제 검증과 같은 일을 한다
+            if(PASSWORD_DECRYPTABLE) custom_password_verify($password, $this->encryption->encrypt('login-dummy'), true);
+            else password_hash((string)$password, PASSWORD_DEFAULT);
+            $this->response(['code' => LOGIN_FAILED, 'data' => []]);
+        }
 
         if(!custom_password_verify($password, $userData->password, PASSWORD_DECRYPTABLE))
-            $this->response(['code' => PASSWORD_IS_NOT_MATCHED, 'data' => []]);
+            $this->response(['code' => LOGIN_FAILED, 'data' => []]);
+
+        if($userData->withdraw_yn === 'Y') $this->response(['code' => WITHDRWAN_USER]);
 
         // 해시 모드인데 암호화 값으로 남은 계정은 로그인할 때 해시로 바꿔 저장 (일괄 전환 없이 차례로 옮겨짐)
         if(password_needs_upgrade($userData->password)) {
@@ -143,7 +149,7 @@ class Auth extends Common
 
             $this->Model_User_Autologin->addData([
                 'user_id'      => element('user_id', (array) $userData),
-                'aul_key'      => $hash,
+                'aul_key'      => $this->autologinKeyHash($hash), // 쿠키에는 원문, DB 에는 해시
                 'aul_ip'       => $this->input->ip_address(),
                 'aul_datetime' => cdate('Y-m-d H:i:s'),
             ]);
@@ -174,9 +180,9 @@ class Auth extends Common
     protected function clearBrowserAutologin(string $cookieName, bool $deleteCookie): void
     {
         $key = get_cookie($cookieName);
-        if(!$key) return;
+        if(!is_string($key) || $key === '') return;
 
-        $this->Model_User_Autologin->delData(['aul_key' => $key]);
+        $this->Model_User_Autologin->delData(['aul_key' => $this->autologinKeyHash($key)]);
         if($deleteCookie) delete_cookie($cookieName);
     }
 

@@ -677,6 +677,15 @@ class MY_Controller extends CI_Controller
     }
 
     /**
+     * 자동 로그인 키를 DB 에 저장·조회할 값. 쿠키에는 원문, DB(aul_key)에는 sha256 만 둔다 —
+     * DB 가 새도 그 값으로 쿠키를 만들 수 없다 (v3.0 감사 사용자 결정 2026-12-03, 원문으로 저장된 예전 행은 맞지 않아 다시 로그인)
+     */
+    protected function autologinKeyHash(string $key): string
+    {
+        return hash('sha256', $key);
+    }
+
+    /**
      * 자동 로그인 쿠키로 로그인 (config/extra/autologin_config.php).
      * 키·만료·IP·회원 상태(user_limit_conditions, 삭제 회원)가 맞으면 startUserSession, 아니면 키 행과 쿠키를 지운다.
      * 예전에는 hook(MY_Hooks::checkPermission)이 세션에 user_id 만 넣어, 화면이 token 이 없다고 보고
@@ -689,7 +698,7 @@ class MY_Controller extends CI_Controller
 
         $cookieName = $this->config->item('autologin_cookie_name');
         $key = get_cookie($cookieName);
-        if(!$key) return false;
+        if(!is_string($key) || $key === '') return false;
 
         $table = $this->config->item('autologin_table');
         $columns = $this->config->item('autologin_columns');
@@ -697,7 +706,7 @@ class MY_Controller extends CI_Controller
         $limits = $this->config->item('user_limit_conditions') ?: [];
 
         $row = $this->db->order_by($columns['date'], 'desc')
-            ->where([$columns['key'] => $key])->get($table)->row_array();
+            ->where([$columns['key'] => $this->autologinKeyHash($key)])->get($table)->row_array();
         if(!$row) {
             delete_cookie($cookieName);
             return false;

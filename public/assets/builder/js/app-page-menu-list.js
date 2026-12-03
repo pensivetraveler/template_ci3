@@ -476,6 +476,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         executeAjax({
             url: common.API_URI + '/' + 'generateMenuCode',
+            method: 'post',
             success: function(response) {
                 showAlert({
                     type: 'success',

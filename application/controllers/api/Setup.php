@@ -14,8 +14,11 @@ class Setup extends Common
 
         $this->noIndexMethod = true;
 
+        // 개발 환경에서만 설치 API 를 연다: 관리자(USR000) 없는 DB 로 서버가 뜨면 먼저 온 사람이 시스템 관리자가 됐다
+        // (v3.0 감사 사용자 결정 2026-12-03 "운영에서 막음"). testing 등 다른 환경 이름도 닫는다(감사: production 만 막으면 열린 채 남음).
+        // 운영 DB 와 관리자는 개발에서 설치한 DB 를 옮기거나 SQL 로 준비한다.
         // 설치 완료 여부는 DB 상태로 판단 (init_done 캐시는 하루 뒤 만료·새 컨테이너에는 없어서, 그동안 열려 있었음)
-        if ($this->isInstalled()) {
+        if (ENVIRONMENT !== 'development' || $this->isInstalled()) {
             show_error('Not Available', 403, 'Error');
         }
     }
@@ -68,11 +71,6 @@ class Setup extends Common
 
     public function addTables_post()
     {
-        // 받은 SQL 을 그대로 실행하므로 운영에서는 막는다 (운영 DB 는 마이그레이션·직접 작업으로 준비)
-        if (ENVIRONMENT === 'production') {
-            show_error('Not Available', 403, 'Error');
-        }
-
         if ($this->Model_Common->getTableCount() > 0) {
             $this->response([
                 'code' => BAD_REQUEST,

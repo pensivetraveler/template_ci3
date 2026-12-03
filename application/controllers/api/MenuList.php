@@ -148,7 +148,8 @@ class MenuList extends Common
         $this->response(['code' => DATA_PROCESSED]);
     }
 
-    public function generateMenuCode_get()
+    // 메뉴 코드를 DB 에 다시 쓰므로 POST (GET 은 다른 사이트 링크로도 세션 쿠키가 실려 CSRF 검사를 받지 않음, 빌더-94 감사)
+    public function generateMenuCode_post()
     {
         $menuList = $this->list([], false)['list'];
 

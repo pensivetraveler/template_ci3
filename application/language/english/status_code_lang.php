@@ -91,6 +91,7 @@ $lang['status_code'][PAGE_NOT_EXIST] = 'Page does not exist.';
 $lang['status_code'][DATA_NOT_EXIST] = 'Data does not exist.';
 $lang['status_code'][USER_NOT_EXIST] = 'No matching account exists.';
 $lang['status_code'][PASSWORD_IS_NOT_MATCHED] = 'Password is not matched with ID.';
+$lang['status_code'][LOGIN_FAILED] = 'Check your ID or password.';
 $lang['status_code'][API_NOT_EXIST] = 'API is not registered.';
 $lang['status_code'][ERROR_DOWNLOAD_NOTFILE] = 'Download file is not available.';
 $lang['status_code'][NO_REMAIN_ADMINS] = 'One Administrator should be exist at least.';
