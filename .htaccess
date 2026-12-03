@@ -31,12 +31,15 @@
     RewriteEngine On
     RewriteBase /
     DirectoryIndex index.php
+    #저장소 루트가 웹 루트라 문서·시험·스크립트·로그와 public 아래 PHP(라이브러리 예제 등)를 웹으로 열지 않는다 (histable-1, 2026-12-03)
+    RewriteRule ^(docs|tests|scripts|docker|logs|graphify-out)(/|$) - [F,L]
+    RewriteRule ^public/.*\.php$ - [F,L]
     RewriteCond $1 !^(index\.php|images|robots\.txt|css|docs|js|system|public)
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^(.*)$ index.php/$1 [L,QSA]
     #<Files ~ "\.(env|env.development|env.production|json|config.js|md|gitignore|gitattributes|lock)$">
-    <Files ~ "\.(env|env.development|env.production|config.js|md|gitignore|gitattributes|lock|bak)$">
+    <Files ~ "\.(env|env.development|env.production|config.js|md|gitignore|gitattributes|lock|bak|sql|sh)$">
         Order allow,deny
         Deny from all
     </Files>

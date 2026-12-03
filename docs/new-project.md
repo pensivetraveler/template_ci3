@@ -135,8 +135,10 @@ nginx 예시(Apache 의 `.htaccess` 가 하던 차단과 index.php 로 넘기기
 root /var/www/app;
 index index.php;
 # 코드·설정·비공개 업로드(application/uploads)·CI 본체는 웹으로 열지 않는다
-location ~ ^/(application|system|docs|docker|tests|vendor|node_modules)(/|$) { return 404; }
+location ~ ^/(application|system|docs|docker|tests|scripts|logs|graphify-out|vendor|node_modules)(/|$) { return 404; }
 location ~ /\.(?!well-known) { return 404; }          # .env·.git 등
+location ~ \.(md|lock|bak|sql|sh|dist)$ { return 404; } # composer.lock·README·phpunit.xml.dist 등
+location ~ ^/public/.*\.php$ { return 404; }           # public 아래 PHP(라이브러리 예제)는 실행하지 않는다 — 아래 \.php$ 보다 먼저
 location / { try_files $uri $uri/ /index.php$is_args$args; }
 location ~ \.php$ {
     try_files $uri =404;
@@ -162,6 +164,7 @@ location ~ \.php$ {
 6. **비공개 업로드**: `'private' => true` 칸에 올린 파일을 로그아웃 상태로 `https://<도메인>/application/uploads/...` 로 열면 404/403, 화면의 내려받기 링크(`.../downloader/{file_id}`)는 로그인·권한이 있을 때만 받아진다.
 7. **S3·CDN**(`AWS_*` 를 쓸 때): 공개 업로드 URL 이 CDN 주소로 열리고, 버킷·CDN 에서 `application/uploads/` 경로는 막혀 있다(버킷 정책 또는 CDN 경로 차단). 버킷 목록 보기(ListBucket)가 익명으로 열리지 않는다.
 8. **파일 편집기**(`file_editor_roots` 를 쓰는 프로젝트만): `CSP_ENFORCE=true` 인 화면에서 Chrome·Safari 로 편집기가 뜨고(Monaco, cdnjs), JSON·CSS 저장, 이미지 교체가 된다. JSON 문법 오류는 오류만 뜨고 파일이 바뀌지 않는다.
+9. **웹 루트**: 저장소 루트를 웹 루트로 쓰면 `docs`·`tests`·`scripts`·`docker`·`logs` 와 `public` 아래 PHP 가 웹으로 열리지 않는지 본다(Apache 는 `.htaccess`, nginx 는 위 예시). 예: `curl -I https://<도메인>/docs/schema/seed.sql` 이 403·404. 운영 이미지에서 이 폴더들을 빼면 가장 확실하다.
 
 ## 파생 프로젝트 (core 동기화 기준점)
 
