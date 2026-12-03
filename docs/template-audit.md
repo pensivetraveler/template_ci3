@@ -49,6 +49,7 @@ template_ci3 는 수정할 때마다가 아니라 **정해진 단계에서** 외
 | 태그 | 커밋 | 범위 | 감사(종류·감사자) | 남은 high | 날짜 |
 |---|---|---|---|---|---|
 | `v3.0` | 태그가 붙은 커밋(`git rev-list -n1 v3.0`) | 템플릿 전체(감사 시작 cddd975 기준, 영역 1~5 + 사용자 결정 4건 + 빌더-9 수정) | 의도 불일치+보안, 위험 대상, Codex(codex-subscription)+Fable 병행, 영역별 재감사 종료 기준 충족 | 0 (모두 해결) | 2026-12-03 |
+| `v3.1` | 태그가 붙은 커밋(`git rev-list -n1 v3.1`) | v3.0 뒤 수정(1fc09ec → 태그): 옛 주소 검색 CDN 제거, Model_Child 소유 FK 삭제, .env 읽기 실패 503·ALLOWED_IPS, 웹 루트 차단(.htaccess·nginx 예시), 운영 첫 관리자 `scripts/create-admin.php` | 의도 불일치+보안, 위험 대상, Codex(codex-subscription)+Fable 병행, 1차+재감사 1회. 재감사에서 둘 다 새 high 없음 → 종료 | 0 (모두 해결) | 2026-12-03 |
 
 ### v3.0 진행 (영역별, 모두 끝나면 위 표에 태그 줄)
 
@@ -60,6 +61,12 @@ template_ci3 는 수정할 때마다가 아니라 **정해진 단계에서** 외
 | 5 빌더 화면 스크립트 | (영역 3 과 함께) | (영역 3 과 함께) | 아래 | 2026-11-30 |
 | 사용자 결정 4건(영역 1·2 남은 것) | c0fe5ed → a173eee (빌더-94) | 위험 대상, Codex+Fable 병행 1회. 둘 다 high 0 → 종료 | 영역 1·2 결과 마지막 항목 | 2026-12-03 |
 | 미검증 확인 중 찾은 결함(CSP 404·주소 검색·편집기) | a173eee → 43939d5 (빌더-9) | 위험 대상, Codex+Fable 병행 1회. Codex 지적 0, Fable high 0·medium 0·low 4 → 종료 | 아래 "빌더-9 결과" | 2026-12-03 |
+
+v3.1 결과 (2026-12-03):
+- 범위: v3.0 태그 뒤 수정 5개(6010150·bf94565·7561cf2·64205b1·8d44ae7, 사용자 결정·histable 요청 #histable-1).
+- 회차별: 1차 high 0(Codex medium 2: 복합 참조 일부 값으로 자식 삭제 축소, stty 실패 시 비밀번호 표시 / Fable medium 2: Apache 가 .git·vendor·점 파일을 막지 않음, 메인을 가리키는 FK 를 모두 소유로 봄 + low 7) → a9f2f48 → 재감사 1회차 high 0(Codex medium 2: owner 가 복합 PK 일부만 덮음, AI 자식의 이름 다른 단일 FK 를 소유로 봄 / Fable low 6) → 고친 뒤 종료.
+- 소유 FK 규칙(`makeChildDeleteIdData`, docs/builder/api-hooks.md 5-7): 메인 PK 를 가리키는 FK 중 `'owner' => true`, 표시가 없으면 AI 자식에서 메인 키와 같은 이름의 FK. 소유 FK 가 메인 PK 를 모두 덮고 값이 다 있어야 FK 로 지우고, 아니면 자식 식별자로.
+- 보류(low): 비 AI 자식의 FK 이름이 메인 PK 와 다르면 자식 행이 조용히 남음(`owner` 로 해결), 식별자 폴백에서 자식 identifier 이름이 메인 컬럼과 겹치면 엉뚱한 행(템플릿 관례 `{table}_id` 에서는 생기지 않음), create-admin 의 환경 변수 우선이 mod_php 앱(Dotenv 가 `$_SERVER` 만 봄)과 다를 수 있음(대상 DB 를 출력), 숨김 입력 중 Ctrl-C 때 echo 복구 없음(`stty sane` 안내), 디렉터리·Files 차단은 Apache 설정 읽기와 로컬 Apache 요청으로만 확인(nginx 실측 없음).
 
 빌더-9 결과 (2026-12-03):
 - 고친 것: CSP(보고·차단)를 켜면 라우터 404 가 빈 500(CSP 함수를 csp_helper.php 로 분리), 다음 주소 검색 iframe(postcode.map.kakao.com)이 frame-src 에 막힘·CDN t1.kakaocdn.net 이전(2026-12-20 공지), 파일 편집기 이미지 교체가 늘 실패·저장 실패 뒤 성공 알림.
