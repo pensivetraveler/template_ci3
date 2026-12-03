@@ -8,7 +8,7 @@ class CspPolicyTest extends TestCase
         // 화면별 추가가 없을 때는 전과 글자 하나까지 같다
         $expected = implode('; ', [
             "default-src 'self'",
-            "script-src 'self' 'nonce-N' https://t1.kakaocdn.net https://t1.daumcdn.net https://cdnjs.cloudflare.com",
+            "script-src 'self' 'nonce-N' https://t1.kakaocdn.net https://cdnjs.cloudflare.com",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
             "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
             "worker-src 'self' blob:",
@@ -33,6 +33,8 @@ class CspPolicyTest extends TestCase
         // 스크립트는 t1.kakaocdn.net 에서 받는다 (form_*_group_addr_daum.php)
         preg_match('/script-src ([^;]+)/', csp_policy('N'), $m);
         $this->assertContains('https://t1.kakaocdn.net', explode(' ', $m[1]));
+        // 옛 t1.daumcdn.net 은 종료 예정이라 뺀다 (사용자 결정 2026-12-03)
+        $this->assertNotContains('https://t1.daumcdn.net', explode(' ', $m[1]));
     }
 
     public function testExtraAddsSources(): void

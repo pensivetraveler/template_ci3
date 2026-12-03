@@ -156,7 +156,7 @@ location ~ \.php$ {
 
 1. **운영 모드**: 없는 주소(`/admin/없는화면`)가 404 화면이고 경로·SQL·스택이 보이지 않는다. 응답 헤더에 `Strict-Transport-Security`·`X-Frame-Options`·`X-Content-Type-Options`·`Referrer-Policy` 가 있다(`curl -I https://<도메인>/admin/auth`). 화면 아래에 CI 프로파일러가 없다.
 2. **CSP**: 처음에는 `CSP_REPORT_ONLY=true` 로 배포해 브라우저 개발자 도구 콘솔의 위반을 며칠 본다. 프로젝트가 더한 외부 스크립트·iframe(지도, 결제, 분석 도구 등)은 컨트롤러 `$this->cspExtra` 로 더한다. 위반이 없으면 `CSP_ENFORCE=true`.
-3. **주소 검색(다음 우편번호)**: 주소 칸이 있는 화면에서 검색 → 결과 선택 → 우편번호·주소가 채워지고 상세주소로 커서가 간다. 스크립트는 `t1.kakaocdn.net`, 검색 창 iframe 은 `postcode.map.kakao.com` 이다(CSP 에 둘 다 있음). 옛 `t1.daumcdn.net` 주소를 쓰는 화면이 있으면 바꾼다(2026-12 서비스 안내: 옛 주소 종료 예정).
+3. **주소 검색(다음 우편번호)**: 주소 칸이 있는 화면에서 검색 → 결과 선택 → 우편번호·주소가 채워지고 상세주소로 커서가 간다. 스크립트는 `t1.kakaocdn.net`, 검색 창 iframe 은 `postcode.map.kakao.com` 이다(CSP 에 둘 다 있음). 옛 `t1.daumcdn.net` 은 CSP 에서 뺐다(2026-12-20 종료 예정) — 그 주소를 쓰는 화면이 있으면 CSP 를 켰을 때 막히므로 바꾼다.
 4. **메일(SMTP)**: 운영 `MAIL_*` 로 비밀번호 재설정 메일이 실제로 온다(`MAIL_PORT` 465 는 `MAIL_ENCRYPTION=ssl`, 587 은 `tls` 짝 확인). 링크가 `https://<도메인>` 이고 한 번 쓰면 다시 쓸 수 없다. 실패하면 `tbl_log_email` 의 `debug_message` 를 본다.
 5. **마이그레이션**: 운영 DB 에 `docs/migrations` 를 날짜 순으로, 메뉴 행이 이미 있는 DB 에서 실행한다. 메뉴 SQL 뒤에는 `application/cache/menu_done` 을 지운다.
 6. **비공개 업로드**: `'private' => true` 칸에 올린 파일을 로그아웃 상태로 `https://<도메인>/application/uploads/...` 로 열면 404/403, 화면의 내려받기 링크(`.../downloader/{file_id}`)는 로그인·권한이 있을 때만 받아진다.

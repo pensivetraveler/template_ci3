@@ -35,8 +35,8 @@ if ( ! function_exists('csp_policy'))
     {
         $directives = [
             'default-src' => ["'self'"],
-            // 다음 우편번호 스크립트는 t1.kakaocdn.net 으로 옮겨졌다(공식 가이드). t1.daumcdn.net 은 옛 화면을 그대로 둔 파생 프로젝트용으로 남긴다
-            'script-src' => ["'self'", "'nonce-".$nonce."'", 'https://t1.kakaocdn.net', 'https://t1.daumcdn.net', 'https://cdnjs.cloudflare.com'],
+            // 다음 우편번호 스크립트는 t1.kakaocdn.net 으로 옮겨졌다(공식 가이드). 옛 t1.daumcdn.net 은 2026-12-20 종료 예정이라 뺐다(사용자 결정 2026-12-03)
+            'script-src' => ["'self'", "'nonce-".$nonce."'", 'https://t1.kakaocdn.net', 'https://cdnjs.cloudflare.com'],
             'style-src' => ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://cdnjs.cloudflare.com'],
             'font-src' => ["'self'", 'data:', 'https://fonts.gstatic.com', 'https://cdnjs.cloudflare.com'],
             // Monaco 편집기는 다른 출처의 워커 코드를 blob 워커로 띄운다. 막히면 메인 스레드에서 돌며 오류를 낸다
