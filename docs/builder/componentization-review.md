@@ -1,9 +1,10 @@
 # 컴포넌트화 검토 (빌더-98)
 
-- 날짜: 2026-12-03, 기준 커밋 v3 `0824a46`(1차), `888b544`(2차 개정), `180dbcf`(3차 개정), `a84524c`(4차 개정), `c751886`(5차 개정 — 로드맵 확인 답 0-1), `160af51`(6차 개정 — 화면 문맥·프리셋 5-2)
+- 날짜: 2026-12-03, 기준 커밋 v3 `0824a46`(1차), `888b544`(2차 개정), `180dbcf`(3차 개정), `a84524c`(4차 개정), `c751886`(5차 개정 — 로드맵 확인 답 0-1), `160af51`(6차 개정 — 화면 문맥·프리셋 5-2), `dadf969`(7차 개정 — 인스턴스 id·클래스화 5-3)
 - 범위: **화면 조각** — 폼 칸·목록·상세·필터·탭·모달을 서버 뷰, 화면 스크립트, 설정을 묶은 재사용 단위로 보는 검토(사용자 확인 2026-12-03).
 - **2차 개정(같은 날)**: 사용자 방향 — "컴포넌트화는 결국 WordPress Elementor 같은 빌더 형태로 연결돼야 한다. v3.0 에서 이 논의를 진행한다." 그래서 1차의 방안 비교(칸 하나 추가 비용 줄이기)를 **시각 빌더가 다룰 수 있는 컴포넌트 모델**이라는 기준으로 다시 봤다(3~4장 새로 씀, 5장 이후 개정).
 - **3차 개정(같은 날)**: 사용자가 용어와 버전 로드맵을 정했다(아래 0장). Elementor 같은 빌더는 **시각 빌더**라 부르고, 시각 빌더 개발은 **v6.0** 에서 한다. 그래서 7장 단계를 버전별로 다시 나누고, 8장 질문 중 답이 나온 것을 정리했다.
+- **7차 개정(같은 날)**: 한 화면에 폼·목록이 여러 개 놓일 수 있으므로 지금의 단일 id(`formRecord` 등)를 widget 마다 고유한 id 로 바꾸고, 그것을 받도록 화면 스크립트를 클래스화한다 — 사용자 지적, 권장안대로 결정(5-3, 7-1 새 4단계).
 - **6차 개정(같은 날)**: 컴포넌트 정의 위치를 `config/extra/builder/components` 로 정했다(사용자). 화면 기본값을 "빈 화면(blank) + widgets" 로 둘 때 list·add·edit·view 를 어떻게 정의하나 — **화면 = 문맥, 내용 = widgets, list 같은 이름 = 프리셋** 으로 정했다(사용자 동의, 5-2).
 - **4차 개정(같은 날)**: 사용자가 로드맵 버전을 **하나씩 올렸다**(컴포넌트화 v3.0 → **v4.0**, … PMS 연결 v7.0 → **v8.0**). 이 문서의 로드맵 번호는 모두 새 번호다. 2차 개정 줄의 "v3.0 에서 이 논의를 진행" 은 당시 말 그대로 둔다. "v3.0 감사"·"v3 코드"·"기준 커밋 v3" 는 지금 템플릿(브랜치 v3, 감사 태그 `v3.0`)을 말한다.
 - 이 문서는 검토만 한다. 코드는 바꾸지 않았고, 구현은 방향을 정한 뒤 별도 이슈로 한다.
@@ -329,7 +330,54 @@ $config['method_blank_base_config'] = [
 - 화면의 기본값은 `blank`, `list` 등은 자주 쓰는 조합의 줄임말. 시각 빌더(v6)의 흐름은 "새 화면 → 문맥 고르기 → 프리셋으로 시작하거나 빈 화면에서 시작".
 - 대시보드의 `view` 빌려 쓰기, 엔티티 없는 폼(`form/auth`) 같은 특례를 `blank` + widgets 로 정리할 수 있다.
 - 쓰이지 않던 `type => 'widgetGroup'`·`widgets` 키(확장 지점)가 이 구조의 자리다 — 키를 지우지 않고 의미를 채운다.
-- 7-1 의 4단계(블록 컴포넌트 + `widgets` 트리)가 이 프리셋 구조를 구현하는 단계다.
+- 7-1 의 5단계(블록 컴포넌트 + `widgets` 트리)가 이 프리셋 구조를 구현하는 단계다. 한 화면에 같은 블록을 여러 개 두려면 그 앞 4단계(5-3, 클래스화·인스턴스 id)가 먼저다.
+
+### 5-3. 인스턴스 id 와 화면 스크립트 클래스화 (7차, 사용자 결정)
+
+5-2 로 한 화면에 블록이 여러 개 놓이면, 지금 코드의 "화면에 폼·목록이 하나" 가정이 깨진다. 사용자 지적: form·list 가 모두 단일 id 를 쓰므로 widget 마다 고유한 id 가 생기게 하고, 그것을 받을 수 있게 app-page-list.js·app-page-form.js 를 클래스화해야 한다.
+
+**지금 "하나" 를 가정하는 곳** (v3 `dadf969` 기준으로 셈)
+
+| 층 | 예 | 규모 |
+|---|---|---|
+| DOM id 고정 | 폼 `formRecord`(레이아웃 뷰 5곳), 필터 `formFilter`, 사이드 폼 `offcanvasRecord`·`offcanvasLabel`, 상세 `view-container`·`viewModal`. 표는 클래스 `.datatables-records` 로 찾음 | `formRecord` 를 화면 스크립트 8개 파일에서 106번 참조 |
+| 칸 id | `form_page-{필드}`·`form_side-{필드}`(`get_form_item_id`, 접두는 `builder_form_config.php`), `filter-{필드}` | 같은 엔티티 폼이 둘이면 칸 id 가 겹침 |
+| JS 전역 상태 | app-page-list.js `fv`·`offCanvasEl`·`isFirstDraw`, app-page-form.js `record`·`editors`, add·edit 의 `fv` | `fv` 를 11개 파일에서 74번 |
+| 화면당 하나인 설정 | `common.FORM_DATA`(31번)·`LIST_COLUMNS`·`FILTER_COLUMNS`·`VIEW_COLUMNS`·`LIST_*`·`PAGE_*_URI` | 블록이 둘이면 설정 자리가 하나뿐 |
+
+이미 있는 바탕: app-page-form.js 함수 상당수가 `form` 을 인자로 받는다(`applyFrmValues(form, …)`, `preparePlugins(form)`). 폼 뷰는 `$formName ?? 'formRecord'` 로 이름을 바꿀 자리가 반쯤 있다. `class/CommonLogList.js` 가 `new CommonLogList({root, …선택자})` 로 인스턴스를 만드는 선례다 — 이 모양을 따른다.
+
+**1. id 규칙 — 처음 만들 때 무작위, 저장해서 계속 씀** (Elementor 와 같은 방식)
+
+- widget 을 추가할 때(v6 시각 빌더, 그 전에는 CLI·사람) 짧은 무작위 id 를 만들어 `widgets` 트리에 **저장**한다. 화면을 그릴 때마다 새로 만들지 않는다. 이유:
+  1. 미리보기(fragment)를 다시 그려도 id 가 같아야 화면 상태가 이어진다.
+  2. v6 의 고객사 DB 덮어쓰기가 "어느 widget 을 고쳤나"를 id 로 찾는다.
+  3. 화면별 스크립트·시험·스타일 범위 한정이 id 에 기댄다.
+- `widgets` 를 적지 않은 프리셋 화면(5-2)은 **고정 id** — 예 `list-table`, `list-filter`, `edit-form`.
+- DOM id 는 widget id 를 접두로: `{id}-form`, `{id}-{필드}`, `{id}-offcanvas` 등. 칸 id 접두(`form_page-`·`form_side-`)는 widget id 접두로 바뀐다.
+- id 는 HTML 속성·`querySelector` 선택자에 들어가므로 `^[a-z0-9][a-z0-9-]*$` 로 검사한다(6장 구조 값 허용 목록, 2단계 검사기).
+- 기존 파생 프로젝트는 v3 에 남으므로(0-1) v4 에서 `formRecord` 같은 옛 id 를 남기지 않는다.
+
+**2. 설정 전달 — 화면 문맥은 화면에, 블록 설정은 widget 마다**
+
+- 화면 문맥(5-2)에 속하는 값은 지금처럼 화면에 하나: `LOCALE`, `API_BASE_URI`, `IDENTIFIER`, `KEY`, 권한, `CURRENT_URI`.
+- 블록 설정은 `common.WIDGETS[{id}] = {component, FORM_DATA, LIST_COLUMNS, FILTER_COLUMNS, …}` 로 widget 마다. 지금처럼 `addJsVars`(nonce 붙은 head.php 블록)로 내려가므로 CSP 그대로. (요소의 data 속성에 JSON 을 넣는 방식은 쓰지 않는다 — 설정이 크고, 이스케이프 경로가 하나 더 생김.)
+
+**3. 클래스화 — 상태와 생애주기만 클래스로**
+
+| 파일 | 맡는 것 |
+|---|---|
+| `class/BuilderForm.js` | `fv`(검증), 레코드, 에디터, 생애주기 이벤트, 값 넣기·초기화·읽기·전송. add·edit 는 이 클래스의 mode — `app-page-add.js`·`app-page-edit.js` 는 인스턴스를 만드는 얇은 파일 |
+| `class/BuilderList.js` | DataTable, 필터, 첫 그리기 여부, 행 동작. 사이드 폼은 `BuilderForm` 인스턴스 하나를 품음 |
+| `class/BuilderView.js` | 상세 값 그리기, 모달 상세 |
+| `BuilderWidgets`(등록·마운트) | 화면이 `[data-widget]` 요소를 훑어 컴포넌트 이름으로 인스턴스를 만듦(칸 JS 등록표와 같은 구조). `BuilderWidgets.get(id)` 로 꺼냄 |
+
+- 상태 없는 도구 함수(`initSelect2`, `prepareSelectOptions`, `escapeHtml`, `setDropzone` 등)는 지금처럼 함수로 남긴다 — 큰 클래스 하나에 몰지 않는다(템플릿 원칙).
+- 생애주기 이벤트(`FORM_LIFECYCLE`)는 전역이 아니라 **그 widget 요소에 `CustomEvent`** 로 보낸다. 화면별 스크립트는 자기 widget 만 구독한다.
+- 필드 이름 단위 훅(`applyFrmValuesCustom{Field}`, `renderColumn{Field}`)은 유지하고, 인자로 인스턴스를 하나 더 넘긴다(같은 필드가 두 블록에 있으면 훅 안에서 인스턴스로 구분).
+- ES 클래스는 `CommonLogList.js` 가 이미 쓰므로 번들러 없이 지금 방식(일반 스크립트 파일) 그대로.
+
+**4. 이행 순서** — 7-1 새 4단계에서 **인스턴스 하나로 지금과 똑같이** 동작하게 바꾸고(화면별 회귀 확인), 5단계(블록 + `widgets` 트리)에서 한 화면에 여러 개를 놓는다. 전용 관리 화면(7단계)의 스크립트도 같은 클래스 모양으로 옮긴다.
 
 ---
 
@@ -363,18 +411,19 @@ v3.0 직후(v4.0)에 하는 이유: v3.0 감사로 출력·CSP 를 정리한 직
 | 1 | **schema 형식 + 칸 공통 props**: `components/field._base.php` 에 form.md 3장 표를 데이터로 옮김. 꾸밈 칸(cleave·flatpickr·coloris·select2·selectpicker·autosize)을 컴포넌트 파일로, `get_admin_form_attributes` switch 는 폴백 | builder 설정(새), builder_form_helper.php | 옮기기 전후 칸 HTML 같음(시험) | — |
 | 2 | **schema 검사 CLI**: `resource_check` 를 넓혀 모든 엔티티 설정을 schema 로 검사(모르는 키·타입·enum·없는 필드·**구조 값 허용 목록**). 개발 환경에서는 화면에도 경고 | Resource_loader/cli | 일부러 틀린 설정 시험 | — |
 | 3 | 화면 JS 등록표 + 자기 마크업 칸 이행(dropzone·onoff·quill), 뷰 조각 하나로 | app-page-form.js, 새 JS, 뷰 조각 | 화면 시험·브라우저 | 다음 태그 감사 범위 |
-| 4 | **블록 컴포넌트 + `widgets` 트리 구현**: 기존 list·form·view·filter·tabs 를 `block.*` 로 등록, `widgets` 가 있으면 여러 블록을 칸 배치로 그림(없으면 지금과 같음). 첫 사용처는 비어 있는 대시보드(`dashboard.php` 1줄) | MY_Builder_WEB, BuilderWebFormTrait/ListTrait, 레이아웃 뷰 | 기존 화면 회귀 + 대시보드 | 감사 |
-| 5 | **`layout` 구현 + fragment 렌더**: 블록 하나를 page·modal·offcanvas·fragment 로. 사이드 폼·모달 상세 특례를 이것으로 정리 | MY_Builder_WEB, 레이아웃 | 시험·브라우저 | 감사(새 주소) |
-| 6 | **전용 관리 화면 컴포넌트화**(사용자 답 0-1): 메뉴 관리(`app-page-menu-list.js`·`menu-auth`), 시스템 설정·코드(`system-config`·`system-code`), 로그(`class/CommonLogList.js`), 달력(`app-calendar*.js`), 차트(`app-charts.js`), 글·댓글(`article`·`comment`), 엑셀 가져오기(`excel`)를 `block.*` 로 등록. 화면 하나씩 이슈로, 각자 props schema 를 갖게 | 해당 화면 JS·뷰·컨트롤러 | 화면별 회귀 시험·브라우저 | 감사 |
-| 7 | **관리자 대시보드**: `widgets` 트리로 통계·최근 목록·차트 블록 배치(4단계 첫 사용처를 넓힘). 리소스 로더에 **덮어쓰기 층 자리**(v6 "파일 원본 + DB 덮어쓰기" 대비, v4 에서는 읽는 자리만·비활성) | 대시보드 설정·뷰, Resource_loader | 시험 | — |
+| 4 | **화면 스크립트 클래스화 + 인스턴스 id**(5-3): `class/BuilderForm.js`·`BuilderList.js`·`BuilderView.js`, `common.WIDGETS[id]` 로 widget 별 설정, DOM·칸 id 에 widget id 접두, `[data-widget]` 마운트·`BuilderWidgets.get(id)`, 생애주기 이벤트를 widget 요소로. **먼저 인스턴스 하나로 지금과 똑같이** 동작하게(한 화면 여러 개는 5단계). 템플릿 자체 화면 스크립트(`formRecord` 를 쓰는 8개 파일)를 같이 옮김 | app-page-form/list/add/edit/view.js, class/ 새 파일, 레이아웃 뷰(id), MY_Builder_WEB(addJsVars) | 화면 시험·브라우저(목록·사이드 폼·등록·수정·상세) | 다음 태그 감사 범위 |
+| 5 | **블록 컴포넌트 + `widgets` 트리 구현**: 기존 list·form·view·filter·tabs 를 `block.*` 로 등록, `widgets` 가 있으면 여러 블록을 칸 배치로 그림(없으면 지금과 같음). 첫 사용처는 비어 있는 대시보드(`dashboard.php` 1줄) | MY_Builder_WEB, BuilderWebFormTrait/ListTrait, 레이아웃 뷰 | 기존 화면 회귀 + 대시보드 | 감사 |
+| 6 | **`layout` 구현 + fragment 렌더**: 블록 하나를 page·modal·offcanvas·fragment 로. 사이드 폼·모달 상세 특례를 이것으로 정리 | MY_Builder_WEB, 레이아웃 | 시험·브라우저 | 감사(새 주소) |
+| 7 | **전용 관리 화면 컴포넌트화**(사용자 답 0-1): 메뉴 관리(`app-page-menu-list.js`·`menu-auth`), 시스템 설정·코드(`system-config`·`system-code`), 로그(`class/CommonLogList.js`), 달력(`app-calendar*.js`), 차트(`app-charts.js`), 글·댓글(`article`·`comment`), 엑셀 가져오기(`excel`)를 `block.*` 로 등록. 화면 하나씩 이슈로, 각자 props schema 를 갖게 | 해당 화면 JS·뷰·컨트롤러 | 화면별 회귀 시험·브라우저 | 감사 |
+| 8 | **관리자 대시보드**: `widgets` 트리로 통계·최근 목록·차트 블록 배치(5단계 첫 사용처를 넓힘). 리소스 로더에 **덮어쓰기 층 자리**(v6 "파일 원본 + DB 덮어쓰기" 대비, v4 에서는 읽는 자리만·비활성) | 대시보드 설정·뷰, Resource_loader | 시험 | — |
 
-v4.0 의 끝 상태: 관리자 화면(빌더 CRUD·전용 관리 화면·대시보드)의 칸·블록이 모두 등록표에 있고, 설정은 schema 로 검사되며, 화면은 `widgets` 트리와 `layout` 틀로 조립된다. 편집기는 없다. 4~5단계는 관리자 화면 컴포넌트화이면서 v6·v8 시각 빌더의 뼈대(트리·미리보기 렌더)다.
+v4.0 의 끝 상태: 관리자 화면(빌더 CRUD·전용 관리 화면·대시보드)의 칸·블록이 모두 등록표에 있고, 설정은 schema 로 검사되며, 화면은 `widgets` 트리와 `layout` 틀로 조립된다. 편집기는 없다. 4~6단계는 관리자 화면 컴포넌트화이면서 v6·v8 시각 빌더의 뼈대(트리·미리보기 렌더)다.
 
 ### 7-2. v5.0 — 사용자 페이지에 설정·컴포넌트 적용
 
 - 같은 등록표에 **내용 중심 블록**을 더한다: 글(HTML 정화)·이미지·버튼·카드 반복(`block.repeat` — 질의는 list 설정 재사용)·메뉴·바닥글 등. `web` 플랫폼의 route·page 설정이 v4 의 `widgets`·`layout` 을 그대로 쓴다.
 - 사용자 페이지에 필요한 것: **스타일 토큰**(전역 색·글꼴 참조, Elementor Kit 에 해당)과 **반응형 값**(기기별 colspan 등), 사용자 쪽 데이터 바인딩(게시판 글·엔티티 레코드를 블록에 연결).
-- 6단계(이전 번호) **JSON 내보내기·검사·적용**(`resource_export`/`resource_apply`, schema 검사 + `php -l` + 되돌리기)을 v5 끝에 둔다 — v6 시각 빌더의 저장 경로가 된다.
+- 2차 문서의 6단계 **JSON 내보내기·검사·적용**(`resource_export`/`resource_apply`, schema 검사 + `php -l` + 되돌리기)을 v5 끝에 둔다 — v6 시각 빌더의 저장 경로가 된다.
 
 ### 7-3. v6.0 — 사용자 페이지 개발용 시각 빌더
 
@@ -413,6 +462,10 @@ v4.0 착수 전에(v3.0 태그 뒤) 정할 것:
 12. **문맥 밖 리소스를 쓰는 widget 의 권한**: 그 리소스 메뉴의 read 권한(목록·상세) 또는 create/update 권한(폼)을 따로 요구할지, 화면 권한만으로 볼지. 권장: 따로 요구 — 대시보드 하나로 권한 없는 엔티티를 볼 수 있으면 안 된다.
 13. **화면 간 연결(④)을 언제 블록으로 옮길지**: 지금 `actions`·`buttons` 는 화면에 있다. v4 에서 블록 props 로 옮길지, 화면에 두고 기본 블록에 넘기기만 할지.
 14. **문맥 이름**: 설정 키로 지금 `category` 값을 그대로 쓰고 `blank` 만 더할지, `collection`·`record.*` 같은 새 이름을 쓸지.
+
+인스턴스 id·클래스화(5-3)에서 답이 나온 것: id 는 처음 만들 때 무작위로 만들어 저장(화면마다 새로 만들지 않음), widget 별 설정은 `common.WIDGETS[id]`(사용자 2026-12-03, 권장안대로).
+
+15. **무작위 id 모양**: 길이·문자(예: 영소문자·숫자 7자, Elementor 와 같은 길이)와, 저장된 트리에 id 가 없을 때(사람이 손으로 쓴 설정) 검사기가 만들어 넣을지·경고만 할지.
 
 기존 프로젝트가 v3 에 남으므로 덜 급해진 것:
 
