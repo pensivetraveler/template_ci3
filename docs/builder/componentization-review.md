@@ -475,7 +475,7 @@ $config['method_blank_base_config'] = [
 - v4 리소스 로더가 예전 값 `add`·`edit` 를 읽으면 `create`·`update` 로 바꿔 넣고, schema 검사기(7-1 2단계)는 **경고**한다 — 손으로 쓴 설정이 바로 깨지지 않는다.
 - 템플릿 안에서 바꿀 곳(검색으로 센 수): 설정의 `required_mod[add|edit]` 37곳·`view_mod` 6곳, 화면 스크립트의 `readyFrmInputs(…, 'add'|'edit')` 약 16곳, 등록 여부를 가르는 검증 규칙(`MY_Form_validation` `requestMode()` 를 쓰는 것)과 `checkUniqueExist()`·`validationMode`.
 - 파생 프로젝트는 v3 에 남으므로(0-1) 이 비용은 템플릿 안쪽뿐이다. v4 로 새로 시작하는 프로젝트부터 새 말을 쓴다.
-- 함께 볼 v3 문서의 "주의"(form.md): `required_mod[add|edit]` 정규식이 `\w+` 라 두 값을 못 받음, add/edit 화면 date 재검증 클래스명 오타 — v3 결함이면 v3 에서, 아니면 v4 이행 때 같이 고친다.
+- `required_mod[create|update]` 처럼 두 값을 함께 쓰는 규칙은 지금도 동작한다(JS 정규식 `(.*?)`·서버는 `|` 로 나눔 — form.md 의 옛 "주의" 문구는 `28b3bab` 에서 고침). 이행 때 값만 바꾸면 된다.
 - 확인 못 한 것: `_mode` 를 쓰는 설치·인증 화면(`views/builder/setup/add_system_user.php` 등)이 빌더 API 밖인지 — v4 구현 이슈에서 본다.
 
 **결과**: 권한·저장·폼·칸 규칙이 CRUD 한 벌의 말을 쓴다. v5 사용자 화면과 v7 PMS 문서(PRD·SDD), 다른 언어 구현이 같은 계약을 쓰기 쉬워진다.
