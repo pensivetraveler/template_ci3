@@ -48,7 +48,7 @@ template_ci3 는 수정할 때마다가 아니라 **정해진 단계에서** 외
 
 | 태그 | 커밋 | 범위 | 감사(종류·감사자) | 남은 high | 날짜 |
 |---|---|---|---|---|---|
-| (아직 없음) | | | | | |
+| `v3.0` | 태그가 붙은 커밋(`git rev-list -n1 v3.0`) | 템플릿 전체(감사 시작 cddd975 기준, 영역 1~5 + 사용자 결정 4건 + 빌더-9 수정) | 의도 불일치+보안, 위험 대상, Codex(codex-subscription)+Fable 병행, 영역별 재감사 종료 기준 충족 | 0 (모두 해결) | 2026-12-03 |
 
 ### v3.0 진행 (영역별, 모두 끝나면 위 표에 태그 줄)
 
@@ -58,6 +58,12 @@ template_ci3 는 수정할 때마다가 아니라 **정해진 단계에서** 외
 | 3 파일 업로드·다운로드·저장소 | e4f61c2 → (이 기록 커밋) (수정 7f2b682·4008502·8923476·788ee3d·이 커밋) | 의도 불일치+보안, Codex+Fable 병행, 1차+재감사 2회. 2회차에 둘 다 새 high 없음 → 종료 | 아래 "영역 3·4·5 결과" | 2026-11-30 |
 | 4 보안 헤더·CSP·출력 | (영역 3 과 함께) | (영역 3 과 함께) | 아래 | 2026-11-30 |
 | 5 빌더 화면 스크립트 | (영역 3 과 함께) | (영역 3 과 함께) | 아래 | 2026-11-30 |
+| 사용자 결정 4건(영역 1·2 남은 것) | c0fe5ed → a173eee (빌더-94) | 위험 대상, Codex+Fable 병행 1회. 둘 다 high 0 → 종료 | 영역 1·2 결과 마지막 항목 | 2026-12-03 |
+| 미검증 확인 중 찾은 결함(CSP 404·주소 검색·편집기) | a173eee → 43939d5 (빌더-9) | 위험 대상, Codex+Fable 병행 1회. Codex 지적 0, Fable high 0·medium 0·low 4 → 종료 | 아래 "빌더-9 결과" | 2026-12-03 |
+
+빌더-9 결과 (2026-12-03):
+- 고친 것: CSP(보고·차단)를 켜면 라우터 404 가 빈 500(CSP 함수를 csp_helper.php 로 분리), 다음 주소 검색 iframe(postcode.map.kakao.com)이 frame-src 에 막힘·CDN t1.kakaocdn.net 이전(2026-12-20 공지), 파일 편집기 이미지 교체가 늘 실패·저장 실패 뒤 성공 알림.
+- 보류(low): 스킴 없는 `postcode.map.kakao.com` 이 http 화면에서 http 프레임 허용(운영은 https 전제), script-src `https://t1.kakaocdn.net` 호스트 전체(경로로 좁힐 수 있는지 확인 필요), 편집기 다른 `.then`(이미지 교체·트리·읽기)에 실패 가드 없음(알림 두 번), new-project.md nginx 예시가 `.htaccess` 보다 덜 막음(scripts·logs·graphify-out, md·lock·bak 등). 파생 프로젝트는 `MY_Hooks.php` 와 `common_helper.php`·`csp_helper.php` 를 같이 받아야 404 결함이 고쳐진다.
 
 영역 3·4·5 결과 (2026-11-30):
 - 해결한 high: 파일 칸에 본문으로 남의 file_id 를 넣고 deleteFile 로 그 파일 삭제(영역 3, 엑셀 가져오기 경로 포함), form_dropdown·checkbox·radio 선택지 글자 미이스케이프 — DB 이름 저장형 XSS(영역 4), showAlert 가 text 를 HTML 로 넣어 서버 msg DOM XSS(영역 5), 재감사 1회차 \$checkOwner 가 실제 모델(isCreatedId)에서 건너뜀·첨부 삭제/순서 경로 누락.
