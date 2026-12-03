@@ -181,7 +181,7 @@ PHP 클래스는 공통으로 `form-control dt-{field} form-input_{category} for
 | `number` | `unit` | 페이지: 아이콘 + input + `form_attributes.unit` 텍스트(`get_form_input_by_type()`), 사이드: `get_side_form_input_adds()` | - | inputs | | |
 | `tel` | `cleave-hp` | class `cleave cleave-hp`, placeholder `010-1234-5678` | Cleave phone KR | inputs | | |
 | `tel` | `cleave-fulldate` | class `cleave cleave-fulldate`, `YYYY-MM-DD` | Cleave date Y-m-d | inputs | | |
-| `date` | `flatpickr` | class `flatpickr flatpickr-date`, `<input type=date>` | `setFlatpickr()` (Y-m-d). **주의** — add/edit 페이지의 변경 시 재검증은 클래스명 오타로 동작하지 않음(리스트는 정상) | inputs | | FV `date` validator 자동 추가 |
+| `date` | `flatpickr` | class `flatpickr flatpickr-date`, `<input type=date>` | `setFlatpickr()` (Y-m-d). 값이 바뀌면 add·edit·list 모두 `form-input_date-flatpickr` 클래스로 다시 검증한다 | inputs | | FV `date` validator 자동 추가 |
 | `date` | `cleave-year`/`cleave-month`/`cleave-date` | class `cleave cleave-*`, placeholder `YYYY`/`MM`/`DD` | Cleave | inputs | | |
 | `time` | `flatpickr` | class `flatpickr flatpickr-time` | flatpickr time (h:i K) | inputs | | |
 | `time` | `cleave-time`/`cleave-hour`/`cleave-minute` | class `cleave cleave-*` | Cleave time | inputs | | |
@@ -533,7 +533,7 @@ $config['tabs_frames_config'] = [
 | `password_matches[f]` | `identical` | **주의** — compare 함수의 변수 참조 오류로 실행 시 ReferenceError |
 | `required_if_value[f\|v]` | `requiredIfValue` | |
 | `required_if_empty_data[...]` / `required_if_empty_file[...]` / `required_if_article_file_empty` | `requiredIfEmpty` | `#{id}-list` 에 항목이 있으면 통과 |
-| `required_mod[m]` | `requiredMod` | 현재 `_mode` 가 m 에 포함되면 필수. **주의** — 정규식이 `\w+` 라 `required_mod[add\|edit]` 는 매칭 안 됨 |
+| `required_mod[m]` | `requiredMod` | 현재 `_mode` 가 m 에 포함되면 필수. `required_mod[add\|edit]` 처럼 `\|` 로 여러 mode (정규식 `(.*?)`, d1c2130 에서 고침) |
 | `is_numeric` | `isNumeric` | |
 | `is_unique[...]` | `isUnique` | submit 이벤트일 때 `{name}_unique` hidden 이 `1` 이어야 통과. **주의** — edit 분기의 원래값 비교가 오류 |
 | `max_files[n\|...]` | `checkFileCounts` | 목록 개수 < n |
