@@ -226,9 +226,10 @@ modify($key, $dto, $bool=true)
  ├ ★executeModify($key, $dto, $bool, $model=null)
  │    $model=null 이면 각 모델마다 setModData($dto, $m) → [$set, $where]
  │      메인 Model은 $where를 $this->idData(URL·쿼리로 확인한 식별자)로 바꿈
- │      checkModifyIdData($where, $m): 식별자가 빠지면 400 → $set에서 식별자 컬럼 제거 → modData($set, $where, $bool, $m)
- │       AI 모델:     where = [identifier => $dto[identifier]]       ← $this->idData가 아니라 바디 값
- │       non-AI 모델: where = 바디의 PK+unique 값 (set에서는 제거)
+ │      Model_Parent·Model_Child 가 있으면 메인 행(getDeleteBaseRow, 모델 join 포함)을 읽어 그 행의 값으로 $where 를 만듦
+ │       (makeDeleteIdData: AI면 [identifier => 행 값], 아니면 PK 값들) ← 바디의 식별자는 쓰지 않음
+ │      checkModifyIdData($where, $m): 식별자가 빠지면 400 → $set에서 식별자·앞 모델 FK 컬럼 제거 → modData($set, $where, $bool, $m)
+ │      이 표에 바꿀 값이 없으면 건너뜀
  │    $model 지정 시 setData 후 modData($dto, $this->idData, …)
  │    반환: $model=null 이면 입력 $dto 그대로(폼의 비컬럼 필드 포함)
  └ ★afterModify($key, $dto)       beforeResponse($dto) (반환값 무시)
@@ -350,7 +351,7 @@ remove($key, $data, $bool=true)
 | `checkUniqueExist($dto, $model)` / `checkDuplicate($unique, $model, $dto, $isIncludeDeleted)` | 고유값 검사 | 409로 응답 |
 | `checkDataExist($data, $model, $exit)` / `checkCnt()` | `getCnt() > 0` | `$data`는 `['where'=>…]` 형태 |
 | `uploadFileInList($dto, $model)` | `model->fileList` 기준 업로드 → file_id | 업로드 설정 탐색은 [form.md](form.md) 10장 |
-| `getModelPipeline()` | 부모-자식 모델 순서(`['Model_Parent','Model','Model_Child']`) | `executeAdd/executeModify`는 이 메서드를 쓰지 않는다(주의) |
+| `getModelPipeline()` | 부모-자식 모델 순서(`['Model_Parent','Model','Model_Child']`) | `executeAdd`·`executeModify`·`executeRemove`(역순)가 이 순서를 쓴다 |
 | `reorderList($sortColumn, $idColumn, $cateColumn, $addCondition, $target, $model)` | 정렬 컬럼 재번호 (BuilderCommonTrait) | Categories, SysCode |
 | `validateExcelData($data)` | 엑셀 업로드 행 검증 | [view-excel.md](view-excel.md) Part 2 |
 | `getExportsConfig/Header/DataTypes/DataSource/Dataset`, `addExtraDataset`, `prepareExcel`, `setExcelSheetStyle` | `prepareExports_get` 내보내기 | [list-filter.md](list-filter.md) 4-6 |
@@ -570,7 +571,8 @@ public array $foreignKeyList = [
 
 1. 검증(`beforePost`): 각 모델의 `notNullList`를 검사한다. `Model`의 `user_id`는 앞 모델(`Model_Parent`, AI)이 생성할 FK로 판단되어 필수 검사에서 빠진다(`fk.model == get_class(앞 모델)` 또는 `fk.table == 앞 모델 table`, 그리고 `fk.column == 앞 모델 identifier`). 부모의 필수 컬럼은 `defaultList`로 채운다.
 2. 등록(`executeAdd`): `Model_Parent` INSERT → `dto['user_id']` 채워짐 → `Model`의 `applyForeignKeyValues()`가 빈 `user_id`를 `dto[fk.column]`로 채움 → `Model` INSERT. 응답 `data`는 두 identifier가 모두 든 `idData`.
-3. 수정(`executeModify`): 메인 `Model`은 URL 식별자(`$this->idData`), 부모·자식 모델은 **바디의 identifier**로 where를 만든다. 폼에 `user_id` 같은 부모 식별자 hidden 필드가 있어야 하며, 없으면 400이 난다.
+3. 수정(`executeModify`): 메인 `Model`은 URL 식별자(`$this->idData`), 부모·자식 모델은 **메인 행이 가리키는 값**으로 where를 만든다(`Model->getDataWhere(idData)`, 모델 join 포함). 바디의 `user_id` 등은 무시하므로 바디로 다른 회원을 고칠 수 없다. 앞 모델을 가리키는 FK 컬럼은 SET 에서 빠진다.
+   - `Model_Child` 는 두 가지로 만든다(`tests/app/unit/ModelChildModifyTest.php`): ① 1:1 확장 표 — 자식 PK 가 메인 키(예: `company_id`, non-AI). 메인 행에 그 값이 있으므로 그대로 된다. ② 자식이 자기 AI 키(`detail_id`)를 가지면 메인 모델 `getData` 가 자식 표를 join 해 `detail_id` 를 돌려줘야 한다. join 이 없으면 수정은 400(식별자 없음)으로 멈추고, 삭제는 자식 행을 건너뛴다(남음).
 4. 삭제(`executeRemove`): `Model->getDataWhere(idData)`로 기준 행을 읽고(join으로 `user_id` 포함) `Model_Child → Model → Model_Parent` 순서로 각 모델의 identifier 값으로 `delData()`. 기준 행에 부모 identifier 컬럼이 같은 이름으로 있어야 부모까지 삭제된다.
 
 조회는 모델 쪽 join이 담당한다(`Model_Administrator::getList/getData/getCnt`가 `user`를 join).

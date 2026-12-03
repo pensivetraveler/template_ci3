@@ -129,6 +129,39 @@ scripts/test.sh all
 - nginx 면 `application/` 차단을 서버 설정으로 한다(Apache 는 `.htaccess` 가 막음)
 - 운영은 `CI_ENV=production` 을 서버 설정으로 준다(저장소의 `.htaccess` 는 development)
 
+nginx 예시(Apache 의 `.htaccess` 가 하던 차단과 index.php 로 넘기기). 경로·PHP-FPM 주소는 서버에 맞춘다.
+
+```nginx
+root /var/www/app;
+index index.php;
+# 코드·설정·비공개 업로드(application/uploads)·CI 본체는 웹으로 열지 않는다
+location ~ ^/(application|system|docs|docker|tests|vendor|node_modules)(/|$) { return 404; }
+location ~ /\.(?!well-known) { return 404; }          # .env·.git 등
+location / { try_files $uri $uri/ /index.php$is_args$args; }
+location ~ \.php$ {
+    try_files $uri =404;
+    fastcgi_pass unix:/run/php/php-fpm.sock;
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    fastcgi_param CI_ENV production;
+    fastcgi_param HTTP_AUTHORIZATION $http_authorization;   # REST API 키·토큰 (Apache 의 SetEnvIf 와 같은 일)
+}
+```
+
+### 운영 배포 확인 목록
+
+템플릿에서 로컬로는 확인했지만 운영 서버에서만 볼 수 있는 것들이다(빌더-9, 2026-12-03). 첫 운영 배포 때 이 순서로 보고 결과를 `docs/<프로젝트>-setup.md` 에 적는다.
+
+로컬에서 확인한 것: `scripts/test.sh all`(개발·운영 모드), 운영 모드 + `CSP_ENFORCE` 로 관리자 화면 전체와 다음 주소 검색(검색·결과 선택)을 브라우저로 열어 CSP 위반 없음, 비공개 업로드 직접 접근 차단(Apache), 메뉴 마이그레이션(`2026-11-01-user-cfg-*`) 두 번 실행해도 한 번만 반영.
+
+1. **운영 모드**: 없는 주소(`/admin/없는화면`)가 404 화면이고 경로·SQL·스택이 보이지 않는다. 응답 헤더에 `Strict-Transport-Security`·`X-Frame-Options`·`X-Content-Type-Options`·`Referrer-Policy` 가 있다(`curl -I https://<도메인>/admin/auth`). 화면 아래에 CI 프로파일러가 없다.
+2. **CSP**: 처음에는 `CSP_REPORT_ONLY=true` 로 배포해 브라우저 개발자 도구 콘솔의 위반을 며칠 본다. 프로젝트가 더한 외부 스크립트·iframe(지도, 결제, 분석 도구 등)은 컨트롤러 `$this->cspExtra` 로 더한다. 위반이 없으면 `CSP_ENFORCE=true`.
+3. **주소 검색(다음 우편번호)**: 주소 칸이 있는 화면에서 검색 → 결과 선택 → 우편번호·주소가 채워지고 상세주소로 커서가 간다. 스크립트는 `t1.kakaocdn.net`, 검색 창 iframe 은 `postcode.map.kakao.com` 이다(CSP 에 둘 다 있음). 옛 `t1.daumcdn.net` 주소를 쓰는 화면이 있으면 바꾼다(2026-12 서비스 안내: 옛 주소 종료 예정).
+4. **메일(SMTP)**: 운영 `MAIL_*` 로 비밀번호 재설정 메일이 실제로 온다(`MAIL_PORT` 465 는 `MAIL_ENCRYPTION=ssl`, 587 은 `tls` 짝 확인). 링크가 `https://<도메인>` 이고 한 번 쓰면 다시 쓸 수 없다. 실패하면 `tbl_log_email` 의 `debug_message` 를 본다.
+5. **마이그레이션**: 운영 DB 에 `docs/migrations` 를 날짜 순으로, 메뉴 행이 이미 있는 DB 에서 실행한다. 메뉴 SQL 뒤에는 `application/cache/menu_done` 을 지운다.
+6. **비공개 업로드**: `'private' => true` 칸에 올린 파일을 로그아웃 상태로 `https://<도메인>/application/uploads/...` 로 열면 404/403, 화면의 내려받기 링크(`.../downloader/{file_id}`)는 로그인·권한이 있을 때만 받아진다.
+7. **S3·CDN**(`AWS_*` 를 쓸 때): 공개 업로드 URL 이 CDN 주소로 열리고, 버킷·CDN 에서 `application/uploads/` 경로는 막혀 있다(버킷 정책 또는 CDN 경로 차단). 버킷 목록 보기(ListBucket)가 익명으로 열리지 않는다.
+
 ## 파생 프로젝트 (core 동기화 기준점)
 
 템플릿 변경을 보낼 때, 감사 계기(파생 프로젝트 운영 배포 전, [template-audit.md](template-audit.md) 2)를 판단할 때 본다. 프로젝트가 템플릿 변경을 받으면 담당 세션이 알려 주고 이 표를 고친다. 전체 장부는 ai-collab `docs/projects.md`.
