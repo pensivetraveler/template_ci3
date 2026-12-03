@@ -306,7 +306,10 @@ trait BuilderApiCrudTrait
 
             $model = $this->{$modelName};
 
-            $idData = $this->makeDeleteIdData($model, $baseRow);
+            // 자식 표는 메인 행을 가리키는 FK 로 지운다 — 자식이 자기 AI 키를 가져 메인 행에 그 키가 없거나(join 없음),
+            // 한 메인 행에 자식 행이 여럿이어도 모두 지워진다 (사용자 결정 2026-12-03). FK 선언이 없으면 지금처럼 식별자로
+            $idData = $modelName === 'Model_Child' ? $this->makeChildDeleteIdData($model, $baseRow) : [];
+            if (!count($idData)) $idData = $this->makeDeleteIdData($model, $baseRow);
 
             if (!count($idData)) {
                 continue;
@@ -474,6 +477,28 @@ trait BuilderApiCrudTrait
         }
 
         return $row;
+    }
+
+    /**
+     * 자식 모델 foreignKeyList 중 메인 Model(표 또는 모델 클래스)을 가리키는 FK 를 메인 행 값으로 채운 삭제 조건.
+     * 메인 행에 참조 컬럼 값이 없으면 그 FK 는 쓰지 않는다 (빈 조건이면 호출부가 식별자 방식으로 돌아감)
+     */
+    protected function makeChildDeleteIdData(object $model, $baseRow): array
+    {
+        if (!property_exists($model, 'foreignKeyList') || !property_exists($this, 'Model')) return [];
+
+        $idData = [];
+        foreach ($model->foreignKeyList as $field => $fk) {
+            $refColumn = $fk['column'] ?? null;
+            $refersMain = (isset($fk['model']) && $fk['model'] === get_class($this->Model))
+                || (isset($fk['table']) && $fk['table'] === $this->Model->table);
+            if (!$refersMain || !$refColumn || !property_exists($baseRow, $refColumn)) continue;
+            if ($baseRow->{$refColumn} === null || $baseRow->{$refColumn} === '') continue;
+
+            $idData[$field] = $baseRow->{$refColumn};
+        }
+
+        return $idData;
     }
 
     protected function makeDeleteIdData(object $model, $baseRow): array

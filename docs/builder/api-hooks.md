@@ -572,8 +572,8 @@ public array $foreignKeyList = [
 1. 검증(`beforePost`): 각 모델의 `notNullList`를 검사한다. `Model`의 `user_id`는 앞 모델(`Model_Parent`, AI)이 생성할 FK로 판단되어 필수 검사에서 빠진다(`fk.model == get_class(앞 모델)` 또는 `fk.table == 앞 모델 table`, 그리고 `fk.column == 앞 모델 identifier`). 부모의 필수 컬럼은 `defaultList`로 채운다.
 2. 등록(`executeAdd`): `Model_Parent` INSERT → `dto['user_id']` 채워짐 → `Model`의 `applyForeignKeyValues()`가 빈 `user_id`를 `dto[fk.column]`로 채움 → `Model` INSERT. 응답 `data`는 두 identifier가 모두 든 `idData`.
 3. 수정(`executeModify`): 메인 `Model`은 URL 식별자(`$this->idData`), 부모·자식 모델은 **메인 행이 가리키는 값**으로 where를 만든다(`Model->getDataWhere(idData)`, 모델 join 포함). 바디의 `user_id` 등은 무시하므로 바디로 다른 회원을 고칠 수 없다. 앞 모델을 가리키는 FK 컬럼은 SET 에서 빠진다.
-   - `Model_Child` 는 두 가지로 만든다(`tests/app/unit/ModelChildModifyTest.php`): ① 1:1 확장 표 — 자식 PK 가 메인 키(예: `company_id`, non-AI). 메인 행에 그 값이 있으므로 그대로 된다. ② 자식이 자기 AI 키(`detail_id`)를 가지면 메인 모델 `getData` 가 자식 표를 join 해 `detail_id` 를 돌려줘야 한다. join 이 없으면 수정은 400(식별자 없음)으로 멈추고, 삭제는 자식 행을 건너뛴다(남음).
-4. 삭제(`executeRemove`): `Model->getDataWhere(idData)`로 기준 행을 읽고(join으로 `user_id` 포함) `Model_Child → Model → Model_Parent` 순서로 각 모델의 identifier 값으로 `delData()`. 기준 행에 부모 identifier 컬럼이 같은 이름으로 있어야 부모까지 삭제된다.
+   - `Model_Child` 는 두 가지로 만든다(`tests/app/unit/ModelChildModifyTest.php`): ① 1:1 확장 표 — 자식 PK 가 메인 키(예: `company_id`, non-AI). 메인 행에 그 값이 있으므로 그대로 된다. ② 자식이 자기 AI 키(`detail_id`)를 가지면 메인 모델 `getData` 가 자식 표를 join 해 `detail_id` 를 돌려줘야 한다. join 이 없으면 수정은 400(식별자 없음)으로 멈춘다.
+4. 삭제(`executeRemove`): `Model->getDataWhere(idData)`로 기준 행을 읽고(join으로 `user_id` 포함) `Model_Child → Model → Model_Parent` 순서로 `delData()`. `Model_Child` 는 `foreignKeyList` 중 메인 `Model`(표·모델 클래스)을 가리키는 FK 로 지운다 — 자기 AI 키가 있어도, 자식 행이 여럿이어도 메인에 딸린 행이 모두 지워진다(2026-12-03 사용자 결정, `makeChildDeleteIdData`). 그런 FK 가 없으면, 그리고 다른 모델은 각자의 identifier 값으로 지운다. 기준 행에 부모 identifier 컬럼이 같은 이름으로 있어야 부모까지 삭제된다.
 
 조회는 모델 쪽 join이 담당한다(`Model_Administrator::getList/getData/getCnt`가 `user`를 join).
 

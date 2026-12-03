@@ -150,6 +150,34 @@ class ModelChildModifyTest extends TestCase
         $this->assertSame([], $child->writes, '본문의 detail_id 로 다른 자식 행을 고치지 않음');
     }
 
+    /**
+     * 자식 표가 자기 AI 키를 가지고 메인 행에 그 키가 없어도(join 없음), 삭제는 메인을 가리키는 FK 로 자식 행을 모두 지운다
+     * (사용자 결정 2026-12-03 — 전에는 자식 행을 건너뛰어 남았다)
+     */
+    public function testRemoveAutoIncrementChildByForeignKey(): void
+    {
+        $main = $this->mainModel(['company_id' => 7, 'name' => '회사']);
+        $child = $this->childModel(true);
+        $api = $this->api($main, $child);
+        $api->idData = ['company_id' => 7];
+        $api->remove();
+
+        $this->assertSame([['del', ['company_id' => 7]]], $child->writes, '자식 행은 FK company_id 로');
+        $this->assertSame([['del', ['company_id' => 7]]], $main->writes);
+    }
+
+    public function testRemoveAutoIncrementChildJoinedStillUsesForeignKey(): void
+    {
+        // join 으로 detail_id 가 있어도 그 한 행이 아니라 메인에 딸린 자식 행 전부
+        $main = $this->mainModel(['company_id' => 7, 'name' => '회사', 'detail_id' => 30]);
+        $child = $this->childModel(true);
+        $api = $this->api($main, $child);
+        $api->idData = ['company_id' => 7];
+        $api->remove();
+
+        $this->assertSame([['del', ['company_id' => 7]]], $child->writes);
+    }
+
     public function testModifyAutoIncrementChildJoinedIntoMainRow(): void
     {
         // 메인 모델 getData 가 자식 표를 join 해 detail_id 를 같이 돌려주는 경우
