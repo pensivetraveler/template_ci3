@@ -20,8 +20,10 @@ class MY_Hooks
     {
         $dotenv = new Symfony\Component\Dotenv\Dotenv();
         $dotenv->usePutenv();
-        if(ENVIRONMENT && file_exists(FCPATH.'.env.'.ENVIRONMENT))
-            $dotenv->load(FCPATH.'.env.'.ENVIRONMENT);
+        if(ENVIRONMENT && file_exists(FCPATH.'.env.'.ENVIRONMENT)) {
+            $error = self::loadEnvFile($dotenv, FCPATH.'.env.'.ENVIRONMENT);
+            if($error !== null) self::stopWithEnvError($error);
+        }
 
         define("APP_NAME", getenv('APP_NAME'));
         define("APP_NAME_KR", getenv('APP_NAME_KR'));
@@ -58,10 +60,54 @@ class MY_Hooks
         }
     }
 
+    /**
+     * .env 파일을 읽는다. 실패(문법 오류·읽기 권한 없음·편집 중 일부만 읽힘)면 오류 문구, 성공이면 null.
+     * 실패한 채로 진행하면 SYSTEM_INSPECTION 등이 비어 점검 모드가 꺼진 채 열렸다 (histable-1, 2026-12-03)
+     */
+    public static function loadEnvFile($dotenv, string $path): ?string
+    {
+        try {
+            $dotenv->load($path);
+            return null;
+        } catch (\Throwable $e) {
+            return get_class($e).': '.$e->getMessage();
+        }
+    }
+
+    /**
+     * 설정을 못 읽었으면 닫힌 쪽으로 멈춘다: 503 과 짧은 문구만 (경로·내용은 로그에만).
+     * 이 시점에는 CI 출력·뷰를 쓸 수 없어 직접 보낸다
+     */
+    protected static function stopWithEnvError(string $error): void
+    {
+        error_log('[MY_Hooks::loadEnv] .env load failed: '.$error);
+        if(!headers_sent()) {
+            http_response_code(503);
+            header('Content-Type: text/plain; charset=UTF-8');
+            header('Retry-After: 60');
+        }
+        echo 'Service temporarily unavailable.';
+        exit(1);
+    }
+
+    /**
+     * 점검 중 허용 IP. JSON 배열(ALLOWED_IPS='["1.2.3.4"]')이 기본이고, .env 에서 따옴표 없이 적어
+     * Dotenv 가 큰따옴표를 지운 값([1.2.3.4])이나 쉼표 구분(1.2.3.4,5.6.7.8)도 받는다 — 전에는 json_decode 가 실패해 아무도 못 들어갔다
+     */
+    public static function parseAllowedIps(string $value): array
+    {
+        $value = trim($value);
+        if($value === '') return [];
+        $decoded = json_decode($value, true);
+        if(is_array($decoded)) return array_values(array_filter(array_map('trim', array_map('strval', $decoded)), 'strlen'));
+        $parts = preg_split('/[\s,]+/', trim($value, "[] \t\"'"));
+        return array_values(array_filter(array_map(function ($ip) { return trim($ip, " \t\"'"); }, $parts), 'strlen'));
+    }
+
     public function systemOfInspection()
     {
         if(SYSTEM_INSPECTION) {
-            $allowedIps = json_decode((string)getenv('ALLOWED_IPS'), true) ?: [];
+            $allowedIps = self::parseAllowedIps((string)getenv('ALLOWED_IPS'));
             // 로드밸런서 뒤에서는 REMOTE_ADDR가 로드밸런서 주소이므로 CI ip_address() (proxy_ips + X-Forwarded-For)
             $clientIp = get_instance()->input->ip_address();
             if(!in_array($clientIp, $allowedIps, true)) {
