@@ -14,6 +14,7 @@
  * - PASSWORD_DECRYPTABLE=true 설치는 CI 암호화 키로 암호화해야 해서 지원하지 않는다(개발에서 만든 DB 를 옮기거나 설치 화면을 쓴다).
  *
  * 종료 코드: 0 만듦, 1 DB 오류, 2 입력·설정 오류, 3 이미 있음.
+ * 비밀번호 입력 중 Ctrl-C 로 끊어 터미널 글자가 안 보이면 `stty sane` 을 친다.
  * 웹으로는 열리지 않는다(.htaccess 가 scripts/ 를 막고, 웹으로 불려도 CLI 가 아니면 바로 끝남).
  */
 
@@ -93,6 +94,7 @@ function create_admin_insert(mysqli $db, string $prefix, array $in): string
 function create_admin_prompt(string $label, bool $hidden = false): string
 {
     if ($hidden) {
+        if (!function_exists('exec')) throw new RuntimeException('exec 가 꺼져 있어 비밀번호를 숨길 수 없음 — 표준 입력 JSON 으로 실행한다(파일 머리 주석)');
         exec('stty -echo 2>/dev/null', $out, $rc);
         if ($rc !== 0) throw new RuntimeException('비밀번호를 숨길 수 없는 터미널 — 표준 입력 JSON 으로 실행한다(파일 머리 주석)');
     }

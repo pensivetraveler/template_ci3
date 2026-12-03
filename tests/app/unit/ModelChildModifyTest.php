@@ -197,8 +197,8 @@ class ModelChildModifyTest extends TestCase
     }
 
     /**
-     * 메인 PK 를 가리키는 FK 가 둘(소유 company_id, 다른 뜻 ref_company_id)이면 어느 쪽이 소유인지 모르므로 FK 로 지우지 않는다.
-     * 'owner' => true 로 명시하면 그 FK 로 지운다 (v3.1 감사)
+     * 메인 PK 를 가리키는 FK 가 둘(소유 company_id, 다른 뜻 ref_company_id)이면 이름이 같은 company_id 만 소유로 본다.
+     * 'owner' => true 로 명시하면 그 FK 로 지운다 (v3.1 감사·재감사)
      */
     public function testRemoveAmbiguousForeignKeysNeedOwner(): void
     {
@@ -212,7 +212,7 @@ class ModelChildModifyTest extends TestCase
         $api = $this->api($main, $child);
         $api->idData = ['company_id' => 7];
         $api->remove();
-        $this->assertSame([['del', ['detail_id' => 30]]], $child->writes, '모호하면 식별자 방식');
+        $this->assertSame([['del', ['company_id' => 7]]], $child->writes, '표시가 없으면 메인 키와 이름이 같은 FK(company_id)만 소유');
 
         $fks['company_id']['owner'] = true;
         $main = $this->mainModel(['company_id' => 7, 'name' => '회사']);
@@ -222,6 +222,46 @@ class ModelChildModifyTest extends TestCase
         $api->idData = ['company_id' => 7];
         $api->remove();
         $this->assertSame([['del', ['company_id' => 7]]], $child->writes, 'owner 로 명시한 FK');
+    }
+
+    public function testRemoveNeedsOwnerForDifferentlyNamedForeignKey(): void
+    {
+        // AI 자식에 이름이 다른 FK 하나(recommender 같은 뜻일 수 있음)만 있으면 FK 로 지우지 않는다 (v3.1 재감사)
+        $main = $this->mainModel(['company_id' => 7, 'name' => '회사', 'detail_id' => 30]);
+        $child = $this->childModel(true);
+        $child->foreignKeyList = ['ref_company_id' => ['table' => 'company', 'column' => 'company_id']];
+        $api = $this->api($main, $child);
+        $api->idData = ['company_id' => 7];
+        $api->remove();
+        $this->assertSame([['del', ['detail_id' => 30]]], $child->writes);
+    }
+
+    public function testRemoveOwnerMustCoverCompositeKey(): void
+    {
+        // 메인 PK 가 (tenant_id, company_id) 인데 owner 가 company_id 하나뿐이면 FK 로 지우지 않는다 (v3.1 재감사)
+        $main = $this->mainModel(['tenant_id' => 1, 'company_id' => 7, 'name' => '회사', 'detail_id' => 30]);
+        $main->primaryKeyList = ['tenant_id', 'company_id'];
+        $child = $this->childModel(true);
+        $child->foreignKeyList = [
+            'tenant_id'  => ['table' => 'company', 'column' => 'tenant_id'],
+            'company_id' => ['table' => 'company', 'column' => 'company_id', 'owner' => true],
+        ];
+        $api = $this->api($main, $child);
+        $api->idData = ['company_id' => 7];
+        $api->remove();
+        $this->assertSame([['del', ['detail_id' => 30]]], $child->writes);
+
+        $child = $this->childModel(true);
+        $child->foreignKeyList = [
+            'tenant_id'  => ['table' => 'company', 'column' => 'tenant_id', 'owner' => true],
+            'company_id' => ['table' => 'company', 'column' => 'company_id', 'owner' => true],
+        ];
+        $main = $this->mainModel(['tenant_id' => 1, 'company_id' => 7, 'name' => '회사']);
+        $main->primaryKeyList = ['tenant_id', 'company_id'];
+        $api = $this->api($main, $child);
+        $api->idData = ['company_id' => 7];
+        $api->remove();
+        $this->assertSame([['del', ['tenant_id' => 1, 'company_id' => 7]]], $child->writes, '둘 다 owner 면 둘 다로');
     }
 
     public function testRemoveOneToOneChildIgnoresNonOwnerForeignKey(): void

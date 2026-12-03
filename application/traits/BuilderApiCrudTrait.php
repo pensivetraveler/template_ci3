@@ -485,8 +485,9 @@ trait BuilderApiCrudTrait
      * 소유 FK 고르기 (v3.1 감사 — 메인을 가리키는 FK 가 모두 "소유" 는 아니다. 예: recommender_id → user.user_id):
      * 1. 메인 Model 의 PK(primaryKeyList·identifier) 컬럼을 가리키는 FK 만 후보.
      * 2. 후보 중 'owner' => true 인 것이 있으면 그것만 쓴다(파생 프로젝트가 명시).
-     * 3. 명시가 없으면 자식이 자기 자동 증가 키를 가질 때만(식별자 방식으로는 못 지우는 경우), 메인 PK 컬럼마다 후보가
-     *    정확히 하나일 때 쓴다. 한 PK 컬럼을 가리키는 FK 가 둘 이상이면(어느 쪽이 소유인지 모름) 쓰지 않는다.
+     * 3. 명시가 없으면 자식이 자기 자동 증가 키를 가질 때만(식별자 방식으로는 못 지우는 경우), FK 이름이 메인 키 이름과
+     *    같은 것만 소유로 본다(company_id → company.company_id). 이름이 다르면(recommender_id) 'owner' 가 있어야 한다.
+     * 4. 어느 경우든 소유 FK 가 메인 PK 컬럼을 하나씩 모두 덮어야 쓴다(복합 PK 일부·같은 컬럼 둘이면 쓰지 않음).
      * 값은 요청 식별자($this->idData) 우선, 없으면 메인 행. 하나라도 비면 쓰지 않는다(복합 키 일부로 지우면 다른 메인의 자식까지 지워짐)
      */
     protected function makeChildDeleteIdData(object $model, $baseRow): array
@@ -509,10 +510,14 @@ trait BuilderApiCrudTrait
         if (count($owners)) {
             $candidates = $owners;
         } else {
+            // 표시가 없으면 자식이 AI 키를 가질 때만, 그리고 FK 이름이 메인 키 이름과 같은 것(company_id → company.company_id)만
+            // 소유로 본다. 이름이 다른 FK(recommender_id → user.user_id)는 뜻을 알 수 없어 'owner' 표시가 있어야 한다 (v3.1 재감사)
             if (empty($model->isAutoIncrement)) return [];
-            $columns = array_column($candidates, 'column');
-            if (count($columns) !== count(array_unique($columns)) || count(array_diff($mainKeys, $columns))) return [];
+            $candidates = array_filter($candidates, function ($fk, $field) { return $field === $fk['column']; }, ARRAY_FILTER_USE_BOTH);
         }
+        // 소유 FK 가 메인 PK 컬럼을 하나씩 모두 덮어야 한다 — 복합 PK 일부만으로 지우면 다른 메인의 자식까지 지워진다
+        $columns = array_column($candidates, 'column');
+        if (!count($columns) || count($columns) !== count(array_unique($columns)) || count(array_diff($mainKeys, $columns))) return [];
 
         $idData = [];
         foreach ($candidates as $field => $fk) {
