@@ -16,7 +16,11 @@ template_ci3 개발은 **상위 세션 "안녕 빌더 프로젝트"**가 통합�
 - 작은 것은 직접 처리한다.
 - 나머지는 이슈로 나눠, 사용자가 만든 하위 세션에 맡긴다.
 
-v4 브랜치가 생기면(v3.0 태그 뒤, [template-audit.md](template-audit.md) 1-1) 이슈마다 대상 브랜치(v3 수정 / v4 개발)를 정하고, `scripts/worktree-setup.sh` 가 그 브랜치에서 작업 트리를 만들도록 고친다(지금은 v3 고정). 상위 세션은 v3 수정을 v4 로 merge 한다.
+v4 브랜치가 있다(2026-12-04, v3.1 태그에서, [template-audit.md](template-audit.md) 1-1). 상위 세션은 이슈마다 대상 브랜치를 정해 하위 세션에 알린다.
+- **v3**: 결함·보안 수정. 파생 프로젝트가 받는다.
+- **v4**: 컴포넌트화 개발([builder/componentization-review.md](builder/componentization-review.md) 7-1).
+- 작업 트리는 `scripts/worktree-setup.sh 빌더-N v4` 처럼 대상 브랜치를 둘째 인자로 준다(없으면 v3).
+- 상위 세션의 v4 합치기·v3 → v4 merge 는 4장 "v4 통합".
 
 ## 2. 이슈 이름
 
@@ -25,8 +29,8 @@ v4 브랜치가 생기면(v3.0 태그 뒤, [template-audit.md](template-audit.md
 
 ## 3. 하위 세션 절차
 
-1. **작업 트리 만들기**: 원래 체크아웃에서 `scripts/worktree-setup.sh 빌더-N`을 실행한다.
-   - v3 최신에서 브랜치를 만들고 의존 파일을 잇는다.
+1. **작업 트리 만들기**: 원래 체크아웃에서 `scripts/worktree-setup.sh 빌더-N [v3|v4]`을 실행한다(대상 브랜치는 상위 세션이 정한다, 기본 v3).
+   - 대상 브랜치 최신에서 브랜치를 만들고 의존 파일을 잇는다.
    - 이미 만든 작업 트리 안에서는 인자 없이 실행한다.
    - 그 뒤 모든 명령은 작업 트리 안에서 한다.
 2. **구현**: 요청으로 거슬러 올라가는 줄만 바꾼다. 결함 수정에는 회귀 시험을 넣고, 수정을 되돌리면 그 시험이 실패하는 것까지 본다.
@@ -38,7 +42,7 @@ v4 브랜치가 생기면(v3.0 태그 뒤, [template-audit.md](template-audit.md
 
 ```
 [통합 요청 #빌더-N] <한 줄 요약>
-- 브랜치: issue/빌더-N (커밋 <해시> …, v3 <기준 커밋> 기준)
+- 브랜치: issue/빌더-N (커밋 <해시> …, v3 또는 v4 <기준 커밋> 기준)
 - 바꾼 것: <파일·이유>
 - 확인: lint / test.sh all 결과, 되돌려 실패를 본 시험
 - 확인 못 한 것: <브라우저·운영 등>
@@ -59,6 +63,13 @@ stash 는 작업 트리끼리 같이 쓰므로 맨 `git stash`/`git stash pop`�
    - 요청한 세션에 `[회신 #…]`(합친 커밋, 받는 쪽 할 일, 확인 못 한 것)을 보낸다.
    - 대시보드 항목을 닫는다.
 7. **정리**: 하위 세션이 끝났다고 하면 `git worktree remove .claude/worktrees/빌더-N` 과 `git branch -d issue/빌더-N` 을 한다.
+
+### v4 통합
+
+원래 체크아웃은 v3 에 둔다(시험 컨테이너가 이 체크아웃을 마운트한다). v4 는 체크아웃하지 않고 합친다.
+1. **v4 이슈 합치기**: 검토(`git log v4..issue/빌더-N`), 기준 맞추기(`git -C .claude/worktrees/빌더-N rebase v4`), `git fetch . issue/빌더-N:v4`(앞으로 감기만 됨 — 아니면 거부), 하위 세션 작업 트리에서 `npm run lint`·`scripts/test.sh all`(합친 커밋과 같다), `git push origin v4`.
+2. **v3 → v4 merge**: v3 에 수정을 합치고 push 한 뒤 v4 에도 가져간다. 충돌이 날 수 있으므로 상위 세션 전용 작업 트리 `.claude/worktrees/v4`(브랜치 v4, 없으면 `git worktree add .claude/worktrees/v4 v4` 뒤 `scripts/worktree-setup.sh`)에서 `git merge v3` → lint·시험 → `git push origin v4`. 한 방향만(v4 → v3 merge 금지).
+3. **감사 단계**: v4 는 태그 `v4.N`([template-audit.md](template-audit.md) 1-1).
 
 ## 5. 작업 트리와 시험 서버
 

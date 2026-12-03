@@ -1,6 +1,6 @@
 #!/bin/bash
-# 하위 세션 작업 트리 준비. 사용: scripts/worktree-setup.sh [이름]
-#  - 원래 체크아웃에서 이름을 주면: v3 최신에서 issue/<이름> 브랜치로 .claude/worktrees/<이름> 를 만든다
+# 하위 세션 작업 트리 준비. 사용: scripts/worktree-setup.sh [이름 [대상 브랜치]]
+#  - 원래 체크아웃에서 이름을 주면: 대상 브랜치(v3 수정 / v4 개발, 기본 v3) 최신에서 issue/<이름> 브랜치로 .claude/worktrees/<이름> 를 만든다
 #  - 작업 트리 안에서 인자 없이: 커밋하지 않는 의존 파일(vendor·.dev-vendor·node_modules·.env.development)을 원래 체크아웃에 잇는다
 # 상대 경로 링크라 호스트와 컨테이너(/var/www/html) 양쪽에서 같은 곳을 가리킨다. 자세한 절차: docs/session-workflow.md
 set -eu
@@ -9,9 +9,10 @@ MAIN=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
 
 if [ $# -gt 0 ]; then
     [ "$PWD" = "$MAIN" ] || { echo '이름을 주는 형식은 원래 체크아웃에서 실행합니다'; exit 2; }
-    NAME=$1; DIR=.claude/worktrees/$NAME
-    git fetch -q origin v3
-    git worktree add "$DIR" -b "issue/$NAME" origin/v3
+    NAME=$1; BASE=${2:-v3}; DIR=.claude/worktrees/$NAME
+    case "$BASE" in v3|v4) ;; *) echo "대상 브랜치는 v3 또는 v4: $BASE"; exit 2 ;; esac
+    git fetch -q origin "$BASE"
+    git worktree add "$DIR" -b "issue/$NAME" "origin/$BASE"
     cd "$DIR"
 fi
 
