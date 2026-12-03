@@ -461,9 +461,11 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
 
     // group category
     if($item['group'] !== 'base' && $item['group_attributes']['group_repeater']) {
-        foreach (['select2'] as $key) {
-            $key = array_search($key, $classList);
-            if($key) $classList = array_replace($classList, [$key => $key.'-repeater']);
+        // 그룹 리피터 안 select2 는 select2-repeater 로 (app-page-form-event.js 가 행을 더할 때 이 클래스로 초기화).
+        // 전에는 찾은 번호로 이름을 만들어 '5-repeater' 같은 클래스가 됐다 (빌더-122 에서 발견)
+        foreach (['select2'] as $class) {
+            $index = array_search($class, $classList, true);
+            if($index !== false) $classList[$index] = $class.'-repeater';
         }
     }
 
