@@ -191,7 +191,7 @@ app-page-list.js (DataTable)
 - 설정 키의 `{class}`는 컨트롤러 클래스명(소문자)과 정확히 같아야 한다. 단수·복수가 다르면(`company` vs `companies`) 찾지 못한다.
 - form 설정의 `field`는 Model 컬럼명과 같아야 한다.
 - 설정만으로 부족한 동작은 API 컨트롤러에서 `transformView`, `beforeList`, `executeList`, `beforeAdd`/`afterModify` 같은 공통 메서드를 오버라이드해서 넣는다. [api-hooks.md](docs/builder/api-hooks.md) 참고
-- 필요하면 `{platform}/js/{class}_preset.js`, `{class}_onload.js`로 화면별 스크립트를 붙인다. 처음 접근할 때 빈 파일이 자동으로 만들어진다.
+- 필요하면 `{platform}/js/{class}_preset.js`, `{class}_onload.js`로 화면별 스크립트를 붙인다. 파일을 만들면 그 화면에 붙고, 없으면 건너뛴다(빈 파일을 자동으로 만들지 않는다).
 
 ---
 
