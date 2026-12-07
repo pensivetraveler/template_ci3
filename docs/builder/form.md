@@ -659,7 +659,7 @@ $config['tabs_frames_config'] = [
 | 훅 | 사용법 | 위치 |
 |---|---|---|
 | 라이프사이클 이벤트 | `document.querySelector('#formRecord').addEventListener('refreshPlugins', e => e.detail.record ...)` | 예시: `public/assets/admin/js/system_onload.js` |
-| 클래스별 JS | `{class}[_{method}]_preset.js`(head) / `_onload.js`(tail). `PLATFORM_ASSET_JS_PATH` 에 없으면 빈 파일을 자동 생성. index/list/add/edit/excel 은 method 접미사 없음 | `MY_Builder_WEB::afterViewApp()` |
+| 클래스별 JS | `{class}[_{method}]_preset.js`(head) / `_onload.js`(tail). `PLATFORM_ASSET_JS_PATH` 에 파일이 있을 때만 붙인다(없으면 건너뜀, 자동 생성 안 함). index/list/add/edit/excel 은 method 접미사 없음 | `MY_Builder_WEB::afterViewApp()` |
 | `appPlugins.form.select2[name]` | select2 옵션 덮어쓰기, `onHandler.{change,'select2:select'}`, `beforeHand()` | `initSelect2()`, `applyFrmValuesByCategory()`, `builder-common.js` |
 | `appPlugins.form.tagify[name]` | Tagify 옵션 | `preparePlugins()` |
 | `window.applyFrmValues{Group}` | 그룹 값 적용 대체 | `applyFrmValues()` |

@@ -288,15 +288,11 @@ class MY_Builder_WEB extends MY_Controller_WEB
 
     protected function afterViewApp($data = []): array
     {
-        // 플랫폼·화면별 빈 asset 파일은 개발 환경에서만 자동으로 만든다.
-        // 그 밖에서는 웹 요청이 공개 디렉터리에 파일을 만들지 않고, 있는 파일만 붙인다.
+        // 플랫폼 공통(style.css·common.js)과 화면별(<클래스>[_<메서드>]_preset.js·_onload.js) asset 은 파일이 있을 때만 붙인다.
+        // 전에는 개발 환경에서 없으면 빈 파일을 만들어, 파생 프로젝트에 커밋 안 된 0바이트 파일이 쌓였다
+        // (histable 요청 #collab-erp-1, 사용자 결정 2026-12-07). 화면별 스크립트가 필요하면 이 이름으로 파일을 만든다(docs/builder/route-method-nav.md).
         $useAsset = function (string $path): bool {
-            if(file_exists($path)) return true;
-            if(ENVIRONMENT !== 'development') return false;
-            $file = fopen($path, "w");
-            if(!$file) show_error("viewApp : Unable to open file!", E_USER_ERROR);
-            fclose($file);
-            return true;
+            return is_file($path);
         };
 
         if($useAsset(PLATFORM_ASSET_CSS_PATH.'style.css')) {

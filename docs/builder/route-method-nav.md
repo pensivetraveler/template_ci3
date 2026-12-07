@@ -94,7 +94,7 @@ builder 기반 플랫폼(현재 `admin`)에서 페이지 하나는 **route 항�
 |---|---|
 | `builder/builder_base_constants.php` | `BUILDER_FLAGNAME = 'builder'`. 전체 레이아웃 `builder/layout/index`와 viewApp 뷰 탐색 fallback 경로에 쓰인다 |
 | `admin/admin_base_constants.php`, `web/web_base_constants.php` | `PLATFORM_NAME = basename(__DIR__)` → 뷰의 `$platformName`이 되어 `{platformName}/includes/*`, `{platformName}/layout/*` 경로를 정한다(`layout/index.php`). 파일이 없으면 `builder_base_helper.php` `builder_view()`가 첫 세그먼트를 `builder/`로 바꿔 로드한다 |
-| 〃 `PLATFORM_ASSET_JS_PATH` / `CSS_PATH` | `MY_Builder_WEB::afterViewApp()`이 `style.css`, `common.js`, `{class}[_{method}]_preset.js` / `_onload.js`를 로드한다. **파일이 없으면 빈 파일을 자동 생성**한다(method가 index/list/add/edit/excel이면 `_{method}` 생략) |
+| 〃 `PLATFORM_ASSET_JS_PATH` / `CSS_PATH` | `MY_Builder_WEB::afterViewApp()`이 `style.css`, `common.js`, `{class}[_{method}]_preset.js` / `_onload.js`를 로드한다. **파일이 있을 때만** 붙인다 — 없으면 건너뛰고 만들지 않는다(2026-12-07, 전에는 개발 환경에서 빈 파일을 자동 생성). method가 index/list/add/edit/excel이면 `_{method}` 생략 |
 
 ---
 
