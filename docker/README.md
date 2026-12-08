@@ -15,6 +15,7 @@ docker compose -f docker/docker-compose.yml up -d --build
 ```
 
 1. `init-env.sh`가 `.env.example`로 `docker/.env.docker`를 만든다(키는 새로 생성, 커밋하지 않음). 컨테이너 안에서는 이 파일이 `.env.development` 자리에 겹쳐진다. 저장소의 `.env.development`는 바뀌지 않는다.
+   - **`docker/.env.docker` 를 고친 뒤에는 web 컨테이너를 재시작한다**(`docker compose -f docker/docker-compose.yml restart web`). 파일 하나를 바인드 마운트해서, 편집기가 저장할 때 파일을 새로 바꿔 쓰면(vim·VS Code 등) 컨테이너 쪽 연결이 끊긴다 — 모든 화면이 `.env.development` 를 못 읽어 오류("ENCRYPTION_KEY is not set")가 되고, 재시작하면 돌아온다. 값을 고치지 않아도 바뀌지 않는다.
 2. DB는 빈 볼륨으로 처음 뜰 때 `docs/schema/schema.sql` → `seed.sql`을 실행한다.
 3. http://localhost:8080/admin/auth 를 열면 설치 화면이 나온다. 시스템 관리자를 만든다. 테스트 계정은 `docker/.env.docker`의 `TEST_ADMIN_*`에 적어 둔다.
 
