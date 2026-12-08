@@ -50,6 +50,7 @@ template_ci3 는 수정할 때마다가 아니라 **정해진 단계에서** 외
 |---|---|---|---|---|---|
 | `v3.0` | 태그가 붙은 커밋(`git rev-list -n1 v3.0`) | 템플릿 전체(감사 시작 cddd975 기준, 영역 1~5 + 사용자 결정 4건 + 빌더-9 수정) | 의도 불일치+보안, 위험 대상, Codex(codex-subscription)+Fable 병행, 영역별 재감사 종료 기준 충족 | 0 (모두 해결) | 2026-12-03 |
 | `v3.1` | 태그가 붙은 커밋(`git rev-list -n1 v3.1`) | v3.0 뒤 수정(1fc09ec → 태그): 옛 주소 검색 CDN 제거, Model_Child 소유 FK 삭제, .env 읽기 실패 503·ALLOWED_IPS, 웹 루트 차단(.htaccess·nginx 예시), 운영 첫 관리자 `scripts/create-admin.php` | 의도 불일치+보안, 위험 대상, Codex(codex-subscription)+Fable 병행, 1차+재감사 1회. 재감사에서 둘 다 새 high 없음 → 종료 | 0 (모두 해결) | 2026-12-03 |
+| `v3.2` | 태그가 붙은 커밋(`git rev-list -n1 v3.2`) | v3.1 뒤 유지 수정(ac772b9 → 태그): 그룹 리피터 select2 클래스·행 추가 초기화, asset 빈 파일 자동 생성 중단, cleave-version placeholder·year_month 에셋, worktree-setup.sh 대상 브랜치 | 의도 불일치+보안, 위험 대상, **Codex(codex-subscription) 만** — 병행 Fable 이 한도(12-10 까지)로 빠짐, 사용자 결정 2026-12-08. 1차+재감사 2회, 2회차에 새 high·medium 없음 → 종료 | 0 (모두 해결) | 2026-12-08 |
 
 ### v3.0 진행 (영역별, 모두 끝나면 위 표에 태그 줄)
 
@@ -61,6 +62,12 @@ template_ci3 는 수정할 때마다가 아니라 **정해진 단계에서** 외
 | 5 빌더 화면 스크립트 | (영역 3 과 함께) | (영역 3 과 함께) | 아래 | 2026-11-30 |
 | 사용자 결정 4건(영역 1·2 남은 것) | c0fe5ed → a173eee (빌더-94) | 위험 대상, Codex+Fable 병행 1회. 둘 다 high 0 → 종료 | 영역 1·2 결과 마지막 항목 | 2026-12-03 |
 | 미검증 확인 중 찾은 결함(CSP 404·주소 검색·편집기) | a173eee → 43939d5 (빌더-9) | 위험 대상, Codex+Fable 병행 1회. Codex 지적 0, Fable high 0·medium 0·low 4 → 종료 | 아래 "빌더-9 결과" | 2026-12-03 |
+
+v3.2 결과 (2026-12-08):
+- 범위: v3.1 태그 뒤 유지 수정(d0f122d·3f53510·734a029·a71fa99, 문서 9376c80).
+- 감사자: Codex 만(병행 Fable 한도, 사용자 결정 "Codex 만으로 재감사 후 태그").
+- 회차별: 1차 high 0·medium 1(d0f122d 로 리피터 클래스가 바로 붙자 addRepeaterItem 이 화면 전체 select2 를 지우던 경로가 살아남) → ea21825 → 재감사 1회차 high 0·medium 2(다중 select2 리피터 행 추가가 플러그인 검색 input 에서 멈춤, manual 리피터 새 행 selectpicker 미초기화) → db4eb4c → 재감사 2회차 high·medium 0 → 종료.
+- 확인 못 한 것: 리피터 행 추가 세 수정은 템플릿에 그룹 리피터를 쓰는 화면이 없어 브라우저로 보지 않았다(소스 추적·구문 검사·Codex 단위 재현만). 파생 프로젝트 화면에서 확인한다.
 
 v3.1 결과 (2026-12-03):
 - 범위: v3.0 태그 뒤 수정 5개(6010150·bf94565·7561cf2·64205b1·8d44ae7, 사용자 결정·histable 요청 #histable-1).
