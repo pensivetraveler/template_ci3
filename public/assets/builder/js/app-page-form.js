@@ -395,6 +395,17 @@ function resetFrmInputs(form, fields = []) {
 }
 
 /**
+ * 칸 규칙 mode 목록에 지금 mode 가 있는지. 설정은 create·update(v4 로더가 예전 add·edit 를 바꿔 넣음),
+ * 화면 스크립트가 넘기는 mode 는 아직 add·edit 이므로 양쪽을 같은 말로 견준다 (Resource_loader::LEGACY_MODES 와 같은 대응)
+ * @param {string[]} modes
+ * @param {string} mode
+ */
+function formModeIncludes(modes, mode) {
+    const name = (value) => ({ add: 'create', edit: 'update' })[String(value).trim()] || String(value).trim();
+    return modes.map(name).includes(name(mode));
+}
+
+/**
  * readyFrmInputs
  * - form mode 에 따라 변경되는 input 처리
  * @param form
@@ -409,7 +420,7 @@ function readyFrmInputs(form, mode = null, fields = []) {
         const modList = viewMod.startsWith('[')
             ? viewMod.replace(/[[\]'"\s]/g, '').split(',')
             : viewMod.split('|');
-        if(modList.includes(mode)){
+        if(formModeIncludes(modList, mode)){
             node.closest('.form-validation-unit').classList.remove('d-none');
         }else{
             node.closest('.form-validation-unit').classList.add('d-none');

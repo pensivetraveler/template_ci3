@@ -373,7 +373,41 @@ class MY_Builder_WEB extends MY_Controller_WEB
 
         $data = $this->afterViewApp($data);
 
+        // 개발 환경에서만: 이 화면이 읽는 설정의 schema 검사 결과를 화면 위에 (운영·시험 환경에서는 검사하지 않음)
+        if(ENVIRONMENT === 'development' && !array_key_exists('configIssues', $data)) $data['configIssues'] = $this->checkScreenConfig();
+
         parent::viewApp($data);
+    }
+
+    /**
+     * 이 화면(route 클래스·메서드)이 읽는 route·엔티티 설정을 Resource_checker 로 본다 (docs/builder/resources.md 6장).
+     * 화면은 로더가 고친 뒤의 값을 보므로 예전 mode(add·edit) 경고는 나오지 않는다 — 그것은 resource_check 가 보여 준다.
+     */
+    protected function checkScreenConfig(): array
+    {
+        if(empty($this->routeConfig)) return [];
+        require_once APPPATH.'libraries/Resource_checker.php';
+
+        $class = $this->router->class;
+        $method = $this->router->method === 'index' ? ($this->routeConfig['properties']['baseMethod'] ?? 'index') : $this->router->method;
+        $resourceConfig = ($this->methodConfig['resourceConfig'] ?? '') ?: null;
+        $properties = $this->methodConfig['properties'] ?? [];
+
+        $names = [];
+        foreach (Resource_loader::ENTITY_KINDS as $kind) {
+            $names = array_merge($names, $this->resourceLoader->entityConfigNames($kind, $class, $method, $resourceConfig));
+        }
+        foreach (['form' => 'formConfig', 'filter' => 'filterConfig', 'view' => 'viewConfig', 'tabs' => 'tabsConfig'] as $kind => $key) {
+            if(is_string($properties[$key] ?? null) && $properties[$key] !== '') $names[] = "{$kind}_{$properties[$key]}_config";
+        }
+
+        try {
+            $checker = new Resource_checker(null, null, $this->flag);
+            return $checker->checkResource($this->config->config, $this->flag, $this->resourceLoader->routeKey($class), $names);
+        } catch (Throwable $e) {
+            log_message('error', __METHOD__.' : '.$e->getMessage());
+            return [];
+        }
     }
 
     protected function setRouteConfig(): void

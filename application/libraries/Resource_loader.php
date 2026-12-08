@@ -275,6 +275,93 @@ class Resource_loader
         return $list;
     }
 
+    /* --------------------------------------------------------------- */
+    /* 읽은 설정 정리 (v4 2단계, 빌더-131)                                */
+    /* --------------------------------------------------------------- */
+
+    /**
+     * 예전 칸 규칙 mode → 데이터 동작 말 (componentization-review.md 5-5, field._base definitions.mode.legacy 와 같음).
+     * MY_form_helper.php form_mode_name() 도 같은 대응을 쓴다.
+     */
+    public const LEGACY_MODES = ['add' => 'create', 'edit' => 'update'];
+
+    /**
+     * 분할형·통합형을 모두 넣은 뒤 한 번: 설정 파일은 그대로 두고 읽은 값만 고친다(검사기 resource_check 는 고치기 전 값을 보고 경고).
+     *  - form·filter·view 칸의 required_mod[add|edit]·view_mod 의 add·edit → create·update
+     *  - route 메서드 widgets 에 id 가 없으면 위치 id (예: list-1)
+     */
+    public function normalizeConfigs(): void
+    {
+        $config = $this->CI->config;
+
+        foreach ($config->config as $name => $value) {
+            if(!is_array($value) || !preg_match('/^(form|filter|view)_[a-z0-9_]+_config$/', $name)) continue;
+            if(isset($value['filters']) && is_array($value['filters'])) {
+                $value['filters'] = self::normalizeFormItems($value['filters']);
+            }else{
+                $value = self::normalizeFormItems($value);
+            }
+            $config->set_item($name, $value);
+        }
+
+        $routes = $config->item('route_config');
+        if(is_array($routes)) {
+            foreach ($routes as $class => $route) {
+                foreach (($route['methods'] ?? []) as $method => $methodConfig) {
+                    if(empty($methodConfig['widgets']) || !is_array($methodConfig['widgets'])) continue;
+                    foreach (array_values($methodConfig['widgets']) as $index => $widget) {
+                        if(is_array($widget) && !isset($widget['id'])) $widget['id'] = self::widgetPositionId($widget, $index);
+                        $routes[$class]['methods'][$method]['widgets'][$index] = $widget;
+                    }
+                }
+            }
+            $config->set_item('route_config', $routes);
+        }
+    }
+
+    public static function normalizeFormItems(array $items): array
+    {
+        foreach ($items as $idx => $item) {
+            if(is_array($item)) $items[$idx] = self::normalizeFormItem($item);
+        }
+        return $items;
+    }
+
+    public static function normalizeFormItem(array $item): array
+    {
+        if(isset($item['rules']) && is_string($item['rules']) && strpos($item['rules'], 'required_mod[') !== false) {
+            $item['rules'] = preg_replace_callback('/required_mod\[([^\]]*)\]/', function ($m) {
+                return 'required_mod['.implode('|', array_map([self::class, 'modeName'], explode('|', $m[1]))).']';
+            }, $item['rules']);
+        }
+        if(isset($item['form_attributes']['view_mod'])) {
+            $viewMod = $item['form_attributes']['view_mod'];
+            if(is_string($viewMod) && $viewMod !== '') {
+                $item['form_attributes']['view_mod'] = implode('|', array_map([self::class, 'modeName'], explode('|', $viewMod)));
+            }elseif(is_array($viewMod)) {
+                $item['form_attributes']['view_mod'] = array_map(function ($mode) { return is_string($mode) ? self::modeName($mode) : $mode; }, $viewMod);
+            }
+        }
+        return $item;
+    }
+
+    public static function modeName(string $mode): string
+    {
+        $mode = trim($mode);
+        return self::LEGACY_MODES[$mode] ?? $mode;
+    }
+
+    /**
+     * id 없는 widget 의 위치 id: {컴포넌트 이름의 block. 뒤}-{1부터 센 위치} (예: block.list 첫째 → list-1).
+     * 사람이 쓴 설정을 고쳐 쓰지 않으므로 순서를 바꾸면 id 도 바뀐다 — 검사기가 경고한다.
+     */
+    public static function widgetPositionId(array $widget, int $index): string
+    {
+        $name = is_string($widget['component'] ?? null) ? preg_replace('/^block\./', '', $widget['component']) : 'widget';
+        $name = preg_replace('/[^a-z0-9-]+/', '-', strtolower($name)) ?: 'widget';
+        return $name.'-'.($index + 1);
+    }
+
     /**
      * 클래스가 어느 형식으로 정의돼 있는지: 'merged' | 'split' | ''
      */

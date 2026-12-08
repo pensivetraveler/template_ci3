@@ -396,7 +396,7 @@ $config['form_myinfo_config'] = [
         'field' => 'user_id',
         'label' => 'lang:user.user_id',
         'form' => true,
-        'rules' => 'trim|required_mod[edit]',
+        'rules' => 'trim|required_mod[update]',
         'errors' => [],
         'type' => 'hidden',
         'subtype' => 'identifier',
@@ -448,7 +448,7 @@ $config['form_myinfo_config'] = [
     [
         'field' => 'password',
         'label' => 'lang:user.password',
-        'rules' => 'trim|required_mod[add]|min_length[4]|max_length[15]',
+        'rules' => 'trim|required_mod[create]|min_length[4]|max_length[15]',
         'form' => true,
         'errors' => [],
         'category' => 'group',
@@ -474,7 +474,7 @@ $config['form_myinfo_config'] = [
     [
         'field' => 'password_confirm',
         'label' => 'lang:user.password_confirm',
-        'rules' => 'trim|required_mod[add]|password_matches[password]',
+        'rules' => 'trim|required_mod[create]|password_matches[password]',
         'form' => true,
         'errors' => [],
         'category' => 'group',
@@ -536,7 +536,7 @@ $config['form_sys_cfg_config'] = [
     [
         'field' => 'cmb_cfg',
         'label' => 'lang:system.cmb_cfg',
-        'rules' => 'trim|required_mod[edit]|concat[big_cfg,sml_cfg|&#95;]',
+        'rules' => 'trim|required_mod[update]|concat[big_cfg,sml_cfg|&#95;]',
         'subtype' => 'identifier',
         'attributes' => [
             'readonly' => 'readonly',
@@ -616,7 +616,7 @@ $config['form_big_cfg_config'] = [
     [
         'field' => 'cmb_cfg',
         'label' => 'lang:system.cmb_cfg',
-        'rules' => 'trim|required_mod[edit]|concat[big_cfg,sml_cfg|&#95;]',
+        'rules' => 'trim|required_mod[update]|concat[big_cfg,sml_cfg|&#95;]',
         'type' => 'text',
         'subtype' => 'identifier',
         'attributes' => [
@@ -672,7 +672,7 @@ $config['form_big_code_config'] = [
     [
         'field' => 'cmb_cd',
         'label' => 'lang:system.cmb_cd',
-        'rules' => 'trim|required_mod[edit]|concat[big_cd,sml_cd]',
+        'rules' => 'trim|required_mod[update]|concat[big_cd,sml_cd]',
         'type' => 'text',
         'subtype' => 'identifier',
         'attributes' => [
@@ -741,7 +741,7 @@ $config['form_sys_code_config'] = [
     [
         'field' => 'cmb_cd',
         'label' => 'lang:system.cmb_cd',
-        'rules' => 'trim|required_mod[edit]|concat[big_cd,sml_cd]',
+        'rules' => 'trim|required_mod[update]|concat[big_cd,sml_cd]',
         'subtype' => 'identifier',
         'attributes' => [
             'readonly' => 'readonly',
@@ -835,7 +835,7 @@ $config['form_menu_list_config'] = [
     [
         'field' => 'menu_id',
         'label' => 'lang:menu.menu_id',
-        'rules' => 'trim|required_mod[edit]',
+        'rules' => 'trim|required_mod[update]',
         'type' => 'hidden',
         'subtype' => 'identifier',
     ],

@@ -56,7 +56,7 @@ trait BuilderApiExcelImportTrait
     /**
      * 엑셀 행을 검증해 저장할 값만 남긴다. 오류가 하나라도 있으면 422 로 응답하고 멈춘다.
      *  - 받는 필드 외 키는 버림, defaultList 로 빈 값 채움
-     *  - form rules (등록 기준: required_mod[add] 는 required 로), 모델 notNullList 필수
+     *  - form rules (등록 기준: required_mod[create]·예전 [add] 는 required 로), 모델 notNullList 필수
      *  - 고유키: DB 중복과 이번 요청 안의 중복
      * 오류 항목: param = 필드, value = 엑셀 행 번호(_row), type = 규칙, msg = 메시지
      */
@@ -80,7 +80,7 @@ trait BuilderApiExcelImportTrait
             return in_array($item['field'] ?? '', $fields, true);
         }));
         $rules = array_map(function ($item) {
-            $item['rules'] = preg_replace('/required_mod\[[^\]]*add[^\]]*\]/', 'required', $item['rules'] ?: 'do_nothing');
+            $item['rules'] = preg_replace('/required_mod\[[^\]]*(add|create)[^\]]*\]/', 'required', $item['rules'] ?: 'do_nothing');
             return $item;
         }, $fieldConfig);
         $labels = array_column($fieldConfig, 'label', 'field');

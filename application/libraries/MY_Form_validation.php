@@ -251,8 +251,9 @@ class MY_Form_validation extends CI_Form_validation
 
     public function required_mod($value, $params)
     {
-        $modes = explode('|', $params);
-        if( in_array($this->requestMode(), $modes) ) {
+        // 설정은 create·update(로더가 바꿔 넣음), 요청 mode 는 add·edit 일 수 있으므로 양쪽을 같은 말로 (form_mode_name)
+        $modes = array_map('form_mode_name', explode('|', $params));
+        if( in_array(form_mode_name($this->requestMode()), $modes, true) ) {
             return is_array($value) ? (bool) count($value) : (trim($value) !== '');
         }else{
             return true;

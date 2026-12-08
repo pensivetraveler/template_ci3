@@ -234,7 +234,7 @@ const customValidatorsPreset = {
 					const node = input.element;
 					const form = node.closest('form');
 					const mode = form['_mode'].value;
-					const required = input.options.mod.split('|').includes(mode);
+					const required = formModeIncludes(input.options.mod.split('|'), mode);
 
 					if(required) {
 						valid = node.value !== null && node.value !== '' && node.value.trim() !== '';

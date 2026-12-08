@@ -56,8 +56,8 @@ trait BuilderWebExcelTrait
                 if(preg_match('/matches\[(.*?)\]/', $column['rules'], $matches)) continue;
                 $config[] = [
                     'field' => $column['field'],
-                    // 등록 기준 필수: required 또는 required_mod[...add...] (서버 validateExcelData 와 같은 기준)
-                    'required' => (bool)preg_match('/(^|\|)required(\||$)|required_mod\[[^\]]*add/', $column['rules'] ?? ''),
+                    // 등록 기준 필수: required 또는 required_mod[...create...] (예전 add 도, 서버 validateExcelData 와 같은 기준)
+                    'required' => (bool)preg_match('/(^|\|)required(\||$)|required_mod\[[^\]]*(add|create)/', $column['rules'] ?? ''),
                     'label' => lang($column['label']??$column['field']),
                 ];
             }

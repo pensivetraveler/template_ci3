@@ -136,7 +136,8 @@ trait BuilderColumnsTrait
             $option = reset($matches);
             if (preg_match('/^required_mod\[(.*?)\]$/', $option, $matches)) {
                 $item['attributes']['required-mod'] = $matches[1];
-                if(in_array($this->router->method, explode('|', $matches[1]))){
+                // 화면 메서드 add·edit 와 설정의 create·update 를 같은 말로 견줌 (화면에는 form 헬퍼가 없을 수 있어 로더의 대응을 씀)
+                if(in_array(Resource_loader::modeName($this->router->method), array_map([Resource_loader::class, 'modeName'], explode('|', $matches[1])), true)){
                     $item['rules'] = str_replace($matches[0], 'required', $item['rules']);
                     $item['attributes']['required'] = 'required';
                 }

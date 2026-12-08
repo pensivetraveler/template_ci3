@@ -65,6 +65,8 @@ trait BuilderCommonTrait
         $this->load->library('resource_loader', null, 'resourceLoader');
         // 엔티티당 파일 하나인 통합형(config/extra/{flag}/resources/*.php)을 분할형과 같은 키로 넣는다
         $this->resourceLoader->loadMergedResources($this->flag);
+        // 읽은 값 정리: 예전 칸 mode add·edit → create·update, id 없는 widget 에 위치 id (설정 파일은 그대로, resource_check 가 경고)
+        $this->resourceLoader->normalizeConfigs();
     }
 
     protected function fillRouteConfigProperties($className, $config = [], $base = []): array

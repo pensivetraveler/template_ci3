@@ -57,12 +57,12 @@ v4 컴포넌트화([componentization-review.md](componentization-review.md) 방�
 | `render` | | 그리는 길. `{"path": "input"}` = 일반 경로(`get_form_input_by_type()`). 자기 마크업 칸(3단계)은 뷰 조각 이름 |
 | `js` | | 화면 JS 등록표 항목 이름(3단계). 없으면 `null` |
 | `controls` | | 속성 패널 묶음·표시 조건(시각 빌더 단계). 지금은 쓰지 않음 |
-| `definitions` | | 여러 prop 이 같이 쓰는 값 모양(`field._base` 의 `mode`) |
+| `definitions` | | 여러 prop 이 같이 쓰는 값 모양(`field._base` 의 `mode`·`function_name`·`html_attributes` 등). 이름은 컴포넌트·설정 schema 파일 전체에서 하나 — `ref` 가 어느 파일의 것이든 가리킨다 |
 | `generated` | | 설정에 쓰지 않는 자동 생성 키(`id`·`name`·`view`·`options`) |
 
 ## 3. props schema 형식
 
-`props` 는 `{prop 이름: 정의}`. 정의의 키:
+`props` 는 `{prop 이름: 정의}`. 같은 형식을 칸 밖의 설정(route·method·nav·list·filter·view·tabs·excel)에도 쓴다 — `config/extra/builder/schemas/{이름}.php` 가 `{name: "schema.{이름}", description, definitions, root}` 를 돌려주고, `root` 가 그 설정 값 전체의 정의다. 읽는 곳은 검사기 `Resource_checker` 뿐이다(2단계, [resources.md](resources.md) 6장). 정의의 키:
 
 | 키 | 뜻 |
 |---|---|
@@ -72,13 +72,20 @@ v4 컴포넌트화([componentization-review.md](componentization-review.md) 방�
 | `pattern` | 정규식(구조 값) |
 | `structure` | `true` = 구조 값(2장) |
 | `ref` | `definitions` 의 이름 |
-| `items` | `list` 의 원소 모양(`definitions` 이름) |
+| `items` | `list` 의 원소 모양(`definitions` 이름 또는 정의). `accepts` 에 string 이 있으면 문자열을 `separator`(기본 `\|`)로 나눠 원소마다 본다(`view_mod` `"create\|update"`, 버튼 `classes` `"btn btn-primary"`) |
 | `accepts` | 여러 모양을 받을 때 그 목록(`form_text` 는 문자열·객체) |
 | `nullable` | null 허용 |
 | `props` | `object` 안의 키 schema(`form_attributes`·`option_attributes`) |
 | `description` | 한 줄 설명(영문) |
+| `open` | `object` 에 정해지지 않은 키도 받음(`attributes`·`params` 등). `key_pattern`·`key_ref`(키 모양)·`deny_key_pattern`(받지 않는 키, `on*`)·`values`(값마다의 정의) |
+| `extends` | 이 정의 아래에 깔 컴포넌트(`field._base`, 그 `generated` 포함) 또는 `definitions` 의 props |
+| `string_ref` | 문자열도 받는 값(`{callback, params}` 또는 함수 이름)에서 문자열일 때 쓸 정의 |
+| `required`·`not_empty` | 키가 꼭 있어야 함 / 비면 안 됨(route `methods`) |
+| `generated` | `true` = 자동 생성 키. 설정에 쓰면 경고 |
+| 참조 검사 | `same_config`(같은 설정의 칸 이름), `config_ref`(`{kind}_{값}_config` 가 있어야 함), `method_ref`(route methods), `route_ref`(route_config 키), `route_method_ref`(메뉴 method), `component_ref`(등록된 컴포넌트), `max_depth`(메뉴 깊이) |
+| `legacy` | `enum` 밖의 예전 값 → 새 값. 검사기는 경고, 로더가 바꿔 넣음 |
 
-**칸 규칙 mode** (`field._base` `definitions.mode`): `create|read|update|filter` — 데이터 동작 말([componentization-review.md](componentization-review.md) 5-5). `view_mod`·`required_mod[…]` 처럼 mode 를 받는 값이 이 enum 을 쓴다. 예전 값 `add`·`edit` 는 `legacy` 에 대응(`add→create`, `edit→update`)만 적어 두었다 — 리소스 로더가 바꿔 넣고 검사기가 경고하는 것은 2단계, 템플릿 설정·화면 스크립트의 값을 바꾸는 것도 그 뒤다. 지금 설정은 그대로 동작한다.
+**칸 규칙 mode** (`field._base` `definitions.mode`): `create|read|update|filter` — 데이터 동작 말([componentization-review.md](componentization-review.md) 5-5). `view_mod`·`required_mod[…]` 처럼 mode 를 받는 값이 이 enum 을 쓴다. 예전 값 `add`·`edit` 는 `legacy` 에 대응(`add→create`, `edit→update`)을 적었다. 2단계(빌더-131)부터 리소스 로더(`Resource_loader::normalizeConfigs()`)가 읽은 값을 바꿔 넣고 검사기는 경고한다. 템플릿 설정 파일의 값도 이때 `create`·`update` 로 바꿨다(사용자 결정). 화면 스크립트는 아직 `readyFrmInputs(…, 'add'|'edit')` 처럼 예전 말로 mode 를 넘기므로, 견주는 곳(화면 `formModeIncludes()`, 서버 `form_mode_name()`·`Resource_loader::modeName()`)이 양쪽을 같은 말로 맞춘다. 화면 스크립트의 말을 바꾸는 것은 4단계(`BuilderForm`).
 
 ## 4. 칸 컴포넌트와 variants
 
@@ -145,3 +152,9 @@ v4 컴포넌트화([componentization-review.md](componentization-review.md) 방�
   - (고침) `year_month.flatpickr` 가 에셋을 붙이지 않던 것 — v3 `734a029`.
   - (고침) 그룹 리피터 안 `select2` 클래스가 `{위치 번호}-repeater`(예 `5-repeater`)가 되던 결함은 v3 `d0f122d` 에서 고쳐 `select2-repeater` 가 된다(빌더-122 에서 발견, 고정 파일 3줄 갱신).
 - 에셋 이름 중 `addFormAssets()` switch 에 파일이 적힌 것은 `select2`·`coloris`·`custom-toggle`·`custom-carousel-simple`·`domain-register`·`ip-register` 뿐이다. `cleave`·`flatpickr`·`selectpicker` 등은 이름만 기록된다(파일은 화면 공통 로드).
+
+2단계(빌더-131) — schema 검사:
+
+- `php index.php module/cli resource_check {flag}` 가 모든 엔티티 설정을 이 schema(`field._base`)와 설정 schema(`config/extra/builder/schemas/`)로 본다. 무엇을 error·warning 으로 보는지는 [resources.md](resources.md) 6장.
+- `field._base` 에 form.md 5-2·6·7장 키를 모두 더했다(`form_attributes` 의 미구현 키 포함, `option_attributes`·`group_attributes` props). `list_delete` 는 문자열(파일 종류)도 받는다(템플릿 설정이 그렇게 씀 — 문서의 bool 이 틀렸음).
+- 개발 환경에서는 화면마다 그 화면 설정의 검사 결과를 내용 위에 보인다.

@@ -41,7 +41,10 @@ class Cli extends Common
             $this->config->load("extra/{$flag}/" . basename($file, '.php'));
         }
         $this->load->library('resource_loader', null, 'resourceLoader');
-        if($loadMerged) $this->resourceLoader->loadMergedResources($flag);
+        if($loadMerged) {
+            $this->resourceLoader->loadMergedResources($flag);
+            $this->resourceLoader->normalizeConfigs();
+        }
     }
 
     /**
@@ -82,45 +85,127 @@ class Cli extends Common
     }
 
     /**
-     * 플랫폼 전체 리소스 설정을 검사한다. 문제가 있으면 종료 코드 1.
-     *  - 통합형 파일: 최상위 키, 분할형과 같은 엔티티 중복
-     *  - 메뉴: class 가 route 에 없는 항목
-     *  - route: admin 컨트롤러 파일이 없는 클래스
+     * 플랫폼 전체 리소스 설정을 검사한다. error 가 있으면 종료 코드 1 (warning 만 있으면 0).
+     *  - 통합형 파일: 최상위 키, 분할형과 같은 엔티티 중복, model·nav
+     *  - schema (Resource_checker): route·method·nav·form·list·filter·view·tabs·excel 설정의 키·타입·enum·구조 값·참조
+     *  - route: admin 컨트롤러 파일이 없는 클래스 (warning)
+     *  - 필드: 엔티티 설정의 field 가 API 컨트롤러 모델 테이블에 없음 (warning, DB 가 있을 때만)
+     * 검사는 로더가 값을 고치기(normalizeConfigs) 전의 설정을 본다 — 예전 mode add·edit 를 경고하려고.
      */
     public function resource_check($flag = 'admin')
     {
         $this->loadBuilderPlatform($flag, false);
         $loader = $this->resourceLoader;
-        $problems = [];
+        require_once APPPATH.'libraries/Resource_checker.php';
+        $checker = new Resource_checker(null, null, $flag);
+        $issues = [];
+        $problem = function (string $level, string $config, string $message) use (&$issues) {
+            $issues[] = ['level' => $level, 'config' => $config, 'path' => '', 'message' => $message];
+        };
 
         foreach (glob(APPPATH."config/extra/{$flag}/resources/[!.]*.php") ?: [] as $file) {
             $class = basename($file, '.php');
             try {
                 $data = $loader->readMergedFile($file);
             } catch (Throwable $e) {
-                $problems[] = "merged {$class}: ".$e->getMessage();
+                $problem('error', "resources/{$class}.php", $e->getMessage());
                 continue;
             }
             $conflicts = $loader->findSplitConflicts($class, $data);
-            if(count($conflicts)) $problems[] = "merged {$class}: also defined in split config - ".implode(', ', $conflicts);
+            if(count($conflicts)) $problem('error', "resources/{$class}.php", 'also defined in split config - '.implode(', ', $conflicts));
+            $issues = array_merge($issues, $checker->checkMergedFile($class, $data));
         }
 
         $loader->loadMergedResources($flag);
 
-        foreach ($this->collectNavClasses($this->config->item("{$flag}_nav_menu") ?: []) as $class) {
-            if($loader->routeKey($class) === '') $problems[] = "nav {$class}: no route_config entry";
-        }
+        $issues = array_merge($issues, $checker->checkPlatform($this->config->config, $flag));
 
         // route 키는 소문자로 적기도 하므로(myinfo ↔ MyInfo.php) 컨트롤러 파일명은 대소문자 없이 비교
         $controllers = array_map(function ($file) {
             return strtolower(basename($file, '.php'));
         }, glob(APPPATH."controllers/{$flag}/[!.]*.php") ?: []);
         foreach (array_keys($this->config->item('route_config') ?: []) as $class) {
-            if(!in_array(strtolower($class), $controllers, true)) $problems[] = "route {$class}: controllers/{$flag}/".ucfirst($class).".php not found";
+            // 계획된 엔티티(설정 먼저, 컨트롤러 나중 — projects 등)를 적어 둘 수 있으므로 경고 (사용자 결정, 빌더-131)
+            if(!in_array(strtolower($class), $controllers, true)) $problem('warning', 'route_config', "{$class}: controllers/{$flag}/".ucfirst($class).".php not found (the page returns 404 until it exists)");
         }
 
-        echo count($problems) ? implode(PHP_EOL, $problems).PHP_EOL : "OK".PHP_EOL;
-        if(count($problems)) exit(1);
+        $issues = array_merge($issues, $this->modelFieldIssues($loader));
+
+        $errors = array_filter($issues, function ($issue) { return $issue['level'] === 'error'; });
+        foreach (['error', 'warning'] as $level) {
+            foreach ($issues as $issue) if($issue['level'] === $level) echo Resource_checker::format($issue).PHP_EOL;
+        }
+        echo (count($errors) ? 'FAIL' : 'OK').': '.count($errors).' errors, '.(count($issues) - count($errors)).' warnings'.PHP_EOL;
+        if(count($errors)) exit(1);
+    }
+
+    /**
+     * 엔티티 설정(form·list·view·filter)의 field 가 그 엔티티 모델 테이블(과 외래 키 테이블)에 있는지. 없으면 warning.
+     * 모델은 통합형 model 키, 없으면 API 컨트롤러(controllers/api/{클래스}.php)의 validateModel('Model_…') 들.
+     * 조인·별칭·화면 전용 칸이 있으므로 error 로 보지 않는다. DB 에 연결할 수 없으면 건너뛴다.
+     */
+    protected function modelFieldIssues(Resource_loader $loader): array
+    {
+        $issues = [];
+        try {
+            $this->load->database();
+            $this->db->db_debug = false;
+        } catch (Throwable $e) {
+            return [['level' => 'warning', 'config' => '', 'path' => '', 'message' => 'model field check skipped: no database']];
+        }
+
+        $columnsOf = function (string $model) {
+            $this->load->model($model);
+            $object = $this->{$model};
+            $columns = [];
+            foreach (array_merge([$object->table ?? ''], array_column($object->foreignKeyList ?? [], 'table')) as $table) {
+                if($table === '' || !$this->db->table_exists($table)) continue;
+                $columns = array_merge($columns, $this->db->list_fields($table));
+            }
+            return $columns;
+        };
+
+        foreach (array_keys($this->config->item('route_config') ?: []) as $class) {
+            $models = [];
+            if(isset($loader->mergedResources[$class])) {
+                $data = include $loader->mergedResources[$class];
+                if(!empty($data['model'])) $models[] = $data['model'];
+            }
+            foreach (glob(APPPATH.'controllers/api/[!.]*.php') ?: [] as $file) {
+                if(strtolower(basename($file, '.php')) !== strtolower($class)) continue;
+                preg_match_all("/validateModel\(\s*'(Model_[A-Za-z0-9_]+)'/", file_get_contents($file), $m);
+                $models = array_merge($models, $m[1]);
+            }
+            if(!$models) continue;
+
+            try {
+                $columns = [];
+                foreach (array_unique($models) as $model) $columns = array_merge($columns, $columnsOf($model));
+            } catch (Throwable $e) {
+                $issues[] = ['level' => 'warning', 'config' => $class, 'path' => '', 'message' => 'model field check skipped: '.$e->getMessage()];
+                continue;
+            }
+            if(!$columns) continue;
+            $columns = array_flip($columns);
+
+            $prefix = builder_config_name($class);
+            foreach ($this->config->config as $name => $items) {
+                if(!is_array($items) || !preg_match("/^(form|list|view|filter)_{$prefix}(_[a-z0-9_]+)?_config$/", $name)) continue;
+                if(isset($items['filters'])) $items = $items['filters'];
+                foreach ($items as $idx => $item) {
+                    if(!is_array($item) || !is_string($item['field'] ?? null) || $item['field'] === '') continue;
+                    if(in_array($item['type'] ?? '', ['common'], true)) continue;
+                    if(in_array($item['filter_attributes']['type'] ?? '', ['like', 'date'], true)) continue;
+                    // 확인 칸(password_confirm 등 matches[…])은 저장하지 않는 칸이다
+                    if(preg_match('/(^|\|)(password_)?matches\[/', (string)($item['rules'] ?? ''))) continue;
+                    $field = preg_replace('/^.*\./', '', $item['field']);
+                    if(!isset($columns[$field])) {
+                        $issues[] = ['level' => 'warning', 'config' => $name, 'path' => "[{$idx}].field", 'message' => "'{$item['field']}' is not a column of ".implode(', ', array_unique($models))];
+                    }
+                }
+            }
+        }
+        return $issues;
     }
 
     /* --------------------------------------------------------------- */
@@ -288,15 +373,5 @@ class Cli extends Common
             }
         }
         return [];
-    }
-
-    protected function collectNavClasses(array $menu): array
-    {
-        $classes = [];
-        foreach ($menu as $item) {
-            if(!empty($item['class'])) $classes[] = $item['class'];
-            if(!empty($item['subMenu'])) $classes = array_merge($classes, $this->collectNavClasses($item['subMenu']));
-        }
-        return array_values(array_unique($classes));
     }
 }

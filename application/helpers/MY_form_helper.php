@@ -1,4 +1,19 @@
 <?php
+if ( ! function_exists('form_mode_name'))
+{
+    /**
+     * 칸 규칙 mode 를 데이터 동작 말로: add → create, edit → update (그 밖의 값은 그대로).
+     * v4 리소스 로더가 설정의 required_mod·view_mod 를 새 말로 바꿔 넣으므로(Resource_loader::LEGACY_MODES),
+     * 아직 add·edit 를 쓰는 쪽(요청 _mode·화면 메서드 이름)과 견줄 때 양쪽을 이 함수로 맞춘다 (componentization-review.md 5-5)
+     */
+    function form_mode_name($mode): string
+    {
+        $mode = trim((string)$mode);
+        $legacy = ['add' => 'create', 'edit' => 'update'];
+        return $legacy[$mode] ?? $mode;
+    }
+}
+
 if ( ! function_exists('validation_errors_array'))
 {
     /**

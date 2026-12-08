@@ -1,0 +1,141 @@
+<?php
+/**
+ * route_config 항목과 그 methods 항목의 schema (빌더-131, docs/builder/resources.md 6장, route-method-nav.md 3·4장).
+ * 형식은 칸 컴포넌트 props schema(components.md 3장)와 같다. 읽는 곳: Resource_checker(검사만 — 런타임 기본값은 builder_route_config·builder_method_config).
+ * 쓰이지 않는 키(route-method-nav.md 의 "미구현")도 알려진 키로 적어 둔다 — 지우지 않는 확장 지점.
+ */
+return [
+    'name' => 'schema.route',
+    'description' => 'route_config[{class}] entry and its methods (route-method-nav.md sections 3 and 4).',
+
+    'definitions' => [
+        // route_config 의 키(클래스 URL 이름)·methods 의 키(URL 세그먼트)
+        'url_name' => ['type' => 'string', 'pattern' => '^[A-Za-z][A-Za-z0-9_]*$', 'structure' => true],
+        // {kind}_{값}_config 의 가운데가 되는 설정 이름
+        'config_name' => ['type' => 'string', 'pattern' => '^[a-z0-9_]*$', 'structure' => true],
+
+        'route_entry' => [
+            'type' => 'object',
+            'props' => [
+                'category' => ['type' => 'string', 'ref' => 'structure_name', 'description' => 'Not read (page/api intent).'],
+                'type' => ['type' => 'string', 'ref' => 'structure_name', 'description' => 'Selects route_{type}_* defaults.'],
+                'subtype' => ['type' => 'string', 'ref' => 'structure_name'],
+                'methods' => ['type' => 'object', 'required' => true, 'not_empty' => true, 'key_ref' => 'url_name', 'values' => 'method_entry'],
+                'properties' => [
+                    'type' => 'object',
+                    'props' => [
+                        'baseMethod' => ['type' => 'string', 'ref' => 'url_name', 'method_ref' => true],
+                        'allows' => ['type' => 'list', 'items' => 'url_name', 'method_ref' => true],
+                        'noIndex' => ['type' => 'bool'],
+                        'allowNoLogin' => ['type' => 'bool'],
+                        'includes' => [
+                            'type' => 'object',
+                            'props' => [
+                                'head' => ['type' => 'bool'], 'header' => ['type' => 'bool'], 'modalPrepend' => ['type' => 'bool'],
+                                'modalAppend' => ['type' => 'bool'], 'footer' => ['type' => 'bool'], 'tail' => ['type' => 'bool'],
+                            ],
+                        ],
+                        'identifier' => ['type' => 'list', 'items' => 'field_name'],
+                        'noIdentifier' => ['type' => 'bool'],
+                        'formExist' => ['type' => 'bool', 'description' => 'Not read at route level.'],
+                    ],
+                ],
+            ],
+        ],
+
+        'method_entry' => [
+            'type' => 'object',
+            'props' => [
+                'category' => ['type' => 'string', 'enum' => ['base', 'list', 'form', 'view', 'excel', 'action']],
+                'type' => ['type' => 'string', 'ref' => 'structure_name', 'description' => 'form: layout/form_{type}.php.'],
+                'subtype' => ['type' => 'string', 'ref' => 'structure_name', 'description' => 'view: layout/view_{subtype}.php.'],
+                // 화면 권한 자리 (route-method-nav.md "mode와 메뉴 권한"). 칸 규칙 mode(field._base)와 다른 enum
+                'mode' => ['type' => 'string', 'enum' => ['', 'read', 'create', 'update', 'delete', 'export', 'import', 'authenticate', 'process']],
+                'resourceConfig' => ['type' => 'string', 'ref' => 'config_name', 'config_ref' => ['form', 'list', 'view', 'excel', 'filter', 'tabs']],
+                'layout' => [
+                    'type' => 'object',
+                    'description' => 'Not read yet (v4 step 6).',
+                    'props' => [
+                        'default' => ['type' => 'string', 'enum' => ['base', 'page', 'modal', 'offcanvas', 'fragment']],
+                        'allowed' => ['type' => 'list', 'items' => 'layout_name'],
+                    ],
+                ],
+                'actions' => ['type' => 'object', 'key_ref' => 'url_name', 'values' => 'bool_value'],
+                'buttons' => ['type' => 'object', 'key_ref' => 'url_name', 'values' => 'method_button'],
+                'exports' => [
+                    'type' => 'object',
+                    'props' => [
+                        'print' => ['type' => 'bool'], 'csv' => ['type' => 'bool'], 'excel' => ['type' => 'bool'],
+                        'pdf' => ['type' => 'bool'], 'copy' => ['type' => 'bool'],
+                    ],
+                ],
+                'properties' => [
+                    'type' => 'object',
+                    'props' => [
+                        'identifier' => ['type' => 'list', 'items' => 'field_name'],
+                        'noIdentifier' => ['type' => 'bool'],
+                        'paging' => ['type' => 'bool'],
+                        'plugin' => ['type' => 'string', 'enum' => ['', 'datatable']],
+                        'isCheckbox' => ['type' => 'bool'],
+                        'isRowNumber' => ['type' => 'bool'],
+                        'formExist' => ['type' => 'bool'],
+                        'formConfig' => ['type' => 'string', 'ref' => 'config_name', 'config_ref' => ['form']],
+                        'formType' => ['type' => 'string', 'ref' => 'structure_name'],
+                        'formSubType' => ['type' => 'string', 'ref' => 'structure_name'],
+                        'formStyle' => ['type' => 'string', 'ref' => 'structure_name'],
+                        'filterConfig' => ['type' => 'string', 'ref' => 'config_name', 'config_ref' => ['filter']],
+                        'viewConfig' => ['type' => 'mixed', 'accepts' => ['bool', 'string'], 'string_ref' => 'config_name', 'config_ref' => ['view', 'form']],
+                        'tabsConfig' => ['type' => 'string', 'ref' => 'config_name', 'config_ref' => ['tabs']],
+                        'checkOwner' => ['type' => 'bool'],
+                        'isComments' => ['type' => 'bool'],
+                        // 컨트롤러에 메서드가 없을 때 대신 부를 PHP 메서드 이름 (_remap)
+                        'perform' => ['type' => 'string', 'ref' => 'function_name'],
+                        'redirectUri' => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_/-]*$', 'structure' => true],
+                        // method_form_article_config·method_excel_base_config 의 미구현 키
+                        'editor' => ['type' => 'object', 'props' => ['type' => ['type' => 'string', 'ref' => 'structure_name'], 'imageUpload' => ['type' => 'bool']]],
+                        'thumbnail' => ['type' => 'bool'],
+                        'attachments' => ['type' => 'bool'],
+                        'seo' => ['type' => 'bool'],
+                        'preview' => ['type' => 'bool'],
+                        'templateDownload' => ['type' => 'bool'],
+                        'validateBeforeImport' => ['type' => 'bool'],
+                    ],
+                ],
+                'widgets' => ['type' => 'list', 'items' => 'widget', 'description' => 'Not rendered yet (v4 step 5).'],
+            ],
+        ],
+
+        'layout_name' => ['type' => 'string', 'enum' => ['base', 'page', 'modal', 'offcanvas', 'fragment']],
+        'bool_value' => ['type' => 'bool'],
+        'field_name' => ['type' => 'field'],
+
+        // list: add·excel = bool, 그 밖의 키 = 사용자 버튼 {text, classes, action, params} (window[action](this, params))
+        // form·view: {key: {text}}
+        'method_button' => [
+            'type' => 'object',
+            'accepts' => ['bool', 'object'],
+            'props' => [
+                'text' => ['type' => 'lang'],
+                'icon' => ['type' => 'string'],
+                'classes' => ['type' => 'list', 'accepts' => ['string', 'list'], 'items' => 'css_class', 'separator' => ' '],
+                'action' => ['type' => 'string', 'ref' => 'function_name'],
+                'params' => ['type' => 'mixed'],
+            ],
+        ],
+        'css_class' => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_:/.-]+$'],
+
+        // 화면 위 블록 (componentization-review.md 5-2·5-3). id 는 영소문자·숫자 7자, 없으면 로더가 위치 id 를 붙이고 경고
+        'widget' => [
+            'type' => 'object',
+            'open' => true,
+            'props' => [
+                'id' => ['type' => 'string', 'pattern' => '^[a-z0-9]{7}$', 'structure' => true, 'widget_id' => true],
+                'component' => ['type' => 'string', 'pattern' => '^block\.[a-z0-9_][a-z0-9_-]*$', 'structure' => true, 'component_ref' => true],
+                'props' => ['type' => 'object', 'open' => true],
+            ],
+        ],
+    ],
+
+    // 이 schema 가 보는 설정: route_config = {클래스: route_entry}
+    'root' => ['type' => 'object', 'key_ref' => 'url_name', 'values' => 'route_entry'],
+];

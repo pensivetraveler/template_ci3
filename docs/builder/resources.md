@@ -110,7 +110,24 @@ php index.php module/cli resource_dump admin projects
 php index.php module/cli resource_check admin
 ```
 
-통합형 파일의 키·중복, 메뉴 class가 route에 없는 항목, admin 컨트롤러 파일이 없는 route를 검사한다. 문제가 있으면 목록을 출력하고 종료 코드 1로 끝난다.
+플랫폼의 모든 엔티티 설정(분할형·통합형)을 schema 로 검사한다(v4 2단계, 빌더-131). 줄마다 `error`·`warning`, 마지막 줄 `OK|FAIL: n errors, m warnings`. **error 가 있으면 종료 코드 1**, warning 만 있으면 0.
+
+| 보는 것 | 무엇으로 | 수준 |
+|---|---|---|
+| `route_config`(route·methods), `{flag}_nav_menu`, `form_*`·`list_*`·`filter_*`·`view_*`·`tabs_*`·`excel_*_config` 의 **모르는 키·타입·enum** | 칸은 컴포넌트 schema `components/field._base.php`, 나머지는 `config/extra/builder/schemas/{route,nav,form,list,filter,view,tabs,excel}.php` | error |
+| **구조 값** — 뷰·경로 이름(type·subtype·group 뷰·list_type), 함수 이름(`render.callback`·`onclick.kind`·`onchange`·`change_after.callback`·option `method`·`script`·`perform`·버튼 `action`), 태그 이름(`help_block.tag`), HTML 속성 이름(`on*` 이벤트 속성은 거부) | schema 의 `pattern`·`enum` (`structure: true`) | error |
+| 없는 설정·필드 참조 — `formConfig`·`filterConfig`·`viewConfig`·`tabsConfig`·`resourceConfig` 가 가리키는 설정, `baseMethod`, `show_if_field`·`matches[x]`, 칸의 `tab`(탭 정의가 있을 때), 메뉴의 `class`·`method` | 같은 플랫폼 설정 | error (`allows` 에 없는 메서드는 warning) |
+| 예전 칸 mode `add`·`edit` (`required_mod[…]`·`view_mod`) | `field._base` `definitions.mode.legacy` | warning — 로더가 `create`·`update` 로 바꿔 넣으므로 동작은 같다 |
+| 자동 생성 키(`id`·`name`·`view`·`options`, `form_attributes.form_field`·`group_*`)를 설정에 씀 | schema `generated` | warning |
+| widget(메서드 `widgets`, v4 5단계)의 id 없음 / 등록 안 된 컴포넌트 | id 는 영소문자·숫자 7자. 없으면 로더가 위치 id(`list-1`)를 붙인다 | warning (id 모양이 틀리면 error) |
+| 통합형 파일: 최상위 키, 분할형과 중복, `model`·`nav`(`parent`·`order`) | `Resource_loader::MERGED_KEYS`, schema `merged_nav` | error |
+| route 에 컨트롤러 파일(`controllers/{flag}/{Class}.php`)이 없음 | 파일 | warning — 계획된 엔티티를 설정에 먼저 적어 둘 수 있다(사용자 결정) |
+| 엔티티 설정의 `field` 가 모델 테이블에 없음 | 통합형 `model`, 없으면 API 컨트롤러의 `validateModel('Model_…')` 모델과 외래 키 테이블의 컬럼(DB) | warning — 조인·화면 전용 칸이 있으므로. 확인 칸(`matches[…]`)·필터 `like`·`date` 는 보지 않음. DB 가 없으면 건너뜀 |
+
+- 검사는 로더가 값을 고치기 **전**의 설정을 본다. 화면·API 는 `BuilderCommonTrait::loadConfigs()` 끝에서 `Resource_loader::normalizeConfigs()` 가 고친 값을 쓴다(예전 mode → 새 mode, id 없는 widget → 위치 id). **PHP 설정 파일은 고쳐 쓰지 않는다.**
+- **개발 환경 화면 경고**: `ENVIRONMENT=development` 이면 화면마다 그 화면이 읽는 route·엔티티 설정을 검사해 내용 위에 알림으로 보여 준다(`MY_Builder_WEB::checkScreenConfig()`, 뷰 `layout/config_issues.php`, 20개까지). 운영·시험 환경에서는 검사하지 않는다. 화면은 고친 뒤의 값을 보므로 예전 mode 경고는 이 명령에서만 나온다.
+- 검사기는 `libraries/Resource_checker.php`(CI 에 기대지 않음 — 단위 시험 `ResourceCheckerTest`가 설정 배열만 넣어 부름). 쓰이지 않는 빌더 키(문서의 "미구현")도 schema 에 **알려진 키**로 적혀 있다 — 지우지 않는 확장 지점이다. 새 키를 코드에 더하면 schema 에도 더한다(아니면 이 명령이 "unknown key").
+- 템플릿 자체 설정은 통과해야 한다(통합 시험 `ResourceCheckCliTest`).
 
 ## 7. 형식 변환 명령
 

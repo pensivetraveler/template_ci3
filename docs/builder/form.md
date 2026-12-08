@@ -232,7 +232,7 @@ PHP 클래스는 공통으로 `form-control dt-{field} form-input_{category} for
 | `class` | **주의** — 사용자 `attributes.class` 는 무시되고 자동 classList 로 덮어써짐 | 동일 |
 | `autocomplete="false"` | name 이 `name/email/tel` | 동일 |
 | `required` | rules 에 `required` | `get_admin_form_attributes()`, `setColumnErrors()` |
-| `required-mod` | `required_mod[x]` 의 파라미터. 현재 router method 가 x 에 포함되면 규칙을 `required` 로 바꾸고 `required` 속성 추가 | `setColumnErrors()` |
+| `required-mod` | `required_mod[x]` 의 파라미터. 현재 router method(add→create, edit→update 로 맞춰 견줌)가 x 에 포함되면 규칙을 `required` 로 바꾸고 `required` 속성 추가 | `setColumnErrors()` |
 | `minlength`/`maxlength` | `exact_length[n]`, `min_length[n]`, `max_length[n]` | `get_admin_form_attributes()` |
 | `min`/`max` | `min[n]`, `max[n]` (정수만) | 동일 |
 | `data-default-value` | default 가 비어있지 않을 때. `set_default_first` 면 첫 옵션 키 | 동일 |
@@ -262,7 +262,7 @@ JS 가 직접 읽는 attributes:
 | `form_sync` | `data-form-sync` | `true` | 읽는 코드 없음 | **미구현** |
 | `reset_value` | `data-reset-value` | `true` | 0 이면 `resetFrmInputs()` 가 해당 노드를 건너뜀(값·input-changed·original-value 모두 유지) | 구현 |
 | `detect_changed` | `data-detect-changed` | `true` | 0 이면 변경 여부와 무관하게 항상 제출(`checkInputSubmittable()`), reset 시 `data-input-changed=false`(`resetFrmInputs()`) | 구현 |
-| `view_mod` | `data-view-mod` | (없음) | `\|` 로 나눈 목록에 현재 mode 가 있으면 `.form-validation-unit` 표시, 없으면 `d-none` (`readyFrmInputs()`) | `''`이거나 생략하면 모든 mode 에서 표시, 배열(`['add','edit']`)도 지원 |
+| `view_mod` | `data-view-mod` | (없음) | `\|` 로 나눈 목록에 현재 mode 가 있으면 `.form-validation-unit` 표시, 없으면 `d-none` (`readyFrmInputs()`) | `''`이거나 생략하면 모든 mode 에서 표시, 배열(`['create','update']`)도 지원. 값은 칸 규칙 mode `create`·`update`·`read`·`filter`(예전 `add`·`edit` 는 로더가 바꿔 넣음 — [components.md](components.md) 3장 "칸 규칙 mode") |
 | `writable` | `data-writable` | (없음) | 0 이면 항상 readonly (`readyFrmInputs()`) | 구현 |
 | `editable` | `data-editable` | (없음) | 0 이면 edit 모드에서 readonly, 그 외 모드에선 **readonly 제거**(subtype readonly 여도). selectpicker 는 edit 시 disabled(`refreshPlugins()`). API 고유값 중복검사 대상 여부(`checkUniqueExist()`) | 구현 |
 | `text_type` | `data-text-type` | (없음) | input 이벤트에서 `eng`/`num`/`eng\|num` 외 문자 제거 (`app-page-form-event.js` input 핸들러) | **부분 구현** — `email` 등 다른 값은 무시 |
@@ -535,7 +535,7 @@ $config['tabs_frames_config'] = [
 | `password_matches[f]` | `identical` | **주의** — compare 함수의 변수 참조 오류로 실행 시 ReferenceError |
 | `required_if_value[f\|v]` | `requiredIfValue` | |
 | `required_if_empty_data[...]` / `required_if_empty_file[...]` / `required_if_article_file_empty` | `requiredIfEmpty` | `#{id}-list` 에 항목이 있으면 통과 |
-| `required_mod[m]` | `requiredMod` | 현재 `_mode` 가 m 에 포함되면 필수. `required_mod[add\|edit]` 처럼 `\|` 로 여러 mode (정규식 `(.*?)`, d1c2130 에서 고침) |
+| `required_mod[m]` | `requiredMod` | 현재 `_mode` 가 m 에 포함되면 필수. `required_mod[create\|update]` 처럼 `\|` 로 여러 mode. 화면의 `_mode`(add·edit)와 설정의 create·update 는 `formModeIncludes()` 가 같은 말로 견준다 (정규식 `(.*?)`, d1c2130 에서 고침) |
 | `is_numeric` | `isNumeric` | |
 | `is_unique[...]` | `isUnique` | submit 이벤트일 때 `{name}_unique` hidden 이 `1` 이어야 통과. **주의** — edit 분기의 원래값 비교가 오류 |
 | `max_files[n\|...]` | `checkFileCounts` | 목록 개수 < n |
@@ -575,7 +575,7 @@ $config['tabs_frames_config'] = [
 | `required_if` | 비어있으면 실패 |
 | `check_conditions[t.c\|cols\|vals]` | 조건부 중복 |
 | `edit_unique[t.f.id]` | id 제외 중복 |
-| `required_mod[m\|m]` | 등록·수정 구분(빌더 API 는 서버의 `validationMode`, 그 밖은 요청 `_mode`)이 m 에 있으면 필수 |
+| `required_mod[m\|m]` | 등록·수정 구분(빌더 API 는 서버의 `validationMode`, 그 밖은 요청 `_mode`)이 m 에 있으면 필수. 양쪽을 `form_mode_name()`(add→create, edit→update)으로 맞춰 견준다 |
 | `required_if_value[f\|v]` | f 값이 v 면 필수 |
 | `required_if_empty_data[t.f.id]` | add 면 필수, 아니면 DB 값도 비었을 때 필수 |
 | `required_if_empty_file[name\|t.f.id]` | add 면 파일 필수, 아니면 DB 값이 없을 때 파일 필수 |
@@ -679,7 +679,7 @@ $config['tabs_frames_config'] = [
 $config['form_administrators_config'] = [
     [   // 식별자: hidden + subtype identifier → IDENTIFIER 목록, edit 에서만 required
         'field' => 'administrator_id', 'label' => 'lang:administrator.administrator_id',
-        'rules' => 'trim|required_mod[edit]',
+        'rules' => 'trim|required_mod[update]',
         'type' => 'hidden', 'subtype' => 'identifier',
     ],
     [   // 고유값: custom/unique 뷰 + 중복확인 버튼, edit 에서 readonly
@@ -694,14 +694,14 @@ $config['form_administrators_config'] = [
         ],
     ],
     [   // 그룹: new_password 뷰, key 로 뷰 변수명 지정
-        'field' => 'password', 'rules' => 'trim|required_mod[add]|min_length[4]|max_length[15]',
+        'field' => 'password', 'rules' => 'trim|required_mod[create]|min_length[4]|max_length[15]',
         'type' => 'password', 'icon' => 'svg:ri-lock-password-line',
         'group' => 'user_password',
         'group_attributes' => ['envelope_name' => false, 'label' => 'lang:user.password',
                                'type' => 'new_password', 'key' => 'password'],
     ],
     [
-        'field' => 'password_confirm', 'rules' => 'trim|required_mod[add]|password_matches[password]',
+        'field' => 'password_confirm', 'rules' => 'trim|required_mod[create]|password_matches[password]',
         'type' => 'password', 'subtype' => 'password_confirm',
         'group' => 'user_password', 'group_attributes' => ['key' => 'password_confirm'],
     ],
@@ -710,7 +710,7 @@ $config['form_administrators_config'] = [
     ],
     [   // edit 모드에서만 보이는 readonly
         'field' => 'recent_dt', 'type' => 'text', 'subtype' => 'readonly',
-        'form_attributes' => ['view_mod' => 'edit'],
+        'form_attributes' => ['view_mod' => 'update'],
     ],
 ];
 ```

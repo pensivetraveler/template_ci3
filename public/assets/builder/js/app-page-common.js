@@ -78,7 +78,7 @@ function checkInputSubmittable(node, form) {
             return true;
         }else if(node.hasAttribute('required-mod')) {
             const requireMod = node.getAttribute('required-mod').split('|');
-            if (requireMod.includes(form['_mode'].value)) return true;
+            if (formModeIncludes(requireMod, form['_mode'].value)) return true;
         }else if(node.type === 'checkbox') {
             if(node.checked === true) return true;
         }else if(node.type === 'radio') {

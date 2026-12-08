@@ -160,7 +160,7 @@
 | `required` | bool | `false` | 샘플 헤더를 빨간 굵은 글씨로 표시. 빈 셀이면 `edit-required` 표시 후 저장 비활성화 | `getExcelHeaders()`, `getExcelSample()`, `#excelFile` change 핸들러 |
 | 그 밖의 키 | – | – | 그대로 `excelHeaders` JSON에 포함(사용하지 않음) | `excel.php` |
 
-설정이 없으면(`getExcelHeaders()`의 else 분기) form 설정(`properties.formConfig` 또는 form 찾는 순서)에서 고른다: `form=true`, hidden·common·file·password 아님, 시스템 컬럼(created/updated/del_yn/use_yn/recent_dt) 아님, `matches[...]` 규칙 없음. `required`는 rules에 `required` 또는 `required_mod[...add...]`가 있으면 true. 서버(`MY_Builder_API::getExcelImportFields()`)도 같은 규칙으로 받을 필드를 정한다.
+설정이 없으면(`getExcelHeaders()`의 else 분기) form 설정(`properties.formConfig` 또는 form 찾는 순서)에서 고른다: `form=true`, hidden·common·file·password 아님, 시스템 컬럼(created/updated/del_yn/use_yn/recent_dt) 아님, `matches[...]` 규칙 없음. `required`는 rules에 `required` 또는 `required_mod[...create...]`(예전 `add` 도)가 있으면 true. 서버(`MY_Builder_API::getExcelImportFields()`)도 같은 규칙으로 받을 필드를 정한다.
 
 > **주의** — 저장소에 `excel` 메소드를 가진 route도 `excel_*_config`도 없다. 대부분의 admin route는 `buttons.excel=false`로 꺼 두었다.
 
@@ -202,7 +202,7 @@
 
 `validateExcelData()` 검사:
 - 받는 필드 외 키는 버리고, 값은 문자열로 trim, `defaultList`로 빈 값을 채운다. 한 요청 최대 `$excelChunkLimit`(500)행.
-- 받는 필드의 form `rules`로 검증한다. 등록이므로 `required_mod[...add...]`는 `required`로 바꿔 적용한다.
+- 받는 필드의 form `rules`로 검증한다. 등록이므로 `required_mod[...create...]`(예전 `add` 도)는 `required`로 바꿔 적용한다.
 - 선택형 필드는 선택지 값만 받는다(다중 값은 `seperator`로 나눠 각각 검사). 대상·제외 기준은 일반 등록·수정과 같다(`getValidatableOptionValues()`, [form.md](form.md) 6-3).
 - 모델 `notNullList` 중 받는 필드(또는 defaultList)가 비면 필수 오류.
 - `uniqueKeyList`는 DB 중복과 같은 요청 안 중복을 모두 오류로 본다.

@@ -1,0 +1,502 @@
+<?php
+defined('BASEPATH') OR exit('No direct script access allowed');
+
+require_once __DIR__.'/Resource_loader.php';
+
+/**
+ * 빌더 설정 schema 검사 (v4 2단계, 빌더-131, docs/builder/resources.md 6장).
+ *
+ * 플랫폼 하나의 설정 값(config->config 전체)을 칸 컴포넌트 schema(components/field.*.php)와
+ * 설정 schema(config/extra/builder/schemas/*.php)로 본다:
+ *   - 모르는 키, 타입, enum (예전 mode 값 add·edit 는 경고 — 로더가 create·update 로 바꿔 넣는다)
+ *   - 구조 값(경로·함수·뷰·태그 이름이 되는 값)의 허용 목록·패턴 (componentization-review.md 6장)
+ *   - 없는 설정·필드 참조 (formConfig 가 가리키는 form 설정, show_if_field, 탭 이름, 메뉴의 route·method)
+ *   - widget id (없으면 경고 — 로더가 위치 id 를 붙인다. PHP 설정 파일은 고쳐 쓰지 않는다)
+ * 결과는 [['level' => error|warning, 'config' => 설정 키, 'path' => 위치, 'message' => …], …].
+ *
+ * CI 에 기대지 않는 클래스다(단위 시험이 설정 배열만 넣어 부른다). CLI 는 module/cli resource_check,
+ * 개발 환경 화면 경고는 MY_Builder_WEB::viewApp() 이 부른다.
+ */
+class Resource_checker
+{
+    /** 검사하는 엔티티 설정: {kind}_{이름}_config → schema 이름 */
+    public const ENTITY_SCHEMAS = [
+        'form' => 'form', 'list' => 'list', 'filter' => 'filter', 'view' => 'view', 'tabs' => 'tabs', 'excel' => 'excel',
+    ];
+
+    /** @var array 컴포넌트 정의 [이름 => 정의] */
+    protected array $components = [];
+    /** @var array 설정 schema [이름 => 정의] */
+    protected array $schemas = [];
+    /** @var array 모든 definitions (컴포넌트·schema 파일 공용) */
+    protected array $definitions = [];
+    /** @var array 검사 중인 플랫폼 설정 */
+    protected array $config = [];
+
+    /** @var array 지금 보는 설정의 문맥 (설정 키·같은 설정의 필드·route) */
+    protected array $context = [];
+    protected array $issues = [];
+
+    /**
+     * @param array|null $components null 이면 config/extra/builder/components/*.php (+ $platform 폴더)
+     * @param array|null $schemas    null 이면 config/extra/builder/schemas/*.php
+     */
+    public function __construct(?array $components = null, ?array $schemas = null, string $platform = '')
+    {
+        $this->components = $components ?? self::readDefinitionFiles(self::componentDirs($platform));
+        $this->schemas = $schemas ?? self::readDefinitionFiles([APPPATH.'config/extra/builder/schemas/']);
+
+        foreach (array_merge(array_values($this->components), array_values($this->schemas)) as $definition) {
+            foreach ($definition['definitions'] ?? [] as $name => $schema) $this->definitions[$name] = $schema;
+        }
+    }
+
+    public static function componentDirs(string $platform = ''): array
+    {
+        $dirs = [APPPATH.'config/extra/builder/components/'];
+        if(preg_match('/^[a-z0-9_]+$/', $platform) && $platform !== 'builder') $dirs[] = APPPATH."config/extra/{$platform}/components/";
+        return $dirs;
+    }
+
+    /** 정의 파일 읽기: 파일 이름 = 키 (컴포넌트는 name 과 같음, schema 는 schema.{파일 이름}) */
+    public static function readDefinitionFiles(array $dirs): array
+    {
+        $list = [];
+        foreach ($dirs as $dir) {
+            foreach (glob($dir.'[!.]*.php') ?: [] as $file) {
+                $definition = include $file;
+                if(!is_array($definition)) continue;
+                $list[basename($file, '.php')] = $definition;
+            }
+        }
+        return $list;
+    }
+
+    /** 예전 칸 규칙 mode → 새 mode (field._base definitions.mode.legacy) */
+    public function legacyModes(): array
+    {
+        return $this->definitions['mode']['legacy'] ?? [];
+    }
+
+    /* --------------------------------------------------------------- */
+    /* 검사 입구                                                         */
+    /* --------------------------------------------------------------- */
+
+    /**
+     * 플랫폼 설정 전체. $config = config->config (분할형·통합형을 넣은 뒤, 로더의 mode 정리 전 값)
+     */
+    public function checkPlatform(array $config, string $flag): array
+    {
+        $this->config = $config;
+        $this->issues = [];
+
+        if(isset($config['route_config'])) $this->checkConfig('route_config', $config['route_config'], 'route');
+
+        $navKey = "{$flag}_nav_menu";
+        if(isset($config[$navKey])) $this->checkConfig($navKey, $config[$navKey], 'nav');
+
+        foreach ($config as $name => $value) {
+            $kind = $this->entityKind($name);
+            if($kind !== '') $this->checkConfig($name, $value, self::ENTITY_SCHEMAS[$kind]);
+        }
+
+        return $this->issues;
+    }
+
+    /**
+     * 한 화면(route 클래스)에 걸린 설정만 — 개발 환경 화면 경고용.
+     * $names: 그 화면이 읽는 엔티티 설정 키 목록 (없는 키는 건너뜀)
+     */
+    public function checkResource(array $config, string $flag, string $routeKey, array $names): array
+    {
+        $this->config = $config;
+        $this->issues = [];
+
+        if($routeKey !== '' && isset($config['route_config'][$routeKey])) {
+            $this->checkConfig('route_config', [$routeKey => $config['route_config'][$routeKey]], 'route');
+        }
+        foreach (array_unique($names) as $name) {
+            $kind = $this->entityKind($name);
+            if($kind !== '' && isset($config[$name])) $this->checkConfig($name, $config[$name], self::ENTITY_SCHEMAS[$kind]);
+        }
+        return $this->issues;
+    }
+
+    /**
+     * 통합형 파일에만 있는 것: model, nav 의 parent·order (나머지 섹션은 넣은 뒤 checkPlatform 이 본다)
+     */
+    public function checkMergedFile(string $class, array $data): array
+    {
+        $this->issues = [];
+        $this->context = ['config' => "resources/{$class}.php", 'fields' => []];
+        if(isset($data['model']) && !(is_string($data['model']) && preg_match('/^[A-Z][A-Za-z0-9_]*$/', $data['model']))) {
+            $this->addIssue('error', 'model', 'model must be a model class name (Model_Xxx)');
+        }
+        if(isset($data['nav'])) $this->checkValue($data['nav'], ['type' => 'object', 'ref' => 'merged_nav'], 'nav');
+        return $this->issues;
+    }
+
+    /** 검사할 엔티티 설정 키면 kind, 아니면 '' (builder_* 기본값·*_loaded 는 제외) */
+    public function entityKind(string $name): string
+    {
+        if(!preg_match('/^(form|list|filter|view|tabs|excel)_([a-z0-9_]+)_config$/', $name, $m)) return '';
+        return $m[1];
+    }
+
+    /* --------------------------------------------------------------- */
+    /* 설정 하나                                                         */
+    /* --------------------------------------------------------------- */
+
+    protected function checkConfig(string $name, $value, string $schemaName): void
+    {
+        $schema = $this->schemas[$schemaName]['root'] ?? null;
+        if($schema === null) return;
+
+        $this->context = [
+            'config' => $name,
+            'kind' => $schemaName,
+            'fields' => $this->collectFields($value),
+            'tabs' => $this->findTabs($name),
+            'route' => null,
+            'depth' => 0,
+        ];
+
+        // filter 설정의 칸은 filters 안에 있다
+        if($schemaName === 'filter' && is_array($value) && isset($value['filters'])) $this->context['fields'] = $this->collectFields($value['filters']);
+
+        if($schemaName === 'route') {
+            if(!is_array($value)) { $this->addIssue('error', '', 'route_config must be an array'); return; }
+            foreach ($value as $class => $entry) {
+                $this->context['route'] = is_array($entry) ? $entry : [];
+                $this->context['routeClass'] = (string)$class;
+                $this->checkValue([$class => $entry], $schema, '');
+            }
+            return;
+        }
+
+        $this->checkValue($value, $schema, '');
+    }
+
+    protected function collectFields($items): array
+    {
+        $fields = [];
+        if(!is_array($items)) return $fields;
+        foreach ($items as $item) {
+            if(is_array($item) && isset($item['field']) && is_string($item['field'])) $fields[$item['field']] = true;
+        }
+        return $fields;
+    }
+
+    /** form_{x}_config 의 탭 정의 tabs_{x}_config 키 목록, 없으면 null */
+    protected function findTabs(string $name): ?array
+    {
+        if(!preg_match('/^form_(.+)_config$/', $name, $m)) return null;
+        $tabs = $this->config["tabs_{$m[1]}_config"] ?? null;
+        return is_array($tabs) ? array_map('strval', array_keys($tabs)) : null;
+    }
+
+    /* --------------------------------------------------------------- */
+    /* schema 풀기                                                       */
+    /* --------------------------------------------------------------- */
+
+    /**
+     * ref·extends 를 펼친 schema. ref 는 definitions 이름(원래 schema 키가 이긴다),
+     * extends 는 컴포넌트 이름(그 props·generated) 또는 definitions 이름(그 props)을 아래에 깐다.
+     */
+    protected function resolve(array $schema): array
+    {
+        $guard = 0;
+        while(isset($schema['ref']) && $guard++ < 10) {
+            $ref = $schema['ref'];
+            unset($schema['ref']);
+            if(!isset($this->definitions[$ref])) {
+                $this->addIssue('error', '', "schema: unknown definition '{$ref}'");
+                break;
+            }
+            $schema = $this->mergeSchema($this->definitions[$ref], $schema);
+        }
+
+        if(isset($schema['extends'])) {
+            $base = $this->components[$schema['extends']] ?? $this->definitions[$schema['extends']] ?? null;
+            unset($schema['extends']);
+            if($base !== null) {
+                if(isset($base['extends']) || isset($base['ref'])) $base = $this->resolve($base);
+                $schema['props'] = array_merge($base['props'] ?? [], $schema['props'] ?? []);
+                if(isset($base['generated'])) $schema['generated_keys'] = $base['generated'];
+            }
+        }
+
+        if(isset($schema['component_prop'])) {
+            [$component, $prop] = array_pad(explode('.', preg_replace('/^(field|block)\./', '$1#', $schema['component_prop']), 2), 2, '');
+            $component = str_replace('#', '.', $component);
+            $found = $this->components[$component]['props'][$prop] ?? null;
+            unset($schema['component_prop']);
+            if(is_array($found)) $schema = $this->mergeSchema($found, $schema);
+        }
+
+        return $schema;
+    }
+
+    /** 아래 schema 위에 위 schema 를 덮는다 (props 는 키별로 합침) */
+    protected function mergeSchema(array $below, array $above): array
+    {
+        $merged = array_merge($below, $above);
+        if(isset($below['props'], $above['props'])) $merged['props'] = array_merge($below['props'], $above['props']);
+        return $merged;
+    }
+
+    /** 값의 JSON 모양: string|int|float|bool|null|object|list ([] 는 empty) */
+    protected function shapeOf($value): string
+    {
+        if(is_array($value)) {
+            if($value === []) return 'empty';
+            return array_keys($value) === range(0, count($value) - 1) ? 'list' : 'object';
+        }
+        if(is_string($value)) return 'string';
+        if(is_int($value)) return 'int';
+        if(is_float($value)) return 'float';
+        if(is_bool($value)) return 'bool';
+        if(is_null($value)) return 'null';
+        return 'other';
+    }
+
+    /** schema 가 받는 모양 목록 */
+    protected function acceptedShapes(array $schema): array
+    {
+        if(isset($schema['accepts'])) {
+            $shapes = $schema['accepts'];
+        }else{
+            switch ($schema['type'] ?? 'mixed') {
+                case 'string': case 'lang': case 'field': case 'rules': $shapes = ['string']; break;
+                case 'int': $shapes = ['int']; break;
+                case 'bool': $shapes = ['bool']; break;
+                case 'object': $shapes = ['object']; break;
+                case 'list': $shapes = ['list']; break;
+                default: return [];
+            }
+        }
+        if(!empty($schema['nullable'])) $shapes[] = 'null';
+        return $shapes;
+    }
+
+    /* --------------------------------------------------------------- */
+    /* 값 검사                                                           */
+    /* --------------------------------------------------------------- */
+
+    protected function checkValue($value, array $schema, string $path): void
+    {
+        $schema = $this->resolve($schema);
+        $shape = $this->shapeOf($value);
+
+        $accepted = $this->acceptedShapes($schema);
+        if($accepted) {
+            $ok = in_array($shape, $accepted, true)
+                || ($shape === 'empty' && (in_array('object', $accepted, true) || in_array('list', $accepted, true)))
+                || ($shape === 'int' && in_array('float', $accepted, true));
+            if(!$ok) {
+                $this->addIssue('error', $path, "expected ".implode('|', $accepted).", got {$shape}");
+                return;
+            }
+        }
+
+        if($shape === 'string') {
+            $this->checkString($value, $schema, $path);
+        }elseif($shape === 'object' || $shape === 'empty') {
+            if(isset($schema['props']) || isset($schema['values']) || isset($schema['key_ref']) || isset($schema['key_pattern'])) {
+                $this->checkObject($value, $schema, $path);
+            }
+        }elseif($shape === 'list') {
+            if(isset($schema['props']) && !in_array('list', $accepted, true)) {
+                $this->checkObject($value, $schema, $path);
+            }elseif(isset($schema['items'])) {
+                $this->checkList($value, $schema, $path);
+            }
+        }
+
+        if(!in_array($shape, ['object', 'list', 'empty'], true) && isset($schema['enum'])) $this->checkEnum($value, $schema, $path);
+    }
+
+    protected function checkString(string $value, array $schema, string $path): void
+    {
+        // 문자열도 받는 값(콜백 이름 등)은 string_ref 정의로
+        if(isset($schema['string_ref']) && isset($this->definitions[$schema['string_ref']])) {
+            $schema = $this->mergeSchema($schema, $this->definitions[$schema['string_ref']]);
+        }
+
+        $type = $schema['type'] ?? 'mixed';
+        if($type === 'field' && $value !== '' && !preg_match('/^[A-Za-z0-9_.]+$/', $value)) {
+            $this->addIssue('error', $path, "invalid field name '{$value}'");
+        }
+        if($type === 'rules') $this->checkRules($value, $path);
+
+        // 목록을 문자열로 받는 값 ("a|b") — 원소 schema 로
+        if(isset($schema['items']) && in_array('string', $schema['accepts'] ?? [], true) && ($schema['type'] ?? '') === 'list') {
+            if($value === '') return;
+            $separator = $schema['separator'] ?? '|';
+            foreach (array_filter(explode($separator, $value), 'strlen') as $part) $this->checkValue(trim($part), ['ref' => $schema['items']], $path);
+            return;
+        }
+
+        if(isset($schema['pattern']) && $value !== '' && !preg_match('~'.$schema['pattern'].'~', $value)) {
+            $this->addIssue('error', $path, (!empty($schema['structure']) ? 'structure value' : 'value')." '{$value}' does not match {$schema['pattern']}");
+        }
+
+        if(!empty($schema['same_config']) && $value !== '' && !isset($this->context['fields'][$value])) {
+            $this->addIssue('error', $path, "field '{$value}' is not in this config");
+        }
+        if(isset($schema['config_ref']) && $value !== '') $this->checkConfigRef($value, $schema['config_ref'], $path);
+        if(!empty($schema['method_ref']) && $value !== '') {
+            $methods = array_map('strval', array_keys($this->context['route']['methods'] ?? []));
+            if(!in_array($value, $methods, true)) {
+                $this->addIssue(substr($path, -9) === '.allows[]' ? 'warning' : 'error', $path, "method '{$value}' is not in methods");
+            }
+        }
+        if(!empty($schema['route_ref']) && $value !== '') {
+            $routes = $this->config['route_config'] ?? [];
+            if(!isset($routes[$value]) && !isset($routes[strtolower($value)])) $this->addIssue('error', $path, "class '{$value}' has no route_config entry");
+        }
+        if(!empty($schema['component_ref']) && $value !== '' && !isset($this->components[$value])) {
+            $this->addIssue('warning', $path, "component '{$value}' is not registered");
+        }
+    }
+
+    protected function checkEnum($value, array $schema, string $path): void
+    {
+        if(in_array($value, $schema['enum'], true)) return;
+        $legacy = $schema['legacy'] ?? [];
+        if(is_string($value) && isset($legacy[$value])) {
+            $this->addIssue('warning', $path, "legacy value '{$value}' - use '{$legacy[$value]}' (the loader converts it)");
+            return;
+        }
+        $shown = is_scalar($value) ? var_export($value, true) : gettype($value);
+        $this->addIssue('error', $path, (!empty($schema['structure']) ? 'structure value' : 'value')." {$shown} is not one of: ".implode(', ', array_map(function ($v) { return var_export($v, true); }, $schema['enum'])));
+    }
+
+    protected function checkObject(array $value, array $schema, string $path): void
+    {
+        $props = $schema['props'] ?? [];
+
+        foreach ($props as $key => $prop) {
+            if(!empty($prop['required']) && !array_key_exists($key, $value)) $this->addIssue('error', $this->join($path, $key), 'required key is missing');
+        }
+        if(!empty($schema['not_empty']) && $value === []) $this->addIssue('error', $path, 'must not be empty');
+
+        foreach ($value as $key => $item) {
+            $keyPath = $this->join($path, (string)$key);
+            if(in_array($key, $schema['generated_keys'] ?? [], true)) {
+                $this->addIssue('warning', $keyPath, 'generated key - do not set it in config');
+                continue;
+            }
+            if(isset($props[$key])) {
+                if(!empty($props[$key]['generated'])) $this->addIssue('warning', $keyPath, 'generated key - do not set it in config');
+                $this->checkPropValue($item, $props[$key], $keyPath, (string)$key);
+                continue;
+            }
+            if(isset($schema['values']) || !empty($schema['open']) || isset($schema['key_ref']) || isset($schema['key_pattern'])) {
+                $this->checkMapKey((string)$key, $schema, $keyPath);
+                if(isset($schema['values'])) $this->checkPropValue($item, is_array($schema['values']) ? $schema['values'] : ['ref' => $schema['values']], $keyPath, (string)$key);
+                continue;
+            }
+            $this->addIssue('error', $keyPath, 'unknown key');
+        }
+
+        // 메뉴: method 는 그 class 의 route methods 에 있어야 한다 ('' 와 index 는 baseMethod)
+        if(isset($props['method']['route_method_ref']) && is_string($value['class'] ?? null) && $value['class'] !== '' && is_string($value['method'] ?? null) && !in_array($value['method'], ['', 'index'], true)) {
+            $routes = $this->config['route_config'] ?? [];
+            $route = $routes[$value['class']] ?? $routes[strtolower($value['class'])] ?? null;
+            if(is_array($route) && !array_key_exists($value['method'], $route['methods'] ?? [])) {
+                $this->addIssue('error', $this->join($path, 'method'), "method '{$value['method']}' is not in route_config[{$value['class']}].methods");
+            }
+        }
+
+        // tabs 레이아웃: 칸의 tab 은 탭 정의에 있어야 한다 (없으면 화면은 error 로그 후 첫 탭에 넣음)
+        if(isset($value['tab']) && is_string($value['tab']) && $value['tab'] !== '' && $this->context['tabs'] !== null && isset($props['tab'])) {
+            if(!in_array($value['tab'], $this->context['tabs'], true)) $this->addIssue('error', $this->join($path, 'tab'), "tab '{$value['tab']}' is not in tabs config");
+        }
+    }
+
+    protected function checkPropValue($value, array $prop, string $path, string $key): void
+    {
+        $this->checkValue($value, $prop, $path);
+    }
+
+    protected function checkMapKey(string $key, array $schema, string $path): void
+    {
+        $pattern = $schema['key_pattern'] ?? null;
+        if(isset($schema['key_ref'])) $pattern = $this->definitions[$schema['key_ref']]['pattern'] ?? $pattern;
+        if($pattern !== null && !preg_match('~'.$pattern.'~', $key)) {
+            $this->addIssue('error', $path, "key '{$key}' does not match {$pattern}");
+        }
+        if(isset($schema['deny_key_pattern']) && preg_match('~'.$schema['deny_key_pattern'].'~i', $key)) {
+            $this->addIssue('error', $path, "key '{$key}' is not allowed (event handler attributes break CSP)");
+        }
+    }
+
+    protected function checkList(array $value, array $schema, string $path): void
+    {
+        $items = is_array($schema['items']) ? $schema['items'] : ['ref' => $schema['items']];
+
+        if(isset($schema['max_depth'])) {
+            $this->context['depth'] = ($this->context['depth'] ?? 0) + 1;
+            if($this->context['depth'] >= $schema['max_depth'] && $value !== []) {
+                $this->addIssue('warning', $path, "menu deeper than {$schema['max_depth']} levels is not rendered");
+            }
+        }
+
+        $isWidgets = ($schema['items'] ?? null) === 'widget';
+        foreach (array_values($value) as $index => $item) {
+            $itemPath = "{$path}[{$index}]";
+            $this->checkValue($item, $items, $itemPath);
+            if($isWidgets && is_array($item) && !isset($item['id'])) {
+                $this->addIssue('warning', $itemPath, 'widget has no id - the loader uses the position id '.Resource_loader::widgetPositionId($item, $index).' (write a 7-character id: a-z, 0-9)');
+            }
+        }
+
+        if(isset($schema['max_depth'])) $this->context['depth']--;
+    }
+
+    /** 칸 rules: 규칙 이름 모양, required_mod[...] 의 mode, matches·password_matches 의 필드 */
+    protected function checkRules(string $rules, string $path): void
+    {
+        if($rules === '') return;
+        foreach (preg_split('/\|(?![^\[]*\])/', $rules) as $rule) {
+            if($rule === '') continue;
+            if(!preg_match('/^([a-z_][a-z0-9_]*)(?:\[(.*)\])?$/s', $rule, $m)) {
+                $this->addIssue('error', $path, "invalid rule '{$rule}'");
+                continue;
+            }
+            $param = $m[2] ?? '';
+            if($m[1] === 'required_mod') {
+                foreach (explode('|', $param) as $mode) $this->checkValue($mode, ['ref' => 'mode'], "{$path}:required_mod");
+            }
+            if(in_array($m[1], ['matches', 'password_matches'], true) && $param !== '' && !isset($this->context['fields'][$param])) {
+                $this->addIssue('error', $path, "{$m[1]}[{$param}]: field '{$param}' is not in this config");
+            }
+        }
+    }
+
+    /** formConfig·filterConfig 등이 가리키는 {kind}_{값}_config 가 있는지 */
+    protected function checkConfigRef(string $value, array $kinds, string $path): void
+    {
+        foreach ($kinds as $kind) {
+            if(isset($this->config["{$kind}_{$value}_config"])) return;
+        }
+        $this->addIssue('error', $path, "no config for '{$value}' (".implode(' | ', array_map(function ($kind) use ($value) { return "{$kind}_{$value}_config"; }, $kinds)).')');
+    }
+
+    protected function join(string $path, string $key): string
+    {
+        return $path === '' ? $key : "{$path}.{$key}";
+    }
+
+    protected function addIssue(string $level, string $path, string $message): void
+    {
+        $this->issues[] = ['level' => $level, 'config' => $this->context['config'] ?? '', 'path' => $path, 'message' => $message];
+    }
+
+    /** 사람이 읽는 한 줄 */
+    public static function format(array $issue): string
+    {
+        return sprintf('%-7s %s%s: %s', $issue['level'], $issue['config'], $issue['path'] !== '' ? ' '.$issue['path'] : '', $issue['message']);
+    }
+}
