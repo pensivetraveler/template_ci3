@@ -294,6 +294,13 @@ function preparePlugins(form) {
 function resetFrmInputs(form, fields = []) {
     // value resets
     form.querySelectorAll('input, textarea, select').forEach(function(node) {
+        // 기본값이 있는 select 는 서버가 고른 기본 선택지(defaultSelected)로 되돌리고 표시(select2·selectpicker)도 맞춘다.
+        // 전에는 건너뛰어, 리피터 안처럼 readyFrmInputs 가 기본값을 다시 넣지 못하는 칸은 값과 표시가 어긋났다 (빌더-111 재확인에서 발견)
+        if(node.tagName === 'SELECT' && isAttributeValueTrue(node, 'data-reset-value') && node.hasAttribute('data-default-value') && !isAttributeValueTrue(node, 'data-set-default-first')) {
+            const defaults = Array.from(node.options).filter(option => option.defaultSelected).map(option => option.value);
+            bindSelectValue(node, node.multiple ? defaults : (defaults[0] ?? ''));
+            return;
+        }
         if(
             !isAttributeValueTrue(node, 'data-reset-value')
             || isAttributeValueTrue(node, 'data-default-value')
