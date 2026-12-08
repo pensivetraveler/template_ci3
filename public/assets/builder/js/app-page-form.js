@@ -109,13 +109,14 @@ function preparePlugins(form) {
                     var row = parseInt($(this).closest('[data-repeater-type]').attr('data-repeater-count'))+1;
                     var wrap = this;
                     var withList = false;
-                    var formControl = $(this).find('input, select, textarea');
+                    // 칸 입력만 (select2 다중 선택의 검색 input 처럼 플러그인이 넣은 요소는 빼고, v3.2 재감사)
+                    var formControl = $(this).find('input, select, textarea').filter('[data-group-field]');
                     var formLabel = $(this).find('.form-label');
                     formControl.each(function (i, item) {
                         var id = `form_${formType}-${groupName}-` + (row-1) + '-' + $(item).data('group-field');
 
                         // label
-                        if(item.nextElementSibling.tagName === 'LABEL') $(item.nextElementSibling).attr('for', id);
+                        if(item.nextElementSibling && item.nextElementSibling.tagName === 'LABEL') $(item.nextElementSibling).attr('for', id);
 
                         // list-item-wrap
                         if($(item).data('with-list')) {
