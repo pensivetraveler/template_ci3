@@ -82,6 +82,14 @@ $(function() {
 
                 $wrap.addClass('form-floating-bootstrap-select');
             });
+
+            // 아직 걸리지 않은 selectpicker(manual 리피터는 초기화 전 템플릿으로 행을 만든다) — v3.2 재감사
+            $(node).find('select.selectpicker').each(function () {
+                if ($(this).closest('.bootstrap-select').length) return;
+                const $wrap = $(this).closest('.form-floating');
+                initSelectpicker($wrap.length ? $wrap : this);
+                if ($wrap.length) $wrap.addClass('form-floating-bootstrap-select');
+            });
         }
 
         // flatpickr
