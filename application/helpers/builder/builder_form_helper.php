@@ -373,7 +373,8 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
             case 'cleave-version' :
                 // app-page-utils.js setCleave 가 이 클래스로 1.2.3 형식 입력을 건다 (전에는 클래스를 붙이지 않아 동작 안 함)
                 $classList[] = 'cleave form-input_text-cleave-version';
-                if(!isset($attributes['placeholder'])) $attributes['placeholder'] = '1.0.0';
+                // 칸 설정에 placeholder 가 없을 때만 형식 예시 (전에는 위에서 늘 label 로 채워져 이 조건이 거짓이었다, 빌더-122 에서 발견)
+                if(is_empty($item['attributes'], 'placeholder')) $attributes['placeholder'] = '1.0.0';
                 $ci->addFormAssets('cleave');
                 break;
         }
@@ -509,6 +510,7 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
         switch ($item['subtype']) {
             case 'flatpickr' :
                 $classList[] = 'flatpickr flatpickr-year-month';
+                $ci->addFormAssets('flatpickr'); // 다른 flatpickr 칸과 같게 (전에는 빠져 있었다, 빌더-122 에서 발견)
                 break;
         }
     }
