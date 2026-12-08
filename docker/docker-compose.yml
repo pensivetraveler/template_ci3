@@ -9,6 +9,7 @@ services:
     volumes:
       - ..:/var/www/html
       # 앱은 .env.development 를 읽는다. 저장소의 파일 대신 검증 서버용 값을 컨테이너 안에서만 겹쳐 쓴다
+      # 파일 하나 마운트라 .env.docker 를 편집기로 저장하면 연결이 끊긴다 → 고친 뒤 web 재시작 (docker/README.md)
       - ./.env.docker:/var/www/html/.env.development:ro
     depends_on:
       db:
