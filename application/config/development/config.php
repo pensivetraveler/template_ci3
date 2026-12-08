@@ -398,7 +398,8 @@ $config['sess_regenerate_destroy'] = FALSE;
 $config['cookie_prefix']	= '';
 $config['cookie_domain']	= '';
 $config['cookie_path']		= '/';
-$config['cookie_secure']    = TRUE;
+// 개발은 https 로 열었을 때만 Secure (http://localhost 에서 Safari 는 Secure 쿠키를 버려 로그인이 안 됐다, 빌더-111). 운영(production/config.php)은 늘 TRUE
+$config['cookie_secure']    = is_https();
 $config['cookie_httponly'] 	= TRUE;
 $config['cookie_lifetime']  = 36500;
 

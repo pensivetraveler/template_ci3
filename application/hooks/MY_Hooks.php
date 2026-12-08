@@ -197,8 +197,8 @@ class MY_Hooks
         // Get CI instance
         $CI =& get_instance();
 
-        // Only allow HTTPS cookies (no JS)
-        $CI->config->set_item('cookie_secure', TRUE);
+        // Only allow HTTPS cookies (no JS). 개발 환경의 http 화면은 Secure 를 빼서 Safari 로도 로그인되게 (development/config.php 와 같은 기준)
+        $CI->config->set_item('cookie_secure', ENVIRONMENT === 'development' ? is_https() : TRUE);
         $CI->config->set_item('cookie_httponly', TRUE);
 
         // 화면별 CSP 추가: 컨트롤러 메서드에서 $this->cspExtra = ['media-src' => ['blob:']] (이 훅은 post_controller 라 메서드 뒤에 돈다).
