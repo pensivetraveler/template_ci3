@@ -689,8 +689,9 @@ function applyFrmValuesByCategory(category, groupAttr, fieldName, fields, form, 
                     break;
             }
 
-            if (form[name] && Object.hasOwn(data, fieldName)) {
-                bindSelectValue(form[name], data[fieldName]);
+            // 다중 select 는 리피터가 name 끝에 [] 를 붙인다(group[0][field][]) — 그 이름도 찾는다 (빌더-111 재확인에서 발견)
+            if ((form[name] || form[`${name}[]`]) && Object.hasOwn(data, fieldName)) {
+                bindSelectValue(form[name] || form[`${name}[]`], data[fieldName]);
             }
             break;
         case 'checkboxes' :
@@ -1116,6 +1117,9 @@ function setSelectEmptyOption($node) {
         // single select2에서는 placeholder 표현을 위해 빈 option이 필요하다.
         if (!$node.find('option[value=""]').length) {
             $node.prepend('<option value=""></option>');
+            // 서버가 고른 값(selected 속성)이 없으면 빈 값으로 — 브라우저가 첫 선택지를 고른 채로 두면
+            // 사용자가 고르지 않은 값이 저장된다(manual 리피터 새 행, 빌더-111 재확인에서 발견)
+            if (!$node.find('option').toArray().some(option => option.defaultSelected)) $node.val('');
         }
     }
 
