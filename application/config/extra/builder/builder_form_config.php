@@ -109,8 +109,9 @@ $config['form_sample_config'] = [
                 'text' => 'program_name',
             ],
         ],
-        'group_key' => '',
+        // 그룹 키는 group_attributes.key 에 둔다 (전에 최상위 'group_key' 로 잘못 놓여 아무도 읽지 않았다, 빌더-131 에서 발견)
         'group_attributes' => [
+            'key' => '',
             'label' => 'lang:user.password',
             'form_text' => '',
             'type' => 'new_password',
