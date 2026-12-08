@@ -39,18 +39,23 @@ $(function() {
         const node = e.detail.node;
 
         // select2-repeater
+        // 새 행 안의 select2-repeater 만 다시 건다. 전에는 화면 전체의 .select2-container 를 지워 일반 select2 칸이 사라졌다
+        // (리피터 클래스가 '5-repeater' 로 잘못 붙어 이 분기가 돌지 않다가 d0f122d 에서 살아남, v3.2 감사)
         if($(node).find('.select2-repeater').length > 0){
-            $('.select2-container').remove();
-            $('.select2-repeater.form-select').select2({
-                placeholder: 'Placeholder text'
-            });
-            $('.select2-container').css('width', '100%');
-            focusSelect2($(node));
-            $('.position-relative .select2-repeater').each(function () {
-                $(this).select2({
-                    dropdownParent: $(this).closest('.position-relative')
+            $(node).find('select.select2-repeater').each(function () {
+                const $this = $(this);
+                // 행을 복제하면 원본의 select2 표시 부분과 상태 속성이 같이 따라온다
+                $this.siblings('.select2-container').remove();
+                $this.removeClass('select2-hidden-accessible').removeAttr('data-select2-id aria-hidden tabindex');
+                $this.find('option').removeAttr('data-select2-id');
+                $this.select2({
+                    allowClear: true,
+                    dropdownParent: $this.closest('.position-relative').length ? $this.closest('.position-relative') : $this.parent(),
+                    placeholder: $this.data('placeholder'),
+                    width: '100%',
                 });
             });
+            focusSelect2($(node));
         }
 
         // selectpicker
