@@ -223,7 +223,7 @@
         "assets": [
             "cleave"
         ],
-        "html": "<input type=\"text\" name=\"sample_field\" value=\"\" id=\"form_side-sample_field\"  data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"sample_field-ico\" class=\"form-control dt-sample_field form-input_base form-input_text-cleave-version cleave form-input_text-cleave-version\" />\n<label for=\"form_side-sample_field\">L()</label>"
+        "html": "<input type=\"text\" name=\"sample_field\" value=\"\" id=\"form_side-sample_field\"  data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"1.0.0\" aria-label=\"L()\" aria-describedby=\"sample_field-ico\" class=\"form-control dt-sample_field form-input_base form-input_text-cleave-version cleave form-input_text-cleave-version\" />\n<label for=\"form_side-sample_field\">L()</label>"
     },
     "text.cleave-version/side/full": {
         "type": "text",
@@ -244,7 +244,7 @@
         "assets": [
             "cleave"
         ],
-        "html": "<input type=\"text\" name=\"sample_field\" value=\"\" id=\"form_page-sample_field\"  data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"sample_field-ico\" class=\"form-control dt-sample_field form-input_base form-input_text-cleave-version cleave form-input_text-cleave-version\" />\n"
+        "html": "<input type=\"text\" name=\"sample_field\" value=\"\" id=\"form_page-sample_field\"  data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"1.0.0\" aria-label=\"L()\" aria-describedby=\"sample_field-ico\" class=\"form-control dt-sample_field form-input_base form-input_text-cleave-version cleave form-input_text-cleave-version\" />\n"
     },
     "text.cleave-version/page/full": {
         "type": "text",
@@ -265,7 +265,7 @@
         "assets": [
             "cleave"
         ],
-        "html": "<input type=\"text\" name=\"sample_field\" value=\"\" id=\"form_common-sample_field\"  data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"sample_field-ico\" class=\"form-control dt-sample_field form-input_base form-input_text-cleave-version cleave form-input_text-cleave-version\" />\n"
+        "html": "<input type=\"text\" name=\"sample_field\" value=\"\" id=\"form_common-sample_field\"  data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"1.0.0\" aria-label=\"L()\" aria-describedby=\"sample_field-ico\" class=\"form-control dt-sample_field form-input_base form-input_text-cleave-version cleave form-input_text-cleave-version\" />\n"
     },
     "text.cleave-version/common/full": {
         "type": "text",
@@ -1372,7 +1372,9 @@
         "options": {
             "1": "One"
         },
-        "assets": [],
+        "assets": [
+            "flatpickr"
+        ],
         "html": "<input type=\"year_month\" name=\"sample_field\" value=\"\" id=\"form_side-sample_field\"  data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"sample_field-ico\" class=\"form-control dt-sample_field form-input_base form-input_year_month-flatpickr flatpickr flatpickr-year-month\" />\n<label for=\"form_side-sample_field\">L()</label>"
     },
     "year_month.flatpickr/side/full": {
@@ -1381,7 +1383,9 @@
             "1": "One",
             "2": "<Two>"
         },
-        "assets": [],
+        "assets": [
+            "flatpickr"
+        ],
         "html": "<input type=\"year_month\" name=\"email\" value=\"a&amp;quot;b\" id=\"form_side-email\"  placeholder=\"L(placeholder.email)\" class=\"form-control dt-email form-input_base form-input_with-button form-input_year_month-flatpickr flatpickr flatpickr-year-month extra-class\" data-x=\"<y>\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"1\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-btn-type=\"dup_check\" data-unit=\"kg\" data-form-field=\"email\" aria-label=\"L(lang:sample.email)\" aria-describedby=\"email-ico\" autocomplete=\"false\" required=\"required\" minlength=\"2\" maxlength=\"10\" min=\"1\" max=\"9\" data-default-value=\"a\"b\" />\n<label for=\"form_side-email\">L(lang:sample.email)</label>"
     },
     "year_month.flatpickr/page/plain": {
@@ -1389,7 +1393,9 @@
         "options": {
             "1": "One"
         },
-        "assets": [],
+        "assets": [
+            "flatpickr"
+        ],
         "html": "<input type=\"year_month\" name=\"sample_field\" value=\"\" id=\"form_page-sample_field\"  data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"sample_field-ico\" class=\"form-control dt-sample_field form-input_base form-input_year_month-flatpickr flatpickr flatpickr-year-month\" />\n"
     },
     "year_month.flatpickr/page/full": {
@@ -1398,7 +1404,9 @@
             "1": "One",
             "2": "<Two>"
         },
-        "assets": [],
+        "assets": [
+            "flatpickr"
+        ],
         "html": "<input type=\"year_month\" name=\"email\" value=\"a&amp;quot;b\" id=\"form_page-email\"  placeholder=\"L(placeholder.email)\" class=\"form-control dt-email form-input_base form-input_with-button form-input_year_month-flatpickr flatpickr flatpickr-year-month extra-class\" data-x=\"<y>\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"1\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-btn-type=\"dup_check\" data-unit=\"kg\" data-form-field=\"email\" aria-label=\"L(lang:sample.email)\" aria-describedby=\"email-ico\" autocomplete=\"false\" required=\"required\" minlength=\"2\" maxlength=\"10\" min=\"1\" max=\"9\" data-default-value=\"a\"b\" />\n<button type=\"button\" data-rel-field=\"email\" class=\"btn btn-outline-primary waves-effect btn-dup-check\"  data-action=\"check-duplicate\" disabled=\"disabled\">L(Check)</button>\n"
     },
     "year_month.flatpickr/common/plain": {
@@ -1406,7 +1414,9 @@
         "options": {
             "1": "One"
         },
-        "assets": [],
+        "assets": [
+            "flatpickr"
+        ],
         "html": "<input type=\"year_month\" name=\"sample_field\" value=\"\" id=\"form_common-sample_field\"  data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"sample_field-ico\" class=\"form-control dt-sample_field form-input_base form-input_year_month-flatpickr flatpickr flatpickr-year-month\" />\n"
     },
     "year_month.flatpickr/common/full": {
@@ -1415,7 +1425,9 @@
             "1": "One",
             "2": "<Two>"
         },
-        "assets": [],
+        "assets": [
+            "flatpickr"
+        ],
         "html": "<input type=\"year_month\" name=\"email\" value=\"a&amp;quot;b\" id=\"form_common-email\"  placeholder=\"L(placeholder.email)\" class=\"form-control dt-email form-input_base form-input_with-button form-input_year_month-flatpickr flatpickr flatpickr-year-month extra-class\" data-x=\"<y>\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"1\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-btn-type=\"dup_check\" data-unit=\"kg\" data-form-field=\"email\" aria-label=\"L(lang:sample.email)\" aria-describedby=\"email-ico\" autocomplete=\"false\" required=\"required\" minlength=\"2\" maxlength=\"10\" min=\"1\" max=\"9\" data-default-value=\"a\"b\" />\n"
     },
     "color.base/side/plain": {

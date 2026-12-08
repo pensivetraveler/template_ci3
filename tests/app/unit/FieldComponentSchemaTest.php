@@ -43,7 +43,7 @@ class FieldComponentSchemaTest extends TestCase
                 $this->assertMatchesRegularExpression('/^[a-z0-9_-]+\.[a-z0-9_-]+$/', $key, "$file: variant 키는 type.subtype");
                 $this->assertArrayNotHasKey($key, $seen, "$key 를 {$file} 와 ".($seen[$key] ?? '')." 가 같이 맡음");
                 $seen[$key] = $file;
-                $this->assertSame([], array_diff(array_keys($variant), ['class', 'remove_class', 'attributes', 'form_types', 'input_type', 'assets']), "$file $key: 모르는 키");
+                $this->assertSame([], array_diff(array_keys($variant), ['class', 'remove_class', 'attributes', 'default_attributes', 'form_types', 'input_type', 'assets']), "$file $key: 모르는 키");
                 foreach ($variant['form_types'] ?? [] as $formType => $override) {
                     $this->assertSame(['attributes'], array_keys($override), "$file $key form_types.$formType 는 attributes 만");
                 }

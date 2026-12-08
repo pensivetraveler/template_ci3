@@ -13,8 +13,8 @@ return [
     'assets' => ['cleave'],
     'variants' => [
         'text.cleave-bizno' => ['class' => ['cleave cleave-bizno'], 'attributes' => ['placeholder' => '123-45-67890']],
-        // placeholder 1.0.0 은 넣지 않는다 — 예전 switch 의 "placeholder 가 없을 때만" 조건이 늘 거짓이라 실제로 붙은 적이 없다(출력 그대로 옮김)
-        'text.cleave-version' => ['class' => ['cleave form-input_text-cleave-version']],
+        // 칸 설정에 placeholder 가 없을 때만 형식 예시 1.0.0 (v3 734a029 에서 고침 — 전에는 붙은 적이 없었다)
+        'text.cleave-version' => ['class' => ['cleave form-input_text-cleave-version'], 'default_attributes' => ['placeholder' => '1.0.0']],
         'tel.cleave-hp' => ['class' => ['cleave cleave-hp'], 'attributes' => ['placeholder' => '010-1234-5678']],
         'tel.cleave-fulldate' => ['class' => ['cleave cleave-fulldate'], 'attributes' => ['placeholder' => 'YYYY-MM-DD']],
         'date.cleave-year' => ['class' => ['cleave cleave-year'], 'attributes' => ['placeholder' => 'YYYY']],

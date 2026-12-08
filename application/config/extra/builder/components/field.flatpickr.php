@@ -13,8 +13,8 @@ return [
     'variants' => [
         'date.flatpickr' => ['class' => ['flatpickr flatpickr-date'], 'attributes' => ['placeholder' => 'YYYY-MM-DD']],
         'time.flatpickr' => ['class' => ['flatpickr flatpickr-time']],
-        // 예전 switch 대로 에셋을 붙이지 않는다(monthSelectPlugin 은 화면 쪽에서 읽음) — 출력 그대로 옮김
-        'year_month.flatpickr' => ['class' => ['flatpickr flatpickr-year-month'], 'assets' => []],
+        // 다른 flatpickr 칸과 같게 컴포넌트 기본 에셋(flatpickr)을 붙인다 (v3 734a029 에서 고침)
+        'year_month.flatpickr' => ['class' => ['flatpickr flatpickr-year-month']],
     ],
     'render' => ['path' => 'input'],
     'js' => null,

@@ -89,6 +89,7 @@ v4 컴포넌트화([componentization-review.md](componentization-review.md) 방�
 | `class` | 붙일 CSS 클래스 목록(자동 클래스 뒤, 설정 `attributes.class` 앞) |
 | `remove_class` | 뺄 클래스 목록(`form-control` 등) |
 | `attributes` | 넣을 HTML 속성. 자동 속성(placeholder 등)을 덮어씀 |
+| `default_attributes` | 칸 설정 `attributes` 에 같은 키가 없을 때만 넣는 속성(예: cleave-version placeholder `1.0.0`) |
 | `form_types` | 폼 위치(`side`·`page`·`common`)별 `attributes` 덮어쓰기. 다른 키는 받지 않음 |
 | `input_type` | 그릴 때의 input type(coloris 는 `text`) |
 | `assets` | 이 variant 의 에셋(없으면 컴포넌트 `assets`) |
@@ -139,8 +140,8 @@ v4 컴포넌트화([componentization-review.md](componentization-review.md) 방�
 
 - switch 에 남은 것(폴백): `text/number.readonly`, `select` 의 `form-select`(base 등), textarea 의 다른 subtype(quill), `file`·`checkbox.onoff`·`custom` 전부. onoff·dropzone·quill·tag 는 3단계.
 - 옮기기 전후 칸 HTML 이 같다: `tests/app/unit/FieldComponentHtmlTest.php` — 고정 파일 `tests/app/fixtures/field_html.json` 은 옮기기 전 코드로 만들었다(type.subtype 54쌍 × side·page·common × 설정 2~3벌).
-- 옮기면서 출력을 그대로 둔 옛 동작(고치려면 결함 수정으로 따로):
-  - `text.cleave-version` 의 placeholder `1.0.0` 은 붙은 적이 없다 — 예전 조건 `!isset($attributes['placeholder'])` 이 늘 거짓.
-  - `year_month.flatpickr` 는 에셋을 붙이지 않는다.
+- 옮기면서 찾은 옛 결함(모두 v3 에서 고쳐 v3 → v4 merge 로 받음, 고정 파일은 그 줄만 갱신):
+  - (고침) `text.cleave-version` 의 placeholder `1.0.0` 이 붙은 적이 없던 것 — v3 `734a029`, 여기서는 `default_attributes`.
+  - (고침) `year_month.flatpickr` 가 에셋을 붙이지 않던 것 — v3 `734a029`.
   - (고침) 그룹 리피터 안 `select2` 클래스가 `{위치 번호}-repeater`(예 `5-repeater`)가 되던 결함은 v3 `d0f122d` 에서 고쳐 `select2-repeater` 가 된다(빌더-122 에서 발견, 고정 파일 3줄 갱신).
 - 에셋 이름 중 `addFormAssets()` switch 에 파일이 적힌 것은 `select2`·`coloris`·`custom-toggle`·`custom-carousel-simple`·`domain-register`·`ip-register` 뿐이다. `cleave`·`flatpickr`·`selectpicker` 등은 이름만 기록된다(파일은 화면 공통 로드).

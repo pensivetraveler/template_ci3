@@ -12,11 +12,39 @@ require_once APPPATH.'helpers/builder/builder_web_helper.php';
 require_once APPPATH.'helpers/builder/builder_form_helper.php';
 
 /**
- * 그룹 리피터 안 select2 칸의 클래스 (빌더-122 에서 발견한 v3 결함).
+ * 빌더-122 에서 발견한 v3 칸 결함: 그룹 리피터 안 select2 칸의 클래스, cleave-version 기본 placeholder, year_month.flatpickr 에셋.
  * get_admin_form_attributes 가 찾은 배열 번호로 이름을 만들어 'select2' 대신 '5-repeater' 같은 클래스가 붙었다.
  */
 class FormRepeaterClassTest extends TestCase
 {
+    private function item(array $override): array
+    {
+        if (!isset(FieldHtmlFakeCi::$ci)) FieldHtmlFakeCi::$ci = new FieldHtmlFakeCi();
+        FieldHtmlFakeCi::$ci->assets = [];
+        $config = [];
+        include APPPATH.'config/extra/builder/builder_form_config.php';
+        $item = array_merge($config['builder_form_base'], ['field' => 'sample_field'], $override);
+        $item['form_attributes'] = $config['builder_form_base_form_attributes'];
+        $item['group_attributes'] = array_merge($config['builder_form_base_group_attributes'], $item['group_attributes'] ?? []);
+        $item['id'] = 'form_side-sample_field';
+        $item['name'] = $item['field'];
+        return get_admin_form_attributes($item, 'side');
+    }
+
+    public function testCleaveVersionPlaceholderDefault(): void
+    {
+        // 칸 설정에 placeholder 가 없으면 형식 예시 1.0.0, 있으면 그 값 (전에는 늘 label 이 붙었다)
+        $this->assertSame('1.0.0', $this->item(['type' => 'text', 'subtype' => 'cleave-version'])['attributes']['placeholder']);
+        $own = $this->item(['type' => 'text', 'subtype' => 'cleave-version', 'attributes' => ['placeholder' => 'v.x.y']]);
+        $this->assertNotSame('1.0.0', $own['attributes']['placeholder']);
+    }
+
+    public function testYearMonthFlatpickrAddsAsset(): void
+    {
+        $this->item(['type' => 'year_month', 'subtype' => 'flatpickr']);
+        $this->assertContains('flatpickr', FieldHtmlFakeCi::$ci->assets);
+    }
+
     public function testSelect2InsideRepeaterGetsRepeaterClass(): void
     {
         if (!isset(FieldHtmlFakeCi::$ci)) FieldHtmlFakeCi::$ci = new FieldHtmlFakeCi();

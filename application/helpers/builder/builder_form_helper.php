@@ -378,6 +378,10 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
         if(!empty($variant['remove_class'])) $classList = array_diff($classList, $variant['remove_class']);
         $variantAttributes = array_replace($variant['attributes'] ?? [], $variant['form_types'][$form_type]['attributes'] ?? []);
         foreach ($variantAttributes as $key => $val) $attributes[$key] = $val;
+        // 칸 설정(attributes)에 같은 키가 없을 때만 넣는 값 (예: cleave-version 의 형식 예시 placeholder)
+        foreach ($variant['default_attributes'] ?? [] as $key => $val) {
+            if(is_empty($item['attributes'], $key)) $attributes[$key] = $val;
+        }
         if(!empty($variant['input_type'])) $item['type'] = $variant['input_type'];
         foreach ($variant['assets'] ?? $component['assets'] as $asset) $ci->addFormAssets($asset);
     }

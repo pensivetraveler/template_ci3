@@ -173,7 +173,7 @@ PHP 클래스는 공통으로 `form-control dt-{field} form-input_{category} for
 | `text` | `readonly` | `readonly` 속성 + `detect_changed=0` 강제 | - | 동일 | 동일 | detect_changed=0 → 항상 전송 |
 | `text` | `identifier` | 일반 input. `IDENTIFIER` 목록에 포함(`MY_Builder_WEB::setIdentifier()`), 페이지 폼에서 URI 마지막 세그먼트를 default 로(`setFormData()`) | - | 동일 | 동일 | 동일 |
 | `text` | `cleave-bizno` | class `cleave cleave-bizno`, placeholder `123-45-67890` | `app-page-utils.js` `setCleave()` (blocks 3-2-5) | inputs | 동일 | 동일 |
-| `text` | `cleave-version` | `.cleave.form-input_text-cleave-version` + cleave 에셋. **주의** — placeholder `1.0.0` 기본값은 붙지 않는다(조건이 늘 거짓, [components.md](components.md) 7장) | `setCleave()` 버전 형식(1.2.3, 숫자만) | inputs | | |
+| `text` | `cleave-version` | `.cleave.form-input_text-cleave-version` + cleave 에셋. 칸 설정에 placeholder 가 없으면 `1.0.0` | `setCleave()` 버전 형식(1.2.3, 숫자만) | inputs | | |
 | `text` | `zipcode` | 일반 input (addr_daum 그룹 뷰에서 사용) | - | inputs | | |
 | `hidden` | `base`/`identifier` | 폼 상단 hidden. `detect_changed=0` 강제 | - | inputs | value='' (default 있으면 유지) | 항상 전송 (`checkInputSubmittable()`) |
 | `password` | `base`/`password_confirm` | `form_password` | - | **적용하지 않음**(`excepts`) | value='' | 변경 시 전송. 서버에서 빈 값이면 제거, 있으면 `create_hash` (`MY_Builder_API::setData()`) |
