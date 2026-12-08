@@ -85,15 +85,11 @@ function preparePlugins(form) {
         })
     }
 
+    // 리피터 안 select2 도 일반 select2 와 같은 초기화(빈 선택지·w-100 감싸기·floating label 클래스).
+    // 전에는 따로 감싸 폭이 좁고 label 이 칸 옆에 겹쳤다 (빌더-111 에서 발견)
     if ($(form).find('.select2-repeater').length) {
         $(form).find('.select2-repeater').each(function () {
-            var $this = $(this);
-            $this.prepend('<option value="" disabled selected></option>');
-            $this.wrap('<div class="position-relative"></div>').select2({
-                allowClear: true,
-                dropdownParent: $this.parent(),
-                placeholder: $this.data('placeholder') // for dynamic placeholder
-            });
+            initSelect2(this);
         });
     }
 
@@ -364,19 +360,14 @@ function resetFrmInputs(form, fields = []) {
         if(target && form[target]) form[target].closest('.form-validation-unit')?.classList.add('d-none');
     })
 
-    // repeater 초기화
-    if($('[data-repeater-type="jquery"]').length) {
-        $('[data-repeater-type="jquery"]').attr('data-repeater-count', 1);
-    }
-    if($('[data-repeater-type="manual"]').length) {
-        $('[data-repeater-type="manual"]').attr('data-repeater-count', 1);
-    }
-
-    if ($('[data-repeater-item]').length) {
-        $('[data-repeater-item]').each(function (i, v) {
+    // repeater 초기화: 이 폼의 리피터마다 첫 행만 남긴다.
+    // 전에는 화면 전체 [data-repeater-item] 중 첫 번째만 남겨, 리피터가 둘이면 두 번째(manual 등)는 0행이 됐다 (빌더-111 에서 발견)
+    $(form).find('[data-repeater-type]').each(function () {
+        $(this).attr('data-repeater-count', 1);
+        $(this).find('[data-repeater-list]').first().children('[data-repeater-item]').each(function (i, v) {
             if(i > 0) $(v).remove();
         });
-    }
+    });
 
     // life cycle 초기화
     Object.keys(common.FORM_LIFECYCLE[form.getAttribute('name')]).forEach((v, k) => {

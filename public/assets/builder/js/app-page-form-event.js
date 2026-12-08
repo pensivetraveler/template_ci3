@@ -44,16 +44,13 @@ $(function() {
         if($(node).find('.select2-repeater').length > 0){
             $(node).find('select.select2-repeater').each(function () {
                 const $this = $(this);
-                // 행을 복제하면 원본의 select2 표시 부분과 상태 속성이 같이 따라온다
+                // 행을 복제하면 원본의 select2 표시 부분·감싼 div·상태 속성이 같이 따라온다 → 걷어 내고 일반 select2 처럼 다시 건다
                 $this.siblings('.select2-container').remove();
+                if ($this.parent().is('.position-relative')) $this.unwrap();
                 $this.removeClass('select2-hidden-accessible').removeAttr('data-select2-id aria-hidden tabindex');
                 $this.find('option').removeAttr('data-select2-id');
-                $this.select2({
-                    allowClear: true,
-                    dropdownParent: $this.closest('.position-relative').length ? $this.closest('.position-relative') : $this.parent(),
-                    placeholder: $this.data('placeholder'),
-                    width: '100%',
-                });
+                $this.removeData('select2');
+                initSelect2(this);
             });
             focusSelect2($(node));
         }

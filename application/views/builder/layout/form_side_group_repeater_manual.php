@@ -3,7 +3,7 @@
  * 리피터 manual: jQuery 리피터 플러그인 없이 직접 추가·삭제 (group_attributes repeater_type = 'manual')
  * - 처음에는 repeater_count 개 행, name/id 는 get_group_field_name/id 규칙(행 번호 포함)
  * - <template data-manual-repeater-template> 의 __INDEX__ 를 새 행 번호로 바꿔 붙인다 (app-page-form.js)
- * - 삭제하면 남은 행 번호를 0부터 다시 매긴다
+ * - 삭제해도 남은 행 번호는 다시 매기지 않는다(새 행은 가장 큰 번호 + 1, 서버는 group[번호][필드] 를 순서대로 받음 — app-page-form.js addManualRepeaterRow)
  */
 ?>
 <div class="col-sm-12">
