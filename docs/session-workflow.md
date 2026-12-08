@@ -66,8 +66,8 @@ stash 는 작업 트리끼리 같이 쓰므로 맨 `git stash`/`git stash pop`�
 
 ### v4 통합
 
-원래 체크아웃은 v3 에 둔다(시험 컨테이너가 이 체크아웃을 마운트한다). v4 는 체크아웃하지 않고 합친다.
-1. **v4 이슈 합치기**: 검토(`git log v4..issue/빌더-N`), 기준 맞추기(`git -C .claude/worktrees/빌더-N rebase v4`), `git fetch . issue/빌더-N:v4`(앞으로 감기만 됨 — 아니면 거부), 하위 세션 작업 트리에서 `npm run lint`·`scripts/test.sh all`(합친 커밋과 같다), `git push origin v4`.
+원래 체크아웃은 v3 에 둔다(시험 컨테이너가 이 체크아웃을 마운트한다). v4 는 상위 세션 전용 작업 트리 `.claude/worktrees/v4` 에서 합친다.
+1. **v4 이슈 합치기**: 검토(`git log v4..issue/빌더-N`), 기준 맞추기(`git -C .claude/worktrees/빌더-N rebase v4`), v4 작업 트리 `.claude/worktrees/v4` 에서 `git merge --ff-only issue/빌더-N`(그 작업 트리가 v4 를 체크아웃하고 있어 `git fetch . issue/빌더-N:v4` 는 거부된다), 하위 세션 작업 트리에서 `npm run lint`·`scripts/test.sh all`(합친 커밋과 같다), `git push origin v4`.
 2. **v3 → v4 merge**: v3 에 수정을 합치고 push 한 뒤 v4 에도 가져간다. 충돌이 날 수 있으므로 상위 세션 전용 작업 트리 `.claude/worktrees/v4`(브랜치 v4, 없으면 `git worktree add .claude/worktrees/v4 v4` 뒤 `scripts/worktree-setup.sh`)에서 `git merge v3` → lint·시험 → `git push origin v4`. 한 방향만(v4 → v3 merge 금지).
 3. **감사 단계**: v4 는 태그 `v4.N`([template-audit.md](template-audit.md) 1-1).
 
