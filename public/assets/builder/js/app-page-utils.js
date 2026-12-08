@@ -787,6 +787,10 @@ function bindSelectValue(node, value, mode = 'change') {
     if (!node) return;
 
     const $node = $(node);
+    // 다중 select 는 서버가 'a,b' 문자열로 돌려준다 → 나눠서 넣는다 (그대로 넣으면 어떤 선택지와도 맞지 않아 빈 값, 빌더-111 재확인에서 발견)
+    if (node.multiple && typeof value === 'string') {
+        value = value === '' ? [] : value.split(',').map(v => v.trim()).filter(v => v !== '');
+    }
     const normalizedValue = Array.isArray(value)
         ? value.map(v => String(v))
         : value == null
