@@ -129,7 +129,7 @@
 | `form_attributes.form_field` | `field` 값 → `data-form-field` | `get_admin_form_attributes()` |
 | `form_attributes.group_name/group_field/group_key/group_view` | 그룹 항목에 추가 → `data-group-*` | `setFormData()` |
 
-> **주의** — 샘플 설정(`builder_form_config.php` `form_sample_config`)의 최상위 `group_key` 키는 어디에서도 읽지 않는다. `group_attributes.key` 를 쓴다.
+> 그룹 키는 `group_attributes.key` 에 둔다(샘플 `form_sample_config` 도 그렇게 고침, 2026-12-08 — 전에는 최상위 `group_key` 로 잘못 놓여 읽히지 않았다).
 
 ### 3-2. `form_text`
 
