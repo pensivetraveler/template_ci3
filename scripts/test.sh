@@ -29,13 +29,9 @@ echo $$ > "$LOCK/pid"; echo "$PWD" > "$LOCK/who"
 
 dbroot() { docker exec -i "$DB" sh -c "mariadb -uroot -p\"\$MARIADB_ROOT_PASSWORD\" $1"; }
 
-# 시험이 만들 수 있는 빈 화면 JS·캐시만 끝나고 지운다 (전부터 있던 파일은 두기)
-before=$(git ls-files -o --exclude-standard public/assets/admin/js public/assets/web/js 2>/dev/null)
+# 시험 서버를 멈추고 시험이 만든 캐시만 지운다 (빈 화면 JS 는 3f53510 부터 만들어지지 않아 지울 것이 없다)
 cleanup() {
     docker exec "$WEB" sh -c 'pkill -f "[t]ests/app/router.php" ; pkill -f "[t]ests/app/smtp_sink.php" ; cd '"$CWD"' && rm -f application/cache/menu_done application/cache/user_logs_purged /tmp/template_test_mail.txt' >/dev/null 2>&1
-    git ls-files -o --exclude-standard public/assets/admin/js public/assets/web/js 2>/dev/null | while read -r f; do
-        if ! echo "$before" | grep -qxF "$f" && [ ! -s "$f" ]; then rm -f "$f"; fi
-    done
 }
 trap 'cleanup; rm -rf "$LOCK"' EXIT
 
@@ -47,7 +43,7 @@ run() {
     dbroot "$NAME" < docs/schema/schema.sql || exit 2
     dbroot "$NAME" < docs/schema/seed.sql || exit 2
 
-    cleanup; before=$(git ls-files -o --exclude-standard public/assets/admin/js public/assets/web/js 2>/dev/null)
+    cleanup
     docker exec -d -e TEST_CI_ENV="$env" -w "$CWD" "$WEB" php -S 127.0.0.1:8081 tests/app/router.php >/dev/null
     docker exec -d "$WEB" php "$CWD/tests/app/smtp_sink.php" 2526 /tmp/template_test_mail.txt >/dev/null
     for _ in 1 2 3 4 5 6 7 8 9 10; do
