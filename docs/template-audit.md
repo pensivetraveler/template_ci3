@@ -51,6 +51,7 @@ template_ci3 는 수정할 때마다가 아니라 **정해진 단계에서** 외
 | `v3.0` | 태그가 붙은 커밋(`git rev-list -n1 v3.0`) | 템플릿 전체(감사 시작 cddd975 기준, 영역 1~5 + 사용자 결정 4건 + 빌더-9 수정) | 의도 불일치+보안, 위험 대상, Codex(codex-subscription)+Fable 병행, 영역별 재감사 종료 기준 충족 | 0 (모두 해결) | 2026-12-03 |
 | `v3.1` | 태그가 붙은 커밋(`git rev-list -n1 v3.1`) | v3.0 뒤 수정(1fc09ec → 태그): 옛 주소 검색 CDN 제거, Model_Child 소유 FK 삭제, .env 읽기 실패 503·ALLOWED_IPS, 웹 루트 차단(.htaccess·nginx 예시), 운영 첫 관리자 `scripts/create-admin.php` | 의도 불일치+보안, 위험 대상, Codex(codex-subscription)+Fable 병행, 1차+재감사 1회. 재감사에서 둘 다 새 high 없음 → 종료 | 0 (모두 해결) | 2026-12-03 |
 | `v3.2` | 태그가 붙은 커밋(`git rev-list -n1 v3.2`) | v3.1 뒤 유지 수정(ac772b9 → 태그): 그룹 리피터 select2 클래스·행 추가 초기화, asset 빈 파일 자동 생성 중단, cleave-version placeholder·year_month 에셋, worktree-setup.sh 대상 브랜치 | 의도 불일치+보안, 위험 대상, **Codex(codex-subscription) 만** — 병행 Fable 이 한도(12-10 까지)로 빠짐, 사용자 결정 2026-12-08. 1차+재감사 2회, 2회차에 새 high·medium 없음 → 종료 | 0 (모두 해결) | 2026-12-08 |
+| `v3.3` | 태그가 붙은 커밋(`git rev-list -n1 v3.3`) | v3.2 뒤 유지 수정(8c54eb6 → 태그): 리피터 폼 초기화·select2-repeater·다중 select 값·기본값 되돌리기, 개발 환경 쿠키 Secure(https 일 때만), CI 프로파일러 onclick → nonce, 샘플 설정 group_attributes.key, test.sh 정리 | 의도 불일치+보안, 위험 대상, Codex(codex-subscription)+Fable 병행 1차. 둘 다 high·medium 0 → 종료 | 0 | 2026-12-10 |
 
 ### v3.0 진행 (영역별, 모두 끝나면 위 표에 태그 줄)
 
@@ -62,6 +63,17 @@ template_ci3 는 수정할 때마다가 아니라 **정해진 단계에서** 외
 | 5 빌더 화면 스크립트 | (영역 3 과 함께) | (영역 3 과 함께) | 아래 | 2026-11-30 |
 | 사용자 결정 4건(영역 1·2 남은 것) | c0fe5ed → a173eee (빌더-94) | 위험 대상, Codex+Fable 병행 1회. 둘 다 high 0 → 종료 | 영역 1·2 결과 마지막 항목 | 2026-12-03 |
 | 미검증 확인 중 찾은 결함(CSP 404·주소 검색·편집기) | a173eee → 43939d5 (빌더-9) | 위험 대상, Codex+Fable 병행 1회. Codex 지적 0, Fable high 0·medium 0·low 4 → 종료 | 아래 "빌더-9 결과" | 2026-12-03 |
+
+v3.3 결과 (2026-12-10):
+- 범위: v3.2 태그 뒤 유지 수정(63db5b3·3928064·eb0f08d·91ea06e·d29bf27·ba9d9cb). 리피터·select 수정은 하위 세션 #빌더-111 이 임시 리피터 칸으로 브라우저 확인(통과).
+- 감사: Codex high·medium 0. Fable high·medium 0, low 6.
+- 보류(low):
+  - CI_ENV 없이(기본 development) TLS 종료 프록시 뒤에 배포하고 프록시가 X-Forwarded-Proto 를 넘기지 않으면 세션 쿠키에 Secure 가 빠진다(운영은 production 설정으로 늘 TRUE). 문서 안내 또는 localhost 일 때만 is_https() 로 좁히기.
+  - setHeaderSecure(post_controller)의 cookie_secure 는 세션 쿠키에 닿지 않는다 — 실제 기준은 환경별 config.php(전부터 있던 구조). testing 환경은 기본 config.php 의 FALSE.
+  - app-page-menu-list.js·app-page-system-code.js·app-page-system-config.js 가 offcanvas 를 닫을 때 화면 전체 리피터 행을 지우는 블록을 다시 돈다(91ea06e 와 같은 원인, 리피터가 둘 이상인 화면에서만).
+  - 폼 초기화가 리피터를 1행으로 줄여 manual 의 repeater_count 가 무시된다(회귀 아님).
+  - 옵션을 ajax 로 받는 다중 select 는 옵션 도착 뒤 'a,b' 값 비교가 맞지 않아 비워진다(ba9d9cb 와 같은 증상의 다른 경로).
+  - addRepeaterItem 의 unwrap 조건(.position-relative)이 넓다 — 템플릿 뷰에는 해당 없음.
 
 v3.2 결과 (2026-12-08):
 - 범위: v3.1 태그 뒤 유지 수정(d0f122d·3f53510·734a029·a71fa99, 문서 9376c80).
