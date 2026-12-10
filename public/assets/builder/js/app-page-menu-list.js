@@ -533,12 +533,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
     offCanvasElement.addEventListener('hidden.bs.offcanvas', function(e) {
         resetFrmInputs(document.querySelector(formSelector), common.EXTRA_FORMDATA);
-
-        if ($('[data-repeater-item]').length) {
-            $('[data-repeater-item]').each(function (i, v) {
-                if(i > 0) $(v).remove();
-            });
-        }
     });
 
     formRecord.addEventListener('readyFrmInputs', (e) => {

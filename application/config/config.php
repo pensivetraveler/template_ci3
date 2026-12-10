@@ -398,7 +398,8 @@ $config['sess_regenerate_destroy'] = FALSE;
 $config['cookie_prefix']	= '';
 $config['cookie_domain']	= '';
 $config['cookie_path']		= '/';
-$config['cookie_secure']	= FALSE;
+// development·production 이외(testing·staging 등)는 개발과 같은 기준: https 이거나 로컬 주소가 아니면 Secure (v3.3 감사 low)
+$config['cookie_secure']	= is_https() || ! preg_match('/^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9.-]+\.localhost|[a-z0-9.-]+\.test)(:\d+)?$/i', (string)($_SERVER['HTTP_HOST'] ?? ''));
 $config['cookie_httponly'] 	= TRUE;
 $config['cookie_samesite'] 	= 'Lax';
 

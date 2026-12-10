@@ -367,13 +367,21 @@ function resetFrmInputs(form, fields = []) {
         if(target && form[target]) form[target].closest('.form-validation-unit')?.classList.add('d-none');
     })
 
-    // repeater 초기화: 이 폼의 리피터마다 첫 행만 남긴다.
-    // 전에는 화면 전체 [data-repeater-item] 중 첫 번째만 남겨, 리피터가 둘이면 두 번째(manual 등)는 0행이 됐다 (빌더-111 에서 발견)
+    // repeater 초기화: 이 폼의 리피터마다 처음 행 수(data-repeater-initial-count, 없으면 1 — jquery 리피터)로 되돌린다.
+    // 전에는 화면 전체 [data-repeater-item] 중 첫 번째만 남겨, 리피터가 둘이면 두 번째(manual 등)는 0행이 됐다 (빌더-111 에서 발견).
+    // manual·base 의 repeater_count 가 2 이상이면 그만큼 남기고, 지워져 모자라면 manual 은 행을 다시 만든다 (v3.3 감사 low)
     $(form).find('[data-repeater-type]').each(function () {
-        $(this).attr('data-repeater-count', 1);
+        const initial = parseInt(this.getAttribute('data-repeater-initial-count'), 10);
+        const keep = isNaN(initial) ? 1 : initial;
         $(this).find('[data-repeater-list]').first().children('[data-repeater-item]').each(function (i, v) {
-            if(i > 0) $(v).remove();
+            if(i >= Math.max(keep, 1)) $(v).remove();
         });
+        if(this.getAttribute('data-repeater-type') === 'manual') {
+            while(this.querySelectorAll('[data-repeater-list] > [data-repeater-item]').length < keep) {
+                if(!addManualRepeaterRow(this)) break;
+            }
+        }
+        this.setAttribute('data-repeater-count', this.querySelectorAll('[data-repeater-list] > [data-repeater-item]').length || 1);
     });
 
     // life cycle 초기화
@@ -1088,6 +1096,13 @@ function prepareSelectOptions(node, data = []) {
     }
 
     // 4) select2에게 "내부 <select>이 바뀌었음" 알리기
+    // 다중 select 는 originalValue 가 'a,b' 라 통째 비교가 늘 어긋난다 → 나눠서 옵션에 있는 값만 넣는다 (ba9d9cb 의 ajax 옵션 경로, v3.3 감사 low)
+    if (node.multiple) {
+        const optionValues = $node.find('option').map((i, option) => String(option.value)).get();
+        const selected = String(originalValue).split(',').map(v => v.trim()).filter(v => v !== '' && optionValues.includes(v));
+        bindSelectValue(node, selected, 'handler');
+        return;
+    }
     bindSelectValue(
         node,
         valueInOptions ? originalValue : null,
@@ -1180,7 +1195,7 @@ function initSelect2(node, addOption = {}) {
     }
 
     $this
-        .wrap('<div class="position-relative w-100"></div>')
+        .wrap('<div class="position-relative w-100" data-select2-wrap></div>')
         .select2(option)
         .off('change.formSelect2 select2:select.formSelect2')
         .on('select2:select.formSelect2', onHandler['select2:select']);

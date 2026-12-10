@@ -66,7 +66,7 @@ npm ci            # 화면 스크립트 lint 용 (npm run lint)
 | `docker/php/Dockerfile` | 운영 PHP 와 다르면 버전 (템플릿은 PHP 7.4) |
 | `docker/docker-compose.yml` db 이미지 | 운영 DB 와 같은 계열·버전 (템플릿은 MariaDB 10.11) |
 
-koreadesk 는 compose 파일을 따로(`docker/koreadesk-compose.yml`, 8081·3308) 두었다. 어느 쪽이든 템플릿 서버와 이름·포트가 겹치지 않으면 된다.
+koreadesk 는 compose 파일을 따로(`docker/koreadesk-compose.yml`, 8081·3308) 두었다. 어느 쪽이든 템플릿 서버와 이름·포트가 겹치지 않으면 된다. **따로 둔 경우 템플릿 `docker/docker-compose.yml` 로는 띄우지 않는다** — 템플릿을 merge 하면 이 파일이 템플릿 값(name `template-ci3`)으로 남아 있어, 그대로 `up` 하면 템플릿 검증 서버 컨테이너를 바꿔 쓴다(2026-12-11 koreadesk 에서 있었음).
 
 ```bash
 docker/init-env.sh                                # docker/.env.docker 생성 (키 새로 만듦, 커밋하지 않음)
