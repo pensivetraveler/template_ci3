@@ -13,6 +13,7 @@
 		data-group-name="<?=$item['group']?>"
 		data-repeater-type="manual"
 		data-repeater-count="<?=$item['attr']['repeater_count']?>"
+		data-repeater-initial-count="<?=max(1, (int)$item['attr']['repeater_count'])?>"
 		data-repeater-id="<?=$item['attr']['repeater_id']?>">
 		<div class="row">
 			<div class="col-sm-8 align-content-center text-primary">

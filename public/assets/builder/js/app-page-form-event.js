@@ -46,7 +46,8 @@ $(function() {
                 const $this = $(this);
                 // 행을 복제하면 원본의 select2 표시 부분·감싼 div·상태 속성이 같이 따라온다 → 걷어 내고 일반 select2 처럼 다시 건다
                 $this.siblings('.select2-container').remove();
-                if ($this.parent().is('.position-relative')) $this.unwrap();
+                // initSelect2 가 붙인 감싼 div(data-select2-wrap)만 벗긴다. 화면이 직접 둔 .position-relative 는 남긴다 (v3.3 감사 low)
+                if ($this.parent().is('[data-select2-wrap]')) $this.unwrap();
                 $this.removeClass('select2-hidden-accessible').removeAttr('data-select2-id aria-hidden tabindex');
                 $this.find('option').removeAttr('data-select2-id');
                 $this.removeData('select2');

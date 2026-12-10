@@ -74,12 +74,6 @@ $(function () {
         resetFrmInputs(document.querySelector(formSelector), common.FORM_DATA);
         fv.resetForm(true);
         syncCfgValControl(formRecord);
-
-        if ($('[data-repeater-item]').length) {
-            $('[data-repeater-item]').each(function (i, v) {
-                if(i > 0) $(v).remove();
-            });
-        }
     });
 
     $('.card-body').on('click', '.add-record', function () {

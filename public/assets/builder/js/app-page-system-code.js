@@ -49,12 +49,6 @@ $(function () {
     offCanvasBigCdEl.addEventListener('hidden.bs.offcanvas', function(e) {
         resetFrmInputs(document.querySelector(formBigCdSelector), common.EXTRA_FORMDATA);
         fvBigCd.resetForm(true);
-
-        if ($('[data-repeater-item]').length) {
-            $('[data-repeater-item]').each(function (i, v) {
-                if(i > 0) $(v).remove();
-            });
-        }
     });
 
     $('.add-big-cd').on('click', function (e) {

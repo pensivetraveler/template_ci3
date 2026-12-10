@@ -398,8 +398,9 @@ $config['sess_regenerate_destroy'] = FALSE;
 $config['cookie_prefix']	= '';
 $config['cookie_domain']	= '';
 $config['cookie_path']		= '/';
-// 개발은 https 로 열었을 때만 Secure (http://localhost 에서 Safari 는 Secure 쿠키를 버려 로그인이 안 됐다, 빌더-111). 운영(production/config.php)은 늘 TRUE
-$config['cookie_secure']    = is_https();
+// 개발은 https 이거나 로컬 주소가 아니면 Secure. http://localhost 에서만 뺀다(Safari 는 http 의 Secure 쿠키를 버려 로그인이 안 됐다, 빌더-111).
+// CI_ENV 없이 TLS 프록시 뒤에 올려 X-Forwarded-Proto 가 안 와도 Secure 가 빠지지 않게 로컬 주소로 좁힌다(v3.3 감사 low). 운영(production/config.php)은 늘 TRUE
+$config['cookie_secure']    = is_https() || ! preg_match('/^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9.-]+\.localhost|[a-z0-9.-]+\.test)(:\d+)?$/i', (string)($_SERVER['HTTP_HOST'] ?? ''));
 $config['cookie_httponly'] 	= TRUE;
 $config['cookie_lifetime']  = 36500;
 

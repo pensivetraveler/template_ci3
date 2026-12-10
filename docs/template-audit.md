@@ -67,7 +67,7 @@ template_ci3 는 수정할 때마다가 아니라 **정해진 단계에서** 외
 v3.3 결과 (2026-12-10):
 - 범위: v3.2 태그 뒤 유지 수정(63db5b3·3928064·eb0f08d·91ea06e·d29bf27·ba9d9cb). 리피터·select 수정은 하위 세션 #빌더-111 이 임시 리피터 칸으로 브라우저 확인(통과).
 - 감사: Codex high·medium 0. Fable high·medium 0, low 6.
-- 보류(low):
+- 보류(low) → 6건 모두 v3 에서 고침(사용자 결정 2026-12-11, 시험 `SessionCookieTest::testSessionCookieSecureOnNonLocalHost`, JS 는 로그인 화면에서 함수 단위로 확인 — 다중 select ajax 값·unwrap·리피터 초기화 행 수):
   - CI_ENV 없이(기본 development) TLS 종료 프록시 뒤에 배포하고 프록시가 X-Forwarded-Proto 를 넘기지 않으면 세션 쿠키에 Secure 가 빠진다(운영은 production 설정으로 늘 TRUE). 문서 안내 또는 localhost 일 때만 is_https() 로 좁히기.
   - setHeaderSecure(post_controller)의 cookie_secure 는 세션 쿠키에 닿지 않는다 — 실제 기준은 환경별 config.php(전부터 있던 구조). testing 환경은 기본 config.php 의 FALSE.
   - app-page-menu-list.js·app-page-system-code.js·app-page-system-config.js 가 offcanvas 를 닫을 때 화면 전체 리피터 행을 지우는 블록을 다시 돈다(91ea06e 와 같은 원인, 리피터가 둘 이상인 화면에서만).
