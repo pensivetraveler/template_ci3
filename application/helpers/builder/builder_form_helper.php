@@ -51,6 +51,12 @@ function get_field_component_variant(string $type, string $subtype): ?array
     return $index[$type.'.'.$subtype] ?? null;
 }
 
+/** 칸 뷰 조각을 찾는 플랫폼 폴더 이름 (builder_view() 가 없으면 builder 로 폴백) */
+function get_field_platform(): string
+{
+    return defined('PLATFORM_NAME') ? PLATFORM_NAME : BUILDER_FLAGNAME;
+}
+
 /**
  * 화면 JS 등록표(app-page-field-types.js)에 넘기는 대응: ['{type}.{subtype}' => 컴포넌트 js 이름]. js 가 없는 variant 는 빠진다
  */
@@ -165,12 +171,6 @@ function get_admin_form_radio($item, $value, $text, $id = null)
     ], '', false, $item['attributes']);
     $output .= "<span class='form-check-label'>".html_escape(lang($text))."</span>";
     return $output;
-}
-
-function get_admin_form_onoff($item, $formType)
-{
-    $ci =& get_instance();
-    return $ci->load->view('builder/custom/onoff', $item, true);
 }
 
 function get_admin_form_text($data, $add_class = array(), $attributes = array()): string
@@ -400,6 +400,7 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
         foreach ($variant['default_attributes'] ?? [] as $key => $val) {
             if(is_empty($item['attributes'], $key)) $attributes[$key] = $val;
         }
+        if(isset($variant['options'])) $item['options'] = $variant['options'];
         if(!empty($variant['input_type'])) $item['type'] = $variant['input_type'];
         foreach ($variant['assets'] ?? $component['assets'] as $asset) $ci->addFormAssets($asset);
     }
@@ -447,18 +448,6 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
             case 'dropzone-full' :
                 $classList[] = 'input-dropzone d-none';
                 $ci->addFormAssets('dropzone');
-                break;
-        }
-    }
-
-    if($fallbackType === 'checkbox') {
-        switch ($item['subtype']) {
-            case 'onoff' :
-                $attributes['data-custom-toggle'] = 1;
-                $item['options'] = [
-                    'Y' => 'Y'
-                ];
-                $ci->addFormAssets('custom-toggle');
                 break;
         }
     }
@@ -681,6 +670,12 @@ function trans_formdata_dit_type($form_data): array
 
 function get_form_input_by_type($item, $formType): string
 {
+    // 입력 자리만 자기 마크업인 칸 컴포넌트(onoff 등): render = ['path' => 'input', 'view' => 조각 이름]
+    $render = get_field_component_variant((string)$item['type'], (string)$item['subtype'])['render'] ?? [];
+    if(($render['path'] ?? '') === 'input' && !empty($render['view'])) {
+        return builder_view(get_field_platform()."/fields/{$render['view']}", ['item' => $item], true);
+    }
+
     switch ($item['type']) {
         case 'password' :
             return form_password(
@@ -692,11 +687,7 @@ function get_form_input_by_type($item, $formType): string
                 $item['attributes']
             );
         case 'checkbox' :
-            if($item['subtype'] === 'onoff') {
-                return get_admin_form_onoff($item, $formType);
-            }else{
-                return get_admin_form_choice($item, $formType);
-            }
+            return get_admin_form_choice($item, $formType);
         case 'radio' :
             return get_admin_form_choice($item, $formType);
         case 'select' :

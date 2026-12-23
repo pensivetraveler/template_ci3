@@ -7,7 +7,8 @@ if ( ! function_exists('builder_view'))
         if(!file_exists(VIEWPATH.$path.'.php')) {
             $path = preg_replace('/^[^\/]+/', BUILDER_FLAGNAME, $path);
         }
-        $CI->load->view($path, $vars, $return);
+        $output = $CI->load->view($path, $vars, $return);
+        if($return) return $output;
     }
 }
 

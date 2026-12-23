@@ -43,7 +43,7 @@ class FieldComponentSchemaTest extends TestCase
                 $this->assertMatchesRegularExpression('/^[a-z0-9_-]+\.[a-z0-9_-]+$/', $key, "$file: variant 키는 type.subtype");
                 $this->assertArrayNotHasKey($key, $seen, "$key 를 {$file} 와 ".($seen[$key] ?? '')." 가 같이 맡음");
                 $seen[$key] = $file;
-                $this->assertSame([], array_diff(array_keys($variant), ['class', 'remove_class', 'attributes', 'default_attributes', 'form_types', 'input_type', 'assets']), "$file $key: 모르는 키");
+                $this->assertSame([], array_diff(array_keys($variant), ['class', 'remove_class', 'attributes', 'default_attributes', 'form_types', 'input_type', 'options', 'assets', 'render', 'js']), "$file $key: 모르는 키");
                 foreach ($variant['form_types'] ?? [] as $formType => $override) {
                     $this->assertSame(['attributes'], array_keys($override), "$file $key form_types.$formType 는 attributes 만");
                 }
@@ -54,6 +54,22 @@ class FieldComponentSchemaTest extends TestCase
         $found = get_field_component_variant('select', 'select2');
         $this->assertSame('field.select2', $found['component']);
         $this->assertNull(get_field_component_variant('select', 'base'));
+    }
+
+    /** 뷰 조각 이름은 파일 이름이 되는 구조 값이고, 그 파일이 있어야 한다 */
+    public function testRenderViewsExist(): void
+    {
+        foreach (self::definitions() as $file => $def) {
+            foreach (array_merge([$def['render'] ?? []], array_column($def['variants'] ?? [], 'render')) as $render) {
+                $this->assertSame([], array_diff(array_keys($render), ['path', 'view', 'form_types']), $file);
+                $this->assertContains($render['path'] ?? 'input', ['input', 'view'], $file);
+                if (!isset($render['view'])) continue;
+                $this->assertMatchesRegularExpression('/^[a-z0-9_-]+$/', $render['view'], $file);
+                $this->assertFileExists(APPPATH."views/builder/fields/{$render['view']}.php", $file);
+                if (($render['path'] ?? '') === 'view') $this->assertSame([], array_diff($render['form_types'], ['base', 'grid', 'side']), $file);
+            }
+        }
+        $this->addToAssertionCount(1);
     }
 
     /** 정의의 js 이름은 화면 JS 등록표(app-page-field-types.js)에 있는 항목이다 — 없으면 그 칸은 조용히 기존 switch 로 떨어진다 */

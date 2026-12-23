@@ -731,12 +731,6 @@ function applyFrmValuesByCategory(category, groupAttr, fieldName, fields, form, 
                         if(input.value == data[fieldName]) input.checked = true;
                     });
                     break;
-                case 'onoff' :
-                    if(!data[fieldName]) return;
-                    form.querySelectorAll(`[name="${name}"]`).forEach((input) => {
-                        input.checked = input.value == data[fieldName];
-                    });
-                    break;
                 default:
                     if(!data[fieldName]) return;
                     form.querySelectorAll(`[name="${name}[]"]`).forEach((input) => {

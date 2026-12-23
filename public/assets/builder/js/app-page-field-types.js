@@ -49,3 +49,13 @@ const BuilderFieldTypes = {
         });
     },
 };
+
+// 켜고 끄는 스위치. 초기화는 일반 체크박스와 같고(resetFrmInputs), 끈 값 'N' 은 API 가 채운다
+BuilderFieldTypes.register('field.onoff', {
+    apply(form, value, field) {
+        if(!value) return false;
+        form.querySelectorAll(`[name="${field.name}"]`).forEach((input) => {
+            input.checked = input.value == value;
+        });
+    },
+});
