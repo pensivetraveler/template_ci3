@@ -20,21 +20,22 @@
 
 ```
 [WEB] MY_Builder_WEB::_remap() → setupPlatform() → setJSVariables()
+        │  common.WIDGETS['list-table'] · ['list-filter'] · ['list-form']  (화면 블록마다 설정 하나, components.md 7장)
         ├─ LIST_BUTTONS / LIST_ACTIONS / LIST_EXPORTS   ← setListButtons() / setListActions() / setListExports() (권한 문자로 필터)
         ├─ LIST_COLUMNS                                  ← setListColumns() ← getListColumns()
         ├─ FILTER_COLUMNS                                ← setFilterColumns()
-        └─ FORM_EXIST / FORM_DATA …                      (properties.formExist = true 일 때 사이드 폼)
+        └─ FORM_DATA …                                   (properties.formExist = true 일 때 옆 폼)
       list() → prepareListData() → 뷰 builder/layout/list.php (+ filter.php)
       prepareListData() → addListScripts('datatable') → DataTables JS/CSS + app-page-list.js
 
-[JS]  app-page-list.js : DataTable(serverSide) → GET {API_URI}?_mode=list&format=datatable&draw&pageNo&limit&filters…
+[JS]  class/BuilderList.js : DataTable(serverSide) → GET {API_URI}?_mode=list&format=datatable&draw&pageNo&limit&filters…
 [API] MY_Builder_API::beforeGet() → reformat_get_data()
       → api/Common::beforeList() (draw / recordsTotal / recordsFiltered / limit)
       → MY_Builder_API::executeList() → Model_Common::getList() → setCondition() → setFilter()
       → 응답 {status, code, msg, data:[…], errors, draw, recordsTotal, recordsFiltered}
 ```
 
-실제로 로드되는 리스트 JS는 `public/assets/builder/js/app-page-list.js` 하나다(`MY_Builder_WEB::addListScripts()`). 저장소 루트의 `app-page-list.js`, `bakj.app-page-list.js`는 사용되지 않는다.
+목록의 상태와 흐름(DataTable·필터·옆 폼·모달 상세)은 `public/assets/builder/js/class/BuilderList.js`, 셀·버튼을 그리는 함수는 `app-page-list.js`에 있다(`MY_Builder_WEB::addListScripts()`). 화면 스크립트에서는 `BuilderWidgets.get('list-table')`로 꺼내 `.table`(DataTable)·`.form`(옆 폼)·`.reload()`를 쓴다. 저장소 루트의 `app-page-list.js`, `bakj.app-page-list.js`는 사용되지 않는다.
 
 리스트 화면이 동작하려면 세 가지가 함께 필요하다.
 
@@ -130,8 +131,8 @@ DataTable 컬럼 정의의 `width`, `searchable`, `visible`, `className` 등을 
 
 `row_num`, `actions`, `select`가 아닌 컬럼의 렌더 우선순위(DataTable 초기화의 `columnDefs` default 분기):
 
-1. `render.callback`이 전역 함수로 존재 → `window[callback](data, type, full, meta, column, render.params ?? null)` 반환값 사용. 함수가 없으면 `console.warn` 후 다음 단계.
-2. `window['renderColumn' + pascalize(field)]` 함수가 있으면 → `fn(data, type, full, meta, column)`. (페이지별 JS에서 필드명 규칙으로 렌더러를 정의하는 확장점)
+1. `render.callback`이 전역 함수로 존재 → `window[callback](data, type, full, meta, column, render.params ?? null, list)` 반환값 사용. 함수가 없으면 `console.warn` 후 다음 단계.
+2. `window['renderColumn' + pascalize(field)]` 함수가 있으면 → `fn(data, type, full, meta, column, list)`. `list`는 그 목록의 `BuilderList`. (페이지별 JS에서 필드명 규칙으로 렌더러를 정의하는 확장점)
 3. 기본 `renderColumn(data, type, full, meta, column)`.
 
 | `type` | wrapper | 내용(inner) | 비고 |
@@ -169,7 +170,7 @@ function renderMenuAuthCheckbox(data, type, full, meta, column, params) {
 ```
 
 실제 예: `public/assets/builder/js/app-page-menu-auth.js` `renderMenuAuthCheckbox()`.
-`renderColumn{PascalField}(data, type, full, meta, column)`는 `params` 인자가 없다.
+`renderColumn{PascalField}(data, type, full, meta, column, list)`는 `params` 인자가 없다.
 
 ---
 
@@ -177,7 +178,7 @@ function renderMenuAuthCheckbox(data, type, full, meta, column, params) {
 
 ### 3-1. `onclick` (`getColumnClickAction()`)
 
-`onclick`(또는 `onClick`)이 비어 있지 않으면 `renderColumnHTML()`이 wrapper에 `cursor-pointer` class와 클릭 동작을 담은 `data-cell-click`(JSON) 속성을 붙인다. 실행은 `bindListCellEvents()`의 위임 이벤트가 한다(inline `onclick` 문자열을 만들지 않음). 이동 주소가 `javascript:`·`data:`·`vbscript:`면 실행하지 않는다. `kind`가 없으면 예외.
+`onclick`(또는 `onClick`)이 비어 있지 않으면 `renderColumnHTML()`이 wrapper에 `cursor-pointer` class와 클릭 동작을 담은 `data-cell-click`(JSON) 속성을 붙인다. 실행은 `BuilderList.bindCellEvents()`의 위임 이벤트가 한다(inline `onclick` 문자열을 만들지 않음). 이동 주소가 `javascript:`·`data:`·`vbscript:`면 실행하지 않는다. `kind`가 없으면 예외.
 
 | 키 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
@@ -188,14 +189,14 @@ function renderMenuAuthCheckbox(data, type, full, meta, column, params) {
 
 | kind | 동작 |
 |---|---|
-| `view` | URL 이동: `attrs.href` → 없으면 `PAGE_VIEW_URI`. URL = `getUrlWithIdentifiers(uri, ids)` (ids = `params` 필드 목록 또는 `IDENTIFIER`). `attrs.target`: `_blank` → 새 창, `_self`(기본) → 현재 창, 그 밖의 값 → `openViewModal(ids, target)`. URL이 없으면 `openViewModal(ids)`. `type ≠ button`이면 `text-primary text-decoration-underline` 추가 |
+| `view` | URL 이동: `attrs.href` → 없으면 `PAGE_VIEW_URI`. URL = `getUrlWithIdentifiers(uri, ids)` (ids = `params` 필드 목록 또는 `IDENTIFIER`). `attrs.target`: `_blank` → 새 창, `_self`(기본) → 현재 창, 그 밖의 값 → `BuilderList.openView(ids, target)`. URL이 없으면 `openView(ids)`. `type ≠ button`이면 `text-primary text-decoration-underline` 추가 |
 | `popup` | 화면 전체 모달 안 iframe 으로 연다(`openPopupModal()`). 주소: `attrs.href`가 있으면 `getUrlWithIdentifiers(href, ids)`, 없으면 셀 값. 제목: `attrs.title` → 컬럼 label. http(s)·같은 사이트 경로만 열고, 외부 주소는 referrer 를 보내지 않는다. 머리글에 "새 창으로 열기" 링크(iframe 을 막는 외부 사이트용). 닫으면 iframe 을 비운다. 같은 사이트 화면은 `X-Frame-Options: SAMEORIGIN`(MY_Hooks::setHeaderSecure)이라 열린다 |
 | `redirect` | 셀 값 주소로 이동. `attrs.target === '_blank'`면 새 창 |
 | `download` | 값이 `{file_id}` 객체여야 함 → `location.href = "{CURRENT_URI}/downloader/{file_id}"` (`MY_Controller::downloader()`). 파일 배열이면 파일별 링크. `text` 미지정 시 `'Download'` |
 | `bs` | onclick 없음. `attrs`의 1단계 키를 `data-bs-{key}`로 부여 (`{toggle: 'modal', target: '#m'}` → `data-bs-toggle="modal" data-bs-target="#m"`). 값이 비면(noValue=false) 부여 안 함. 중첩 `attrs.attrs`는 지원 안 함 |
-| 그 외(custom) | `window[kind]`가 함수가 아니면 아무것도 안 함. 함수면 `kind(element, params)` 호출. `element` = 클릭된 셀 wrapper 요소, `params` = 설정 값 그대로(없거나 빈 값이면 `null`) |
+| 그 외(custom) | `window[kind]`가 함수가 아니면 아무것도 안 함. 함수면 `kind(element, params, list)` 호출. `element` = 클릭된 셀 wrapper 요소, `params` = 설정 값 그대로(없거나 빈 값이면 `null`) |
 
-`openViewModal(dataId, modalId)`는 목록 `properties.viewConfig`가 있을 때 모달 상세를 연다([view-excel.md](view-excel.md) "목록에서 모달로 보기"). 없으면 경고만 남긴다.
+`BuilderList.openView(dataId, modalId)`는 목록 `properties.viewConfig`가 있을 때 모달 상세를 연다([view-excel.md](view-excel.md) "목록에서 모달로 보기"). 없으면 경고만 남긴다.
 
 ```php
 // 예: 링크 컬럼을 팝업으로
@@ -208,7 +209,7 @@ function renderMenuAuthCheckbox(data, type, full, meta, column, params) {
 [
     'field' => 'subject',
     'label' => 'lang:article.subject',
-    'onclick' => ['kind' => 'view'],   // PAGE_VIEW_URI 가 있으면 상세 페이지로, 없으면 openViewModal()
+    'onclick' => ['kind' => 'view'],   // PAGE_VIEW_URI 가 있으면 상세 페이지로, 없으면 모달 상세
 ],
 // 새 창으로 열기
 'onclick' => ['kind' => 'view', 'attrs' => ['target' => '_blank']],
@@ -234,9 +235,12 @@ function renderMenuAuthCheckbox(data, type, full, meta, column, params) {
 - `{platformName}/layout/filter` 포함.
 - `<thead>`: 반응형 컨트롤용 빈 `<th>` 1개 + (`isCheckbox`면) 빈 `<th>` 1개 + `LIST_COLUMNS` 라벨(`lang()`).
 - JS는 `th 개수 === 1 + LIST_CHEKBOX + LIST_COLUMNS.length`가 아니면 예외를 던진다. 커스텀 뷰를 만들 때 반드시 맞춰야 한다.
-- `formExist`면 `#offcanvasRecord` 오프캔버스 + `form_side` 렌더 (4-7).
+- 표는 `data-widget="list-table"`, 필터 폼은 `list-filter`, 옆 폼은 `list-form`, 모달 상세는 `list-view`다.
+- `formExist`면 `#list-form-offcanvas` 오프캔버스 + `form_side` 렌더 (4-7).
 
-### 4-2. JS 전역 변수 (`MY_Builder_WEB::setJSVariables()`)
+### 4-2. 화면에 내려 주는 설정 (`MY_Builder_WEB::setJSVariables()`)
+
+`LIST_*`는 `common.WIDGETS['list-table']`, `FILTER_COLUMNS`는 `['list-filter']`, `FORM_*`는 `['list-form']`에 있다(`BuilderList.config` 등으로 읽는다). `IDENTIFIER`·`PAGE_*_URI`·`API_*`는 화면에 하나이므로 `common.*` 그대로다. 컨트롤러에서 바꿀 때는 `addWidgetVars('list-table', ['LIST_PAGING' => false])`처럼 widget id 로 덮어쓴다.
 
 | 변수 | 출처 | 내용 |
 |---|---|---|
@@ -249,7 +253,8 @@ function renderMenuAuthCheckbox(data, type, full, meta, column, params) {
 | `LIST_OPTIONS` | method `properties` 전체 | JS 사용처 없음 |
 | `LIST_PLUGIN` | `properties.plugin` | JS 사용처 없음 |
 | `FILTER_COLUMNS` | `setFilterColumns()` | 5장 |
-| `FORM_EXIST`, `FORM_DATA`, `FORM_TYPE`, `FORM_STYLE`, `FORM_REGEXP` | `properties.formExist === true`일 때 | 사이드 폼 (4-7) |
+| `form`, `filter`, `view` | `setJSVariables()` | 이 목록이 쓰는 옆 폼·필터·모달 상세의 widget id (없으면 그 블록이 없음) |
+| `FORM_DATA`, `FORM_TYPE`, `FORM_STYLE`, `FORM_REGEXP` | `properties.formExist === true`일 때 | 옆 폼 (4-7) |
 | `IDENTIFIER` | `setIdentifier()` | 2-4 |
 | `PAGE_{LIST,ADD,EDIT,VIEW,EXCEL}_URI` | `setJSVariables()` | 해당 action/button이 false이거나 route `allows`에 없으면 `''`. list 메소드에 `formConfig`가 지정되면 ADD/EDIT URI, `viewConfig`가 지정되면 VIEW URI도 `''` |
 | `API_URI`, `API_PARAMS` | 각 WEB 컨트롤러 `addJsVars` | ajax 대상 / 추가 파라미터 |
@@ -269,7 +274,7 @@ method config 기본값은 `method_list_base_config` + `method_list_table_datata
 | `pageNo` | `floor(start / length)` (0부터) |
 | `limit` | `length` (페이지 크기, 기본 10) |
 | `searchWord`, `searchCategory` | 항상 `''` (dom에서 검색창 `f`가 주석 처리됨) |
-| `filters` | `getFilterData('#formFilter', isFirstDraw)` 결과 (5-6) |
+| `filters` | `BuilderList.getFilters()` → `getFilterData(필터 폼, isFirstDraw)` 결과 (5-6) |
 
 `ajax.data`가 새 객체를 반환하므로 DataTables 기본 `order/columns/search` 파라미터는 전송되지 않는다. **서버 정렬**: 머리글을 누르면 `orderField`(LIST_COLUMNS의 field)·`orderDir`(asc|desc)을 보내고, 서버 `MY_Builder_API::getRequestedListOrder()`가 목록 설정에 있고 `orderable !== false`이며 실제 컬럼(`getAllowedRequestFields`)인 필드만 `orderBy`로 넣는다. 처음 조회(`order: []`)와 받지 않은 필드는 모델 기본 정렬(`MY_Model::orderBy()`: auto-increment identifier DESC, 없으면 `created_dt` DESC).
 
@@ -307,10 +312,10 @@ method config 기본값은 `method_list_base_config` + `method_list_table_datata
 
 | 키 | 기본값 | 권한 문자 | 클래스 | 클릭 동작 |
 |---|---|---|---|---|
-| `view` | false | read | `.view-record` | `PAGE_VIEW_URI`가 있으면 이동, 없으면 `openViewModal()`(**미구현**) |
-| `edit` | true | update | `.edit-record` | FORM_EXIST: 사이드 폼 edit 모드 + `fetchFrmValues()` / 아니면 `PAGE_EDIT_URI`로 이동 |
+| `view` | false | read | `.view-record` | `PAGE_VIEW_URI`가 있으면 이동, 없으면 모달 상세 `BuilderList.openView()` |
+| `edit` | true | update | `.edit-record` | 옆 폼이 있으면 옆 폼 수정 모드 + `fetchFrmValues()` / 아니면 `PAGE_EDIT_URI`로 이동 |
 | `delete` | true | delete | `.delete-record` | `deleteData()` → 확인창 → `DELETE {API_URI}/{id}` → `dt.ajax.reload(null, false)` |
-| `duplicate` | false | **주의** — 권한 체크 없음 | `.duplicate-record` | **FORM_EXIST일 때만 바인딩**: `GET {API_URI}/duplicate/{id}` 후 알림 |
+| `duplicate` | false | **주의** — 권한 체크 없음 | `.duplicate-record` | **옆 폼이 있을 때만 바인딩**: `GET {API_URI}/duplicate/{id}` 후 알림 |
 
 - 권한: `setListActions()` → `is_auth_avaliable(mode, pageAuth)` (`builder_auth_helper.php`). `pageAuth`는 6자리 문자열 `C R U D E I`(create/read/update/delete/export/import, `auth_char_map()`), 초기값 `INIT_AUTH_CHAR = '111111'`.
 - `setListActions()`가 true인 키만 남기므로 false 키(예: route의 `'excel' => false`)는 JS에 전달되지 않는다. true인데 아이콘이 정의되지 않은 키는 `getListActions()`가 경고 후 건너뛴다.
@@ -323,7 +328,7 @@ method config 기본값은 `method_list_base_config` + `method_list_table_datata
 
 | 키 | 기본값 | 권한 | 동작 |
 |---|---|---|---|
-| `add` | true | create (`setListButtons()`) | `FORM_EXIST`가 아니고 `PAGE_ADD_URI`가 있으면 이동, 아니면 `readyFrmInputs(formRecord, 'add')` → 오프캔버스 열림 |
+| `add` | true | create (`setListButtons()`) | `BuilderList.openAdd()`: 옆 폼이 있으면 `form.ready('create')` → 오프캔버스 열림, 없으면 `PAGE_ADD_URI`로 이동 |
 | `excel` | true | import (`setListButtons()`) | "Upload Excel" → `PAGE_EXCEL_URI`(엑셀 업로드 화면, [view-excel.md](view-excel.md)) |
 | 그 외(커스텀) | – | 없음 | dict `{text, classes, action, params}` → 클릭 시 `window[action](this, params ?? null)` |
 
@@ -347,7 +352,7 @@ method config 기본값은 `method_list_base_config` + `method_list_table_datata
 | kind | 구현 |
 |---|---|
 | `print`, `pdf`, `copy` | DataTables 내장 버튼(클라이언트, **현재 페이지 데이터만**). **주의** — `exportOptions.columns`가 템플릿 값으로 하드코딩 |
-| `csv`, `excel` | 서버 생성: `prepareExports(kind, getFilterData('#formFilter'))` |
+| `csv`, `excel` | 서버 생성: `prepareExports(kind, list.getFilters())` |
 
 서버 Export 흐름:
 
@@ -375,10 +380,10 @@ method config 기본값은 `method_list_base_config` + `method_list_table_datata
 
 - `setJSVariables()`: `formColumns = setFormColumns(properties.formConfig)`. `formConfig`가 비면 form config 이름 규칙으로 탐색(`form_{class}_config` 등, [form.md](form.md)).
 - `prepareListData()`: `formData/formType/formSubType/formStyle` 뷰 변수 + `addFormScripts()`.
-- JS(DataTable 초기화 블록의 `if (common.FORM_EXIST)` 분기):
+- JS(`BuilderList.prepareForm()`이 `BuilderForm` 인스턴스 하나를 품는다):
   - 초기화: `onLoadedLayout → preparePlugins → resetFrmInputs`, `bootstrap.Offcanvas` 생성.
-  - add 버튼: `readyFrmInputs(form, 'add')` → `readyFrmInputs` 이벤트에서 mode가 edit이 아니면 오프캔버스 show.
-  - edit 아이콘: `readyFrmInputs(form, 'edit')` + `fetchFrmValues()` → `fetchFrmValues` 이벤트에서 `applyFrmValues()` 후 show.
+  - add 버튼: `readyFrmInputs(form, 'create')` → `readyFrmInputs` 이벤트에서 mode가 update가 아니면 오프캔버스 show.
+  - edit 아이콘: `readyFrmInputs(form, 'update')` + `fetchFrmValues()` → `fetchFrmValues` 이벤트에서 `applyFrmValues()` 후 show.
   - 오프캔버스 제목 `"{Mode} Record"`. 닫히면(`hidden.bs.offcanvas`) `resetFrmInputs()`.
   - FormValidation 통과 → `submitAjax()` → 성공 시 `dt.ajax.reload(null, false)` + `transFrmValues` 이벤트로 닫힘. 422면 필드별 서버 에러 표시.
 
@@ -388,7 +393,7 @@ method config 기본값은 `method_list_base_config` + `method_list_table_datata
 - 정보 문구 `검색결과 총 _TOTAL_ 개 데이터 중 _START_ ~ _END_ 표시` 하드코딩.
 - 로딩: `preXhr.dt` → `#loading` show, `xhr.dt` → hide.
 - **훅**: `appPlugins.list.datatable.{preDrawCallback, initComplete, drawCallback, rowCallback}`(`builder-common.js`)에 함수를 지정하면 해당 시점에 호출된다.
-- 필터 Enter: `#filter-search_word`에서 Enter → `#filter-search_category` 값이 있을 때만 검색 버튼 클릭.
+- 필터 Enter: 필터 폼의 `search_word` 칸에서 Enter → `search_category` 칸 값이 있을 때만 검색 버튼 클릭.
 
 ---
 
@@ -428,7 +433,7 @@ method config 기본값은 `method_list_base_config` + `method_list_table_datata
 | `label` | string | `''` | `lang:` 형식 가능 |
 | `type` | string | `'text'` | `select`, `text`, `date`, `password`, `checkbox`, `radio`, `textarea`, `file`, 기타 input type. `common`이면 가공 생략 |
 | `subtype` | string | `'base'` | `selectpicker`, `select2`, `flatpickr` 등(플러그인 결정) |
-| `id` | string | `filter-{field의 .을 _로}` | `get_form_item_id()` |
+| `id` | string | `list-filter-{field의 .을 _로}` | `get_form_item_id()` |
 | `colspan` | int | `FILTER_BASE_COLSPAN`(=3) | bootstrap `col-md-{n}`. **주의** — 상수가 `admin_form_constants.php`에만 정의됨 |
 | `default` | mixed | `''` | `data-default-value` → 초기/초기화 시 적용 + 첫 조회에 포함 |
 | `attributes` | dict | `[]` | `placeholder`(점 포함 시 lang 키), `multiple` 등 |
@@ -452,23 +457,23 @@ method config 기본값은 `method_list_base_config` + `method_list_table_datata
 - `prepareListData()`: `filters = reformat_filter_data(FILTER_COLUMNS, filterConfig)`
   - 누적 `colspan`이 12 이상이 되면 다음 필드부터 새 행.
   - 마지막 행에 검색/초기화 버튼 블록(`col-md-3`)을 붙이고 남는 칸은 `space` 블록으로 채운다. 자리가 없으면 새 행에 `space(9)` + 버튼.
-- `<form id="formFilter" class="form-type-filter">` + hidden `_onloaded=0`.
+- `<form id="list-filter-form" data-widget="list-filter" class="form-type-filter">` + hidden `_onloaded=0`.
 - 필드는 `form-floating` 안에 type별 `form_dropdown/form_input/…` + `form_label(lang(label))`. 버튼 문구 `검색`/`초기화`는 하드코딩.
 
 ### 5-5. 필터 폼 생애주기 (JS)
 
-`activateFilterForm('#formFilter', reloadDatatable, dtApi)`(`app-page-form.js`)는 DataTable `preDrawCallback`마다 호출되지만 `_onloaded`가 0일 때만 초기화한다.
+`activateFilterForm(form, callback, params)`(`app-page-form.js`, 폼은 요소 또는 선택자)는 DataTable `preDrawCallback`마다 호출되지만 `_onloaded`가 0일 때만 초기화한다.
 
 1. `preparePlugins` 이벤트에서 `_onloaded = 1` 설정.
 2. `onLoadedLayout → preparePlugins → resetFrmInputs(form, FILTER_COLUMNS) → readyFrmInputs(form, 'filter', FILTER_COLUMNS) → refreshPlugins`.
-   - `readyFrmInputs()`의 `'filter'` 모드: `[data-default-value], [data-set-default-first]` 값을 모아 `applyFrmValues(form, data, fields, true)` 호출 — filter 모드에서는 `triggerEvent = true`(add 모드는 false).
-3. `.btn-search` 클릭: `start_date > end_date`면 경고 후 중단 → `window`에 `filterSearchClicked` 이벤트 → `reloadDatatable(dt)`.
+   - `readyFrmInputs()`의 `'filter'` 모드: `[data-default-value], [data-set-default-first]` 값을 모아 `applyFrmValues(form, data, fields, true)` 호출 — filter 모드에서는 `triggerEvent = true`(create 모드는 false).
+3. `.btn-search` 클릭: `start_date > end_date`면 경고 후 중단 → `window`에 `filterSearchClicked` 이벤트 → 목록 다시 조회.
 4. `.btn-reset` 클릭: reset → ready('filter') → refresh → `filterResetClicked` 이벤트 → reload.
 5. `form_attributes.change_after` → 값 변경 시 `window[callback](node, params)` (`initSelect2()`, `initSelectpicker()`). 예: `onChangeTriggerAPIParams()`는 `common.API_PARAMS[params.target] = node.value`로 다음 요청의 top-level 파라미터(서버에서 `where`)를 바꾼다.
 
 ### 5-6. 직렬화(`getFilterData()`)와 서버 적용
 
-`getFilterData(selector, isFirstDraw)`(`app-page-form.js`)가 만드는 객체:
+`getFilterData(form, isFirstDraw)`(`app-page-form.js`)가 만드는 객체:
 
 ```js
 filters = {

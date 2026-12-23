@@ -2,7 +2,7 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 /**
- * 화면 블록(widget)의 id 와 설정 전달 (MY_Builder_WEB, docs/builder/components.md 8장)
+ * 화면 블록(widget)의 id 와 설정 전달 (MY_Builder_WEB, docs/builder/components.md 7장)
  *
  * 블록 설정은 common.WIDGETS[{id}] = {component, …} 로 내려가고, 뷰의 [data-widget="{id}"] 요소를
  * BuilderWidgets(class/BuilderWidgets.js)가 찾아 인스턴스를 만든다. 화면에 하나인 값(LOCALE·IDENTIFIER·KEY·PAGE_*_URI 등)은 addJsVars 로 둔다.

@@ -32,12 +32,12 @@
    │    - builder_form_base 병합, label/errors/required 처리, 옵션 로딩(getOptions), 파일 업로드 설정
    ▼ MY_Builder_WEB::setFormData
    │    - form=false 제외, id/name/view 생성, group_attributes 누적 병합, group_* form_attributes 추가
-   │    → JS 변수 common.FORM_DATA / FORM_REGEXP / FORM_TYPE / (FORM_STYLE, FORM_EXIST)
+   │    → 폼 widget 설정 common.WIDGETS[{폼 id}] 의 FORM_DATA / FORM_REGEXP / FORM_TYPE / (FORM_STYLE)
    ▼ restructure_form_data_by_type()  (builder_form_helper.php)
    │    - get_admin_form_attributes(): form_attributes → data-*, type/subtype → class/플러그인, rules → HTML 속성
    │    - 그룹 묶기, hidden 분리, grid 행(12 col) 분할, tabs(tab_index) 분할
    ▼ views/builder/layout/form_{type}.php → form_{x}_group_{view} / form_{x}_custom_{view} / fields/{칸 컴포넌트 조각}
-   ▼ JS: app-page-form.js 라이프사이클 (preparePlugins → resetFrmInputs → readyFrmInputs → fetch/apply → refreshPlugins)
+   ▼ JS: BuilderForm 인스턴스(class/BuilderForm.js) → app-page-form.js 라이프사이클 (preparePlugins → resetFrmInputs → readyFrmInputs → fetch/apply → refreshPlugins)
    ▼ 제출: FormValidation(reformatFormData) → getFormData/checkInputSubmittable → submitAjax(POST)
    ▼ API: MY_Builder_API::validateFormRules(form_{class}_config) → validateManually → checkUniqueExist → setData
 ```
@@ -72,7 +72,6 @@
 
 | 설정 | 내용 |
 |---|---|
-| `form_side_prefix` / `form_page_prefix` | 요소 id 접두사 `form_side-` / `form_page-` |
 | `builder_form_base` | field item 기본값 (3장 표의 "기본값" 열) |
 | `builder_form_base_form_attributes` | `form_sync=true, reset_value=true, detect_changed=true, with_btn=false, with_list=false, list_sorter=false, list_onclick='download', list_delete=false, form_validation=true` |
 | `builder_form_base_option_attributes` | `option_type='field', option_data=[], render=[], option_stack='vertical'` |
@@ -122,7 +121,7 @@
 
 | 키 | 생성 규칙 | 위치 |
 |---|---|---|
-| `id` | 일반: `form_side-{field}`(list+사이드폼) / `form_page-{field}`(페이지 폼). 그룹: 7-2 | `setFormData()`, `MY_form_helper.php` `get_group_field_id()` |
+| `id` | `{폼 widget id}-{field}` — 옆 폼 `list-form-{field}`, 폼 화면 `add-form-{field}`·`edit-form-{field}` 등([components.md](components.md) 7장). 그룹: 7-2. 폼 요소 `{id}-form`·옆 폼 틀 `{id}-offcanvas` 와 같은 접두이므로 필드 이름을 `form`·`offcanvas` 로 짓지 않는다 | `setFormData()`, `MY_form_helper.php` `get_group_field_id()` |
 | `name` | 일반: `field`. 그룹: `get_group_field_name()` (7-2) | `setFormData()`, `MY_form_helper.php` `get_group_field_name()` |
 | `view` | `subtype` 값 (그룹 블록은 `group_attributes.type`) | `setFormData()`, `restructure_admin_form_data()` |
 | `options` | `getOptions()` 결과 `[value => text]` | `setFormColumn()` |
@@ -205,14 +204,14 @@ PHP 클래스는 공통으로 `form-control dt-{field} form-input_{category} for
 | `file` | `base`/`single`/`thumbnail` | `form_upload`. `accept`/`max_size` 자동 (10장) | - | 값 대입 없음. `with_list` 면 목록 렌더링 | 노드 clone 교체 + value='' | 파일 선택 시만. 1개면 `name`, 여러 개면 `name[]` |
 | `file` | `multiple` | `multiple` 속성 | | 동일 | | 동일 |
 | `file` | `readonly` | class `d-none` + 목록 라벨 (`get_admin_form_list_item()`) | | 목록 있으면 unit 표시, 없으면 숨김 (`setFormListItem()`) | | |
-| `file` | `dropzone` (사이드) | 뷰 조각 `fields/dropzone.php`(side): `div.dropzone-wrapper` + `dz-*` 속성(`set_dropzone_attributes()`) | `setDropzone()` | 기본 분기: `form[name].value = data` | 고른 파일은 비워지지 않음 | Dropzone 인스턴스 파일을 `field` / `field[i]` 로 append (`getFormData()`) |
+| `file` | `dropzone` (사이드) | 뷰 조각 `fields/dropzone.php`(side): `div.dropzone-wrapper` + `dz-*` 속성(`set_dropzone_attributes()`) | `setDropzone()` | 기본 분기: `form[name].value = data` | 고른 파일과 미리보기를 비움 | 그 폼의 Dropzone 파일을 `field` / `field[i]` 로 append (`getFormData()`) |
 | `file` | `dropzone-full` | **부분 구현** — class `input-dropzone d-none` 만 붙고 페이지에선 일반 경로로 렌더링. dropzone 에셋은 읽는다 | - | 기본 분기(file input 에 문자열 대입) | | |
 | `custom` | `unique` | `form_{base,grid,side}_custom_unique.php`: hidden `{field}_unique` + input(`type="custom"`) + 중복확인 버튼 | `[data-btn-type=dup_check]` input 핸들러로 버튼 활성화(`app-page-form-event.js`), `checkDuplicate()` | `customs` 기본 분기 `form[name].value=data` + `data-original-value` 기록 | | 값 + `{field}_unique`(hidden, 서버에서 컬럼이 아니라 제거) |
 | `custom` | `youtube` | `form_{base,side}_custom_youtube.php`: `<input type=url>` + 링크 목록 | - | `setFormListItem()` (youtube) | | |
 | `custom` | `version` | `form_{base,side}_custom_version.php`: 일반 input | - | 기본 분기 | | |
 | `custom` | `quill` | 뷰 조각 `fields/quill.php`: hidden(`data-textarea-id`) + `div#{id}-quill.textarea-quill` (**페이지 폼 base·grid**) | refresh 때 `new Quill`, 내용이 바뀔 때마다(`text-change`)와 검증 직전 hidden 에 HTML 복사. **저장 때 서버가 HTML 을 정화**(`sanitize_rich_html`, HTMLPurifier, 허용 태그·속성만) | div innerHTML + hidden value | | hidden |
 | `custom` | `tag-base` | 뷰 조각 `fields/tag.php`, class `tagify h-auto` (**사이드 전용**) | `new Tagify` (`appPlugins.form.tagify[name]` 로 옵션 지정, 기본은 값 배열) | 기본 분기 | | |
-| `custom` | `dropzone-full` | 뷰 조각 `fields/dropzone.php`(base): 넓은 끌어놓기 영역. id `{field}-dropzone-wrapper`, `data-field={field}` (2026-10-29 필드 기준으로) | `setDropzone()` (자동 업로드 없음) | 저장된 파일을 미리보기로(`setDropzoneExistingFile`), 미리보기 삭제 = `deleteFile/{행 id}?type={field}` | | Dropzone 파일을 `field` / `field[i]` 로 append |
+| `custom` | `dropzone-full` | 뷰 조각 `fields/dropzone.php`(base): 넓은 끌어놓기 영역. id `{칸 id}-dropzone-wrapper`, `data-field={field}` | `setDropzone()` (자동 업로드 없음) | 저장된 파일을 미리보기로(`setDropzoneExistingFile`), 미리보기 삭제 = `deleteFile/{행 id}?type={field}` | | Dropzone 파일을 `field` / `field[i]` 로 append |
 | `custom` | `dropzone-single` | 뷰 조각 `fields/dropzone.php`(base·grid): 파일 하나(썸네일 등), `max` 1 고정. 새 파일을 고르면 이전 파일·기존 미리보기를 바꿈 (2026-10-29) | 같음 | 같음 | | 같음 (`field`) |
 | `custom` | `domain_register`/`ip_register`/`domain_list` | grid 전용 뷰, 에셋 등록(`get_admin_form_attributes()`) | 각 lib common.js | | | |
 | `custom` | `reply_list` | `*_group_reply_list` 그룹 뷰와 연동 | | 아무것도 안 함 | | |
@@ -295,7 +294,7 @@ JS 가 직접 읽는 attributes:
 
 | 속성 | 생성/변경 | 소비 |
 |---|---|---|
-| `data-input-changed` | `#formRecord` 의 non-hidden 입력 `change` 시 `refreshPlugins` 단계가 끝난 뒤에만 `true`(`app-page-form-event.js` change 핸들러), select2 select/unselect 시 true/false, reset 시 detect_changed=0 노드만 `false` | `checkInputSubmittable()` |
+| `data-input-changed` | 등록·수정 폼(`form.add-new-record[data-widget]`)의 non-hidden 입력 `change` 시 `refreshPlugins` 단계가 끝난 뒤에만 `true`(`app-page-form-event.js` change 핸들러), select2 select/unselect 시 true/false, reset 시 detect_changed=0 노드만 `false` | `checkInputSubmittable()` |
 | `data-original-value` | select: `bindSelectValue()` 가 항상 기록. dup_check 입력: 값 적용 시. reset 시 제거 | 중복확인 버튼 활성화(`app-page-form-event.js` dup_check 핸들러), `checkDuplicate()`, 옵션 재구성 시 선택 복원(`prepareSelectOptions()`) |
 | `data-default-value` (dataset) | `prepareSelectOptions()` 에서 set_default_first 일 때 | select2 `allowClear` 여부 (`initSelect2()`) |
 | `data-repeater-count`, `data-row-index` | jQuery repeater show / 값 적용 | `preparePlugins()`, `applyFrmValues()` |
@@ -390,14 +389,14 @@ JS 가 직접 읽는 attributes:
 
 `MY_form_helper.php` `get_group_field_name()` / `get_group_field_id()` (렌더 시 index=0)
 
-| envelope_name | group_repeater | name | id (사이드) |
+| envelope_name | group_repeater | name | id (옆 폼) |
 |---|---|---|---|
-| false | false | `field` | `form_side-field` |
-| true | false | `group[field]` | `form_side-group-field` |
-| true | true | `group[0][field]` | `form_side-group-0-field` |
+| false | false | `field` | `list-form-field` |
+| true | false | `group[field]` | `list-form-group-field` |
+| true | true | `group[0][field]` | `list-form-group-0-field` |
 
 `envelope_name=true`이면 그룹 값이 한 덩어리(`group` 키)로 넘어온다. 서버는 풀어서 컬럼에 나눠 저장하지 않으므로, 메뉴 `attr`처럼 받을 컬럼이나 컨트롤러 처리가 있어야 한다. `new_password`·`addr_daum`처럼 컬럼이 나뉜 그룹은 `false`로 쓴다. `repeater_jquery` 뷰는 jquery-repeater 가 이름을 `group[순번][field]`로 바꾸므로 `field`를 그대로 출력한다.
-| false | true | `field[0]` | `form_side-field-0` |
+| false | true | `field[0]` | `list-form-field-0` |
 
 이 name 을 실제로 쓰는 뷰는 `form_side_group_base.php`(`get_side_form_input_by_type()` 경유)뿐이다. `addr_daum`, `new_password`, `reply_list`, `repeater_base`, `repeater_jquery` 의 일반 입력과 모든 custom 뷰는 `$item['field']` 를 name 으로 쓴다. jquery 리피터는 `data-repeater-list="{group}"` 로 플러그인이 name 을 `group[i][field]` 로 바꾼다.
 
@@ -425,7 +424,7 @@ JS 가 직접 읽는 attributes:
 `app-page-form.js` `applyFrmValues()`:
 1. 필드를 그룹별·카테고리별(inputs/selects/checkboxes/radios/textareas/excepts/files/customs)로 분류한다.
 2. jquery 리피터면 `data[group].length` 만큼 `[data-repeater-create]` 를 클릭한다.
-3. `window['applyFrmValues' + Pascal(group)]` 함수가 있으면 거기에 위임한다: `(form, data[group], groupAttr, fields, dto)`.
+3. `window['applyFrmValues' + Pascal(group)]` 함수가 있으면 거기에 위임한다: `(form, data[group], groupAttr, fields, dto, instance)`. `instance` 는 그 폼의 `BuilderForm`.
 4. 없으면: base → `data`, envelope 그룹 → `data[group]`(리피터면 행마다 `getFrmInputDto()` 로 index 치환), non-envelope 그룹 → `data` 에서 직접. **주의** — non-envelope 리피터의 index 치환은 ReferenceError 로 실패한다.
 
 ### 7-5. 서버 검증과 행 삭제
@@ -462,7 +461,7 @@ JS 가 직접 읽는 attributes:
 
 설정 예: `builder_method_config.php` 의 `method_form_base_config`(type base / subtype base), `method_form_base_grid_config`(subtype grid).
 
-폼 공통 hidden: `_mode`(router method), `_event`(`submit`/`dup_check`)(`form_base.php`). 사이드 폼은 `_mode=''` 로 시작하고 `readyFrmInputs()` 가 채운다.
+폼 공통 hidden: `_mode`, `_event`(`submit`/`dup_check`)(`form_base.php`). `_mode` 는 `readyFrmInputs()` 가 `create`·`update`·`filter` 로 채운다(예전 `add`·`edit` 로 불러도 바꿔 넣는다). 서버가 이 값을 대조한다(9-2).
 
 ### 8-2. 리스트 + 사이드 폼 (method category `list`)
 
@@ -470,7 +469,9 @@ JS 가 직접 읽는 attributes:
 - 렌더링은 항상 `restructure_form_data_by_type(FORM_DATA)` 기본 인자(`side`, `base`)로 처리되고, `list.php` 가 `form_side` 를 `formType='side'` 로 고정 포함한다. **`properties.formType` 은 화면 레이아웃에 영향이 없다.**
 - `formStyle` 은 offcanvas 의 `data-form-style` 로만 출력되며 CSS 는 `[data-form-style="wide"]` 만 정의돼 있다(`public/assets/builder/css/custom.css`).
 
-### 8-3. JS 변수 (`common.*`)
+### 8-3. 폼 설정 (`common.WIDGETS[{폼 id}]`)
+
+화면 스크립트에서는 `BuilderWidgets.get('{폼 id}').config`, 필드 목록은 `.fields` 로 읽는다. 컨트롤러는 `addWidgetVars('{폼 id}', [...])` 로 더하거나 덮어쓴다.
 
 | 변수 | 값 | 사용처 |
 |---|---|---|
@@ -478,7 +479,8 @@ JS 가 직접 읽는 attributes:
 | `FORM_REGEXP` | `config['regexp']` (`application/config/extra/regexp_config.php`) | `reformatFormData()` |
 | `FORM_TYPE` | 페이지: `methodConfig.subtype`, 리스트: `properties.formType` | **미사용** |
 | `FORM_STYLE` | 리스트만 | **미사용** |
-| `FORM_EXIST` | 리스트만 true | `app-page-list.js` 초기화 |
+
+옆 폼이 있는지는 목록 widget 설정의 `form`(폼 widget id)으로 안다.
 
 ### 8-4. grid / tabs
 
@@ -536,7 +538,7 @@ $config['tabs_frames_config'] = [
 | `password_matches[f]` | `identical` | **주의** — compare 함수의 변수 참조 오류로 실행 시 ReferenceError |
 | `required_if_value[f\|v]` | `requiredIfValue` | |
 | `required_if_empty_data[...]` / `required_if_empty_file[...]` / `required_if_article_file_empty` | `requiredIfEmpty` | `#{id}-list` 에 항목이 있으면 통과 |
-| `required_mod[m]` | `requiredMod` | 현재 `_mode` 가 m 에 포함되면 필수. `required_mod[create\|update]` 처럼 `\|` 로 여러 mode. 화면의 `_mode`(add·edit)와 설정의 create·update 는 `formModeIncludes()` 가 같은 말로 견준다 (정규식 `(.*?)`, d1c2130 에서 고침) |
+| `required_mod[m]` | `requiredMod` | 현재 `_mode` 가 m 에 포함되면 필수. `required_mod[create\|update]` 처럼 `\|` 로 여러 mode. 화면의 `_mode` 는 create·update 이고, 설정의 예전 이름 add·edit 도 `formModeIncludes()` 가 같은 말로 견준다 (정규식 `(.*?)`, d1c2130 에서 고침) |
 | `is_numeric` | `isNumeric` | |
 | `is_unique[...]` | `isUnique` | submit 이벤트일 때 `{name}_unique` hidden 이 `1` 이어야 통과. **주의** — edit 분기의 원래값 비교가 오류 |
 | `max_files[n\|...]` | `checkFileCounts` | 목록 개수 < n |
@@ -558,12 +560,13 @@ $config['tabs_frames_config'] = [
 3. `validateManually()`: POST 일 때 모델 `notNullList` 중 식별자/PK/FK 생성키/`validateCallback` 제외 키가 없거나 비면 `EMPTY_REQUIRED_DATA`. 모델 `fileList` 키는 `$_FILES` 로 검사한다.
 4. `checkUniqueExist()`: 모델 `uniqueKeyList` 기준으로 중복이면 409 `DATA_ALREADY_EXIST`.
 
-클라이언트의 422 처리(`app-page-add.js`, `app-page-edit.js`, `app-page-list.js` 의 submitAjax `error` 콜백): `fv.fields[error.param]` 이 있을 때만 표시한다. `password_matches`→`identical`, `required`→`notEmpty` 는 해당 validator 메시지로, 그 외는 `server` validator 로 표시한다.
+클라이언트의 422 처리(`BuilderForm.showServerErrors()`·`markServerErrors()`): `fv.fields[error.param]` 이 있을 때만 칸에 표시하고, `_mode` 오류는 알림으로 보여 준다. `password_matches`→`identical`, `required`→`notEmpty` 는 해당 validator 메시지로, 그 외는 `server` validator 로 표시한다.
 
 > **주의**
 > - 그룹 param(`group[field]`)의 서버 에러는 FV 필드 키(`field`)와 달라 화면에 표시되지 않는다. `server` validator 도 `reformatFormData()` 에서 등록되지 않는다.
 > - PUT 은 POST 와 같이 전체 form rules 로 검증한다. PATCH 는 본문에 있는 필드의 rules 만 검증한다(`validatePatchFormRules()`). 프론트는 add/edit 모두 POST 로 보낸다(11-3).
 > - 칸 이름이 `gender` 이면 저장할 때 값을 대문자로 바꾼다(`BuilderApiCrudTrait`, 칸 이름만 본다). 선택지와 DB 값을 처음부터 대문자(`M`/`F`)로 둔다. 소문자로 저장된 값이 있으면 관리자가 한 번 수정할 때 바뀌어 라디오 선택이 풀린다.
+> - **폼 mode 대조**: 화면이 보낸 `_mode`(create·update)가 서버의 판단(식별자 유무)과 다르면 저장하지 않고 422 `mode_mismatch`(param `_mode`)로 답한다(`MY_Builder_API::decideValidationMode()`). 수정 화면에서 식별자가 빠져 새 행이 생기는 것을 막는다. `_mode` 를 보내지 않는 요청(엑셀 가져오기·외부 호출)과 예전 값 `add`·`edit` 는 대조하지 않는다.
 > - `checkUniqueExist()` 는 `_mode=add` 이거나 수정 대상 식별자가 없으면 등록으로 본다. 수정일 때 `editable=true` 가 아닌 고유키는 중복검사를 생략한다.
 > - `required_mod`·`password_matches`·`required_if_empty_data` 의 등록·수정 구분은 빌더 API 에서 식별자 유무로 서버가 정한다(`validationMode`). 요청의 `_mode` 는 빌더 API 밖(인증 화면 등)에서만 쓴다.
 > - CI3 는 빈 값에 `required/isset/matches` 외 규칙을 실행하지 않는다. 서버의 `required_mod`, `required_if_value`, `required_if_empty_data`, `password_matches` 는 빈 값에서 동작하지 않으므로 필수 검사는 클라이언트와 `validateManually()`(notNullList)에 의존한다.
@@ -611,41 +614,46 @@ $config['tabs_frames_config'] = [
 
 ### 11-1. 단계
 
-함수는 모두 `public/assets/builder/js/app-page-form.js`.
+폼 하나의 상태(`fv`·`record`·`editors`·`mode`·`offcanvas`·`fields`)와 저장 흐름은 `BuilderForm` 인스턴스(`public/assets/builder/js/class/BuilderForm.js`)에 있다. 폼 요소로는 `BuilderForm.of(form)`, id 로는 `BuilderWidgets.get('list-form')` 으로 꺼낸다. 칸을 다루는 함수는 상태가 없는 함수로 `public/assets/builder/js/app-page-form.js` 에 있다.
+
+| 인스턴스 메서드 | 하는 일 |
+|---|---|
+| `prepare()` · `reset()` · `ready(mode)` · `fetch(key)` · `apply(data)` · `refresh(data)` | 아래 표의 함수를 이 폼과 이 폼의 필드로 부름 |
+| `openPage('create'\|'update')` | 폼 화면 전체 흐름(`app-page-add.js`·`app-page-edit.js` 가 부름) |
+| `bindOffcanvas()` | 폼을 감싼 offcanvas 열기·닫기·제목·비우기 |
+| `validate({onValid, onInvalid, …})` · `save({success, error})` | FormValidation 걸기 · 저장 요청 |
 
 | 단계 | 함수 | 하는 일 | 이벤트 detail |
 |---|---|---|---|
 | onLoadedLayout | `onLoadedLayout(form)` | 시작 표시 | `{formSelector}` |
 | preparePlugins | `preparePlugins(form)` | selectpicker, select2, maxlength, autosize, select2-repeater, jQuery repeater, Sortable, show_if 초기 숨김, flatpickr, cleave, tagify, dropzone, coloris, clipboard | `{formSelector}` |
-| resetFrmInputs | `resetFrmInputs(form, fields)` | reset_value/default/set_default_first 가 아닌 노드 값 비움, detect_changed=0 노드 input-changed=false, original-value 제거, file 초기화, `#{id}-list` 비움, 리피터 1행으로, 라이프사이클 플래그 초기화(onLoadedLayout 제외), `safeReset(fv)`, `record=null` | `{formSelector}` |
-| readyFrmInputs | `readyFrmInputs(form, mode, fields)` | view_mod / writable / editable 처리, `_mode` 설정, add·filter 모드면 default 값 적용(`applyFrmValues(..., triggerEvent = mode==='filter')`) | `{formSelector, mode}` |
-| fetchFrmValues | `fetchFrmValues(form, key, params)` | **동기** AJAX `GET {API_URI}/{key}?_mode=form` → 전역 `record` | `{formSelector, record}` |
+| resetFrmInputs | `resetFrmInputs(form, fields)` | reset_value/default/set_default_first 가 아닌 노드 값 비움, detect_changed=0 노드 input-changed=false, original-value 제거, file 초기화, `#{id}-list` 비움, 리피터 1행으로, 라이프사이클 플래그 초기화(onLoadedLayout 제외), 그 폼의 드롭존 비움, `safeReset(fv)`, `record=null` | `{formSelector}` |
+| readyFrmInputs | `readyFrmInputs(form, mode, fields)` | view_mod / writable / editable 처리, `_mode` 설정, create·filter 모드면 default 값 적용(`applyFrmValues(..., triggerEvent = mode==='filter')`) | `{formSelector, mode}` |
+| fetchFrmValues | `fetchFrmValues(form, key, params)` | AJAX `GET {API_URI}/{key}?_mode=form` → 인스턴스의 `record`(수정 화면의 첫 조회만 동기) | `{formSelector, record}` |
 | applyFrmValues | `applyFrmValues(form, data, fields, triggerEvent=true)` | 7-4 참조 | `{formSelector, record}` (triggerEvent 일 때만) |
 | refreshPlugins | `refreshPlugins(form, data)` | selectpicker disabled 동기화, autosize 높이, Quill 생성, 빈 목록 숨김, coloris 값 | `{formSelector, record}` |
 | checkFrmValues | (FV `core.form.valid` 핸들러) | 검증 통과 표시 | `{formSelector}` |
 | transFrmValues | (submitAjax success 콜백) | 제출 완료 | `{formSelector}` |
 
-`updateFormLifeCycle(state, form, detail)` 이 `common.FORM_LIFECYCLE[form.name][state]=true` 로 기록한 뒤 **form 요소에 `CustomEvent(state)`**(bubbles=false)를 디스패치한다.
-
-> **주의** — 모든 폼이 같은 `FORM_LIFECYCLE` 객체를 공유해서(복사 아님) 필터 폼과 레코드 폼의 단계 플래그가 섞인다.
+`updateFormLifeCycle(state, form, detail)` 이 그 폼 인스턴스의 `lifecycle[state]=true` 로 기록한 뒤 **form 요소(= widget 요소)에 `CustomEvent(state)`**(bubbles=false)를 디스패치한다. 단계 표시는 폼마다 따로다.
 
 ### 11-2. 모드별 흐름
 
 | 모드 | 흐름 | 위치 |
 |---|---|---|
-| 페이지 add | onLoadedLayout → preparePlugins → resetFrmInputs → readyFrmInputs('add') → refreshPlugins → (submit) checkFrmValues → POST → transFrmValues | `app-page-add.js` ready 핸들러 |
-| 페이지 edit | onLoadedLayout → preparePlugins → resetFrmInputs → readyFrmInputs('edit') → fetchFrmValues(KEY) → applyFrmValues → refreshPlugins(record) → … | `app-page-edit.js` ready 핸들러 |
-| 리스트 사이드 초기화 | onLoadedLayout → preparePlugins → resetFrmInputs | `app-page-list.js` (`common.FORM_EXIST` 블록) |
-| 리스트 add 버튼 | readyFrmInputs('add') → (`readyFrmInputs` 이벤트) offcanvas.show → (`show.bs.offcanvas`) refreshPlugins(record) | `app-page-list.js` `getListButtons()`, offcanvas 이벤트 핸들러 |
-| 리스트 edit 버튼 | readyFrmInputs('edit') → fetchFrmValues → (`fetchFrmValues` 이벤트) applyFrmValues + show → refreshPlugins | `app-page-list.js` `.edit-record` click 핸들러 |
-| 리스트 닫기 | `hidden.bs.offcanvas` → resetFrmInputs | `app-page-list.js` |
-| 리스트 제출 성공 | dt reload + transFrmValues → offcanvas.hide | `app-page-list.js` `core.form.valid` 핸들러 |
+| 페이지 등록 | onLoadedLayout → preparePlugins → resetFrmInputs → readyFrmInputs('create') → refreshPlugins → (submit) checkFrmValues → POST → transFrmValues | `BuilderForm.openPage('create')` |
+| 페이지 수정 | onLoadedLayout → preparePlugins → resetFrmInputs → readyFrmInputs('update') → fetchFrmValues(KEY) → applyFrmValues → refreshPlugins(record) → … | `BuilderForm.openPage('update')` |
+| 리스트 사이드 초기화 | onLoadedLayout → preparePlugins → resetFrmInputs | `BuilderList.prepareForm()` |
+| 리스트 등록 버튼 | readyFrmInputs('create') → (`readyFrmInputs` 이벤트) offcanvas.show → (`show.bs.offcanvas`) refreshPlugins(record) | `BuilderList.openAdd()`, `BuilderForm.bindOffcanvas()` |
+| 리스트 수정 버튼 | readyFrmInputs('update') → fetchFrmValues → (`fetchFrmValues` 이벤트) applyFrmValues + show → refreshPlugins | `BuilderList.bindRowEvents()` `.edit-record` |
+| 리스트 닫기 | `hidden.bs.offcanvas` → resetFrmInputs | `BuilderForm.bindOffcanvas()` |
+| 리스트 제출 성공 | dt reload + transFrmValues → offcanvas.hide | `BuilderList.prepareForm()` |
 | filter | onLoadedLayout → preparePlugins → resetFrmInputs(FILTER_COLUMNS) → readyFrmInputs('filter') → refreshPlugins. 초기화 버튼 시 reset → ready → refresh 반복, `filterSearchClicked`/`filterResetClicked` window 이벤트 ([list-filter.md](list-filter.md)) | `app-page-form.js` `activateFilterForm()` |
 | view | preparePlugins → `fetchViewData` 이벤트 → refreshPlugins ([view-excel.md](view-excel.md)) | `app-page-view.js` ready 핸들러 |
 
 ### 11-3. 제출 데이터 (`getFormData` / `checkInputSubmittable`)
 
-`app-page-ajax.js` `submitAjax()` 는 항상 `POST {API_URI}[/{API_URI_ADD}][/{identifier}]?{API_PARAMS}` 로 보낸다(add 모드는 식별자 생략). `app-page-common.js` `getFormData()` 가 name 이 있는 모든 input/textarea/select 를 돌며 `checkInputSubmittable()` 이 참일 때만 append 한다.
+`app-page-ajax.js` `submitAjax()` 는 항상 `POST {API_URI}[/{API_URI_ADD}][/{identifier}]?{API_PARAMS}` 로 보낸다(등록은 식별자 생략). `app-page-common.js` `getFormData()` 가 name 이 있는 모든 input/textarea/select 를 돌며 `checkInputSubmittable()` 이 참일 때만 append 한다. 드롭존 파일은 그 폼 안의 것만 더한다.
 
 1. file: 파일이 선택된 경우
 2. checkbox/radio: **체크된 경우에만** (아래 조건과 AND)
@@ -661,12 +669,12 @@ $config['tabs_frames_config'] = [
 
 | 훅 | 사용법 | 위치 |
 |---|---|---|
-| 라이프사이클 이벤트 | `document.querySelector('#formRecord').addEventListener('refreshPlugins', e => e.detail.record ...)` | 예시: `public/assets/admin/js/system_onload.js` |
+| 라이프사이클 이벤트 | `document.querySelector('[data-widget="list-form"]').addEventListener('refreshPlugins', e => e.detail.record ...)` — 자기 폼 widget 만 구독한다 | 예시: `public/assets/admin/js/system_onload.js` |
 | 클래스별 JS | `{class}[_{method}]_preset.js`(head) / `_onload.js`(tail). `PLATFORM_ASSET_JS_PATH` 에 파일이 있을 때만 붙인다(없으면 건너뜀, 자동 생성 안 함). index/list/add/edit/excel 은 method 접미사 없음 | `MY_Builder_WEB::afterViewApp()` |
 | `appPlugins.form.select2[name]` | select2 옵션 덮어쓰기, `onHandler.{change,'select2:select'}`, `beforeHand()` | `initSelect2()`, `applyFrmValuesByCategory()`, `builder-common.js` |
 | `appPlugins.form.tagify[name]` | Tagify 옵션 | `app-page-field-types.js` `field.tag` |
-| `window.applyFrmValues{Group}` | 그룹 값 적용 대체 | `applyFrmValues()` |
-| `window.applyFrmValuesCustom{Field}` | 필드 하나의 값 적용 대체. `custom` 칸과 등록표에 `apply` 가 있는 칸에서만 부르고, 등록표보다 먼저다 | `applyFrmValuesByCategory()` |
+| `window.applyFrmValues{Group}` | 그룹 값 적용 대체. 마지막 인자로 `BuilderForm` 인스턴스 | `applyFrmValues()` |
+| `window.applyFrmValuesCustom{Field}` | 필드 하나의 값 적용 대체 `(form, value, instance)`. `custom` 칸과 등록표에 `apply` 가 있는 칸에서만 부르고, 등록표보다 먼저다 | `applyFrmValuesByCategory()` |
 | `BuilderFieldTypes.register(이름, {init, apply, refresh, reset, read})` | 칸 컴포넌트의 화면 동작 등록·바꾸기. 정의의 `js` 가 그 이름 | `app-page-field-types.js`, [components.md](components.md) 5장 |
 | `addRepeaterItem` (window 이벤트) | 리피터 행 추가 후 | `preparePlugins()`, `app-page-form-event.js` |
 | `form_attributes.change_after` | select2 change 콜백 | 5-2 |
@@ -720,9 +728,9 @@ $config['form_administrators_config'] = [
 `id` 필드가 리스트 사이드 폼에서 렌더링된 결과(요약, `form_side_custom_unique.php`):
 
 ```html
-<input type="hidden" name="id_unique" id="form_side-id_unique">
-<input type="custom" name="id" id="form_side-id" value=""
-  autocomplete="off" placeholder="(lang 처리된 placeholder)" aria-label="..." aria-describedby="id-ico"
+<input type="hidden" name="id_unique" id="list-form-id_unique">
+<input type="custom" name="id" id="list-form-id" value=""
+  autocomplete="off" placeholder="(lang 처리된 placeholder)" aria-label="..." aria-describedby="list-form-id-ico"
   required="required" minlength="4"
   data-form-sync="1" data-reset-value="1" data-detect-changed="1" data-with-btn="1" data-with-list="0"
   data-list-sorter="0" data-list-onclick="download" data-list-delete="0" data-form-validation="1"

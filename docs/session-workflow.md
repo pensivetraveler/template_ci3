@@ -34,7 +34,7 @@ v4 브랜치가 있다(2026-12-04, v3.1 태그에서, [template-audit.md](templa
    - 이미 만든 작업 트리 안에서는 인자 없이 실행한다.
    - 그 뒤 모든 명령은 작업 트리 안에서 한다.
 2. **구현**: 요청으로 거슬러 올라가는 줄만 바꾼다. 결함 수정에는 회귀 시험을 넣고, 수정을 되돌리면 그 시험이 실패하는 것까지 본다.
-3. **확인**: `npm run lint`, `scripts/test.sh all`.
+3. **확인**: `npm run lint`, `npm run test:js`, `scripts/test.sh all`.
    - 시험 DB·포트가 하나라 여러 작업 트리의 시험은 차례로 돈다. 기다림 메시지가 나오면 그대로 둔다.
    - 브라우저 확인: localhost:8080 은 원래 체크아웃만 보여 주므로 작업 트리에서 `scripts/preview.sh` 를 실행해 http://127.0.0.1:8090/admin 으로 본다(5장). 로그인이 필요해 못 본 것은 통합 요청에 "브라우저 확인 필요"로 적는다.
 4. **커밋**: 자기 브랜치에, 파일을 하나씩 지정해서(`git add <파일>`) 커밋한다. 커밋 메시지 끝에 요청 번호(`bizsoft 요청 #bizsoft-N` 등)와 Co-Authored-By 줄을 적는다.
@@ -56,7 +56,7 @@ stash 는 작업 트리끼리 같이 쓰므로 맨 `git stash`/`git stash pop`�
 1. **검토**: `git log v3..issue/빌더-N`, `git diff v3...issue/빌더-N`. 요청과 상관없는 변경, 빠진 시험, 템플릿 원칙(설정 키 지우지 않기 등)을 본다. 고칠 것이 있으면 하위 세션에 돌려보낸다.
 2. **기준 맞추기**: v3 가 그 사이 앞서 갔으면 하위 세션의 작업 트리에서 `git -C .claude/worktrees/빌더-N rebase v3` 를 실행한다(충돌은 하위 세션에 맡겨도 된다).
 3. **합치기**: 원래 체크아웃에서 `git merge --ff-only issue/빌더-N` 한다. 이력은 일자로 유지한다.
-4. **시험**: `npm run lint`, `scripts/test.sh all`. 필요하면 브라우저로 확인한다.
+4. **시험**: `npm run lint`, `npm run test:js`, `scripts/test.sh all`. 필요하면 브라우저로 확인한다.
 5. **push**: `git push origin v3`.
 6. **회신**:
    - 하위 세션에 합친 커밋을 알린다.

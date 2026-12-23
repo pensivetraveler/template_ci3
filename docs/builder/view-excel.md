@@ -17,14 +17,14 @@
 
 ## Part 1. View 설정과 상세보기 화면
 
-목록에서 행을 눌러 들어가는 **상세 보기 페이지**를 설정만으로 만든다. 모달형 상세(`openViewModal()`)와 게시판형 상세(`view_article`, `view_comments`)는 아직 정리되지 않았다([TODO.md](../../TODO.md#6-빌더-설정-조사-2026-10-23)).
+목록에서 행을 눌러 들어가는 **상세 보기 페이지**를 설정만으로 만든다. 모달형 상세(`BuilderList.openView()`)와 게시판형 상세(`view_article`, `view_comments`)는 아직 정리되지 않았다([TODO.md](../../TODO.md#6-빌더-설정-조사-2026-10-23)).
 
 ### 1. 관련 파일
 
 | 구분 | 파일 | 역할 |
 |---|---|---|
 | WEB | `MY_Builder_WEB::view()`, `isDetailView()`, `prepareViewData()`, `setViewColumns()`, `setJSVariables()` | 상세 화면 여부 판단, 표시할 컬럼(`VIEW_COLUMNS`) 준비, 버튼 권한 |
-| 뷰 | `views/builder/layout/view.php` + `view_{subtype}.php` (`base`, `grid`) | 화면 틀. 값 자리는 `<span id="{필드}">` |
+| 뷰 | `views/builder/layout/view.php` + `view_{subtype}.php` (`base`, `grid`) | 화면 틀. 값 자리는 `<span id="view-detail-{필드}">` |
 | 모달 뷰 | `views/builder/layout/view_modal.php` | 목록 화면의 모달 상세(아래 "목록에서 모달로 보기"). 값 자리는 `<span id="view-{필드}">` |
 | JS | `public/assets/builder/js/app-page-view.js` | API에서 단건을 받아 값 채우기, 목록·수정·삭제 버튼 |
 | API | `MY_Builder_API::view()`, `transformView()`, `api/Common::transformView()` | `GET {API_URI}/{식별자}?_mode=view` 응답 |
@@ -51,7 +51,7 @@
 
 | 조건 | 동작 |
 |---|---|
-| `category => 'view'`, `type => 'base'` | 설정 기반 상세 화면 (`isDetailView()`). `VIEW_COLUMNS`를 만들고 `app-page-view.js`를 붙인다 |
+| `category => 'view'`, `type => 'base'` | 설정 기반 상세 화면 (`isDetailView()`). `VIEW_COLUMNS`(`common.WIDGETS['view-detail']`)를 만들고 `app-page-view.js`를 붙인다 |
 | `category => 'view'`, 그 밖의 type (`dashboard`, `statistics` 등) | 전용 화면. 컨트롤러와 전용 뷰(`{flag}/{class}/{method}.php` 또는 route 기본 메서드면 `{class}/index.php`)가 그린다 |
 
 - `subtype`은 화면 틀이다: `base`(라벨·값 한 줄씩), `grid`(12칸 행, 항목 `colspan`). `view_modal.php`는 Bootstrap 모달이라 상세 페이지 틀로 쓰지 않는다(목록의 모달 상세 전용).
@@ -82,15 +82,17 @@
 | `properties.checkOwner` | (없음, false) | true면 작성자(`isMyData`)일 때만 수정·삭제 버튼 표시 — 게시판처럼 본인 글만 고치는 화면용. **버튼만 숨긴다** — 서버에서도 막으려면 그 엔티티 API 에 `protected bool $checkOwner = true;` (시스템 관리자 외에는 created_id 가 자기인 행만 수정·삭제·파일 삭제, 아니면 403) |
 | `properties.isComments` | `false` | 댓글 영역(`view_comments`)과 `app-page-comment.js` |
 
-### 6. 값 표시 (`app-page-view.js`)
+### 6. 값 표시 (`class/BuilderView.js`, `app-page-view.js`)
+
+상태와 흐름(받기·그리기·버튼·모달)은 `BuilderView` 인스턴스(`BuilderWidgets.get('view-detail')`, 모달은 `'list-view'`)에, 값 하나를 화면에 넣는 함수는 `app-page-view.js`에 있다.
 
 1. `GET {API_URI}/{식별자}?_mode=view`로 단건을 받는다. 응답에서 `password`는 항상 빠진다([api-hooks.md](api-hooks.md)).
-2. `VIEW_COLUMNS`의 필드마다 `#{필드}` 요소에 값을 넣는다. 그다음 `VIEW_COLUMNS`에 없지만 같은 id 요소가 있는 응답 값도 넣는다(전용 뷰 호환).
+2. `VIEW_COLUMNS`의 필드마다 그 상세 블록 안의 `#{widget id}-{필드}` 요소에 값을 넣는다. 그다음 `VIEW_COLUMNS`에 없지만 그 id 의 요소가 있는 응답 값도 넣는다(전용 뷰용 — 뷰에서는 `id="<?=$viewWidgetId?>-{필드}"`).
    - 값은 `textContent`로 넣는다(HTML로 해석하지 않음). 빈 값은 `-`.
    - 컬럼에 `options`(form의 `option_attributes`로 만든 선택지)가 있으면 값 대신 라벨을 보여 준다. 다중 값은 `option_attributes.seperator`(기본 `,`)로 나눠 각각 바꾼다.
    - 값이 파일 목록(`file_id`가 있는 객체)이면 `{CURRENT_URI}/downloader/{file_id}` 링크 목록으로 보여 준다. `thumbnail` 필드는 배경 이미지.
    - 입력 위젯(span이 아닌 요소)은 `.value`에 넣는다.
-3. 필드별로 표시 방식을 바꾸려면 `appPlugins.view[필드] = function (element, value, data, column) { … }`를 화면별 `_preset.js`에 둔다.
+3. 필드별로 표시 방식을 바꾸려면 `appPlugins.view[필드] = function (element, value, data, column, view) { … }`를 화면별 `_preset.js`에 둔다.
 4. 버튼: 목록 → `PAGE_LIST_URI`, 수정 → `PAGE_EDIT_URI`(없으면 버튼 숨김), 삭제 → 확인 후 `DELETE {API_URI}/{식별자}` → 목록.
 
 > **주의**
@@ -112,8 +114,8 @@
 ```
 
 - 필드: `view_{값}_config` → `view_{class}_list_config` → `view_{class}_config` → `view_list_config`, 모두 없으면 폼 설정(`formConfig`)의 필드를 읽기 전용으로 보여 준다(상세 페이지와 같은 규칙).
-- 옆 폼과 같은 페이지에 그리므로 요소 id 는 `view-{필드}`이다. `appPlugins.view[필드]`는 그대로 필드 이름으로 쓴다.
-- `viewConfig`가 있으면 `PAGE_VIEW_URI`는 비고, 보기 버튼·`onclick.kind: view` 셀은 `openViewModal()`(app-page-list.js)을 부른다. 값 채우기는 상세 페이지와 같은 `applyViewData()`(app-page-view.js).
+- 요소 id 는 `list-view-{필드}`, 모달은 `list-view-modal`이다. `appPlugins.view[필드]`는 그대로 필드 이름으로 쓴다.
+- `viewConfig`가 있으면 `PAGE_VIEW_URI`는 비고, 보기 버튼·`onclick.kind: view` 셀은 `BuilderList.openView()`를 부른다. 값 채우기는 상세 페이지와 같은 `BuilderView.render()`.
 - 모달 버튼: 수정(목록 `edit` 액션이 있고 옆 폼 또는 수정 페이지가 있을 때), 삭제(목록 `delete` 액션), 닫기. 수정·삭제는 목록의 `.edit-record`·`.delete-record` 처리를 그대로 쓰고, 누르면 모달을 먼저 닫는다.
 - 댓글(`isComments`)은 모달에서 지원하지 않는다. 게시글처럼 댓글이 있는 상세는 상세 페이지로 본다.
 - 예: 게시판 관리(`admin/boards`).

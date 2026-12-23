@@ -244,7 +244,7 @@ admin에서 실제로 쓰는 조합: `list/table/datatable`(administrators 등),
 | `subtype` | string | `'base'` | 레이어링 3단계. list: `addListScripts(subtype)`(datatable일 때만 asset 로드). form: JS `FORM_TYPE`, `$formSubType` → `form_base.php`가 `base`/`grid`로 분기. view: **`'view'`일 때만** view 데이터·`VIEW_COLUMNS` 준비 |
 | `mode` | string | `read`/`create`/`update`/`delete`/`export`/`import`(권한 비트), `authenticate`/`process`/`''`(항상 허용) | 아래 [mode와 메뉴 권한](#mode와-메뉴-권한) 참고 |
 | `resourceConfig` | string | `''` | 컬럼 config 이름의 접두 없는 부분. form: `form_{rc}_config`, list: `list_{rc}_config`, view: `view_{rc}_config`, excel: `excel_{rc}_config`. 비면 `{kind}_{class}_{method}_config` → `{kind}_{class}_config` → `{kind}_{method}_config` 순으로 찾는다(`BuilderColumnsTrait::setConfigList()`). 상세: [form.md](form.md), [list-filter.md](list-filter.md), [view-excel.md](view-excel.md) |
-| `buttons` | assoc | list: `{add:true, excel:true}`, 그 외 `[]` | list: 권한 필터(`add`→create, `excel`→import, `setListButtons()`) 후 JS `LIST_BUTTONS`. `add`/`excel` 외 키는 **커스텀 버튼** `{text, classes, action, params}`이며 `action`은 `window[action](this, params)`로 호출(`app-page-list.js`). form/view: `$buttons`(`{key:{text}}`)로 렌더링 |
+| `buttons` | assoc | list: `{add:true, excel:true}`, 그 외 `[]` | list: 권한 필터(`add`→create, `excel`→import, `setListButtons()`) 후 JS `LIST_BUTTONS`. `add`/`excel` 외 키는 **커스텀 버튼** `{text, classes, action, params}`이며 `action`은 `window[action](this, params, list)`로 호출(`app-page-list.js`). form/view: `$buttons`(`{key:{text}}`)로 렌더링 |
 | `actions` | assoc(bool) | list: `{duplicate:false, edit:true, view:false, delete:true}`, form: `{list, delete}`, view: `{list, edit, delete}` | true인 키만 남긴다(`reformat_bool_type_list`). list: 권한 필터(view→read, edit→update, delete→delete, `setListActions()`) 후 JS `LIST_ACTIONS` → 행별 아이콘(edit/view/delete/duplicate만 지원). list에서 `formExist=false`이거나 form/view 페이지면 `delete` 외 키는 `allows`에 있어야 남는다. **주의** — `duplicate`는 권한 필터 없음 |
 | `exports` | assoc(bool) | `{print,csv,excel,pdf,copy: false}` | export 권한이 없으면 전부 false(`setListExports()`) → JS `LIST_EXPORTS` |
 | `properties.identifier` | list | `[]` | route `identifier`가 비었을 때만 사용 |
@@ -252,13 +252,13 @@ admin에서 실제로 쓰는 조합: `list/table/datatable`(administrators 등),
 | `properties.plugin` | string | `''` / `'datatable'` | JS `LIST_PLUGIN`. **미구현** — JS에서 읽지 않음 |
 | `properties.isCheckbox` | bool | `false` | JS `LIST_CHEKBOX`(오타 그대로), 뷰 `$isCheckbox`(체크박스 열) |
 | `properties.isRowNumber` | bool | list `true` / log `false` | 행 번호 열(`row_num`)을 앞에 추가(`setListColumns()`) |
-| `properties.formExist` | bool | `false` | list 안 사이드(offcanvas) 폼. true면 `formExist`/`listForm`을 켜고 JS `FORM_EXIST`, `FORM_DATA`, `FORM_REGEXP`, `FORM_TYPE`, `FORM_STYLE`를 넘기고 form asset을 로드. 이때 같은 클래스의 `add()`/`edit()`는 `show_404()` |
+| `properties.formExist` | bool | `false` | list 안 사이드(offcanvas) 폼. true면 `formExist`/`listForm`을 켜고 옆 폼 widget(`list-form`)에 `FORM_DATA`, `FORM_REGEXP`, `FORM_TYPE`, `FORM_STYLE`를 넘기고 form asset을 로드. 이때 같은 클래스의 `add()`/`edit()`는 `show_404()` |
 | `properties.formConfig` | string | `''` | 사이드 폼 컬럼 config(`form_{formConfig}_config`, 비면 `setConfigList()` fallback). 값이 있으면 `PAGE_ADD_URI`/`PAGE_EDIT_URI`를 비운다 |
 | `properties.formType` | string | `'side'` | JS `FORM_TYPE`, `$formType`. **주의** — `list.php`가 `'side'`를 하드코딩하고 JS도 안 읽어 효과 없음 |
 | `properties.formSubType` | string | `'base'` | 사이드 폼 class `form-subtype-{x}`(`form_side.php`) |
 | `properties.formStyle` | string | `'base'` | JS `FORM_STYLE`, offcanvas `data-form-style`. **미구현** — JS에서 읽지 않음 |
 | `properties.filterConfig` | string | `''` | `filter_{x}_config`. 비면 `filter_{class}_{method}_config` 등 → JS `FILTER_COLUMNS`. 상세: [list-filter.md](list-filter.md) |
-| `properties.viewConfig` | bool\|string | (정의 없음) | list에서 값이 있으면 모달 상세를 켠다: `PAGE_VIEW_URI`를 비우고 `VIEW_COLUMNS`(id `view-{필드}`)·`view_modal.php`·app-page-view.js 를 붙인다. 문자열이면 `view_{값}_config`를 먼저 찾는다. [view-excel.md](view-excel.md) "목록에서 모달로 보기" |
+| `properties.viewConfig` | bool\|string | (정의 없음) | list에서 값이 있으면 모달 상세를 켠다: `PAGE_VIEW_URI`를 비우고 `VIEW_COLUMNS`(요소 id `list-view-{필드}`)·`view_modal.php`·app-page-view.js 를 붙인다. 문자열이면 `view_{값}_config`를 먼저 찾는다. [view-excel.md](view-excel.md) "목록에서 모달로 보기" |
 | `properties.checkOwner` | bool | (정의 없음) | list 모달 상세에서 true 면 내가 만든 데이터일 때만 수정·삭제 버튼. 화면만 — 서버 검사는 API 의 `$checkOwner` (view-excel.md) |
 | `properties.isComments` | bool | `false` | view 페이지에서 `app-page-comment.js`와 댓글 뷰 로드(`prepareViewData()`) |
 | `properties.perform` | string | – | 컨트롤러에 해당 PHP 메서드가 **없을 때** 대신 실행할 메서드명(`_remap()`) |
@@ -268,14 +268,14 @@ admin에서 실제로 쓰는 조합: `list/table/datatable`(administrators 등),
 
 ### category별 처리 (JS 변수 / 뷰 / asset)
 
-`setupPlatform()` → `MY_Builder_WEB::setJSVariables()`. JS 변수는 `MY_Hooks::setPHPVars()`가 `common.*` 네임스페이스로 내보낸다(`custom_config.php` `phptojs.namespace`).
+`setupPlatform()` → `MY_Builder_WEB::setJSVariables()`. JS 변수는 `MY_Hooks::setPHPVars()`가 `common.*` 네임스페이스로 내보낸다(`custom_config.php` `phptojs.namespace`). 아래 블록 설정은 `common.WIDGETS[{widget id}]` 아래에 있다 — 목록 `list-table`, 필터 `list-filter`, 옆 폼 `list-form`, 모달 상세 `list-view`, 폼 화면 `{메서드}-form`, 상세 화면 `view-detail`([components.md](components.md) 7장).
 
 | category | 조건 | JS 변수 | 뷰 / asset |
 |---|---|---|---|
 | list | `type === 'table'` | `LIST_BUTTONS`, `LIST_ACTIONS`, `LIST_EXPORTS`, `LIST_COLUMNS`, `LIST_PLUGIN`, `LIST_OPTIONS`(=properties 전체), `LIST_CHEKBOX`, `LIST_PAGING=true` — 상세 [list-filter.md](list-filter.md) | `list()` → `prepareListData()` → 기본 `subPage='builder/layout/list'` |
 | list | 항상 | `FILTER_COLUMNS` | `layout/filter` |
-| list | `properties.formExist` | `FORM_EXIST`, `FORM_DATA`, `FORM_REGEXP`, `FORM_TYPE`(=properties.formType), `FORM_STYLE` — 상세 [form.md](form.md) | `addFormScripts()`: tagify, form-validation, maxlength, autosize, repeater, quill |
-| list | `subtype === 'datatable'` | – | `addListScripts()`: datatables CSS/JS + `app-page-list.js`. 다른 subtype은 아무것도 로드하지 않음(log는 `Logs::userAccess()` 등이 `CommonLogList.js`를 직접 추가) |
+| list | `properties.formExist` | `FORM_DATA`, `FORM_REGEXP`, `FORM_TYPE`(=properties.formType), `FORM_STYLE` — 상세 [form.md](form.md) | `addFormScripts()`: tagify, form-validation, maxlength, autosize, repeater, quill |
+| list | `subtype === 'datatable'` | – | `addListScripts()`: datatables CSS/JS + `app-page-list.js`(인스턴스는 `class/BuilderList.js`). 다른 subtype은 아무것도 로드하지 않음(log는 `Logs::userAccess()` 등이 `CommonLogList.js`를 직접 추가) |
 | form | 항상 | `FORM_DATA`(`resourceConfig` 기준), `FORM_REGEXP`, `FORM_TYPE`(=**subtype**) | `add()`/`edit()` → `prepareFormData()` → `layout/form` → `layout/form_{type}.php`. `app-page-add.js` / `app-page-edit.js` |
 | view | `subtype === 'view'`일 때만 | `VIEW_COLUMNS`, `VIEW_TYPE` — 상세 [view-excel.md](view-excel.md) | `view()` → `prepareViewData()` → `layout/view` → `layout/view_{subtype}.php`, `app-page-view.js` |
 | excel | (분기 없음) | – | `excel()`은 method 설정과 무관하게 `app-page-excel.js`, tabledit, xlsx 로드. 헤더 구성은 `getExcelHeaders()` — [view-excel.md](view-excel.md) |

@@ -10,7 +10,8 @@ v4 컴포넌트화([componentization-review.md](componentization-review.md) 방�
 4. [칸 컴포넌트와 variants](#4-칸-컴포넌트와-variants)
 5. [화면 JS 등록표와 파생 프로젝트 전용 칸](#5-화면-js-등록표와-파생-프로젝트-전용-칸)
 6. [칸 추가 체크리스트](#6-칸-추가-체크리스트)
-7. [지금 상태](#7-지금-상태)
+7. [블록 인스턴스 (widget)](#7-블록-인스턴스-widget)
+8. [지금 상태](#8-지금-상태)
 
 ---
 
@@ -128,7 +129,7 @@ BuilderFieldTypes.register('field.rating', {
     apply(form, value, field, data) {},  // 값 넣기. false 를 돌려주면 그 칸의 뒤 처리(목록·show_if)를 건너뛴다
     refresh(node, form) {},              // refreshPlugins: 값이 들어간 뒤
     reset(node, form) {},                // resetFrmInputs: 일반 입력 초기화 뒤
-    read(form, formData) {},             // getFormData: 일반 입력에 없는 값을 더함. 폼마다 한 번
+    read(form, formData) {},             // getFormData: 일반 입력에 없는 값을 더함. 폼마다 한 번 (그 폼 안의 것만)
 });
 ```
 
@@ -159,11 +160,52 @@ BuilderFieldTypes.register('field.rating', {
 4. 에셋 파일은 `addFormAssets()` 의 case 로만. 화면 공통 로드(`BuilderWebFormTrait`)에 더하지 않는다 — 칸이 있는 화면에서만 읽는다.
 5. 저장 의미가 다르면 API(`MY_Builder_API`·`BuilderApiCrudTrait`)를 고친다. `save` 만 적어서는 아무 일도 일어나지 않는다.
 6. 문서: [form.md](form.md) 4-2 한 줄.
-7. 시험: 꾸밈 칸 5번에 더해 `FieldComponentHtmlTest` 의 단위 HTML(`field_unit_html.json`), 에셋을 새로 넣었으면 `FieldAssetTest`. JS 시험 도구는 없으므로 등록·수정·저장을 브라우저로 본다.
+7. 시험: 꾸밈 칸 5번에 더해 `FieldComponentHtmlTest` 의 단위 HTML(`field_unit_html.json`), 에셋을 새로 넣었으면 `FieldAssetTest`. 브라우저 없이 볼 수 있는 화면 동작은 `tests/js/`(`npm run test:js`)에, 나머지 등록·수정·저장은 브라우저로 본다.
 
 빠뜨리기 쉬운 것: 목록 사이드 폼(`side`)에서의 모양(textarea 는 autosize 로 바뀜), 그룹 리피터 안, 저장 의미(API), 출력 이스케이프.
 
-## 7. 지금 상태
+## 7. 블록 인스턴스 (widget)
+
+화면의 목록·필터·폼·상세는 각각 **widget 하나**다. 서버가 요소에 `data-widget="{id}"` 를 붙이고 설정을 `common.WIDGETS[{id}]` 로 내려 주면, `BuilderWidgets`(`public/assets/builder/js/class/BuilderWidgets.js`)가 화면이 준비됐을 때 컴포넌트 이름으로 인스턴스를 만든다. 지금은 한 화면에 역할마다 하나이고, 여러 개를 놓는 `widgets` 설정은 5단계다.
+
+| 역할 | 고정 id | component · 클래스 | 설정 키 |
+|---|---|---|---|
+| 목록 표 | `list-table` | `block.list` · `BuilderList` | `LIST_*`, `form`·`filter`·`view`(함께 쓰는 widget id) |
+| 필터 폼 | `list-filter` | `block.filter` · `BuilderForm` | `FILTER_COLUMNS` |
+| 목록 옆 폼 | `list-form` | `block.form` · `BuilderForm` | `FORM_*` |
+| 목록 모달 상세 | `list-view` | `block.view` · `BuilderView` | `VIEW_*` |
+| 폼 화면 | `{메서드}-form` — `add-form`·`edit-form`·`sys-cfg-form`·`menu-list-form`·`login-form` | `block.form` · `BuilderForm` | `FORM_*` |
+| 상세 화면 | `view-detail` | `block.view` · `BuilderView` | `VIEW_*` |
+
+고정 id 는 `BuilderWebWidgetTrait::presetWidgetId()` 가 정한다. 시스템 코드·시스템 설정 화면의 둘째 폼은 `big-cd-form`·`big-cfg-form` 이다.
+
+- **id 형식**은 `^[a-z0-9][a-z0-9-]*$` 이고 서버(`addWidgetVars()`)와 화면(`BuilderWidgets.isValidId()`)이 검사한다.
+- **DOM id 는 widget id 를 접두로** 쓴다: 폼 `{id}-form`, 칸 `{id}-{필드}`(필드의 `.` 은 `_`), 옆 폼 틀 `{id}-offcanvas`·`{id}-offcanvas-label`, 모달 상세 `{id}-modal`. 옛 id(`formRecord`·`formFilter`·`offcanvasRecord`·`form_side-…`·`form_page-…`)는 없다.
+- **화면에 하나인 값**(`LOCALE`·`API_URI`·`API_PARAMS`·`IDENTIFIER`·`KEY`·`PAGE_*_URI`·`FIELD_JS`)은 `common.*` 그대로다.
+
+컨트롤러에서 블록 설정을 더하거나 바꿀 때:
+
+```php
+$this->addWidgetVars('list-table', ['LIST_PAGING' => false]);   // 같은 키는 나중 값이 이긴다
+$this->setFormData($columns, 'big-cd-form');                    // 둘째 폼의 칸 id 접두
+```
+
+화면 스크립트에서:
+
+```js
+$(function () {                                      // 마운트 뒤에 돈다. DOMContentLoaded 는 마운트보다 빠르므로 쓰지 않는다
+    const list = BuilderWidgets.get('list-table');   // BuilderList: table, form, getFilters(), reload(), openAdd(), openView()
+    const form = BuilderWidgets.get('list-form');    // BuilderForm: form(요소), fv, record, mode, ready(), save()
+    form.form.addEventListener('applyFrmValues', (e) => { /* e.detail.record */ });
+});
+```
+
+- 생애주기 이벤트는 **widget 요소의 `CustomEvent`** 다([form.md](form.md) 11장). 폼 요소에서 인스턴스를 꺼낼 때는 `BuilderForm.of(form)`.
+- 필드 이름 훅은 마지막 인자로 인스턴스를 받는다: `applyFrmValuesCustom{Field}(form, value, instance)`, `applyFrmValues{Group}(…, instance)`, `renderColumn{Field}(data, type, full, meta, column, list)`, `appPlugins.view[필드](element, value, data, column, view)`.
+- 클래스에는 상태와 생애주기만 둔다. 상태 없는 함수(`initSelect2`·`preparePlugins`·`escapeHtml` 등)는 함수로 남긴다.
+- 새 블록은 `BuilderWidgets.register('block.{이름}', (element, id, config) => new …)` 로 등록한다. 만든 뒤 `init()` 이 불린다.
+
+## 8. 지금 상태
 
 1단계(빌더-122)에서 옮긴 것:
 
@@ -203,5 +245,11 @@ BuilderFieldTypes.register('field.rating', {
 
 - 옮기기 전후 칸 전체 HTML 이 같다: `FieldComponentHtmlTest::testFieldUnitHtmlUnchangedByFragments` — 고정 파일 `field_unit_html.json` 은 옮기기 전 코드로 만들었다(공백은 정규화해 비교). `field_html.json` 은 에셋 이름 줄만 바뀌었다(quill·dropzone).
 - quill·tagify 파일은 폼이 있는 모든 화면에서 읽던 것을 그 칸이 있는 화면에서만 읽는다(`FieldAssetTest`). 칸 설정 없이 화면 스크립트에서 `Quill`·`Tagify` 를 직접 쓰는 파생 프로젝트 화면은 `addFormAssets('quill')`·`addFormAssets('tagify')` 를 불러야 한다.
-- 동작을 같게 두려고 고치지 않은 옛 문제: 사이드 폼 드롭존은 폼을 닫아도 고른 파일이 비워지지 않는다. `getFormData()` 는 화면의 모든 Dropzone 을 폼 구분 없이 읽는다. quill 의 기본값은 숨은 입력에 두 번 이스케이프된다.
-- 4단계로 남긴 것: 화면 스크립트 여러 곳에 복사된 검증 직전 `data-textarea-id` 복사.
+- 동작을 같게 두려고 고치지 않은 옛 문제: quill 의 기본값은 숨은 입력에 두 번 이스케이프된다. (드롭존 두 건은 4단계에서 고침)
+
+4단계(빌더-154) — 화면 스크립트 클래스화와 widget id(7장):
+
+- `class/BuilderWidgets.js`·`BuilderForm.js`·`BuilderList.js`·`BuilderView.js`. 전역 `fv`·`record`·`editors`·`offCanvasEl`·`isFirstDraw` 와 `common.FORM_DATA`·`LIST_*`·`FILTER_COLUMNS`·`VIEW_*`·`FORM_LIFECYCLE` 을 없앴다. 메뉴 관리·시스템 코드·시스템 설정 스크립트도 같은 인스턴스를 쓴다(블록 등록은 7단계).
+- 고친 옛 문제: 옆 폼 드롭존이 닫아도 고른 파일을 남기던 것, `getFormData()` 가 다른 폼의 드롭존까지 읽던 것(`tests/js/field-dropzone.test.js`).
+- 폼이 보낸 mode 와 서버의 등록·수정 판단이 다르면 422([form.md](form.md) 9-2).
+- 시험: `WidgetIdTest`(화면별 widget·겹치는 id·옛 id), `WidgetVarsTest`(id 형식), `RequestConditionTest::testFormModeMustMatchServerDecision`. 칸 고정 파일은 id 와 id 를 가리키는 속성만 바뀌었다.

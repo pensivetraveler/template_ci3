@@ -385,7 +385,7 @@ class BuilderList {
 	/**
 	 * 모달 상세 (list method properties.viewConfig → view_modal.php)
 	 * @param dataId 행 식별자 값 또는 {필드: 값}
-	 * @param modalId 다른 모달을 쓸 때 그 요소의 id (컬럼 onclick.attrs.target)
+	 * @param modalId 다른 모달을 쓸 때 그 요소의 id (컬럼 onclick.attrs.target). 값 요소 id 는 {modalId}-{필드}
 	 */
 	openView(dataId, modalId = '') {
 		const modalEl = modalId ? document.getElementById(modalId) : BuilderWidgets.element(this.config.view);
@@ -393,7 +393,7 @@ class BuilderList {
 			console.warn('BuilderList.openView : view modal is not defined (list properties.viewConfig)');
 			return;
 		}
-		const view = modalId ? new BuilderView(modalEl, this.config.view, BuilderWidgets.config(this.config.view)) : BuilderWidgets.mountElement(modalEl);
+		const view = modalId ? new BuilderView(modalEl, modalId, BuilderWidgets.config(this.config.view)) : BuilderWidgets.mountElement(modalEl);
 		if(dataId === null || typeof dataId !== 'object') dataId = {[common.IDENTIFIER[0]]: dataId};
 
 		const actions = Array.isArray(this.config.LIST_ACTIONS) ? this.config.LIST_ACTIONS : [];
