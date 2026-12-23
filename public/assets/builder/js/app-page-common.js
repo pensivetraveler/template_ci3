@@ -39,21 +39,6 @@ function getFormData(form = null) {
         }
     });
 
-    if(window['Dropzone'] !== undefined) {
-        for(const inst of Dropzone.instances){
-            let field = inst.element.getAttribute('data-field');
-            if(inst.files.length > 0) {
-                if(inst.files.length === 1) {
-                    formData.append(`${field}`, inst.files[0]);
-                } else {
-                    inst.files.forEach((file, index) => {
-                        formData.append(`${field}[${index}]`, file);
-                    });
-                }
-            }
-        }
-    }
-
     // 칸 JS 등록표 (app-page-field-types.js)
     BuilderFieldTypes.read(form, formData);
 

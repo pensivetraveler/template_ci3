@@ -241,14 +241,12 @@ trait BuilderWebFormTrait
     protected function addFormScripts()
     {
         $this->addCSS[] = [
-            base_url('public/assets/builder/vendor/libs/tagify/tagify.css'),
             base_url('public/assets/builder/vendor/libs/@form-validation/form-validation.css'),
             base_url('public/assets/builder/vendor/libs/bootstrap-maxlength/bootstrap-maxlength.css'),
         ];
 
         $this->addJS['tail'][] = [
             base_url('public/assets/builder/vendor/libs/autosize/autosize.js'),
-            base_url('public/assets/builder/vendor/libs/tagify/tagify.js'),
             base_url('public/assets/builder/vendor/libs/@form-validation/popular.js'),
             base_url('public/assets/builder/vendor/libs/@form-validation/bootstrap5.js'),
             base_url('public/assets/builder/vendor/libs/@form-validation/auto-focus.js'),
@@ -271,6 +269,26 @@ trait BuilderWebFormTrait
 
                     $this->addJS['tail'][] = [
                         base_url(BUILDER_ASSET_VENDOR_URI.'/libs/select2/select2.js'),
+                    ];
+                    break;
+                case 'tagify' :
+                    $this->addCSS[] = [
+                        base_url('public/assets/builder/vendor/libs/tagify/tagify.css'),
+                    ];
+
+                    $this->addJS['tail'][] = [
+                        base_url('public/assets/builder/vendor/libs/tagify/tagify.js'),
+                    ];
+                    break;
+                case 'dropzone' :
+                    $this->addCSS[] = [
+                        base_url('public/assets/builder/vendor/libs/dropzone/dropzone.css'),
+                        base_url(BUILDER_ASSET_LIBS_URI.'/dropzone/style.css'),
+                    ];
+
+                    $this->addJS['tail'][] = [
+                        base_url('public/assets/builder/vendor/libs/dropzone/dropzone.js'),
+                        base_url(BUILDER_ASSET_LIBS_URI.'/dropzone/common.js'),
                     ];
                     break;
                 case 'quill' :

@@ -87,3 +87,58 @@ BuilderFieldTypes.register('field.quill', {
         });
     },
 });
+
+// 끌어놓기 파일 칸. 요소에 거는 옵션·미리보기는 app-page-utils.js 의 setDropzone·setDropzoneExistingFile
+BuilderFieldTypes.register('field.dropzone', {
+    selector: '.dropzone-wrapper',
+
+    init(node) {
+        setDropzone(node);
+    },
+
+    apply(form, value, field) {
+        // 기존 파일을 그 필드의 드롭존에 미리보기로 (전에는 thumbnail 필드 고정)
+        setTimeout(() => {
+            if(value === undefined) console.warn(`applyFrmValues : data doesn't have '${field.name}'.`);
+            const files = isArray(value) ? value : (value ? [value] : []);
+            const inst = window['Dropzone'] ? Dropzone.instances.find((item) => item.element.getAttribute('data-field') === field.field) : null;
+            if(!inst || !files.length || !files[0].file_id) return;
+            setDropzoneExistingFile(inst, files[0], field.field);
+        }, 0);
+    },
+
+    // 화면의 모든 드롭존에서 고른 파일을 넣는다 (폼으로 나누는 것은 4단계 인스턴스 id 에서)
+    read(form, formData) {
+        if(window['Dropzone'] === undefined) return;
+        for(const inst of Dropzone.instances) {
+            const field = inst.element.getAttribute('data-field');
+            if(inst.files.length === 1) {
+                formData.append(`${field}`, inst.files[0]);
+            }else{
+                inst.files.forEach((file, index) => {
+                    formData.append(`${field}[${index}]`, file);
+                });
+            }
+        }
+    },
+});
+
+// 태그 입력. 값 넣기는 일반 custom 칸과 같다 (app-page-form.js switch 의 기본 분기)
+BuilderFieldTypes.register('field.tag', {
+    selector: '.tagify',
+
+    init(node) {
+        // 에셋은 태그 칸(custom.tag-base)이 있는 화면에만 붙는다. 다른 칸에 클래스만 준 경우 폼 전체가 멈추지 않게 한다
+        if(window['Tagify'] === undefined) {
+            console.warn('Tagify lib is not loaded');
+            return;
+        }
+        new Tagify(node, appPlugins.form.tagify?.[node.name] ?? {
+            // valuesArr 는 [{value:…}, {value:…}, …]
+            originalInputValueFormat: valuesArr => {
+                // ["aa","bb"] 형태의 배열을 JSON 문자열로
+                return valuesArr.map(item => item.value);
+            }
+        });
+    },
+});

@@ -252,21 +252,11 @@ class MY_Builder_WEB extends MY_Controller_WEB
     protected function beforeViewApp($data = []): array
     {
         if($this->formExist) {
-            // dropzone·dropzone-full·dropzone-single 모두 같은 에셋을 쓴다 (전에는 정확히 'dropzone' 일 때만 불러와 나머지는 동작 안 함)
+            // field.dropzone 은 정의의 assets 로 붙는다. 컴포넌트가 없는 dropzone-* subtype(파생 프로젝트 전용 뷰)도 같은 에셋을 쓰게 접두로 한 번 더 본다
             $usesDropzone = count(array_filter(array_column($this->formColumns, 'subtype'), function ($subtype) {
                 return is_string($subtype) && strpos($subtype, 'dropzone') === 0;
             })) > 0;
-            if($usesDropzone) {
-                $this->addCSS[] = [
-                    base_url('public/assets/builder/vendor/libs/dropzone/dropzone.css'),
-                    base_url(BUILDER_ASSET_LIBS_URI.'/dropzone/style.css'),
-                ];
-
-                $this->addJS['tail'][] = [
-                    base_url('public/assets/builder/vendor/libs/dropzone/dropzone.js'),
-                    base_url(BUILDER_ASSET_LIBS_URI.'/dropzone/common.js'),
-                ];
-            }
+            if($usesDropzone) $this->addFormAssets('dropzone');
         }
 
         // common

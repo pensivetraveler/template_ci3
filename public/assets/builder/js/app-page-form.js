@@ -231,26 +231,6 @@ function preparePlugins(form) {
         setCleave(this);
     })
 
-    // Tagify
-    $(form).find('.tagify').each(function () {
-        new Tagify(this,
-            Object.hasOwn(appPlugins.form, 'tagify') && Object.hasOwn(appPlugins.form.tagify, this.name)
-                ? appPlugins.form.tagify[this.name]
-                : {
-                    // valuesArr 는 [{value:…}, {value:…}, …]
-                    originalInputValueFormat: valuesArr => {
-                        // ["aa","bb"] 형태의 배열을 JSON 문자열로
-                        return valuesArr.map(item => item.value);
-                    }
-                }
-        );
-    })
-
-    // Dropzone
-    $(form).find('.dropzone-wrapper').each(function () {
-        setDropzone(this)
-    });
-
     // 칸 JS 등록표 (app-page-field-types.js)
     BuilderFieldTypes.run('init', form);
 
@@ -785,17 +765,6 @@ function applyFrmValuesByCategory(category, groupAttr, fieldName, fields, form, 
                     break;
                 case 'reply_list' :
                     // setFormListItem(`#${id}`, data[fieldName], field);
-                    break;
-                case 'dropzone-full' :
-                case 'dropzone-single' :
-                    // 기존 파일을 그 필드의 드롭존에 미리보기로 (전에는 thumbnail 필드 고정)
-                    setTimeout(() => {
-                        if(data[fieldName] === undefined) console.warn(`applyFrmValues : data doesn't have '${name}'.`);
-                        const files = isArray(data[fieldName]) ? data[fieldName] : (data[fieldName] ? [data[fieldName]] : []);
-                        const inst = window['Dropzone'] ? Dropzone.instances.find((item) => item.element.getAttribute('data-field') === fieldName) : null;
-                        if(!inst || !files.length || !files[0].file_id) return;
-                        setDropzoneExistingFile(inst, files[0], fieldName);
-                    },0);
                     break;
                 default :
                     if(data[fieldName] === undefined) console.warn(`applyFrmValues : data doesn't have '${name}'.`);

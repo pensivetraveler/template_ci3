@@ -434,7 +434,7 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
     }
 
     // add attr by subtype and type (폴백 — 컴포넌트로 옮기지 않은 type/subtype)
-    // cleave·flatpickr·coloris·select2·selectpicker·autosize·textarea(base) 는 컴포넌트로 옮겼다 (field.*.php)
+    // cleave·flatpickr·coloris·select2·selectpicker·autosize·textarea(base)·onoff·quill·dropzone·tag 는 컴포넌트로 옮겼다 (field.*.php)
     if($fallbackType === 'text') {
         switch ($item['subtype']) {
             case 'readonly' :
@@ -473,20 +473,12 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
             case 'readonly' :
                 $classList[] = 'd-none';
                 break;
-            case 'dropzone-full' :
-                $classList[] = 'input-dropzone d-none';
-                $ci->addFormAssets('dropzone');
-                break;
         }
     }
 
     if($fallbackType === 'custom') {
         $classList[] = 'form-input_custom';
         switch ($item['subtype']) {
-            case 'tag-base' :
-                $classList[] = 'tagify h-auto';
-                $ci->addFormAssets('tagify');
-                break;
             case 'domain_register' :
                 $ci->addFormAssets('domain-register');
                 break;

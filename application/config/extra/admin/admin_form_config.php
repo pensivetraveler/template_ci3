@@ -748,7 +748,7 @@ $config['form_articles_config'] = [
         ],
     ],
     [
-        // 파일 하나 드롭존: 미리보기로 보여 주고 바꾸기·지우기 (form_base_custom_dropzone-single.php)
+        // 파일 하나 드롭존: 미리보기로 보여 주고 바꾸기·지우기 (field.dropzone, views/builder/fields/dropzone.php)
         'field' => 'thumbnail',
         'label' => 'lang:article.thumbnail',
         'form' => true,

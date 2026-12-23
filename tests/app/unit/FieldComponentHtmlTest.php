@@ -148,6 +148,31 @@ class FieldComponentHtmlTest extends TestCase
         $this->assertSame(json_decode(file_get_contents(self::UNIT_FIXTURE), true), $actual);
     }
 
+    /** 찾는 순서: 플랫폼 layout 뷰(파생 프로젝트의 위치별 덮어쓰기) > 플랫폼 뷰 조각 > 템플릿 뷰 조각 */
+    public function testPlatformViewsOverrideFragments(): void
+    {
+        $platform = 'ztest_platform';
+        $dir = VIEWPATH.$platform;
+        $item = self::prepare('page', ['type' => 'custom', 'subtype' => 'quill', 'colspan' => 6]);
+        $draw = function () use ($platform, $item) {
+            ob_start();
+            builder_field_view($platform, 'grid', 'custom', $item);
+            return trim(ob_get_clean());
+        };
+        try {
+            $this->assertStringContainsString('textarea-quill', $draw());
+            @mkdir("$dir/fields", 0777, true);
+            file_put_contents("$dir/fields/quill.php", 'fragment <?=$item[\'field\']?> <?=$fieldPosition?>');
+            $this->assertSame('fragment sample_field grid', $draw());
+            @mkdir("$dir/layout");
+            file_put_contents("$dir/layout/form_grid_custom_quill.php", 'layout <?=$item[\'field\']?>');
+            $this->assertSame('layout sample_field', $draw());
+        } finally {
+            foreach (['fields/quill.php', 'layout/form_grid_custom_quill.php'] as $file) @unlink("$dir/$file");
+            foreach (["$dir/fields", "$dir/layout", $dir] as $path) @rmdir($path);
+        }
+    }
+
     public function testFieldHtmlUnchangedByComponents(): void
     {
         $actual = [];
