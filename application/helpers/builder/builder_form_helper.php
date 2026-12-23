@@ -31,7 +31,7 @@ function get_builder_components(): array
 }
 
 /**
- * 칸 type.subtype 을 맡은 칸 컴포넌트의 variant: ['component' => 이름, 'assets' => 컴포넌트 기본 에셋, 'variant' => [...]], 없으면 null.
+ * 칸 type.subtype 을 맡은 칸 컴포넌트의 variant: ['component' => 이름, 'assets' => 컴포넌트 기본 에셋, 'render'·'js' => variant 것(없으면 컴포넌트 것), 'variant' => [...]], 없으면 null.
  * 없으면 get_admin_form_attributes() 의 type/subtype switch 가 폴백으로 처리한다.
  */
 function get_field_component_variant(string $type, string $subtype): ?array
@@ -42,11 +42,29 @@ function get_field_component_variant(string $type, string $subtype): ?array
         foreach (get_builder_components() as $name => $component) {
             if(strpos($name, 'field.') !== 0) continue;
             foreach ($component['variants'] ?? [] as $key => $variant) {
-                $index[$key] = ['component' => $name, 'assets' => $component['assets'] ?? [], 'variant' => $variant];
+                $index[$key] = ['component' => $name, 'assets' => $component['assets'] ?? [], 'variant' => $variant,
+                    'render' => $variant['render'] ?? $component['render'] ?? [],
+                    'js' => array_key_exists('js', $variant) ? $variant['js'] : ($component['js'] ?? null)];
             }
         }
     }
     return $index[$type.'.'.$subtype] ?? null;
+}
+
+/**
+ * 화면 JS 등록표(app-page-field-types.js)에 넘기는 대응: ['{type}.{subtype}' => 컴포넌트 js 이름]. js 가 없는 variant 는 빠진다
+ */
+function get_field_js_map(): array
+{
+    $map = [];
+    foreach (get_builder_components() as $name => $component) {
+        if(strpos($name, 'field.') !== 0) continue;
+        foreach (array_keys($component['variants'] ?? []) as $key) {
+            $js = get_field_component_variant(...explode('.', $key, 2))['js'];
+            if($js) $map[$key] = $js;
+        }
+    }
+    return $map;
 }
 
 function get_admin_form_choice($item, $formType = '')

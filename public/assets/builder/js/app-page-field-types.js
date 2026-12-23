@@ -1,0 +1,51 @@
+/**
+ * 칸 JS 등록표: 자기 마크업·자기 값 넣기가 있는 칸(토글·에디터·드롭존·태그)의 화면 동작을 칸마다 한 곳에 둔다.
+ * 이름은 칸 컴포넌트 정의(config/extra/{builder,플랫폼}/components/field.*.php)의 js 와 같다 (docs/builder/components.md 5장).
+ * 서버가 common.FIELD_JS = {'{type}.{subtype}': 이름} 을 내려 준다. 그 안에 있는 이름만 쓰므로, 플랫폼 정의가 js 를 바꾸면 템플릿 항목은 돌지 않는다.
+ *
+ * 값 넣기에서 이기는 순서: 필드 이름 훅(applyFrmValuesCustom{Field}) > 이 등록표(나중에 register 한 것) > app-page-form.js 의 switch
+ *
+ * 항목 (모두 선택):
+ *   selector                         init·refresh·reset 이 폼 안에서 찾을 요소
+ *   init(node, form)                 preparePlugins — 플러그인을 건다
+ *   apply(form, value, field, data)  applyFrmValuesByCategory — 값을 넣는다. field 의 id·name 은 리피터 행 번호까지 맞춘 값.
+ *                                    false 를 돌려주면 그 칸의 뒤 처리(목록·show_if 등)를 하지 않는다
+ *   refresh(node, form)              refreshPlugins — 값이 들어간 뒤
+ *   reset(node, form)                resetFrmInputs — 일반 입력 초기화 뒤
+ *   read(form, formData)             getFormData — 일반 입력에 없는 값을 저장 요청에 더한다 (폼마다 한 번, selector 와 관계없음)
+ *
+ * 보안: 값은 textContent·value 로 넣거나 escapeHtml() 을 거친다. HTML 을 그대로 넣는 예외는 그 항목에 이유를 적는다.
+ * 화면별 *_preset.js(head) 에서도 register 할 수 있게 head 에서 불러온다 — 다른 스크립트의 함수는 항목 함수 안에서만 쓴다.
+ */
+const BuilderFieldTypes = {
+    items: {},
+
+    register(name, item) {
+        this.items[name] = item;
+    },
+
+    /** 칸 설정(FORM_DATA 항목)을 맡은 항목. 없으면 null (기존 switch 가 처리) */
+    find(field) {
+        const name = common.FIELD_JS?.[`${field.type}.${field.subtype}`];
+        return (name && this.items[name]) || null;
+    },
+
+    /** 지금 화면의 컴포넌트 정의가 쓰는 항목들 */
+    active() {
+        return [...new Set(Object.values(common.FIELD_JS ?? {}))].map((name) => this.items[name]).filter(Boolean);
+    },
+
+    /** init·refresh·reset 을 폼 안의 요소마다 부른다 */
+    run(step, form) {
+        this.active().forEach((item) => {
+            if(typeof item[step] !== 'function' || !item.selector) return;
+            form.querySelectorAll(item.selector).forEach((node) => item[step](node, form));
+        });
+    },
+
+    read(form, formData) {
+        this.active().forEach((item) => {
+            if(typeof item.read === 'function') item.read(form, formData);
+        });
+    },
+};

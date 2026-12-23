@@ -54,6 +54,9 @@ function getFormData(form = null) {
         }
     }
 
+    // 칸 JS 등록표 (app-page-field-types.js)
+    BuilderFieldTypes.read(form, formData);
+
     logFormData(formData);
 
     return formData;

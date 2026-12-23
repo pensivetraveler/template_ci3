@@ -56,6 +56,16 @@ class FieldComponentSchemaTest extends TestCase
         $this->assertNull(get_field_component_variant('select', 'base'));
     }
 
+    /** 정의의 js 이름은 화면 JS 등록표(app-page-field-types.js)에 있는 항목이다 — 없으면 그 칸은 조용히 기존 switch 로 떨어진다 */
+    public function testJsNamesAreRegistered(): void
+    {
+        preg_match_all("/BuilderFieldTypes\.register\('([^']+)'/", file_get_contents(FCPATH.'public/assets/builder/js/app-page-field-types.js'), $matches);
+        $used = array_values(array_unique(get_field_js_map()));
+        sort($used);
+        sort($matches[1]);
+        $this->assertSame($matches[1], $used);
+    }
+
     public function testBasePropsMatchRuntimeDefaults(): void
     {
         $config = [];

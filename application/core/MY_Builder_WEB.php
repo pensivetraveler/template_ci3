@@ -98,6 +98,7 @@ class MY_Builder_WEB extends MY_Controller_WEB
             'API_BASE_URI' => $this->apiUri,
             'API_URI' => '',
             'API_PARAMS' => [],
+            'FIELD_JS' => get_field_js_map(),
         ];
 
         $this->setRouteConfig();

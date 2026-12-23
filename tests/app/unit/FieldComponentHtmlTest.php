@@ -4,6 +4,7 @@ use PHPUnit\Framework\TestCase;
 // html_escape 가 config_item('charset') 으로 설정 파일을 읽는다 (단위 시험 bootstrap 에는 ENVIRONMENT 가 없다)
 defined('ENVIRONMENT') or define('ENVIRONMENT', 'testing');
 defined('VIEWPATH') or define('VIEWPATH', APPPATH.'views/');
+defined('BUILDER_FLAGNAME') or define('BUILDER_FLAGNAME', 'builder');
 require_once APPPATH.'helpers/MY_form_helper.php';
 require_once BASEPATH.'helpers/form_helper.php';
 require_once BASEPATH.'helpers/language_helper.php';
@@ -21,6 +22,7 @@ require_once APPPATH.'helpers/builder/builder_form_helper.php';
 class FieldComponentHtmlTest extends TestCase
 {
     const FIXTURE = __DIR__.'/../fixtures/field_html.json';
+    const UNIT_FIXTURE = __DIR__.'/../fixtures/field_unit_html.json';
 
     public static function setUpBeforeClass(): void
     {
@@ -76,7 +78,8 @@ class FieldComponentHtmlTest extends TestCase
         return $cases;
     }
 
-    private static function render(string $formType, array $override): array
+    /** 칸 설정 → get_admin_form_attributes() 를 거친 항목 */
+    private static function prepare(string $formType, array $override): array
     {
         $config = [];
         include APPPATH.'config/extra/builder/builder_form_config.php';
@@ -91,7 +94,13 @@ class FieldComponentHtmlTest extends TestCase
 
         $ci = FieldHtmlFakeCi::$ci;
         $ci->assets = [];
-        $item = get_admin_form_attributes($item, $formType);
+        return get_admin_form_attributes($item, $formType);
+    }
+
+    private static function render(string $formType, array $override): array
+    {
+        $ci = FieldHtmlFakeCi::$ci;
+        $item = self::prepare($formType, $override);
         if ($formType === 'side') $html = get_side_form_input_by_type($item, $formType);
         elseif ($formType === 'page') $html = get_page_form_input_by_type($item, $formType);
         else $html = get_form_input_by_type($item, $formType);
@@ -99,6 +108,44 @@ class FieldComponentHtmlTest extends TestCase
         // attributes 는 html 에 그대로 나오므로 따로 적지 않는다 (onoff 뷰처럼 일부만 쓰는 곳은 options·type 이 남는 값)
         return ['type' => $item['type'], 'options' => $item['options'],
             'assets' => $ci->assets, 'html' => $html];
+    }
+
+    /** 자기 마크업 칸의 단위 전체(라벨·감싼 div 포함): [폼 위치, 뷰 종류(custom·file), type, subtype] */
+    private static function units(): array
+    {
+        return [
+            ['base', 'custom', 'custom', 'quill'], ['grid', 'custom', 'custom', 'quill'],
+            ['base', 'custom', 'custom', 'dropzone-single'], ['grid', 'custom', 'custom', 'dropzone-single'],
+            ['base', 'custom', 'custom', 'dropzone-full'],
+            ['side', 'file', 'file', 'dropzone'],
+            ['side', 'custom', 'custom', 'tag-base'],
+        ];
+    }
+
+    /**
+     * 자기 마크업 칸(빌더-138, 3단계)을 뷰 조각 하나로 모은 전후로 단위 HTML 이 같은지 본다 (줄바꿈·들여쓰기만 다름).
+     * 고정 파일 field_unit_html.json 은 옮기기 전 코드(v4 d6fb713)의 form_{위치}_{종류}_{subtype}.php 로 만들었다.
+     */
+    public function testFieldUnitHtmlUnchangedByFragments(): void
+    {
+        $actual = [];
+        foreach (self::units() as [$position, $kind, $type, $subtype]) {
+            foreach (['plain' => [], 'full' => [
+                'field' => 'email', 'label' => 'lang:sample.email', 'rules' => 'trim|required', 'default' => 'a"<b>',
+                'colspan' => 4, 'form_text' => 'help', 'attributes' => ['accept' => 'image/png', 'max' => 3, 'max_size' => 5, 'data-x' => '<y>'],
+                'form_attributes' => ['with_list' => true],
+            ]] as $case => $override) {
+                $item = self::prepare($position === 'side' ? 'side' : 'page', $override + ['type' => $type, 'subtype' => $subtype, 'colspan' => 6]);
+                ob_start();
+                builder_view("admin/layout/form_{$position}_{$kind}_{$item['view']}", ['item' => $item]);
+                $actual["$type.$subtype/$position/$case"] = trim(preg_replace(['/\s+/', '/> </'], [' ', '><'], ob_get_clean()));
+            }
+        }
+        if (getenv('FIELD_HTML_WRITE')) {
+            file_put_contents(self::UNIT_FIXTURE, json_encode($actual, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n");
+            $this->markTestSkipped('고정 파일을 새로 썼다: '.self::UNIT_FIXTURE);
+        }
+        $this->assertSame(json_decode(file_get_contents(self::UNIT_FIXTURE), true), $actual);
     }
 
     public function testFieldHtmlUnchangedByComponents(): void
@@ -135,6 +182,7 @@ if (!class_exists('FieldHtmlFakeCi')) {
         {
             $this->lang = new class {
                 public function line($line) { return 'L('.$line.')'; }
+                public function line_exists($line) { return false; }
             };
             $this->input = new class {
                 public function post($field = null, $xss = false) { return null; }
@@ -145,7 +193,9 @@ if (!class_exists('FieldHtmlFakeCi')) {
                     extract($vars);
                     ob_start();
                     include VIEWPATH.$path.'.php';
-                    return ob_get_clean();
+                    $html = ob_get_clean();
+                    if (!$return) echo $html;
+                    return $html;
                 }
             };
         }

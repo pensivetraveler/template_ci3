@@ -92,6 +92,7 @@
 		window.<?=$this->config->config['phptojs']['namespace']?> = window.<?=$this->config->config['phptojs']['namespace']?> || {};
 	</script>
 	<script src="<?php echo base_url('public/assets/builder/js/builder-common.js');?>"></script>
+	<script src="<?php echo base_url('public/assets/builder/js/app-page-field-types.js');?>"></script>
 
 	<?php if(isset($addJS['head'])) add_javascript($addJS['head']); ?>
 	<?php

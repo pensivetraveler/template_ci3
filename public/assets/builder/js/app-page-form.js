@@ -251,6 +251,9 @@ function preparePlugins(form) {
         setDropzone(this)
     });
 
+    // 칸 JS 등록표 (app-page-field-types.js)
+    BuilderFieldTypes.run('init', form);
+
     // Coloris
     $(form).find('.coloris').each(function () {
         this.addEventListener('click', e => {
@@ -351,6 +354,9 @@ function resetFrmInputs(form, fields = []) {
     form.querySelectorAll('input[type="file"]').forEach(function (v, i){
         v.value = '';
     })
+
+    // 칸 JS 등록표 (app-page-field-types.js)
+    BuilderFieldTypes.run('reset', form);
 
     // list 초기화
     fields.map(function(item) {
@@ -684,7 +690,15 @@ function applyFrmValuesByCategory(category, groupAttr, fieldName, fields, form, 
     const name = field.name;
     const id = field.id;
 
-    switch (category) {
+    // 이기는 순서: 필드 이름 훅 > 칸 JS 등록표(컴포넌트) > 아래 switch
+    const customHook = window[`applyFrmValuesCustom${pascalize(fieldName)}`];
+    const fieldType = BuilderFieldTypes.find(field);
+    const hasApply = typeof fieldType?.apply === 'function';
+    if(typeof customHook === 'function' && (category === 'customs' || hasApply)) {
+        customHook(form, data[fieldName]);
+    }else if(hasApply) {
+        if(fieldType.apply(form, data[fieldName], field, data) === false) return;
+    }else switch (category) {
         case 'inputs' :
             switch (field.subtype) {
                 default:
@@ -768,44 +782,40 @@ function applyFrmValuesByCategory(category, groupAttr, fieldName, fields, form, 
             }
             break;
         case 'customs' :
-            if(typeof window[`applyFrmValuesCustom${pascalize(fieldName)}`] === "function") {
-                window[`applyFrmValuesCustom${pascalize(fieldName)}`](form, data[fieldName]);
-            }else{
-                switch (field.subtype) {
-                    case 'tag' :
-                        form[name].value = data[fieldName];
-                        break;
-                    case 'youtube' :
-                        setFormListItem(`#${id}-list`, data, field);
-                        break;
-                    case 'quill' :
-                        // 값이 없으면(등록 화면·NULL) 빈 내용 (전에는 "undefined"·"null" 글자가 들어감)
-                        document.getElementById(`${id}-quill`).innerHTML = data[fieldName] ?? '';
-                        form[name].value = data[fieldName] ?? '';
-                        break;
-                    case 'reply_list' :
-                        // setFormListItem(`#${id}`, data[fieldName], field);
-                        break;
-                    case 'dropzone-full' :
-                    case 'dropzone-single' :
-                        // 기존 파일을 그 필드의 드롭존에 미리보기로 (전에는 thumbnail 필드 고정)
-                        setTimeout(() => {
-                            if(data[fieldName] === undefined) console.warn(`applyFrmValues : data doesn't have '${name}'.`);
-                            const files = isArray(data[fieldName]) ? data[fieldName] : (data[fieldName] ? [data[fieldName]] : []);
-                            const inst = window['Dropzone'] ? Dropzone.instances.find((item) => item.element.getAttribute('data-field') === fieldName) : null;
-                            if(!inst || !files.length || !files[0].file_id) return;
-                            setDropzoneExistingFile(inst, files[0], fieldName);
-                        },0);
-                        break;
-                    default :
+            switch (field.subtype) {
+                case 'tag' :
+                    form[name].value = data[fieldName];
+                    break;
+                case 'youtube' :
+                    setFormListItem(`#${id}-list`, data, field);
+                    break;
+                case 'quill' :
+                    // 값이 없으면(등록 화면·NULL) 빈 내용 (전에는 "undefined"·"null" 글자가 들어감)
+                    document.getElementById(`${id}-quill`).innerHTML = data[fieldName] ?? '';
+                    form[name].value = data[fieldName] ?? '';
+                    break;
+                case 'reply_list' :
+                    // setFormListItem(`#${id}`, data[fieldName], field);
+                    break;
+                case 'dropzone-full' :
+                case 'dropzone-single' :
+                    // 기존 파일을 그 필드의 드롭존에 미리보기로 (전에는 thumbnail 필드 고정)
+                    setTimeout(() => {
                         if(data[fieldName] === undefined) console.warn(`applyFrmValues : data doesn't have '${name}'.`);
-                        if(form[name] === undefined) console.warn(`applyFrmValues : form doesn't have '${name}'.`);
-                        if(data[fieldName] !== undefined && form[name] !== undefined)
-                            form[name].value = data[fieldName];
-                        break;
-                }
-                break;
+                        const files = isArray(data[fieldName]) ? data[fieldName] : (data[fieldName] ? [data[fieldName]] : []);
+                        const inst = window['Dropzone'] ? Dropzone.instances.find((item) => item.element.getAttribute('data-field') === fieldName) : null;
+                        if(!inst || !files.length || !files[0].file_id) return;
+                        setDropzoneExistingFile(inst, files[0], fieldName);
+                    },0);
+                    break;
+                default :
+                    if(data[fieldName] === undefined) console.warn(`applyFrmValues : data doesn't have '${name}'.`);
+                    if(form[name] === undefined) console.warn(`applyFrmValues : form doesn't have '${name}'.`);
+                    if(data[fieldName] !== undefined && form[name] !== undefined)
+                        form[name].value = data[fieldName];
+                    break;
             }
+            break;
     }
 
     // 수정 화면에서 값이 그대로면 중복 검사를 통과하도록 원래 값을 기록 (중복 확인 버튼이 없는 is_unique 필드 포함)
@@ -889,6 +899,9 @@ function refreshPlugins(form, data = null) {
             });
         })
     }
+
+    // 칸 JS 등록표 (app-page-field-types.js)
+    BuilderFieldTypes.run('refresh', form);
 
     $(form).find('.form-list-item-wrap').each(function() {
         if(!this.children.length) {
