@@ -109,7 +109,7 @@
 					aria-label="Close"></button>
 			</div>
 			<div class="offcanvas-body flex-grow-1">
-				<?php builder_view("builder/layout/form_side", ['formType' => 'side', 'formData' => $bigCfgFormData, 'formName' => 'formBigCfg']); ?>
+				<?php builder_view("builder/layout/form_side", ['formType' => 'side', 'formData' => $bigCfgFormData, 'formName' => 'formBigCfg', 'formWidgetId' => 'big-cfg-form']); ?>
 			</div>
 		</div>
 		<!--/ Modal to add category -->

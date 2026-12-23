@@ -55,7 +55,7 @@
                     </div>
                 </div>
                 <div class="tab-pane" id="navs-justified-list" role="tabpanel">
-                    <div class="card-datatable table-responsive">
+                    <div class="card-datatable table-responsive" data-widget="<?=$listWidgetId?>">
                         <table class="datatables-records table">
                             <thead>
                             <tr>
@@ -90,7 +90,7 @@
                         aria-label="Close"></button>
             </div>
             <div class="offcanvas-body flex-grow-1">
-                <?php builder_view("builder/layout/form_side", ['formType' => 'side', 'formData' => $bigCdFormData, 'formName' => 'formBigCd']); ?>
+                <?php builder_view("builder/layout/form_side", ['formType' => 'side', 'formData' => $bigCdFormData, 'formName' => 'formBigCd', 'formWidgetId' => 'big-cd-form']); ?>
             </div>
         </div>
         <!--/ Modal to add new record -->

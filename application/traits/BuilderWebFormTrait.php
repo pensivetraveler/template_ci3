@@ -18,10 +18,11 @@ trait BuilderWebFormTrait
 
     protected function prepareViewData($data): array
     {
+        $viewId = $data['viewWidgetId'] = $this->presetWidgetId('view');
         $data['viewType'] = $this->methodConfig['subtype'];
 
         // 2번째 인자는 폼 형태(page), 3번째가 subtype(grid 면 12칸 행으로 나눔)
-        $data['viewData'] = reformat_form_data_by_type($this->jsVars['VIEW_COLUMNS'], 'page', $data['viewType']);
+        $data['viewData'] = reformat_form_data_by_type($this->widgetVar($viewId, 'VIEW_COLUMNS', []), 'page', $data['viewType']);
 
         $data['identifier'] = array_filter($this->viewColumns, function ($item) {
             return array_key_exists('field', $item)&&in_array($item['field'], $this->jsVars['IDENTIFIER']);
@@ -60,9 +61,11 @@ trait BuilderWebFormTrait
 
     protected function prepareFormData($data): array
     {
+        // sysCode 처럼 목록 화면이 이 메서드로 옆 폼을 준비하기도 한다
+        $formId = $data['formWidgetId'] = $this->presetWidgetId($this->listForm ? 'side' : 'form');
         $data['formType'] = $this->methodConfig['type'];
         $data['formSubType'] = $this->methodConfig['subtype'];
-        $data['formData'] = restructure_form_data_by_type($this->jsVars['FORM_DATA'], $data['formType'], $data['formSubType'], $this->getFormTabs());
+        $data['formData'] = restructure_form_data_by_type($this->widgetVar($formId, 'FORM_DATA', []), $data['formType'], $data['formSubType'], $this->getFormTabs());
 
         $data['actions'] = array_values(array_filter(reformat_bool_type_list($this->methodConfig['actions']), function ($action) {
             return $action === 'delete' || in_array($action, $this->routeConfig['properties']['allows']);

@@ -8,6 +8,7 @@ require_once APPPATH . 'traits/BuilderWebListTrait.php';
 require_once APPPATH . 'traits/BuilderWebFormTrait.php';
 require_once APPPATH . 'traits/BuilderWebExcelTrait.php';
 require_once APPPATH . 'traits/BuilderWebPlatformTrait.php';
+require_once APPPATH . 'traits/BuilderWebWidgetTrait.php';
 
 class MY_Builder_WEB extends MY_Controller_WEB
 {
@@ -18,6 +19,7 @@ class MY_Builder_WEB extends MY_Controller_WEB
     use BuilderWebFormTrait;
     use BuilderWebExcelTrait;
     use BuilderWebPlatformTrait;
+    use BuilderWebWidgetTrait;
 
     public string $flag = '';
     public string $apiFlag = '';
@@ -484,9 +486,13 @@ class MY_Builder_WEB extends MY_Controller_WEB
         // method 별.
         switch ($methodConfig['category']) {
             case 'list' :
+                $listId = $this->presetWidgetId('list');
+                $filterId = $this->presetWidgetId('filter');
                 if($methodConfig['type'] === 'table') {
                     $listActions = $this->setListActions($methodConfig['actions']);
-                    $this->addJsVars([
+                    $this->addWidgetVars($listId, [
+                        'component' => 'block.list',
+                        'filter' => $filterId,
                         'LIST_BUTTONS' => $this->setListButtons($methodConfig['buttons']),
                         'LIST_ACTIONS' => $listActions,
                         'LIST_EXPORTS' => $this->setListExports($methodConfig['exports']),
@@ -498,7 +504,8 @@ class MY_Builder_WEB extends MY_Controller_WEB
                     ]);
                 }
 
-                $this->addJsVars([
+                $this->addWidgetVars($filterId, [
+                    'component' => 'block.filter',
                     'FILTER_COLUMNS' => $this->setFilterColumns(),
                 ]);
 
@@ -506,8 +513,10 @@ class MY_Builder_WEB extends MY_Controller_WEB
                     $this->formExist = true;
                     $this->listForm = true;
                     $this->formColumns = $this->setFormColumns($methodConfig['properties']['formConfig']);
-                    $this->addJsVars([
-                        'FORM_EXIST' => true,
+                    $formId = $this->presetWidgetId('side');
+                    $this->addWidgetVars($listId, ['form' => $formId]);
+                    $this->addWidgetVars($formId, [
+                        'component' => 'block.form',
                         'FORM_DATA' => $this->setFormData(),
                         'FORM_REGEXP' => $this->config->item('regexp'),
                         'FORM_TYPE' => $methodConfig['properties']['formType'],
@@ -519,7 +528,10 @@ class MY_Builder_WEB extends MY_Controller_WEB
                 // 옆 폼과 같은 페이지에 그리므로 요소 id 에 view- 를 붙인다
                 if(!empty($methodConfig['properties']['viewConfig'])) {
                     $viewConfig = $methodConfig['properties']['viewConfig'];
-                    $this->addJsVars([
+                    $viewId = $this->presetWidgetId('modal');
+                    $this->addWidgetVars($listId, ['view' => $viewId]);
+                    $this->addWidgetVars($viewId, [
+                        'component' => 'block.view',
                         'VIEW_COLUMNS' => $this->setViewColumns(null, is_string($viewConfig) ? $viewConfig : null, 'view-'),
                         'VIEW_TYPE' => 'modal',
                         'VIEW_CHECK_OWNER' => (bool)($methodConfig['properties']['checkOwner'] ?? false),
@@ -528,7 +540,8 @@ class MY_Builder_WEB extends MY_Controller_WEB
                 break;
             case 'view' :
                 if($this->isDetailView()) {
-                    $this->addJsVars([
+                    $this->addWidgetVars($this->presetWidgetId('view'), [
+                        'component' => 'block.view',
                         'VIEW_COLUMNS' => $this->setViewColumns(),
                         'VIEW_TYPE' => $methodConfig['subtype'],
                         // true 면 내가 만든 데이터일 때만 수정·삭제 버튼 표시 (게시판 등)
@@ -539,12 +552,19 @@ class MY_Builder_WEB extends MY_Controller_WEB
             case 'form' :
                 $this->formExist = true;
                 $this->formColumns = $this->setFormColumns($methodConfig['resourceConfig']);
-                $this->addJsVars([
+                $this->addWidgetVars($this->presetWidgetId('form'), [
+                    'component' => 'block.form',
                     'FORM_DATA' => $this->skipHiddenTabValidation($this->setFormData()),
                     'FORM_REGEXP' => $this->config->item('regexp'),
                     'FORM_TYPE' => $methodConfig['subtype']??'base',
                 ]);
                 break;
+        }
+
+        // 임시(빌더-154): 화면 스크립트를 WIDGETS 로 옮길 때까지 예전 이름으로도 내려 준다
+        foreach ($this->jsVars['WIDGETS'] ?? [] as $id => $vars) {
+            if($id === $this->presetWidgetId('side')) $vars['FORM_EXIST'] = true;
+            $this->addJsVars(array_diff_key($vars, array_flip(['component', 'filter', 'form', 'view'])));
         }
 
         $this->addJsVars([

@@ -27,6 +27,7 @@
 		<script src="<?php echo base_url('public/assets/builder/js/app-page-validators.js');?>"></script>
 		<script src="<?php echo base_url('public/assets/builder/js/app-page-event.js');?>"></script>
 		<script src="<?php echo base_url('public/assets/builder/js/app-page-common.js');?>"></script>
+		<script src="<?php echo base_url('public/assets/builder/js/class/BuilderWidgets.js');?>"></script>
 		<?php if(isset($addJS['tail'])) add_javascript($addJS['tail']); ?>
 		<script src="<?php echo base_url('public/assets/builder/js/app-page-onload.js');?>"></script>
 

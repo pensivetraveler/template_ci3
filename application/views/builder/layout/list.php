@@ -8,7 +8,7 @@
 		<div class="card">
 			<?php builder_view("{$platformName}/layout/filter") ?>
 
-			<div class="card-datatable table-responsive">
+			<div class="card-datatable table-responsive" data-widget="<?=$listWidgetId?>">
 				<table class="datatables-records table">
 					<thead>
 						<tr>

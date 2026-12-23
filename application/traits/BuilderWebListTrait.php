@@ -8,10 +8,15 @@ trait BuilderWebListTrait
 {
     protected function prepareListData($data): array
     {
+        $listId = $data['listWidgetId'] = $this->presetWidgetId('list');
+        $filterId = $data['filterWidgetId'] = $this->presetWidgetId('filter');
+        $formId = $data['formWidgetId'] = $this->presetWidgetId('side');
+        $viewId = $data['viewWidgetId'] = $this->presetWidgetId('modal');
+
         $data['backLink'] = WEB_HISTORY_BACK;
-        $data['filters'] = reformat_filter_data($this->jsVars['FILTER_COLUMNS']??[], $this->filterConfig);
+        $data['filters'] = reformat_filter_data($this->widgetVar($filterId, 'FILTER_COLUMNS', []), $this->filterConfig);
         $data['filterHelpBlock'] = $this->filterConfig['help_block'] ?? [];
-        $data['columns'] = $this->jsVars['LIST_COLUMNS']??[];
+        $data['columns'] = $this->widgetVar($listId, 'LIST_COLUMNS', []);
         $data['isCheckbox'] = $this->methodConfig['properties']['isCheckbox'];
         $data['actions'] = reformat_bool_type_list($this->methodConfig['actions']);
         $data['buttons'] = $this->methodConfig['buttons']??[];
@@ -19,7 +24,7 @@ trait BuilderWebListTrait
         $data['formExist'] = false;
         if($this->methodConfig['properties']['formExist']) {
             $data['formExist'] = true;
-            $data['formData'] = count($this->formColumns)>0?restructure_form_data_by_type($this->jsVars['FORM_DATA']):[];
+            $data['formData'] = count($this->formColumns)>0?restructure_form_data_by_type($this->widgetVar($formId, 'FORM_DATA', [])):[];
             $data['formType'] = count($this->formColumns)>0?$this->methodConfig['properties']['formType']:'';
 
             if(count($this->formColumns)>0) {
@@ -43,7 +48,7 @@ trait BuilderWebListTrait
         if(!empty($this->methodConfig['properties']['viewConfig'])) {
             $data['viewExist'] = true;
             $data['viewType'] = 'modal';
-            $data['viewData'] = reformat_form_data_by_type($this->jsVars['VIEW_COLUMNS'], 'page', 'modal');
+            $data['viewData'] = reformat_form_data_by_type($this->widgetVar($viewId, 'VIEW_COLUMNS', []), 'page', 'modal');
 
             // 입력 요소가 있으면 폼 자산이 필요 (옆 폼이 있으면 이미 붙음)
             if(!$data['formExist'] && count(array_filter($this->viewColumns, function($item) {

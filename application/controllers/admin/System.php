@@ -32,6 +32,7 @@ class System extends Common
             base_url('public/assets/builder/js/app-page-system-config.js'),
         ];
 
+        $this->addWidgetVars('big-cfg-form', ['FORM_DATA' => $bigCfgFormData, 'FORM_REGEXP' => $this->config->item('regexp')]);
         $this->addJsVars([
             'API_URI' => $this->apiUri.'sysCfg',
             'FORM_REGEXP' => $this->config->item('regexp'),
@@ -70,21 +71,23 @@ class System extends Common
             base_url('public/assets/builder/vendor/libs/datatables-bs5/datatables-bootstrap5.js'),
         ];
 
+        $listId = $data['listWidgetId'] = $this->presetWidgetId('list');
         if(!$this->isSystemAdmin) {
-            $this->addJsVars([
-                'LIST_BUTTONS' => array_filter($this->jsVars['LIST_BUTTONS'], function ($item) {
-                    return !is_array($item);
-                }),
-            ]);
+            $buttons = array_filter($this->widgetVar($listId, 'LIST_BUTTONS', []), function ($item) {
+                return !is_array($item);
+            });
+            $this->addWidgetVars($listId, ['LIST_BUTTONS' => $buttons]);
+            $this->addJsVars(['LIST_BUTTONS' => $buttons]);
         }
 
-        $data['columns'] = $this->jsVars['LIST_COLUMNS']??[];
+        $data['columns'] = $this->widgetVar($listId, 'LIST_COLUMNS', []);
 
         $this->addJS['tail'][] = [
             base_url('public/assets/builder/js/app-page-list.js'),
             base_url('public/assets/builder/js/app-page-system-code.js'),
         ];
 
+        $this->addWidgetVars('big-cd-form', ['FORM_DATA' => $bigCdFormData, 'FORM_REGEXP' => $this->config->item('regexp')]);
         $this->addJsVars([
             'API_PARAMS' => count($data['category'])>0?['big_cd' => $data['category'][0]->big_cd]:'',
             'API_URI' => $this->apiUri.'sysCode',

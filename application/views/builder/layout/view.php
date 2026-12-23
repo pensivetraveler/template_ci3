@@ -4,7 +4,7 @@
 		<ol class="breadcrumb breadcrumb-custom-icon"><?=get_breadcrumbs($titleList)?></ol>
 	</nav>
 </div>
-<div class="row g-6 position-relative" id="view-container">
+<div class="row g-6 position-relative" id="view-container" data-widget="<?=$viewWidgetId?>">
 	<?php builder_view("{$platformName}/layout/view_{$viewType}"); ?>
 	<div id="loader" class="loading w-100 position-absolute top-0">
 		<div class="opacity-50 h-100 position-relative bg-lighter"></div>

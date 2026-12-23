@@ -3,6 +3,7 @@
 <?=form_open('', [
     'id' => 'formFilter',
     'name' => 'formFilter',
+    'data-widget' => $filterWidgetId,
     'class' => 'form-type-filter'
 ], [
     '_onloaded' => 0,

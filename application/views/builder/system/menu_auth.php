@@ -11,6 +11,7 @@
                     <?=form_open('', [
                         'id' => 'formFilter',
                         'name' => 'formFilter',
+                        'data-widget' => $filterWidgetId,
                         'class' => 'form-type-filter'
                     ], [
                         '_onloaded' => 0,
@@ -113,7 +114,7 @@
                     <?=form_close();?>
                 </div>
             <?php endif; ?>
-            <div class="card-datatable table-responsive">
+            <div class="card-datatable table-responsive" data-widget="<?=$listWidgetId?>">
                 <table class="datatables-records table">
                     <thead>
                     <tr>

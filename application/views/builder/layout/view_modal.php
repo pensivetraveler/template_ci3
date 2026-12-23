@@ -5,7 +5,7 @@
  * 수정·삭제 버튼은 목록의 .edit-record·.delete-record 처리(옆 폼·수정 페이지·삭제)를 그대로 쓴다.
  */
 ?>
-<div class="modal fade view-modal" id="viewModal" tabindex="-1" aria-labelledby="viewModalLabel" aria-hidden="true">
+<div class="modal fade view-modal" id="viewModal" data-widget="<?=$viewWidgetId?>" tabindex="-1" aria-labelledby="viewModalLabel" aria-hidden="true">
 	<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
 		<div class="modal-content">
 			<div class="modal-header">
