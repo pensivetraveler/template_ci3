@@ -51,7 +51,8 @@ run() {
     done
 
     docker exec -e TEST_CI_ENV="$env" -e TEST_DB_NAME="$NAME" -w "$CWD" "$WEB" php tests/app/seed_menu.php || exit 2
-    docker exec -e TEST_CI_ENV="$env" -e TEST_DB_NAME="$NAME" -w "$CWD" "$WEB" .dev-vendor/bin/phpunit "$@"
+    # LC_ALL: C 로캘이면 escapeshellarg 가 한글 경로(작업 트리 이름)를 잘라 CLI 를 부르는 시험이 실패한다
+    docker exec -e LC_ALL=C.UTF-8 -e TEST_CI_ENV="$env" -e TEST_DB_NAME="$NAME" -w "$CWD" "$WEB" .dev-vendor/bin/phpunit "$@"
     local code=$?
     cleanup
     return $code

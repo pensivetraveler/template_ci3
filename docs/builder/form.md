@@ -196,7 +196,7 @@ PHP 클래스는 공통으로 `form-control dt-{field} form-input_{category} for
 | `select` | `select2-repeater` | class `select2-repeater` | 리피터용 select2 (`preparePlugins()`, `addRepeaterItem` 이벤트 핸들러) | 동일 | | |
 | `textarea` | `base` | `form_textarea`, class `h-px-100`, rows 사이드 3 / 페이지 5 | - | `textareas` | value='' | |
 | `textarea` | `autosize` | class `textarea-autosize`, rows 2. **사이드 폼에서는 모든 textarea 가 autosize 로 강제**(`setFormData()`) | `autosize()`, refresh 때 높이 재계산 | textareas | | |
-| `textarea` | `quill` | 페이지 폼이면 `custom/quill` 로 그림(`get_field_unit_view()` 또는 그 폼 type 의 `form_{type}_custom_quill.php` 가 있을 때). 목록 사이드 폼은 autosize | 아래 `custom/quill` 과 같음 | 아래와 같음 | | |
+| `textarea` | `quill` | 페이지 폼이면 `custom/quill` 로 그림(폼 subtype 이 `field.quill` 정의의 `render.form_types` 에 있을 때 — 기본 base·grid, `get_field_unit_view()`). 목록 사이드 폼은 autosize | 아래 `custom/quill` 과 같음 | 아래와 같음 | | |
 | `checkbox` | `base`(다중) | `get_admin_form_choice()`: options 수만큼 `name[]` 체크박스 | - | `name[]` 중 값이 data(문자열이면 `,` split, 배열이면 includes)에 포함되면 checked | checked=false | 체크된 것만 `name[]` 반복 append. 서버에서 `join(',')`. **주의** — 모두 해제하면 아무것도 전송되지 않아 "전부 해제" 저장 불가 |
 | `checkbox` | `single` | options 있으면 각 옵션을 단일 `name`(배열 아님) 체크박스로, 없으면 value=1 하나 | - | value 일치 시 checked | | 체크 시 `name=value`. **주의** — 서버 `setData()` 의 `join()` 이 스칼라를 받아 PHP 8 에서 TypeError |
 | `checkbox` | `onoff` | 뷰 조각 `fields/onoff.php`: `<input type=checkbox value=Y>` 토글 | custom-toggle CSS | data 가 truthy 면 그 값과 같은 것을 checked(`'N'` 은 꺼짐). 비었으면 그대로 두고 뒤 처리도 건너뜀 | 일반 체크박스와 같음 | 체크+변경 시 `Y`. 서버: 미전송이면 `N` 으로 저장 |
