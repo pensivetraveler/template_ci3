@@ -1,381 +1,21 @@
 'use strict';
 
+/**
+ * 목록(block.list)의 셀·버튼을 그리는 함수. 표·이벤트·옆 폼 같은 상태는 class/BuilderList.js 의 인스턴스에 있고,
+ * 목록이 필요한 함수는 그 인스턴스(list)를 인자로 받는다
+ */
 $.fn.dataTable.ext.errMode = 'throw';
-let isFirstDraw = true;
 
-// Datatable (jquery)
-$(function () {
-	let borderColor, bodyBg, headingColor;
+/** 좁은 화면에서 접힌 열을 보여 주는 모달의 내용 */
+function renderResponsiveDetails(api, rowIdx, columns) {
+	const data = $.map(columns, function (col) {
+		return col.title !== '' // ? Do not show row in modal popup if title is blank (for check box)
+			? `<tr data-dt-row="${col.rowIndex}" data-dt-column="${col.columnIndex}"><td>${col.title}:</td> <td>${col.data}</td></tr>`
+			: '';
+	}).join('');
 
-	if (isDarkStyle) {
-		borderColor = config.colors_dark.borderColor;
-		bodyBg = config.colors_dark.bodyBg;
-		headingColor = config.colors_dark.headingColor;
-	} else {
-		borderColor = config.colors.borderColor;
-		bodyBg = config.colors.bodyBg;
-		headingColor = config.colors.headingColor;
-	}
-
-	// Variable declaration for table
-	var dt_table = $('.datatables-records'),
-		statusObj = {
-			1: { title: 'Pending', class: 'bg-label-warning' },
-			2: { title: 'Active', class: 'bg-label-success' },
-			3: { title: 'Inactive', class: 'bg-label-secondary' }
-		};
-
-	// Datatable
-	if(!dt_table.length) throw new Error(`dt_table is not defined!`);
-	if(!Object.hasOwn(common, 'LIST_COLUMNS') || !common.LIST_COLUMNS.length) throw new Error(`check common LIST_COLUMNS.`);
-	if(dt_table.find('thead th').length !== 1+common.LIST_CHEKBOX+common.LIST_COLUMNS.length)
-		throw new Error(`th and LIST_COLUMNS length are not matched.`);
-
-	var dt = dt_table
-        .on('preXhr.dt', function (e, settings, json, xhr) {
-            $('#loading').show();
-        })
-        .on('xhr.dt', function (e, settings, json, xhr) {
-            if(isFirstDraw) isFirstDraw = false;
-            $('#loading').hide();
-        })
-        .DataTable({
-            scrollX: true,
-            scrollCollapse: true,
-            processing: true,
-            serverSide: true,
-            paging: common.LIST_PAGING,
-            ajax: getAjaxOptions({
-                url: common.API_URI,
-                data: function(data) {
-                    const req = {
-                        _mode : 'list',
-                        ...common.API_PARAMS,
-                        ...{
-                            format: 'datatable',
-                            draw: data.draw,
-                            pageNo: Math.floor(data.start / data.length) ,
-                            limit: data.length,
-                            searchWord: data.search.value || '',
-                            searchCategory: data.search.category || '',
-                        },
-                        filters : {},
-                    };
-
-                    // 서버 정렬: 사용자가 고른 컬럼만 보낸다 (서버가 목록 설정·실제 컬럼인지 다시 확인)
-                    const order = (data.order || [])[0];
-                    if(order) {
-                        const column = common.LIST_COLUMNS[order.column - 1 - common.LIST_CHEKBOX];
-                        if(column && column.field) {
-                            req.orderField = column.field;
-                            req.orderDir = order.dir;
-                        }
-                    }
-
-                    if($('#formFilter').length) req.filters = getFilterData('#formFilter', isFirstDraw);
-
-                    return req;
-                },
-                complete: function(jqXHR) {
-                    // 세션 만료·HTML 오류 화면처럼 JSON 이 아닌 응답도 안내한다 (v3.0 감사 영역 5)
-                    const code = jqXHR.responseJSON?.code;
-                    if(Math.floor(code/10) !== 200) {
-                        showAlert({
-                            type: 'warning',
-                            text: getAjaxErrorMessage(jqXHR),
-                        })
-                    }
-                },
-            }),
-            columns: [
-                // columns according to JSON
-                { data: null },
-                ...(common.LIST_CHEKBOX
-                    ? [{ data: null }]
-                    : []),
-                ...common.LIST_COLUMNS.map(function (column) {
-                    return {
-                        data : column.field,
-                        title : getLocale(column.label, common.LOCALE),
-                    }
-                }),
-            ],
-            columnDefs: [
-                {
-                    // For Responsive
-                    className: 'control',
-                    searchable: false,
-                    orderable: false,
-                    responsivePriority: 2,
-                    targets: 0,
-                    render: function (data, type, full, meta) {
-                        return '';
-                    }
-                },
-                ...(common.LIST_CHEKBOX
-                    ? [
-                        {
-                            // For Checkboxes
-                            targets: 1,
-                            orderable: false,
-                            render: function () {
-                                return '<input type="checkbox" class="dt-checkboxes form-check-input">';
-                            },
-                            checkboxes: {
-                                selectAllRender: '<input type="checkbox" class="form-check-input">'
-                            }
-                        },
-                    ]
-                    : []),
-                // ...fields,
-                ...common.LIST_COLUMNS.map(function (column, index) {
-                    switch (column.type) {
-                        case 'row_num' : // Row Num
-                            return {
-                                targets: 1+common.LIST_CHEKBOX,
-                                searchable: false,
-                                orderable: false,
-                                render: function (data, type, full, meta) {
-                                    // 전체 행 개수
-                                    var totalRows = meta.settings._iRecordsDisplay;
-                                    // 내림차순 번호 계산
-                                    return totalRows - (meta.row + meta.settings._iDisplayStart);
-                                    // return meta.row + meta.settings._iDisplayStart + 1;
-                                }
-                            };
-                        case 'actions' : // Actions
-                            return {
-                                targets: 1+common.LIST_CHEKBOX+common.LIST_COLUMNS.length-1,
-                                searchable: false,
-                                orderable: false,
-                                render: function (data, type, full, meta) {
-                                    return getListActions(common.LIST_ACTIONS, full, common.IDENTIFIER);
-                                }
-                            }
-                        case 'select' :
-                            return {
-                                targets: 1+common.LIST_CHEKBOX+index,
-                                searchable: false,
-                                orderable: false,
-                                render: function(data, type, full, meta) {
-                                    return renderSelectColumn(data, type, full, meta, column)
-                                },
-                            }
-                        default :
-                            return {
-                                searchable: true,
-                                // 기본은 정렬 허용, 컬럼 설정 orderable: false 로 끔
-                                orderable: column.orderable !== false,
-                                targets: 1+common.LIST_CHEKBOX+index,
-                                render: function (data, type, full, meta) {
-                                    if(column.render && column.render.callback && typeof window[`${column.render.callback}`] !== 'function'){
-                                        console.warn(`DataTable : '${column.render.callback}' render function is not defined.`);
-                                    }
-
-                                    if(column.render && column.render.callback && typeof window[`${column.render.callback}`] === 'function') {
-                                        // callback 이 정의되어있을 경우
-                                        return window[column.render.callback](data, type, full, meta, column, column.render.params??null);
-                                    }else if(typeof window[`renderColumn${pascalize(column.field)}`] === 'function') {
-                                        // page 별 custom js 파일에 render func 가 정의된 경우
-                                        return window[`renderColumn${pascalize(column.field)}`](data, type, full, meta, column);
-                                    }else {
-                                        // if(column.type === 'button') {
-                                        //     return renderButtonColumn(data, type, full, meta, column);
-                                        // }else if{
-                                        // if(full[column.field]) {
-                                        return renderColumn(data, type, full, meta, column);
-                                        // }else{
-                                        //     console.warn(`dtTable : ${column.field} data is missing !!`);return '-';
-                                        // }
-                                    }
-                                }
-                            };
-                    }
-                }),
-            ],
-            // 처음에는 정렬을 보내지 않음 (모델 기본 정렬) — 사용자가 머리글을 누르면 서버 정렬
-            order: [],
-            dom:
-                '<"card-header d-flex rounded-0 flex-wrap pb-md-0 pt-0 justify-content-end"' +
-                // '<"d-flex justify-content-start align-items-center me-5 ms-n2"<"search-category-wrap me-2">f>' +
-                // '<"me-5 ms-n2"f>' +
-                '<"d-flex justify-content-start justify-content-md-end align-items-baseline"<"dt-action-buttons d-flex align-items-start align-items-md-center justify-content-sm-center gap-4"lB>>' +
-                '>t' +
-                '<"row mx-1"' +
-                '<"col-sm-12 col-md-6"i>' +
-                '<"col-sm-12 col-md-6"p>' +
-                '>',
-            language: {
-                sLengthMenu: '_MENU_',
-                search: '',
-                searchPlaceholder: getLocale('Search', common.LOCALE),
-                info: '검색결과 총 _TOTAL_ 개 데이터 중 _START_ ~ _END_ 표시'
-            },
-            // Buttons with Dropdown
-            buttons: getListButtons(),
-            // For responsive popup
-            responsive: {
-                details: {
-                    display: $.fn.dataTable.Responsive.display.modal({
-                        header: function (row) {
-                            return 'Details of ' + common.TITLE;
-                        }
-                    }),
-                    type: 'column',
-                    renderer: function (api, rowIdx, columns) {
-                        var data = $.map(columns, function (col, i) {
-                            return col.title !== '' // ? Do not show row in modal popup if title is blank (for check box)
-                                ? '<tr data-dt-row="' +
-                                col.rowIndex +
-                                '" data-dt-column="' +
-                                col.columnIndex +
-                                '">' +
-                                '<td>' +
-                                col.title +
-                                ':' +
-                                '</td> ' +
-                                '<td>' +
-                                col.data +
-                                '</td>' +
-                                '</tr>'
-                                : '';
-                        }).join('');
-
-                        return data ? $('<table class="table"/><tbody />').append(data) : false;
-                    }
-                }
-            },
-            preInitCallback: function (settings) {
-                console.log('preInit')
-            },
-            preDrawCallback: function(settings) {
-                // Datatable 첫 생성 시 및 ajax 실행 이후 각 1회씩 호출됨.
-                // console.log('preDrawCallback', settings)
-                if(appPlugins.list.datatable.preDrawCallback !== null && typeof appPlugins.list.datatable.preDrawCallback === 'function'){
-                    appPlugins.list.datatable.preDrawCallback(settings)
-                }
-                activateFilterForm('#formFilter', reloadDatatable, this.api());
-            },
-            initComplete: function (settings, json) {
-                // ajax 옵션을 사용해서 테이블이 완전히 초기화되고 데이터가 로드되고 그려지는 시점
-                // console.log('initComplete', settings);
-                // $('div.loading').remove();
-                if(appPlugins.list.datatable.initComplete !== null && typeof appPlugins.list.datatable.initComplete === 'function'){
-                    appPlugins.list.datatable.initComplete(settings, json)
-                }
-            },
-            drawCallback: function(settings) {
-                // 테이블의 draw 이벤트가 발생할 때마다 취해야 하는 action 을 실행
-                // console.log('drawCallback', settings)
-                if(appPlugins.list.datatable.drawCallback !== null && typeof appPlugins.list.datatable.drawCallback === 'function'){
-                    appPlugins.list.datatable.drawCallback(settings)
-                }
-
-                if($(this).find('.datatable-selectpicker').length > 0){
-                    $(this).find('.datatable-selectpicker').selectpicker({
-                        width: 'fit',
-                        container: 'body',
-                        style: 'btn-outline-primary p-2',
-                    });
-                }
-            },
-            rowCallback: function (row, data, displayNum, displayIndex, dataIndex) {
-                // data[3] -> Age 컬럼 값이 40 이상이면 행 색깔 변경
-                if(appPlugins.list.datatable.rowCallback !== null && typeof appPlugins.list.datatable.rowCallback === 'function'){
-                    appPlugins.list.datatable.rowCallback(row, data, displayNum, displayIndex, dataIndex)
-                }
-            }
-        });
-
-	// 셀 클릭·체크박스·select 변경 (data-* + 위임 이벤트)
-	bindListCellEvents();
-
-	// 행 버튼은 document 에 위임한다: 반응형 상세 모달은 .dataTables_wrapper 밖에 그려진다
-	// 모달 안의 버튼을 누르면 모달을 먼저 닫는다 (사이드 폼을 가리거나 지운 행이 남지 않도록). 모달 상세(.view-modal)도 같다
-	$(document).on('click', '.dtr-bs-modal .view-record, .dtr-bs-modal .edit-record, .dtr-bs-modal .delete-record, .dtr-bs-modal .duplicate-record, .view-modal .edit-record, .view-modal .delete-record', function() {
-		const modalEl = this.closest('.modal');
-		if(modalEl && window.bootstrap && bootstrap.Modal.getInstance(modalEl)) bootstrap.Modal.getInstance(modalEl).hide();
-		else if(modalEl) $(modalEl).modal('hide');
-	});
-
-	$(document).on('click', '.view-record', function() {
-		if(!common.IDENTIFIER.length) throw new Error(`Identifier is not defined`);
-		if(common.PAGE_VIEW_URI) {
-			location.href = getRedirectActionUrl(this, common.PAGE_VIEW_URI, common.IDENTIFIER);
-		}else{
-			openViewModal(getRedirectActionData(this, common.IDENTIFIER));
-		}
-	});
-
-	$(document).on('click', '.delete-record', function () {
-		if(!common.IDENTIFIER.length) throw new Error(`Identifier is not defined`);
-		deleteData(getRedirectActionData(this, common.IDENTIFIER), {
-			callback: dt.ajax.reload,
-			params: [null, false]
-		});
-	});
-
-	$(document).on('click', '.duplicate-record', function(e) {
-		if(!common.IDENTIFIER.length) throw new Error(`Identifier is not defined`);
-		executeAjax({
-			url: getUrlWithIdentifiers(common.API_URI + '/' + 'duplicate', getRedirectActionData(this, common.IDENTIFIER)),
-			method: 'post',
-			success: function(response) {
-				showAlert({
-					type: 'success',
-					title: 'Complete',
-					text: response.msg,
-					callback: dt.ajax.reload,
-					params: [null, false]
-				});
-			},
-		});
-	});
-
-	$('#filter-search_word').on('keydown', function(e) {
-		if (e.key === 'Enter') {
-			e.preventDefault();
-			console.log('Enter pressed! Value:', this.value);
-			// 여기에 원하는 함수 호출 등 처리
-			if($('#filter-search_category').val()) $('.btn-search').click()
-		}
-	});
-
-	if(common.FORM_EXIST) {
-		const form = BuilderWidgets.get('list-form');
-		if(form === null) throw new Error(`list-form is not exist`);
-
-		form.prepare();
-		form.bindOffcanvas(document.querySelector('#offcanvasRecord'));
-
-		$(document).on('click', '.edit-record', function(e) {
-			if(!common.IDENTIFIER.length) throw new Error(`Identifier is not defined`);
-			form.ready('update');
-			form.fetch(getRedirectActionData(this, common.IDENTIFIER));
-		});
-
-		form.validate({
-			onValid: () => form.save({
-				success: () => {
-					showAlert({
-						type: 'success',
-						title: 'Complete',
-						text: form.savedMessage,
-						callback: dt.ajax.reload,
-						params: [null, false]
-					});
-					updateFormLifeCycle('transFrmValues', form.form);
-				},
-			}),
-		});
-	}else{
-		$(document).on('click', '.edit-record', function() {
-			if(!common.IDENTIFIER.length) throw new Error(`Identifier is not defined`);
-			if(!common.PAGE_EDIT_URI.length) throw new Error(`PAGE_EDIT_URI is not defined`);
-			location.href = getRedirectActionUrl(this, common.PAGE_EDIT_URI, common.IDENTIFIER);
-		});
-	}
-});
+	return data ? $('<table class="table"/><tbody />').append(data) : false;
+}
 
 function renderColumn(data, type, full, meta, column) {
 	let wrap;
@@ -507,7 +147,7 @@ function createListImage(src) {
 }
 
 /**
- * 목록 셀 체크박스. 변경은 data-* 와 위임 이벤트(bindListCellEvents)로 처리한다 (inline onchange 금지)
+ * 목록 셀 체크박스. 변경은 data-* 와 위임 이벤트(BuilderList.bindCellEvents)로 처리한다 (inline onchange 금지)
  *   data-identifiers : 식별자 JSON, data-field : 필드명, data-onchange : 호출할 함수명(기본 afterCheckboxColumnChange)
  */
 function createListCheckbox(full, column, checked, disabled = false, funcName = 'afterCheckboxColumnChange') {
@@ -604,7 +244,7 @@ function renderSelectColumn(data, type, full, meta, column) {
 		const key = Object.hasOwn(column, 'onChange')?'onChange':'onchange';
 		funcName = column[key];
 	}
-	// 변경은 위임 이벤트(bindListCellEvents)로 처리 (inline onchange 금지)
+	// 변경은 위임 이벤트(BuilderList.bindCellEvents)로 처리 (inline onchange 금지)
 	select.setAttribute('data-identifiers', getIdentifiersData(full, common.IDENTIFIER, true));
 	select.setAttribute('data-field', column.field);
 	select.setAttribute('data-onchange', funcName);
@@ -653,7 +293,7 @@ function isSafeListUrl(url) {
 }
 
 /**
- * 셀 클릭 동작을 data-cell-click(JSON)로 표현한다. bindListCellEvents 가 실행한다.
+ * 셀 클릭 동작을 data-cell-click(JSON)로 표현한다. BuilderList.bindCellEvents 가 실행한다.
  *   {type:'url', url, target} | {type:'modal', ids, target} | {type:'popup', url, title} | {type:'func', func, params}
  */
 function getColumnClickAction(data, full, column) {
@@ -705,54 +345,14 @@ function getColumnOnclick(data, full, column) {
 	return '';
 }
 
-/**
- * 목록 셀의 클릭·변경을 위임 이벤트로 처리한다. 반응형 상세 모달(본문 밖)도 포함하려고 document 에 건다.
- */
-function bindListCellEvents() {
-	if(window.__listCellEventsBound) return;
-	window.__listCellEventsBound = true;
+function getListButtons(list) {
+	const { LIST_BUTTONS, LIST_ACTIONS, LIST_CHEKBOX } = list.config;
+	const data = getListExports(list);
 
-	$(document).on('click', '[data-cell-click]', function(e) {
-		let action;
-		try { action = JSON.parse(this.getAttribute('data-cell-click')); } catch (error) { return; }
-		if(!action) return;
-
-		switch (action.type) {
-			case 'url' :
-				if(!isSafeListUrl(action.url)) return;
-				if(action.target === '_blank') window.open(action.url, '_blank', 'noopener');
-				else location.href = action.url;
-				break;
-			case 'modal' :
-				openViewModal(action.ids, action.target);
-				break;
-			case 'popup' :
-				openPopupModal(action.url, action.title);
-				break;
-			case 'func' :
-				if(typeof window[action.func] === 'function') window[action.func](this, action.params);
-				break;
-		}
-	});
-
-	$(document).on('change', 'input.list-cell-checkbox[data-onchange], select.datatable-selectpicker[data-onchange]', function(e) {
-		if(this.disabled) return;
-		const func = this.getAttribute('data-onchange');
-		if(typeof window[func] !== 'function') return;
-		let ids = {};
-		try { ids = JSON.parse(this.getAttribute('data-identifiers') || '{}'); } catch (error) { return; }
-		const value = this.type === 'checkbox' ? (this.checked ? 1 : 0) : this.value;
-		window[func](ids, this.getAttribute('data-field'), value);
-	});
-}
-
-function getListButtons() {
-	const data = getListExports();
-
-	for(const btnName of Object.keys(common.LIST_BUTTONS)) {
+	for(const btnName of Object.keys(LIST_BUTTONS)) {
 		if(['excel', 'add'].includes(btnName)) continue;
 
-		const btnObj = common.LIST_BUTTONS[btnName];
+		const btnObj = LIST_BUTTONS[btnName];
 		// 끈 버튼(false)·잘못 적은 값은 건너뜀 (그대로 그리면 빈 버튼이 생겼음)
 		if(btnObj === null || typeof btnObj !== 'object') continue;
 		data.push(
@@ -761,7 +361,7 @@ function getListButtons() {
 				className: (Array.isArray(btnObj.classes) ? btnObj.classes.join(' ') : btnObj.classes) || 'btn btn-primary waves-effect waves-light me-4',
 				action: function () {
 					if(btnObj.action !== undefined && btnObj.action.length) {
-						window[btnObj.action](this, btnObj.params??null);
+						window[btnObj.action](this, btnObj.params??null, list);
 					}else{
 						console.warn(`${btnName} Action is not Defined`);
 					}
@@ -771,19 +371,19 @@ function getListButtons() {
 	}
 
 	// 체크박스로 고른 행 삭제 (체크박스가 켜져 있고 행 삭제 권한이 있을 때)
-	if(common.LIST_CHEKBOX && Array.isArray(common.LIST_ACTIONS) && common.LIST_ACTIONS.includes('delete')) {
+	if(LIST_CHEKBOX && Array.isArray(LIST_ACTIONS) && LIST_ACTIONS.includes('delete')) {
 		data.push(
 			{
 				text: '<i class="ri-delete-bin-7-line ri-16px me-0 me-sm-2 align-baseline"></i><span class="d-none d-sm-inline-block">' + getLocale('Delete Selected', common.LOCALE) + '</span>',
 				className: 'btn btn-outline-danger waves-effect me-4',
 				action: function () {
-					deleteSelectedRecords();
+					deleteSelectedRecords(list);
 				}
 			}
 		);
 	}
 
-	if(Object.hasOwn(common.LIST_BUTTONS, 'excel') && common.LIST_BUTTONS['excel']) {
+	if(Object.hasOwn(LIST_BUTTONS, 'excel') && LIST_BUTTONS['excel']) {
 		data.push(
 			{
 				text: '<i class="ri-add-line ri-16px me-0 me-sm-2 align-baseline"></i><span class="d-none d-sm-inline-block">' + getLocale('Upload Excel', common.LOCALE) + '</span>',
@@ -799,19 +399,13 @@ function getListButtons() {
 		);
 	}
 
-	if(Object.hasOwn(common.LIST_BUTTONS, 'add') && common.LIST_BUTTONS['add']) {
+	if(Object.hasOwn(LIST_BUTTONS, 'add') && LIST_BUTTONS['add']) {
 		data.push(
 			{
 				text: '<i class="ri-add-line ri-16px me-0 me-sm-2 align-baseline"></i><span class="d-none d-sm-inline-block">'+getLocale('Add New Record', common.LOCALE)+'</span>',
 				className: 'btn btn-primary waves-effect waves-light',
 				action: function () {
-					if(common.FORM_EXIST) {
-						BuilderWidgets.get('list-form').ready('create');
-					}else if(common.PAGE_ADD_URI && common.PAGE_ADD_URI.length) {
-						location.href = common.PAGE_ADD_URI;
-					}else{
-						console.warn('PAGE_ADD_URI is not defined');
-					}
+					list.openAdd();
 				}
 			}
 		);
@@ -823,11 +417,10 @@ function getListButtons() {
 /**
  * 체크한 행을 하나씩 DELETE (행마다 서버의 권한·데이터 범위·삭제 hook 을 그대로 거친다)
  */
-function deleteSelectedRecords() {
-	const table = $('.datatables-records').DataTable();
+function deleteSelectedRecords(list) {
 	const targets = [];
-	$('.datatables-records tbody input.dt-checkboxes:checked').each(function() {
-		const full = table.row($(this).closest('tr')).data();
+	$(list.element).find('.datatables-records tbody input.dt-checkboxes:checked').each(function() {
+		const full = list.table.row($(this).closest('tr')).data();
 		if(full) targets.push(getIdentifiersData(full, common.IDENTIFIER));
 	});
 
@@ -873,7 +466,7 @@ function deleteSelectedRecords() {
 			showAlert({
 				type: failed ? 'warning' : 'success',
 				text: getLocale('Deleted', common.LOCALE) + ` ${done}` + (failed ? ` / ` + getLocale('Failed', common.LOCALE) + ` ${failed}` : ''),
-				callback: function() { table.ajax.reload(null, false); },
+				callback: () => list.reload(),
 			});
 		};
 
@@ -881,14 +474,15 @@ function deleteSelectedRecords() {
 	});
 }
 
-function getListExports() {
+function getListExports(list) {
+	const { LIST_EXPORTS, LIST_COLUMNS } = list.config;
 	const btns = [];
 	// control·checkbox·actions 열을 뺀 LIST_COLUMNS 열 인덱스
-	const exportColumns = common.LIST_COLUMNS
-		.map((column, index) => column.type === 'actions' ? null : 1 + common.LIST_CHEKBOX + index)
+	const exportColumns = LIST_COLUMNS
+		.map((column, index) => column.type === 'actions' ? null : list.columnOffset + index)
 		.filter((index) => index !== null);
-	for(const kind in common.LIST_EXPORTS) {
-		if(common.LIST_EXPORTS[kind] === false) continue;
+	for(const kind in LIST_EXPORTS) {
+		if(LIST_EXPORTS[kind] === false) continue;
 
 		switch (kind) {
 			case 'print' :
@@ -939,7 +533,7 @@ function getListExports() {
 						: `<i class="ri-file-excel-line me-1"></i>${getLocale('Excel', common.LOCALE)}`,
 					className: 'dropdown-item',
 					action: function (e, dt, node, config) {
-                        prepareExports(kind, getFilterData('#formFilter'));
+                        prepareExports(kind, list.getFilters());
 					},
 				})
 				break;
@@ -1051,7 +645,7 @@ function getListActions(btns, full, identifiers = []) {
 	return btnHtml;
 }
 
-function afterSelectColumnChange(idData, field, value) {
+function afterSelectColumnChange(idData, field, value, list) {
     executeAjax({
 		url: getUrlWithIdentifiers(common.API_URI, idData),
 		method: 'patch',
@@ -1061,8 +655,7 @@ function afterSelectColumnChange(idData, field, value) {
 				type: 'success',
 				title: 'Complete',
 				text: 'Your Data Is Updated',
-				callback: $('.datatables-records').DataTable().ajax.reload,
-				params: [null, false]
+				callback: () => list.reload(),
 			});
 		},
 		error: function (jqXHR, textStatus, errorThrown) {
@@ -1136,45 +729,7 @@ function openPopupModal(url, title = '') {
 	bootstrap.Modal.getOrCreateInstance(modalEl).show();
 }
 
-/**
- * 목록의 모달 상세 보기 (list method properties.viewConfig → view_modal.php)
- * 수정·삭제 버튼에 행 식별자를 넣어 목록의 .edit-record·.delete-record 처리를 그대로 쓴다
- */
-function openViewModal(dataId, modalId = '') {
-	const modalEl = document.getElementById(modalId || 'viewModal');
-	if(!modalEl || typeof applyViewData !== 'function') {
-		console.warn('openViewModal : view modal is not defined (list properties.viewConfig)');
-		return;
-	}
-
-	if(dataId === null || typeof dataId !== 'object') dataId = {[common.IDENTIFIER[0]]: dataId};
-
-	const data = applyViewData(dataId, modalEl.querySelector('.modal-body'));
-	if(!data) {
-		showAlert({type: 'warning', text: getLocale('Data Not Exist', common.LOCALE)});
-		return;
-	}
-
-	const actions = Array.isArray(common.LIST_ACTIONS) ? common.LIST_ACTIONS : [];
-	let canEdit = actions.includes('edit') && !!(common.FORM_EXIST || common.PAGE_EDIT_URI);
-	let canDelete = actions.includes('delete');
-	// 작성자만 수정·삭제할 수 있는 화면(list properties.checkOwner)
-	if((canEdit || canDelete) && common.VIEW_CHECK_OWNER && !isMyData(dataId, false)) {
-		canEdit = false;
-		canDelete = false;
-	}
-
-	modalEl.querySelectorAll('.edit-record, .delete-record').forEach((button) => {
-		// getRedirectActionData 가 jQuery data 로 읽는다
-		Object.keys(dataId).forEach((key) => $(button).data(key, dataId[key]));
-		const show = button.classList.contains('edit-record') ? canEdit : canDelete;
-		button.classList.toggle('d-none', !show);
-	});
-
-	bootstrap.Modal.getOrCreateInstance(modalEl).show();
-}
-
-function afterCheckboxColumnChange(idData, field, value) {
+function afterCheckboxColumnChange(idData, field, value, list) {
     executeAjax({
 		url: getUrlWithIdentifiers(common.API_URI, idData),
 		method: 'patch',
@@ -1184,8 +739,7 @@ function afterCheckboxColumnChange(idData, field, value) {
 				type: 'success',
 				title: 'Complete',
 				text: 'Your Data Is Updated',
-				callback: $('.datatables-records').DataTable().ajax.reload,
-				params: [null, false]
+				callback: () => list.reload(),
 			});
 		},
 		error: function (jqXHR, textStatus, errorThrown) {

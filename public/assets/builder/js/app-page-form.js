@@ -496,7 +496,7 @@ function fetchFrmValues(form = null, key = {}, params = {}, options = {}) {
 function applyFrmValues(form, data, fields = [], triggerEvent = true) {
     if(!fields.length) return;
 
-    // 단순 복제로 원본 fields object(common.FORM_DATA)에 대해서도
+    // 단순 복제로 원본 fields object(FORM_DATA)에 대해서도
     // 변경이 반영되는 것을 방지하기 위해 깊은 복제 실행.
     const cloneFields = structuredClone(fields);
 
@@ -1257,8 +1257,10 @@ function safeReset(fvInstance) {
     fvInstance.resetForm(true); // 값/상태/메시지 초기화
 }
 
-function getFilterData(selector, isFirstDraw = null) {
-    if(!$(selector).length) return {};
+/** 검색 폼 값 → 목록 요청의 filters. form 은 폼 요소 또는 선택자, 없으면 {} */
+function getFilterData(form, isFirstDraw = null) {
+    const $form = $(form);
+    if(!$form.length) return {};
 
     const filters = {
         where : {},
@@ -1274,7 +1276,7 @@ function getFilterData(selector, isFirstDraw = null) {
     };
 
     if(isFirstDraw !== null && isFirstDraw) {
-        $(selector).find('[data-default-value], [data-set-default-first]').each(function (i, node) {
+        $form.find('[data-default-value], [data-set-default-first]').each(function (i, node) {
             const value = node.dataset.defaultValue;
             const match = node.name.match(/^([^[]+)\[([^\]]+)\]$/);
             if (match) {
@@ -1285,7 +1287,7 @@ function getFilterData(selector, isFirstDraw = null) {
                     // like 는 {field, value} 목록 (배열에 문자열 키를 넣으면 직렬화에서 사라짐)
                     if(key === 'value') {
                         filters.like.push({
-                            field: $(selector).find('[name="like[field]"]').val() ?? null,
+                            field: $form.find('[name="like[field]"]').val() ?? null,
                             value: value,
                         });
                     }else if(key !== 'field') {
@@ -1301,20 +1303,20 @@ function getFilterData(selector, isFirstDraw = null) {
                 }
             }
         });
-    }else if($(selector).find('[name="_onloaded"]').val() === '1') {
-        filters.date.start_date = $(selector).find('[name="date[start_date]"]').val() ?? null;
-        filters.date.end_date = $(selector).find('[name="date[end_date]"]').val() ?? null;
-        filters.date.on_date = $(selector).find('[name="date[on_date]"]').val() ?? null;
-        filters.date.date_range = $(selector).find('[name="date[date_range]"]').val() ?? null;
+    }else if($form.find('[name="_onloaded"]').val() === '1') {
+        filters.date.start_date = $form.find('[name="date[start_date]"]').val() ?? null;
+        filters.date.end_date = $form.find('[name="date[end_date]"]').val() ?? null;
+        filters.date.on_date = $form.find('[name="date[on_date]"]').val() ?? null;
+        filters.date.date_range = $form.find('[name="date[date_range]"]').val() ?? null;
 
-        $(selector).find('[name^="like"]').each(function() {
+        $form.find('[name^="like"]').each(function() {
             const match = this.name.match(/\[(.*?)\]/);
             if(match) {
                 const key = match[1];
                 if(key === 'value') {
                     filters.like.push({
-                        field: $(selector).find('[name="like[field]"]').val() ?? null,
-                        value: $(selector).find('[name="like[value]"]').val() ?? null,
+                        field: $form.find('[name="like[field]"]').val() ?? null,
+                        value: $form.find('[name="like[value]"]').val() ?? null,
                     })
                 }else if(key !== 'field'){
                     filters.like.push({
@@ -1325,7 +1327,7 @@ function getFilterData(selector, isFirstDraw = null) {
             }
         });
 
-        $(selector).find('[name^="where"]').each(function() {
+        $form.find('[name^="where"]').each(function() {
             const match = this.name.match(/\[(.*?)\]/);
 
             if (!match) return;
@@ -1353,67 +1355,66 @@ function getFilterData(selector, isFirstDraw = null) {
     return filters;
 }
 
-function activateFilterForm(selector = null, callback = undefined, params = undefined) {
-    if(selector === null) selector = '#formFilter';
+/**
+ * 검색 폼을 준비하고(처음 한 번) 검색·초기화 버튼을 callback 에 잇는다
+ * @param form 폼 요소 또는 선택자. 없으면 아무것도 하지 않는다
+ */
+function activateFilterForm(form, callback = undefined, params = undefined) {
+    form = $(form)[0];
+    if(!form || parseInt(form['_onloaded'].value)) return;
 
-    if($(selector).length > 0) {
-        const loaded = parseInt(document.querySelector(`${selector} [name="_onloaded"]`).value);
-        if(!loaded) {
-            $(selector).on('preparePlugins', (e) => {
-                const form = document.getElementById(e.detail.formSelector);
-                const node = form?.querySelector('[name="_onloaded"]');
-                if(node) node.value = 1;
-            });
+    const instance = BuilderForm.of(form);
+    const $form = $(form);
+    const reset = () => {
+        instance.reset();
+        instance.ready('filter');
+        instance.refresh();
+    };
 
-            onLoadedLayout(document.querySelector(selector));
-            preparePlugins(document.querySelector(selector));
-            resetFrmInputs(document.querySelector(selector), common.FILTER_COLUMNS);
-            readyFrmInputs(document.querySelector(selector), 'filter', common.FILTER_COLUMNS);
-            refreshPlugins(document.querySelector(selector));
+    onLoadedLayout(form);
+    preparePlugins(form);
+    form['_onloaded'].value = 1;
+    reset();
 
-            $('.form-type-filter').find('.btn-search').on('click', function(e) {
-                e.preventDefault();
-                const start_date = $(selector).find('[name="date[start_date]"]').val() ?? null;
-                const end_date = $(selector).find('[name="date[end_date]"]').val() ?? null;
-                if(start_date !== null && end_date !== null) {
-                    if(new Date(start_date) > new Date(end_date)) {
-                        showAlert({
-                            type: 'warning',
-                            text: getLocale('End Date must be on or after Start Date', common.LOCALE),
-                        });
-                        return;
-                    }
-                }
-
-                window.dispatchEvent(
-                    new CustomEvent('filterSearchClicked', {
-                        bubbles : false,
-                        cancelable : true,
-                        composed : false,
-                    }),
-                );
-
-                if(typeof callback === 'function') callback(params);
-            });
-
-            $('.form-type-filter').find('.btn-reset').on('click', function(e) {
-                e.preventDefault();
-                resetFrmInputs(document.querySelector(selector), common.FILTER_COLUMNS);
-                readyFrmInputs(document.querySelector(selector), 'filter', common.FILTER_COLUMNS);
-                refreshPlugins(document.querySelector(selector));
-
-                window.dispatchEvent(
-                    new CustomEvent('filterResetClicked', {
-                        bubbles : false,
-                        cancelable : true,
-                        composed : false,
-                    }),
-                );
-
-                if(typeof callback === 'function') callback(params);
-            });
+    $form.find('.btn-search').on('click', function(e) {
+        e.preventDefault();
+        const start_date = $form.find('[name="date[start_date]"]').val() ?? null;
+        const end_date = $form.find('[name="date[end_date]"]').val() ?? null;
+        if(start_date !== null && end_date !== null) {
+            if(new Date(start_date) > new Date(end_date)) {
+                showAlert({
+                    type: 'warning',
+                    text: getLocale('End Date must be on or after Start Date', common.LOCALE),
+                });
+                return;
+            }
         }
-    }
+
+        window.dispatchEvent(
+            new CustomEvent('filterSearchClicked', {
+                bubbles : false,
+                cancelable : true,
+                composed : false,
+            }),
+        );
+
+        if(typeof callback === 'function') callback(params);
+    });
+
+    $form.find('.btn-reset').on('click', function(e) {
+        e.preventDefault();
+        reset();
+
+        window.dispatchEvent(
+            new CustomEvent('filterResetClicked', {
+                bubbles : false,
+                cancelable : true,
+                composed : false,
+            }),
+        );
+
+        if(typeof callback === 'function') callback(params);
+    });
 }
 
 /**

@@ -35,8 +35,6 @@ class System extends Common
         $this->addWidgetVars('big-cfg-form', ['component' => 'block.form', 'FORM_DATA' => $bigCfgFormData, 'FORM_REGEXP' => $this->config->item('regexp')]);
         $this->addJsVars([
             'API_URI' => $this->apiUri.'sysCfg',
-            'FORM_REGEXP' => $this->config->item('regexp'),
-            'EXTRA_FORMDATA' => $bigCfgFormData,
             // 복호화할 수 없는 저장 방식에서는 비밀번호 표시를 고를 수 없다 (서버 검사는 SysCfg::checkCfgValue)
             'CFG_DISABLED_OPTIONS' => PASSWORD_DECRYPTABLE ? [] : ['SYS_USER_PASSWORD_FIND_MODE' => ['show']],
         ]);
@@ -77,7 +75,6 @@ class System extends Common
                 return !is_array($item);
             });
             $this->addWidgetVars($listId, ['LIST_BUTTONS' => $buttons]);
-            $this->addJsVars(['LIST_BUTTONS' => $buttons]);
         }
 
         $data['columns'] = $this->widgetVar($listId, 'LIST_COLUMNS', []);
@@ -91,8 +88,6 @@ class System extends Common
         $this->addJsVars([
             'API_PARAMS' => count($data['category'])>0?['big_cd' => $data['category'][0]->big_cd]:'',
             'API_URI' => $this->apiUri.'sysCode',
-            'FORM_REGEXP' => $this->config->item('regexp'),
-            'EXTRA_FORMDATA' => $bigCdFormData,
         ]);
 
         $this->viewApp($data);
@@ -117,7 +112,6 @@ class System extends Common
 
         $this->addJsVars([
             'API_URI' => $this->apiUri.'menuList',
-            'FORM_REGEXP' => $this->config->item('regexp'),
         ]);
 
         $this->viewApp($data);
@@ -129,12 +123,11 @@ class System extends Common
 
         $this->addJsVars([
             'API_URI' => $this->apiUri.'menuAuth',
-            'FORM_REGEXP' => $this->config->item('regexp'),
             'API_PARAMS' => [
                 'grade_cd' => 'USR001'
             ],
-            'LIST_PAGING' => false,
         ]);
+        $this->addWidgetVars($this->presetWidgetId('list'), ['LIST_PAGING' => false]);
 
         $data['backLink'] = WEB_HISTORY_BACK;
         $data = $this->prepareListData($data);

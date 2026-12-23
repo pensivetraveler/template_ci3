@@ -561,12 +561,6 @@ class MY_Builder_WEB extends MY_Controller_WEB
                 break;
         }
 
-        // 임시(빌더-154): 화면 스크립트를 WIDGETS 로 옮길 때까지 예전 이름으로도 내려 준다
-        foreach ($this->jsVars['WIDGETS'] ?? [] as $id => $vars) {
-            if($id === $this->presetWidgetId('side')) $vars['FORM_EXIST'] = true;
-            $this->addJsVars(array_diff_key($vars, array_flip(['component', 'filter', 'form', 'view'])));
-        }
-
         $this->addJsVars([
             'IDENTIFIER' => $this->setIdentifier(),
         ]);
