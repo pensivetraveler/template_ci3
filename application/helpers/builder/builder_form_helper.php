@@ -58,6 +58,34 @@ function get_field_platform(): string
 }
 
 /**
+ * 이 폼 위치(base·grid·side)에서 단위 전체(라벨·감싼 div 포함)를 그리는 뷰 조각 이름, 없으면 ''.
+ * render = ['path' => 'view', 'view' => 조각 이름, 'form_types' => 그릴 수 있는 위치]
+ */
+function get_field_unit_view(string $type, string $subtype, string $position): string
+{
+    $render = get_field_component_variant($type, $subtype)['render'] ?? [];
+    if(($render['path'] ?? '') !== 'view' || !in_array($position, $render['form_types'] ?? [], true)) return '';
+    return (string)($render['view'] ?? '');
+}
+
+/**
+ * 자기 마크업 칸(type custom, 사이드 폼의 file dropzone)을 그린다. 찾는 순서:
+ *   1. views/{플랫폼}/layout/form_{위치}_{custom|file}_{subtype}.php — 위치별 덮어쓰기·파생 프로젝트 전용 칸
+ *   2. 컴포넌트의 뷰 조각 views/{플랫폼}/fields/{render.view}.php → views/builder/fields/{render.view}.php ($item, $fieldPosition)
+ *   3. views/builder/layout/form_{위치}_{custom|file}_{subtype}.php — 컴포넌트로 옮기지 않은 칸
+ */
+function builder_field_view(string $platform, string $position, string $kind, array $item): void
+{
+    $layout = "layout/form_{$position}_{$kind}_{$item['view']}";
+    $view = get_field_unit_view((string)$item['type'], (string)$item['subtype'], $position);
+    if($view !== '' && ($platform === BUILDER_FLAGNAME || !file_exists(VIEWPATH."{$platform}/{$layout}.php"))) {
+        builder_view("{$platform}/fields/{$view}", ['item' => $item, 'fieldPosition' => $position]);
+    }else{
+        builder_view("{$platform}/{$layout}", ['item' => $item]);
+    }
+}
+
+/**
  * 화면 JS 등록표(app-page-field-types.js)에 넘기는 대응: ['{type}.{subtype}' => 컴포넌트 js 이름]. js 가 없는 variant 는 빠진다
  */
 function get_field_js_map(): array
@@ -428,7 +456,7 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
     }
 
     if($fallbackType === 'textarea') {
-        // textarea.base·autosize 밖의 subtype(quill 등)
+        // textarea.base·autosize·quill 밖의 subtype
         $classList[] = 'h-px-100';
         $attributes['rows'] = $form_type === 'side'?3:5;
     }

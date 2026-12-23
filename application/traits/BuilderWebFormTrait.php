@@ -134,12 +134,11 @@ trait BuilderWebFormTrait
                 $item['subtype'] = 'autosize';
             }
 
-            // 페이지 폼의 textarea + quill 은 custom quill 뷰(form_{subtype}_custom_quill.php)로 그린다
-            // (전에는 일반 textarea 로 나왔음). 화면이 custom 뷰를 subtype(base·grid)으로 찾으므로 같은 이름으로 확인하고,
-            // 그 뷰가 없으면 textarea 그대로
+            // 페이지 폼의 textarea + quill 은 에디터(field.quill 의 custom.quill)로 그린다.
+            // 화면이 custom 칸을 폼 subtype(base·grid)으로 그리므로 같은 이름으로 확인하고, 에디터가 그 틀을 받지 않으면 textarea 그대로
             if(!$this->listForm && $item['type'] === 'textarea' && $item['subtype'] === 'quill') {
                 $pageFormSubType = $this->methodConfig['subtype'] ?? 'base';
-                if(is_file(APPPATH."views/builder/layout/form_{$pageFormSubType}_custom_quill.php")) $item['type'] = 'custom';
+                if(get_field_unit_view('custom', 'quill', $pageFormSubType) !== '') $item['type'] = 'custom';
             }
 
             if ($item['group'] !== 'base') {
@@ -257,20 +256,6 @@ trait BuilderWebFormTrait
             base_url('public/assets/builder/vendor/libs/jquery-repeater/jquery-repeater.js'),
             base_url('public/assets/builder/vendor/libs/jquery-repeater/jquery-repeater-plugins.js'),
         ];
-
-        // wysiwig
-        $this->addCSS[] = [
-            base_url('public/assets/builder/vendor/libs/quill/typography.css'),
-            base_url('public/assets/builder/vendor/libs/quill/katex.css'),
-            base_url('public/assets/builder/vendor/libs/quill/editor.css'),
-        ];
-
-        // wysiwig (app-page-preset.js 의 toolbarDefault 를 app-page-form.js 가 quill 툴바로 쓴다 — head.php 에서 빠져 있어 quill 폼이 ReferenceError)
-        $this->addJS['tail'][] = [
-            base_url('public/assets/builder/vendor/libs/quill/katex.js'),
-            base_url('public/assets/builder/vendor/libs/quill/quill.js'),
-            base_url('public/assets/builder/js/app-page-preset.js'),
-        ];
     }
 
     public function addFormAssets($assetName)
@@ -286,6 +271,20 @@ trait BuilderWebFormTrait
 
                     $this->addJS['tail'][] = [
                         base_url(BUILDER_ASSET_VENDOR_URI.'/libs/select2/select2.js'),
+                    ];
+                    break;
+                case 'quill' :
+                    $this->addCSS[] = [
+                        base_url('public/assets/builder/vendor/libs/quill/typography.css'),
+                        base_url('public/assets/builder/vendor/libs/quill/katex.css'),
+                        base_url('public/assets/builder/vendor/libs/quill/editor.css'),
+                    ];
+
+                    // app-page-preset.js: 툴바 구성 toolbarDefault (app-page-field-types.js 의 field.quill 이 쓴다)
+                    $this->addJS['tail'][] = [
+                        base_url('public/assets/builder/vendor/libs/quill/katex.js'),
+                        base_url('public/assets/builder/vendor/libs/quill/quill.js'),
+                        base_url('public/assets/builder/js/app-page-preset.js'),
                     ];
                     break;
                 case 'coloris' :

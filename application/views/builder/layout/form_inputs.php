@@ -23,7 +23,7 @@
 						break;
 				}
             elseif($item['type'] === 'custom'):
-                builder_view("{$platformName}/layout/form_{$formSubType}_custom_".$item['view'], ['item' => $item]);
+                builder_field_view($platformName, $formSubType, 'custom', $item);
             else:
 	?>
 	<div class="col-md-<?=$item['colspan']?> mb-6 form-validation-unit" data-field-name="<?=$item['field']??''?>">

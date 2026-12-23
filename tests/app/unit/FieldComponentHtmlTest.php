@@ -137,7 +137,7 @@ class FieldComponentHtmlTest extends TestCase
             ]] as $case => $override) {
                 $item = self::prepare($position === 'side' ? 'side' : 'page', $override + ['type' => $type, 'subtype' => $subtype, 'colspan' => 6]);
                 ob_start();
-                builder_view("admin/layout/form_{$position}_{$kind}_{$item['view']}", ['item' => $item]);
+                builder_field_view('admin', $position, $kind, $item);
                 $actual["$type.$subtype/$position/$case"] = trim(preg_replace(['/\s+/', '/> </'], [' ', '><'], ob_get_clean()));
             }
         }

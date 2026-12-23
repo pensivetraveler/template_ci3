@@ -28,9 +28,9 @@
 			if(!is_empty($item, 'group') && $item['group'] !== 'base'):
 				builder_view("{$platformName}/layout/form_{$formType}_group_".$item['view'], ['item' => $item]);
 			elseif($item['type'] === 'file' && strpos($item['subtype'], 'dropzone') !== false):
-				builder_view("{$platformName}/layout/form_{$formType}_file_".$item['view'], ['item' => $item]);
+				builder_field_view($platformName, $formType, 'file', $item);
 			elseif($item['type'] === 'custom'):
-				builder_view("{$platformName}/layout/form_{$formType}_custom_".$item['view'], ['item' => $item]);
+				builder_field_view($platformName, $formType, 'custom', $item);
 			else:
 ?>
 <div class="col-sm-12 form-validation-unit">

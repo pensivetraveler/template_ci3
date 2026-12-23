@@ -59,3 +59,31 @@ BuilderFieldTypes.register('field.onoff', {
         });
     },
 });
+
+// 에디터. 편집기는 값이 들어간 뒤(refresh) 만들고 editors[{id}-quill] 에 둔다. 저장되는 값은 숨은 입력이다
+BuilderFieldTypes.register('field.quill', {
+    selector: '.textarea-quill',
+
+    apply(form, value, field) {
+        // HTML 을 그대로 넣는 예외: 저장 때 서버가 정화한 값이다 (sanitize_rich_html). 값이 없으면(등록 화면·NULL) 빈 내용
+        document.getElementById(`${field.id}-quill`).innerHTML = value ?? '';
+        form[field.name].value = value ?? '';
+    },
+
+    refresh(node) {
+        const editor = editors[node.id] = new Quill(`#${node.id}`, {
+            bounds: `#${node.id}`,
+            placeholder: 'Type Something...',
+            modules: {
+                formula: true,
+                toolbar: toolbarDefault.quill
+            },
+            theme: 'snow'
+        });
+
+        // 내용이 바뀔 때마다 hidden 입력에 넣는다 (전에는 keydown 만 봐서 붙여넣기·툴바 서식이 빠질 수 있었음)
+        editor.on('text-change', function() {
+            $(`[data-textarea-id="${node.id}"]`).val(editor.root.innerHTML);
+        });
+    },
+});

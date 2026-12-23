@@ -14,7 +14,7 @@
 				);
 			else :
 				if($fieldData['type'] === 'custom'):
-					builder_view("{$platformName}/layout/form_{$formType}_custom_".$fieldData['view'], ['item' => $fieldData]);
+					builder_field_view($platformName, $formType, 'custom', $fieldData);
 				else:
 	?>
 	<div class="input-group input-group-merge mb-3">

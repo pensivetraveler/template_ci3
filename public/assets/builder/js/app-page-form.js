@@ -783,11 +783,6 @@ function applyFrmValuesByCategory(category, groupAttr, fieldName, fields, form, 
                 case 'youtube' :
                     setFormListItem(`#${id}-list`, data, field);
                     break;
-                case 'quill' :
-                    // 값이 없으면(등록 화면·NULL) 빈 내용 (전에는 "undefined"·"null" 글자가 들어감)
-                    document.getElementById(`${id}-quill`).innerHTML = data[fieldName] ?? '';
-                    form[name].value = data[fieldName] ?? '';
-                    break;
                 case 'reply_list' :
                     // setFormListItem(`#${id}`, data[fieldName], field);
                     break;
@@ -870,27 +865,6 @@ function refreshPlugins(form, data = null) {
                 autosize(this);
                 this.style.height = this.scrollHeight + "px";
             }
-        })
-    }
-
-    // textarea-quill
-    if($(form).find('.textarea-quill').length) {
-        $(form).find('.textarea-quill').each(function() {
-            editors[this.id] = new Quill(`#${this.id}`, {
-                bounds: `#${this.id}`,
-                placeholder: 'Type Something...',
-                modules: {
-                    formula: true,
-                    toolbar: toolbarDefault.quill
-                },
-                theme: 'snow'
-            });
-
-            // 내용이 바뀔 때마다 hidden 입력에 넣는다 (전에는 keydown 만 봐서 붙여넣기·툴바 서식이 빠질 수 있었음)
-            const editorId = this.id;
-            editors[editorId].on('text-change', function() {
-                $(`[data-textarea-id="${editorId}"]`).val(editors[editorId].root.innerHTML);
-            });
         })
     }
 
