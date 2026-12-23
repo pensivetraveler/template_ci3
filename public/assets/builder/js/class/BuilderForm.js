@@ -253,6 +253,9 @@ class BuilderForm {
         (jqXHR.responseJSON?.errors ?? []).forEach((error) => {
             if(Object.hasOwn(this.fv.fields, error.param)) {
                 this.fv.updateFieldStatus(error.param, 'Invalid', customValidatorsPreset.inflector(error.type));
+            }else if(error.param === '_mode') {
+                // 폼 mode 가 서버 판단과 다름 (MY_Builder_API::decideValidationMode) — 표시할 칸이 없다
+                showAlert({ type: 'warning', text: error.msg });
             }
         });
     }

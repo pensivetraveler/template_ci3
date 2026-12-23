@@ -240,20 +240,19 @@ class MY_Form_validation extends CI_Form_validation
     }
 
     /**
-     * 등록(add)·수정(edit) 구분. 빌더 API 는 식별자 유무로 정한 값(validationMode)을 쓴다 —
+     * 등록(create)·수정(update) 구분 (요청의 예전 add·edit 는 바꿔 읽는다). 빌더 API 는 식별자 유무로 정한 값(validationMode)을 쓴다 —
      * 클라이언트가 보내는 _mode 를 믿으면 _mode 를 빼거나 edit 로 보내 등록 때 필수 비밀번호를 건너뛰었다 (v3.0 감사)
      */
-    protected function requestMode()
+    protected function requestMode(): string
     {
-        if(property_exists($this->CI, 'validationMode') && $this->CI->validationMode !== null) return $this->CI->validationMode;
-        return $this->CI->input->get_post('_mode');
+        if(property_exists($this->CI, 'validationMode') && $this->CI->validationMode !== null) return form_mode_name($this->CI->validationMode);
+        return form_mode_name($this->CI->input->get_post('_mode'));
     }
 
     public function required_mod($value, $params)
     {
-        // 설정은 create·update(로더가 바꿔 넣음), 요청 mode 는 add·edit 일 수 있으므로 양쪽을 같은 말로 (form_mode_name)
         $modes = array_map('form_mode_name', explode('|', $params));
-        if( in_array(form_mode_name($this->requestMode()), $modes, true) ) {
+        if( in_array($this->requestMode(), $modes, true) ) {
             return is_array($value) ? (bool) count($value) : (trim($value) !== '');
         }else{
             return true;
@@ -279,7 +278,7 @@ class MY_Form_validation extends CI_Form_validation
     {
         list($table, $field, $identifier) = explode(".", $params);
 
-        if($this->requestMode() === 'add') {
+        if($this->requestMode() === 'create') {
             return !is_empty($value);
         }else{
             $query = $this->CI->db
@@ -296,7 +295,7 @@ class MY_Form_validation extends CI_Form_validation
         $name = $exploded[0];
         list($table, $field, $identifier) = explode(".", $exploded[1]);
 
-        if($this->requestMode() === 'add') {
+        if($this->requestMode() === 'create') {
             return is_file_posted($name);
         }else{
             if(empty($this->_field_data)) {
@@ -361,7 +360,7 @@ class MY_Form_validation extends CI_Form_validation
         $name = $value;
         list($table, $field, $identifier) = explode(".", $exploded[1]);
 
-        if($this->requestMode() === 'add') {
+        if($this->requestMode() === 'create') {
             return is_file_posted($name);
         }else{
             $query = $this->CI->db
@@ -378,7 +377,7 @@ class MY_Form_validation extends CI_Form_validation
 
     public function password_matches($value, $param)
     {
-        if($this->requestMode() === 'add') {
+        if($this->requestMode() === 'create') {
             return $this->matches($value, $param);
         }else{
             if(isset($value, $this->_field_data[$param], $this->_field_data[$param]['postdata'])) {

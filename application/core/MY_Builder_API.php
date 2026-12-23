@@ -52,7 +52,7 @@ class MY_Builder_API extends MY_Controller_API
     protected bool $setConfig = true;
     protected array $listConfig = [];
     protected array $formConfig = [];
-    /** 서버가 정한 등록·수정 구분 (MY_Form_validation::requestMode 가 읽음). null 이면 요청의 _mode */
+    /** 서버가 정한 등록·수정 구분 create·update (decideValidationMode, MY_Form_validation::requestMode 가 읽음). null 이면 요청의 _mode */
     public ?string $validationMode = null;
     /** form 설정에 없어도 요청 본문에서 받아 저장할 모델 칸 (filterWritableRequestFields) */
     protected array $writableRequestFields = [];
@@ -487,16 +487,36 @@ class MY_Builder_API extends MY_Controller_API
         return $data;
     }
 
+    /**
+     * 등록·수정은 서버가 식별자 유무로 정한다. 폼(BuilderForm)이 보낸 mode 가 이와 다르면 화면과 서버가 다른 행을 보고 있다는 뜻이라 거절한다
+     * (수정 화면의 식별자가 빠져 새 행이 생기는 경우 등, componentization-review.md 5-5).
+     * mode 를 보내지 않는 요청(엑셀·외부 호출)과 예전 add·edit 값은 대조하지 않는다
+     */
+    protected function decideValidationMode(bool $isModify, $requestedMode): void
+    {
+        $this->validationMode = $isModify ? 'update' : 'create';
+        if(!in_array($requestedMode, ['create', 'update'], true) || $requestedMode === $this->validationMode) return;
+
+        $this->responseError([[
+            'location' => __METHOD__,
+            'param' => '_mode',
+            'value' => $requestedMode,
+            'type' => 'mode_mismatch',
+            'msg' => lang('Form Mode Mismatch'),
+        ]], [], RestController::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
     protected function beforePost($key = 0, $model = null): array
     {
         list($key, $data) = parent::beforePost($key);
+        $requestedMode = $data['_mode'] ?? null;
         $data = $this->removeHiddenTabFields($data);
 
         $this->checkIdentifierExist($key);
         // 남의 행이면 파일을 올리기 전에 막는다 — modify 에서 막으면 올린 파일이 남았다 (재감사 1회차)
         $this->checkOwnerTarget();
         $data = $this->filterWritableRequestFields($data, count($this->idData) > 0);
-        $this->validationMode = count($this->idData) > 0 ? 'edit' : 'add';
+        $this->decideValidationMode(count($this->idData) > 0, $requestedMode);
 
         foreach ($this->defaultList as $field=>$default) {
             if(!isset($data[$field])) $data[$field] = $default;
@@ -558,11 +578,12 @@ class MY_Builder_API extends MY_Controller_API
     protected function beforePut($key = 0, $model = null): array
     {
         list($key, $data) = parent::beforePut($key);
+        $requestedMode = $data['_mode'] ?? null;
         $data = $this->removeHiddenTabFields($data);
 
         $this->checkIdentifierExist($key);
         $data = $this->filterWritableRequestFields($data, count($this->idData) > 0);
-        $this->validationMode = count($this->idData) > 0 ? 'edit' : 'add';
+        $this->decideValidationMode(count($this->idData) > 0, $requestedMode);
 
         foreach ($this->defaultList as $field=>$default) {
             if(!isset($data[$field])) $data[$field] = $default;
@@ -599,9 +620,10 @@ class MY_Builder_API extends MY_Controller_API
         $this->checkIdentifierExist($key);
 
         list($key, $data) = parent::beforePatch($key);
+        $requestedMode = $data['_mode'] ?? null;
         $data = $this->removeHiddenTabFields($data);
         $data = $this->filterWritableRequestFields($data, true);
-        $this->validationMode = 'edit';
+        $this->decideValidationMode(true, $requestedMode);
 
         if(is_array($data) && count($data)) {
             $this->validatePatchFormRules($data);

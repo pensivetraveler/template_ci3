@@ -90,6 +90,7 @@ $lang['Import Menus From Config'] = 'Import Menus From Config';
 $lang['Fill Default Auth'] = 'Fill Default Auth';
 $lang['Menus without saved auth will get the default auth.'] = 'Menus without saved auth will get the default auth. Saved menus are not changed.';
 $lang['Request Failed'] = 'The request could not be processed. Please try again later.';
+$lang['Form Mode Mismatch'] = 'The form mode does not match the request. Please reload the page and try again.';
 $lang['Select'] = 'Select';
 $lang['Select a target first'] = 'Select a grade or partner first.';
 $lang['Filled'] = 'Filled menus';

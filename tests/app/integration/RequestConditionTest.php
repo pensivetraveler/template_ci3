@@ -85,6 +85,38 @@ class RequestConditionTest extends ApiTestCase
         $this->assertSame(0, (int)TestDb::value("SELECT COUNT(*) FROM tbl_user WHERE id = '$id'"));
     }
 
+    public function testFormModeMustMatchServerDecision(): void
+    {
+        $sys = $this->systemAdmin();
+        $name = '대조'.bin2hex(random_bytes(3));
+        $data = ['board_name' => $name, 'board_cd' => 'BRD001'];
+        $count = function () use ($name) { return (int)TestDb::value("SELECT COUNT(*) FROM tbl_board WHERE board_name = '$name'"); };
+        $type = function ($response) { return json_decode($response->body, true)['errors'][0]['type'] ?? null; };
+
+        // 수정 화면인데 식별자가 빠진 요청: 새 행을 만들지 않는다
+        $response = $sys->request('POST', '/admin/api/boards', $data + ['_mode' => 'update']);
+        $this->assertSame(422, $response->status, $response->body);
+        $this->assertSame('mode_mismatch', $type($response));
+        $this->assertSame(0, $count());
+
+        $this->assertSame(201, $sys->request('POST', '/admin/api/boards', $data + ['_mode' => 'create'])->status);
+        $boardId = (int)TestDb::value("SELECT board_id FROM tbl_board WHERE board_name = '$name'");
+
+        // 등록 폼인데 식별자가 섞인 요청: 있던 행을 고치지 않는다
+        foreach (['POST', 'PUT', 'PATCH'] as $method) {
+            $response = $sys->request($method, '/admin/api/boards/'.$boardId, ['board_id' => $boardId, 'board_name' => '바뀌면 안 됨', '_mode' => 'create'] + $data);
+            $this->assertSame(422, $response->status, $method.' '.$response->body);
+            $this->assertSame('mode_mismatch', $type($response));
+        }
+        $this->assertSame(1, $count());
+
+        // 맞는 mode, mode 를 보내지 않는 외부 호출, 예전 말은 그대로 저장된다
+        foreach (['update', null, 'edit', 'add'] as $mode) {
+            $response = $sys->request('POST', '/admin/api/boards/'.$boardId, ['board_id' => $boardId] + $data + ($mode === null ? [] : ['_mode' => $mode]));
+            $this->assertSame(200, $response->status, var_export($mode, true).' '.$response->body);
+        }
+    }
+
     public function testOptionModeWriteIsLogged(): void
     {
         $sys = $this->systemAdmin();
