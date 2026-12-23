@@ -89,8 +89,13 @@ BuilderFieldTypes.register('field.quill', {
 });
 
 // 끌어놓기 파일 칸. 요소에 거는 옵션·미리보기는 app-page-utils.js 의 setDropzone·setDropzoneExistingFile
+// Dropzone.instances 에는 화면의 모든 드롭존이 있으므로 폼 안의 것만 다룬다
 BuilderFieldTypes.register('field.dropzone', {
     selector: '.dropzone-wrapper',
+
+    instances(form) {
+        return window['Dropzone'] ? Dropzone.instances.filter((inst) => form.contains(inst.element)) : [];
+    },
 
     init(node) {
         setDropzone(node);
@@ -101,16 +106,25 @@ BuilderFieldTypes.register('field.dropzone', {
         setTimeout(() => {
             if(value === undefined) console.warn(`applyFrmValues : data doesn't have '${field.name}'.`);
             const files = isArray(value) ? value : (value ? [value] : []);
-            const inst = window['Dropzone'] ? Dropzone.instances.find((item) => item.element.getAttribute('data-field') === field.field) : null;
+            const inst = this.instances(form).find((item) => item.element.getAttribute('data-field') === field.field);
             if(!inst || !files.length || !files[0].file_id) return;
             setDropzoneExistingFile(inst, files[0], field.field);
         }, 0);
     },
 
-    // 화면의 모든 드롭존에서 고른 파일을 넣는다 (폼으로 나누는 것은 4단계 인스턴스 id 에서)
+    // 고른 파일과 기존 파일 미리보기를 비운다 — 남으면 사이드 폼을 닫고 연 다음 행의 저장에 섞인다
+    reset(node, form) {
+        const inst = this.instances(form).find((item) => item.element === node);
+        if(!inst) return;
+        inst.removeAllFiles(true);
+        inst.existingFile?.previewElement?.remove();
+        inst.existingFile = null;
+        // 안내 문구를 다시 보인다 (Dropzone 기본 reset: dz-started 를 뺌)
+        inst.emit('reset');
+    },
+
     read(form, formData) {
-        if(window['Dropzone'] === undefined) return;
-        for(const inst of Dropzone.instances) {
+        this.instances(form).forEach((inst) => {
             const field = inst.element.getAttribute('data-field');
             if(inst.files.length === 1) {
                 formData.append(`${field}`, inst.files[0]);
@@ -119,7 +133,7 @@ BuilderFieldTypes.register('field.dropzone', {
                     formData.append(`${field}[${index}]`, file);
                 });
             }
-        }
+        });
     },
 });
 
