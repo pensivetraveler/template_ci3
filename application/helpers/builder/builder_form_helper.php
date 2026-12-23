@@ -305,7 +305,7 @@ function create_admin_form_ico($item, $size = 18): string
 
     if($classname) {
         $inner = get_icon($classname, $svg, $size);
-        return convert_selector_to_html("span#{$item['field']}-ico.input-group-text.text-primary.border-end-0", true, $inner);
+        return convert_selector_to_html("span#{$item['id']}-ico.input-group-text.text-primary.border-end-0", true, $inner);
     }else{
         return '';
     }
@@ -345,7 +345,7 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
     $attributes = [
         'placeholder' => $placeholder,
         'aria-label' => $ci->lang->line($item['label']),
-        'aria-describedby' => $item['field'].'-ico',
+        'aria-describedby' => $item['id'].'-ico',
     ];
     $classList = ['form-control', 'dt-'.$item['field'], 'form-input_'.$item['category']];
 

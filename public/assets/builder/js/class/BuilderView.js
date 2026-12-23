@@ -47,7 +47,7 @@ class BuilderView {
 		this.columns.forEach((column) => {
 			if(!column.field) return;
 			handled.add(column.field);
-			const element = this.find(column.id ?? column.field);
+			const element = this.find(column.field);
 			if(element === null) return;
 
 			const value = data[column.field];
@@ -66,8 +66,9 @@ class BuilderView {
 		});
 	}
 
-	find(id) {
-		return this.element.querySelector(`#${CSS.escape(id)}`);
+	/** 필드의 값 요소: id '{widget id}-{필드}' (get_form_item_id) */
+	find(field) {
+		return this.element.querySelector(`#${CSS.escape(`${this.id}-${field.replaceAll('.', '_')}`)}`);
 	}
 
 	/** 상세 안의 폼에 플러그인을 걸고 불러온 행을 알린다 (fetchViewData) */

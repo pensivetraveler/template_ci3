@@ -59,7 +59,7 @@
 					<div class="p-4 mb-4">
 						<?php foreach ($data[$big->big_cfg] ?? [] as $item): ?>
 						<div class="row mb-3">
-							<label for="form_page-family_name" class="col-sm-2 col-form-label"><?=html_escape($item['cfg_name'])?></label>
+							<label class="col-sm-2 col-form-label"><?=html_escape($item['cfg_name'])?></label>
 							<div class="col-sm-10">
 								<div class="input-group input-group-merge">
 									<input type="<?=$item['cfg_type']==='password'?'password':'text'?>" name="<?=html_escape($item['cmb_cfg'])?>" value="<?=html_escape($item['cfg_val_label'])?>" id="<?=html_escape($item['cmb_cfg'])?>" class="form-control dt-family_name form-input_base form-input_text-base" readonly>
@@ -94,13 +94,13 @@
 		<div
 				class="offcanvas offcanvas-end"
 				tabindex="-1"
-				id="offcanvasBigCfg"
+				id="big-cfg-form-offcanvas"
 				data-bs-scroll="true"
 				data-bs-backdrop="true"
 				data-bs-keyboard="false"
-				aria-labelledby="offcanvasBigCfgLabel">
+				aria-labelledby="big-cfg-form-offcanvas-label">
 			<div class="offcanvas-header border-bottom">
-				<h5 class="offcanvas-title" id="offcanvasBigCfgLabel"><?=lang('Add Record')?></h5>
+				<h5 class="offcanvas-title" id="big-cfg-form-offcanvas-label"><?=lang('Add Record')?></h5>
 				<button
 					inert
 					type="button"
@@ -109,7 +109,7 @@
 					aria-label="Close"></button>
 			</div>
 			<div class="offcanvas-body flex-grow-1">
-				<?php builder_view("builder/layout/form_side", ['formType' => 'side', 'formData' => $bigCfgFormData, 'formName' => 'formBigCfg', 'formWidgetId' => 'big-cfg-form']); ?>
+				<?php builder_view("builder/layout/form_side", ['formType' => 'side', 'formData' => $bigCfgFormData, 'formWidgetId' => 'big-cfg-form']); ?>
 			</div>
 		</div>
 		<!--/ Modal to add category -->
@@ -118,13 +118,13 @@
 		<div
 				class="offcanvas offcanvas-end"
 				tabindex="-1"
-				id="offcanvasRecord"
+				id="<?=$formWidgetId?>-offcanvas"
 				data-bs-scroll="true"
 				data-bs-backdrop="true"
 				data-bs-keyboard="false"
-				aria-labelledby="offcanvasLabel">
+				aria-labelledby="<?=$formWidgetId?>-offcanvas-label">
 			<div class="offcanvas-header border-bottom">
-				<h5 class="offcanvas-title" id="offcanvasLabel"><?=lang('Add Record')?></h5>
+				<h5 class="offcanvas-title" id="<?=$formWidgetId?>-offcanvas-label"><?=lang('Add Record')?></h5>
 				<button
 					inert
 					type="button"

@@ -341,10 +341,12 @@ class BuilderList {
 			});
 		});
 
-		$('#filter-search_word').on('keydown', function(e) {
+		const $filter = $(this.filterElement);
+		const filterField = (name) => $filter.find(`#${this.config.filter}-${name}`);
+		filterField('search_word').on('keydown', function(e) {
 			if (e.key === 'Enter') {
 				e.preventDefault();
-				if($('#filter-search_category').val()) $('.btn-search').click()
+				if(filterField('search_category').val()) $filter.find('.btn-search').click();
 			}
 		});
 	}
@@ -357,7 +359,7 @@ class BuilderList {
 
 		const form = this.form = BuilderWidgets.mountElement(element);
 		form.prepare();
-		form.bindOffcanvas(element.closest('.offcanvas'));
+		form.bindOffcanvas();
 		form.validate({
 			onValid: () => form.save({
 				success: () => {
@@ -391,7 +393,7 @@ class BuilderList {
 			console.warn('BuilderList.openView : view modal is not defined (list properties.viewConfig)');
 			return;
 		}
-		const view = modalId ? new BuilderView(modalEl, modalId, BuilderWidgets.config(this.config.view)) : BuilderWidgets.mountElement(modalEl);
+		const view = modalId ? new BuilderView(modalEl, this.config.view, BuilderWidgets.config(this.config.view)) : BuilderWidgets.mountElement(modalEl);
 		if(dataId === null || typeof dataId !== 'object') dataId = {[common.IDENTIFIER[0]]: dataId};
 
 		const actions = Array.isArray(this.config.LIST_ACTIONS) ? this.config.LIST_ACTIONS : [];

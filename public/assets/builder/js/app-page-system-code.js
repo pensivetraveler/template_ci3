@@ -26,7 +26,7 @@ $(function () {
 
     onLoadedLayout(bigForm.form);
     preparePlugins(bigForm.form);
-    bigForm.bindOffcanvas(document.querySelector('#offcanvasBigCd'));
+    bigForm.bindOffcanvas();
 
     $('.add-big-cd').on('click', function (e) {
         bigForm.ready('create');

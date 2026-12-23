@@ -13,6 +13,5 @@ $(function() {
 	})
 
 	// spinner
-	if(document.getElementById('loader') !== null)
-		document.getElementById('loader').classList.add('d-none');
+	document.querySelectorAll('.view-loader').forEach((loader) => loader.classList.add('d-none'));
 })

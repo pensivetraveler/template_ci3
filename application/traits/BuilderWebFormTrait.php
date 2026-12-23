@@ -109,8 +109,12 @@ trait BuilderWebFormTrait
         }, $formData);
     }
 
-    protected function setFormData($formColumns = []): array
+    /**
+     * @param string|null $widgetId 칸 id 접두가 될 폼 widget id (없으면 이 화면의 기본 폼)
+     */
+    protected function setFormData($formColumns = [], ?string $widgetId = null): array
     {
+        $idPrefix = ($widgetId ?? $this->presetWidgetId($this->listForm ? 'side' : 'form')).'-';
         if(empty($formColumns)) $formColumns = $this->formColumns;
 
         $result = [];
@@ -162,7 +166,7 @@ trait BuilderWebFormTrait
 
                 $item['group_attributes'] = $attr;
 
-                $item['id'] = get_group_field_id($item['group_attributes'], $item['group'], $item['field']);
+                $item['id'] = get_group_field_id($item['group_attributes'], $item['group'], $item['field'], 0, $idPrefix);
                 $item['name'] = get_group_field_name($item['group_attributes'], $item['group'], $item['field']);
 
                 $item['form_attributes'] = array_merge(
@@ -177,7 +181,7 @@ trait BuilderWebFormTrait
             }else{
                 // group category 예외처리
                 $item['group_attributes'] = [];
-                $item['id'] = get_form_item_id($item['field'], $this->listForm?$this->config->item('form_side_prefix'):$this->config->item('form_page_prefix'));
+                $item['id'] = get_form_item_id($item['field'], $idPrefix);
                 $item['name'] = $item['field'];
             }
 
@@ -190,7 +194,8 @@ trait BuilderWebFormTrait
         return $result;
     }
 
-    protected function setViewColumns($name = null, $add = null, string $idPrefix = ''): array
+    /** @param string $widgetId 칸 id 접두가 될 상세 widget id */
+    protected function setViewColumns(string $widgetId, $name = null, $add = null): array
     {
         $config = [];
         if(isset($name)) {
@@ -213,7 +218,7 @@ trait BuilderWebFormTrait
         }
 
         if(!empty($config)) {
-            $config = array_map(function ($item) use ($idPrefix) {
+            $config = array_map(function ($item) use ($widgetId) {
                 if(isset($item['subtype']) && $item['subtype'] === 'identifier') $item['type'] = 'hidden';
                 if(!isset($item['category'])) $item['category'] = 'base';
                 if(!isset($item['type'])) $item['type'] = 'view';
@@ -221,7 +226,7 @@ trait BuilderWebFormTrait
 
                 if($item['type'] === 'common') return $item;
 
-                $item['id'] = $idPrefix.$item['field'];
+                $item['id'] = get_form_item_id($item['field'], $widgetId.'-');
                 // 뷰 템플릿은 lang($item['label']) 로 출력하므로 'lang:' 접두어를 뗀다 (form 설정은 setFormColumn 이 이미 뗌)
                 if(isset($item['label']) && is_string($item['label']) && sscanf($item['label'], 'lang:%s', $line) === 1) $item['label'] = $line;
                 if($item['type'] === 'hidden'){

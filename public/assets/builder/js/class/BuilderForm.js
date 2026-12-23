@@ -126,7 +126,8 @@ class BuilderForm {
     /**
      * 옆 폼(offcanvas): 등록은 준비되면, 수정은 값을 받아 넣은 뒤 열고, 닫히면 비운다. 저장이 끝나면(transFrmValues) 닫는다
      */
-    bindOffcanvas(element) {
+    bindOffcanvas() {
+        const element = this.form.closest('.offcanvas');
         if(element === null) throw new Error(`${this.id} : offcanvas is not exist`);
         this.offcanvas = new bootstrap.Offcanvas(element);
 
@@ -159,10 +160,6 @@ class BuilderForm {
         for(const rule of Object.keys(customValidatorsPreset.validators))
             FormValidation.validators[rule] = customValidatorsPreset.validators[rule];
 
-        const dropzoneFields = new Set(
-            (fields ?? []).filter((item) => item.subtype.indexOf('dropzone') !== -1).map((item) => item.field)
-        );
-
         this.fv = FormValidation.formValidation(this.form, {
             fields: reformatFormData(this.form, fields ?? undefined, this.config.FORM_REGEXP, side),
             plugins: {
@@ -170,7 +167,7 @@ class BuilderForm {
                 trigger: new FormValidation.plugins.Trigger(),
                 bootstrap5: new FormValidation.plugins.Bootstrap5({
                     eleValidClass: '',
-                    rowSelector: (field) => dropzoneFields.has(field) ? `#${field}-dropzone-wrapper` : '.form-validation-unit',
+                    rowSelector: '.form-validation-unit',
                 }),
                 submitButton: new FormValidation.plugins.SubmitButton(),
                 autoFocus: new FormValidation.plugins.AutoFocus(),

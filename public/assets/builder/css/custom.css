@@ -804,10 +804,10 @@ html[data-style="dark"] .form-type-side .input-group .form-floating > div:has(.s
     background-color: #cbcbcb;
     border-radius: .2rem;
 }
-[data-method="view"][data-onload="false"] #subject {
+[data-method="view"][data-onload="false"] #view-detail-subject {
     height: 1.75rem;
 }
-[data-method="view"] #thumbnail {
+[data-method="view"] #view-detail-thumbnail {
     background-color: #eee;
     background-repeat: no-repeat;
     background-position: center;
@@ -820,17 +820,17 @@ html[data-style="dark"] .form-type-side .input-group .form-floating > div:has(.s
     top: 50%;
     transform: translate(-50%, -50%);
 }
-[data-method="view"] #thumbnail.none~.no-thumbnail-text {
+[data-method="view"] #view-detail-thumbnail.none~.no-thumbnail-text {
     display: block;
 }
-[data-method="view"] #content {
+[data-method="view"] #view-detail-content {
     min-height: 400px;
 }
-[data-method="view"] #created_id {
+[data-method="view"] #view-detail-created_id {
     min-width: 6rem;
     height: 1.375rem;
 }
-[data-method="view"] #view_count {
+[data-method="view"] #view-detail-view_count {
     min-width: 1.75rem;
 }
 
@@ -909,17 +909,17 @@ html[data-style="dark"] .form-type-side .input-group .form-floating > div:has(.s
 }
 
 /*********************************************
-    #loader
+    .view-loader
  *********************************************/
-#loader {
+.view-loader {
     height: 100%;
     padding-top: calc(var(--bs-gutter-y) * 0.5);
     padding-bottom: calc(var(--bs-gutter-y) * 0.5);
 }
-#loader .bg-lighter {
+.view-loader .bg-lighter {
     border-radius: 0.5rem;
 }
-.row:has(#loader) #loader {
+.row:has(.view-loader) .view-loader {
     height: calc(100% - var(--bs-gutter-y));
 }
 

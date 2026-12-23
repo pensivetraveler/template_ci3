@@ -28,7 +28,6 @@ class Auth extends Common
 
         $this->addJsVars([
             'API_URI' => $this->apiUri.'auth/',
-            'FORM_REGEXP' => $this->config->item('regexp'),
         ]);
     }
 

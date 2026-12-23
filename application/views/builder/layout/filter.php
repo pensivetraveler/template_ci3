@@ -1,8 +1,7 @@
 <?php if(isset($filters) && !empty($filters)): ?>
 <div class="card-header border-bottom">
 <?=form_open('', [
-    'id' => 'formFilter',
-    'name' => 'formFilter',
+    'id' => $filterWidgetId.'-form',
     'data-widget' => $filterWidgetId,
     'class' => 'form-type-filter'
 ], [

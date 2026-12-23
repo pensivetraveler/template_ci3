@@ -511,7 +511,7 @@ $(function() {
     const form = BuilderWidgets.get('menu-list-form');
     if(form === null) throw new Error(`menu-list-form is not exist`);
     form.prepare();
-    form.bindOffcanvas(document.querySelector('#offcanvasRecord'));
+    form.bindOffcanvas();
 
     form.validate({
         // 칸 검사는 서버가 한다

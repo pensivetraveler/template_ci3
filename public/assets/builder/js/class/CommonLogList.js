@@ -13,7 +13,7 @@ class CommonLogList {
             apiParams: defaultApiParams,
             apiHeaders: defaultApiHeaders,
 
-            filterSelector: '#formFilter',
+            filterSelector: '[data-widget="list-filter"]',
 
             listSelector: '#log-list',
             noResultSelector: '#no-result',

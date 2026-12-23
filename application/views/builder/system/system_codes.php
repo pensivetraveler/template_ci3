@@ -75,13 +75,13 @@
         <div
                 class="offcanvas offcanvas-end"
                 tabindex="-1"
-                id="offcanvasBigCd"
+                id="big-cd-form-offcanvas"
                 data-bs-scroll="true"
                 data-bs-backdrop="true"
                 data-bs-keyboard="false"
-                aria-labelledby="offcanvasLabel">
+                aria-labelledby="big-cd-form-offcanvas-label">
             <div class="offcanvas-header border-bottom">
-                <h5 class="offcanvas-title" id="offcanvasLabel"><?=lang('Add Record')?></h5>
+                <h5 class="offcanvas-title" id="big-cd-form-offcanvas-label"><?=lang('Add Record')?></h5>
                 <button
                         inert
                         type="button"
@@ -90,7 +90,7 @@
                         aria-label="Close"></button>
             </div>
             <div class="offcanvas-body flex-grow-1">
-                <?php builder_view("builder/layout/form_side", ['formType' => 'side', 'formData' => $bigCdFormData, 'formName' => 'formBigCd', 'formWidgetId' => 'big-cd-form']); ?>
+                <?php builder_view("builder/layout/form_side", ['formType' => 'side', 'formData' => $bigCdFormData, 'formWidgetId' => 'big-cd-form']); ?>
             </div>
         </div>
         <!--/ Modal to add new record -->
@@ -99,13 +99,13 @@
         <div
                 class="offcanvas offcanvas-end"
                 tabindex="-1"
-                id="offcanvasRecord"
+                id="<?=$formWidgetId?>-offcanvas"
                 data-bs-scroll="true"
                 data-bs-backdrop="true"
                 data-bs-keyboard="false"
-                aria-labelledby="offcanvasLabel">
+                aria-labelledby="<?=$formWidgetId?>-offcanvas-label">
             <div class="offcanvas-header border-bottom">
-                <h5 class="offcanvas-title" id="offcanvasLabel"><?=lang('Add Record')?></h5>
+                <h5 class="offcanvas-title" id="<?=$formWidgetId?>-offcanvas-label"><?=lang('Add Record')?></h5>
                 <button
                         inert
                         type="button"

@@ -123,10 +123,9 @@ if ( ! function_exists('replace_field_name_index'))
 
 if ( ! function_exists('get_group_field_id'))
 {
-    function get_group_field_id($group_attr, $group_name, $field_name, $index = 0): string
+    /** @param string $prefix 칸 id 접두: '{widget id}-' */
+    function get_group_field_id($group_attr, $group_name, $field_name, $index = 0, string $prefix = ''): string
     {
-        $CI =& get_instance();
-
         $list = [];
         if ($group_attr['envelope_name']) {
             $list[] = $group_name;
@@ -137,7 +136,6 @@ if ( ! function_exists('get_group_field_id'))
             if ($group_attr['group_repeater']) $list[] = $index;
         }
 
-        $prefix = $CI->listForm?$CI->config->item('form_side_prefix'):$CI->config->item('form_page_prefix');
         return get_form_item_id(array_to_hyphens($list), $prefix);
     }
 }

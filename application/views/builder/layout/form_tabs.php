@@ -1,7 +1,6 @@
 <?php
     echo form_open_multipart('', [
-        'id' => 'formRecord',
-        'name' => 'formRecord',
+        'id' => $formWidgetId.'-form',
         'data-widget' => $formWidgetId,
         'class' => "add-new-record needs-validation form-type-page form-type-{$formType} form-subtype-{$formSubType}",
         'data-no-submit' => 'true',

@@ -48,9 +48,8 @@ $(function () {
 
     onLoadedLayout(formNode);
     preparePlugins(formNode);
-    const offcanvas = document.querySelector('#offcanvasRecord');
-    form.bindOffcanvas(offcanvas);
-    offcanvas.addEventListener('hidden.bs.offcanvas', () => syncCfgValControl(formNode));
+    form.bindOffcanvas();
+    formNode.closest('.offcanvas').addEventListener('hidden.bs.offcanvas', () => syncCfgValControl(formNode));
 
     $('.card-body').on('click', '.add-record', function () {
         if(!common.IDENTIFIER.length) throw new Error(`Identifier is not defined`);
@@ -123,7 +122,7 @@ $(function () {
 
     onLoadedLayout(bigForm.form);
     preparePlugins(bigForm.form);
-    bigForm.bindOffcanvas(document.querySelector('#offcanvasBigCfg'));
+    bigForm.bindOffcanvas();
 
     $('.card-body').on('click', '.add-big-cfg', function () {
         bigForm.ready('create');

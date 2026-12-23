@@ -26,7 +26,7 @@ class FormRepeaterClassTest extends TestCase
         $item = array_merge($config['builder_form_base'], ['field' => 'sample_field'], $override);
         $item['form_attributes'] = $config['builder_form_base_form_attributes'];
         $item['group_attributes'] = array_merge($config['builder_form_base_group_attributes'], $item['group_attributes'] ?? []);
-        $item['id'] = 'form_side-sample_field';
+        $item['id'] = 'list-form-sample_field';
         $item['name'] = $item['field'];
         return get_admin_form_attributes($item, 'side');
     }
@@ -56,7 +56,7 @@ class FormRepeaterClassTest extends TestCase
             'options' => ['a' => 'A'],
         ]);
         $item['form_attributes'] = $config['builder_form_base_form_attributes'];
-        $item['id'] = 'form_side-sample_field';
+        $item['id'] = 'list-form-sample_field';
         $item['name'] = $item['field'];
 
         $item = get_admin_form_attributes($item, 'side');

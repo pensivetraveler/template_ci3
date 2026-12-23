@@ -525,14 +525,13 @@ class MY_Builder_WEB extends MY_Controller_WEB
                 }
 
                 // 목록에서 모달로 상세 보기: properties.viewConfig 가 true 면 기본 view 설정, 문자열이면 view_{값}_config 를 먼저 찾는다
-                // 옆 폼과 같은 페이지에 그리므로 요소 id 에 view- 를 붙인다
                 if(!empty($methodConfig['properties']['viewConfig'])) {
                     $viewConfig = $methodConfig['properties']['viewConfig'];
                     $viewId = $this->presetWidgetId('modal');
                     $this->addWidgetVars($listId, ['view' => $viewId]);
                     $this->addWidgetVars($viewId, [
                         'component' => 'block.view',
-                        'VIEW_COLUMNS' => $this->setViewColumns(null, is_string($viewConfig) ? $viewConfig : null, 'view-'),
+                        'VIEW_COLUMNS' => $this->setViewColumns($viewId, null, is_string($viewConfig) ? $viewConfig : null),
                         'VIEW_TYPE' => 'modal',
                         'VIEW_CHECK_OWNER' => (bool)($methodConfig['properties']['checkOwner'] ?? false),
                     ]);
@@ -540,9 +539,10 @@ class MY_Builder_WEB extends MY_Controller_WEB
                 break;
             case 'view' :
                 if($this->isDetailView()) {
-                    $this->addWidgetVars($this->presetWidgetId('view'), [
+                    $viewId = $this->presetWidgetId('view');
+                    $this->addWidgetVars($viewId, [
                         'component' => 'block.view',
-                        'VIEW_COLUMNS' => $this->setViewColumns(),
+                        'VIEW_COLUMNS' => $this->setViewColumns($viewId),
                         'VIEW_TYPE' => $methodConfig['subtype'],
                         // true 면 내가 만든 데이터일 때만 수정·삭제 버튼 표시 (게시판 등)
                         'VIEW_CHECK_OWNER' => (bool)($methodConfig['properties']['checkOwner'] ?? false),

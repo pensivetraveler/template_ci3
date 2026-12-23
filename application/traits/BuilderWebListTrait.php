@@ -224,7 +224,7 @@ trait BuilderWebListTrait
             if($item['type'] === 'common') return $item;
 
             $item = array_merge($this->config->get("builder_form_filter_base"), $item);
-            if(!isset($item['id'])) $item['id'] = get_form_item_id($item['field'], 'filter-');
+            if(!isset($item['id'])) $item['id'] = get_form_item_id($item['field'], $this->presetWidgetId('filter').'-');
 
 
             $item['name'] = $item['filter_attributes']['type'];

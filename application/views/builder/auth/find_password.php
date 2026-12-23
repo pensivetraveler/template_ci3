@@ -20,7 +20,7 @@ extract(trans_formdata_dit_type($formData));
 					<p class="mb-5 text-center"><?=lang('Find Password')?></p>
 					<?php
 					echo form_open('', [
-						'id' => 'formAuth',
+						'id' => $formWidgetId.'-form',
 						'data-widget' => $formWidgetId,
 						'class' => "needs-validation form-type-page",
 						'data-no-submit' => 'true',

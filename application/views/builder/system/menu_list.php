@@ -132,13 +132,13 @@
 		<div
 				class="offcanvas offcanvas-end"
 				tabindex="-1"
-				id="offcanvasRecord"
+				id="<?=$formWidgetId?>-offcanvas"
 				data-bs-scroll="true"
 				data-bs-backdrop="true"
 				data-bs-keyboard="false"
-				aria-labelledby="offcanvasLabel">
+				aria-labelledby="<?=$formWidgetId?>-offcanvas-label">
 			<div class="offcanvas-header border-bottom">
-				<h5 class="offcanvas-title" id="offcanvasLabel"><?=lang('Add Record')?></h5>
+				<h5 class="offcanvas-title" id="<?=$formWidgetId?>-offcanvas-label"><?=lang('Add Record')?></h5>
 				<button
 						inert
 						type="button"

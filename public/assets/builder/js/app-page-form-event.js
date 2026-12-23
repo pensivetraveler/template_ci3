@@ -1,7 +1,6 @@
 $(function() {
-    if(document.querySelector('#formRecord')) {
-        const form = document.querySelector('#formRecord');
-
+    // 등록·수정 폼(옆 폼·전용 화면의 둘째 폼 포함): 바꾼 칸을 표시해 저장 때 보낸다 (checkInputSubmittable)
+    document.querySelectorAll('form.add-new-record[data-widget]').forEach(function (form) {
         form.querySelectorAll('input, textarea, select').forEach(function (node) {
             if (node.type === 'hidden') return;
 
@@ -11,7 +10,7 @@ $(function() {
                 }
             });
         });
-    }
+    });
 
     $('.select2, .select2-repeater').on('select2:select', function (e) {
         document.querySelector(`#${e.target.id}`).setAttribute('data-input-changed', true);

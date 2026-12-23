@@ -5,8 +5,8 @@
 	$attributes['data-detect-changed'] = 0;
 ?>
 <div class="custom-toggle-wrapper" id="<?=$item['id']?>">
-    <input type="checkbox" id="<?=$item['field']?>_toggle" name="<?=$item['name'] ?? $item['field']?>" value="Y"<?=_attributes_to_string($attributes)?>>
-    <label for="<?=$item['field']?>_toggle" class="custom-toggle-label">
+    <input type="checkbox" id="<?=$item['id']?>-toggle" name="<?=$item['name'] ?? $item['field']?>" value="Y"<?=_attributes_to_string($attributes)?>>
+    <label for="<?=$item['id']?>-toggle" class="custom-toggle-label">
         <span class="toggle-txt checked-txt">On</span>
         <span class="toggle-txt unchecked-txt">Off</span>
         <span class="custom-toggle-btn"></span>

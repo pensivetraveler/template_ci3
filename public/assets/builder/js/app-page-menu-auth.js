@@ -8,7 +8,7 @@ function afterChangeUserKind(node) {
  */
 function fillDefaultAuth(btn, params = null) {
     const field = params && params.field ? params.field : 'grade_cd';
-    const input = document.querySelector(`#formFilter [name$="[${field}]"], #formFilter [name="${field}"]`);
+    const input = document.querySelector(`[data-widget="list-filter"] :is([name$="[${field}]"], [name="${field}"])`);
     const value = input ? input.value : (common.API_PARAMS[field] ?? '');
     if(!value) {
         showAlert({type: 'warning', text: getLocale('Select a target first', common.LOCALE)});

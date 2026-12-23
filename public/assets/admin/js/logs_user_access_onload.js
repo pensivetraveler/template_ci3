@@ -1,6 +1,6 @@
 document.addEventListener('DOMContentLoaded', function () {
     window.errorLogList = new CommonLogList({
-        root: '#view-container',
+        root: '#log-container',
 
         apiUri: common.API_URI,
         apiParams: {
@@ -8,8 +8,6 @@ document.addEventListener('DOMContentLoaded', function () {
             // category: 'list',
             // log_type: 'access',
         },
-
-        filterSelector: '#formFilter',
 
         listSelector: '#log-list',
         noResultSelector: '#no-result',

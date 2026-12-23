@@ -88,7 +88,7 @@ class FieldComponentHtmlTest extends TestCase
         $item['group_attributes'] = array_merge($config['builder_form_base_group_attributes'], $item['group_attributes']);
         if (!isset($item['options'])) $item['options'] = ['1' => 'One'];
         if ($item['subtype'] === 'unit') $item['form_attributes'] += ['unit' => 'kg'];
-        $item['id'] = 'form_'.$formType.'-'.$item['field'];
+        $item['id'] = ['side' => 'list-form', 'page' => 'edit-form', 'common' => 'common-form'][$formType].'-'.$item['field'];
         $item['name'] = $item['field'];
         $item['view'] = $item['subtype'];
 

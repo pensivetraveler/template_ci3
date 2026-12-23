@@ -10,7 +10,7 @@
 					<p class="mb-5 text-center"><?=lang('System Administrator Registration')?></p>
 					<?php
 						echo form_open_multipart('', [
-								'id' => 'formAuth',
+								'id' => $formWidgetId.'-form',
 								'data-widget' => $formWidgetId,
 								'class' => "add-new-record needs-validation form-type-page",
 								'method' => 'post',

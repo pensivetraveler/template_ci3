@@ -1,22 +1,22 @@
 $(function () {
-    if(document.querySelector('#formRecord')) {
-        document.querySelector('#formRecord').addEventListener('applyFrmValues', function (e) {
+    if(document.querySelector('[data-widget="menu-list-form"]')) {
+        document.querySelector('[data-widget="menu-list-form"]').addEventListener('applyFrmValues', function (e) {
             if(Object.hasOwn(e.detail, 'record') && e.detail.record !== null) {
                 if(e.detail.record.class) {
                     const value = e.detail.record.class.toLowerCase();
-                    const options = document.querySelectorAll("#form_page-class option");
+                    const options = document.querySelectorAll("#menu-list-form-class option");
                     options.forEach(opt => {
                         if (value === opt.value) {
-                            $('#form_page-class').val(opt.value).trigger('change');
+                            $('#menu-list-form-class').val(opt.value).trigger('change');
                         }
                     });
                 }
             }
         });
 
-        document.querySelector('#formRecord').addEventListener('refreshPlugins', function (e) {
-            setSelect2Readonly('#form_page-class', true);
-            setSelect2Readonly('#form_page-method', true);
+        document.querySelector('[data-widget="menu-list-form"]').addEventListener('refreshPlugins', function (e) {
+            setSelect2Readonly('#menu-list-form-class', true);
+            setSelect2Readonly('#menu-list-form-method', true);
 
             if(Object.hasOwn(e.detail, 'record') && e.detail.record !== null) {
                 const isSubMenu = parseInt(e.detail.record.is_sub_menu) === 1;
@@ -24,14 +24,14 @@ $(function () {
                     const url = getUrlWithIdentifiers(common.API_URI+'/options', {}, {
                         class: e.detail.record.class
                     });
-                    reloadSelect2('#form_page-method', url, [$('#form_page-class').val()]);
+                    reloadSelect2('#menu-list-form-method', url, [$('#menu-list-form-class').val()]);
                 }else{
                     if(isSubMenu) {
-                        setSelect2Readonly('#form_page-class');
-                        setSelect2Readonly('#form_page-method');
+                        setSelect2Readonly('#menu-list-form-class');
+                        setSelect2Readonly('#menu-list-form-method');
                     }
-                    resetSelect2('#form_page-class', true);
-                    resetSelect2('#form_page-method', true);
+                    resetSelect2('#menu-list-form-class', true);
+                    resetSelect2('#menu-list-form-method', true);
                 }
             }
         });

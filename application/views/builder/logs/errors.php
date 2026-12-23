@@ -4,7 +4,7 @@
         <ol class="breadcrumb breadcrumb-custom-icon"><?=get_breadcrumbs($titleList)?></ol>
     </nav>
 </div>
-<div class="row g-6 position-relative" id="view-container">
+<div class="row g-6 position-relative" id="log-container">
     <div class="col-12">
         <div class="card">
 

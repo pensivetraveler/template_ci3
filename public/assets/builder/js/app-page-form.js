@@ -74,7 +74,6 @@ function preparePlugins(form) {
     // form-repeater-jquery
     if($(form).find('[data-repeater-type="jquery"]').length) {
         $(form).find('[data-repeater-type="jquery"]').each(function() {
-            var formType = $(this).data('form-type');
             var groupName = $(this).data('group-name');
             BuilderForm.of(form).repeaters[groupName] = $(this).repeater({
                 initEmpty: false,
@@ -87,7 +86,7 @@ function preparePlugins(form) {
                     var formControl = $(this).find('input, select, textarea').filter('[data-group-field]');
                     var formLabel = $(this).find('.form-label');
                     formControl.each(function (i, item) {
-                        var id = `form_${formType}-${groupName}-` + (row-1) + '-' + $(item).data('group-field');
+                        var id = `${BuilderForm.of(form).id}-${groupName}-` + (row-1) + '-' + $(item).data('group-field');
 
                         // label
                         if(item.nextElementSibling && item.nextElementSibling.tagName === 'LABEL') $(item.nextElementSibling).attr('for', id);

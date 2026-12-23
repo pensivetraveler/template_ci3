@@ -70,7 +70,7 @@
 							<input type="file" name="excelFile" id="excelFile"
 								   accept=".xls, .xlsx, application/vnd.ms-excel, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 								   class="form-control">
-							<label for="form_side-thumbnail">엑셀업로드</label>
+							<label for="excelFile">엑셀업로드</label>
 						</div>
 					</div>
 				</div>

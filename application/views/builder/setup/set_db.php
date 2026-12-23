@@ -7,7 +7,7 @@
 			<div class="card-body">
 				<?php
 				echo form_open_multipart('', [
-					'id' => 'formAuth',
+					'id' => $formWidgetId.'-form',
 					'data-widget' => $formWidgetId,
 					'class' => "add-new-record needs-validation form-type-page",
 					'action' => '',

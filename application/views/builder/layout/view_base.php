@@ -7,13 +7,13 @@
 					<button
 							class="btn btn-text-secondary rounded-pill text-muted border-0 p-1"
 							type="button"
-							id="actionBtns"
+							id="<?=$viewWidgetId?>-actions"
 							data-bs-toggle="dropdown"
 							aria-haspopup="true"
 							aria-expanded="false">
 						<i class="ri-more-2-line ri-20px"></i>
 					</button>
-					<div class="dropdown-menu dropdown-menu-end" aria-labelledby="actionBtns">
+					<div class="dropdown-menu dropdown-menu-end" aria-labelledby="<?=$viewWidgetId?>-actions">
 						<?php
 							if(count($buttons)) :
 								foreach ($buttons as $button=>$attr):
@@ -35,8 +35,7 @@
 	<div class="card-body">
 		<?php
 			echo form_open_multipart('', [
-				'id' => 'formRecord',
-				'name' => 'formRecord',
+				'id' => $viewWidgetId.'-form',
 				'class' => "view-form needs-validation view-type-{$viewType}",
 				'data-no-submit' => 'true',
 			], [

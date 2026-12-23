@@ -1,9 +1,6 @@
 <?php
 $config['buider_form_config_loaded'] = true;
 
-$config['form_side_prefix'] = 'form_side-';
-$config['form_page_prefix'] = 'form_page-';
-
 $config['builder_form_base'] = [
     'field' => '',
     'label' => '',

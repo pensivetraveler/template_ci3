@@ -8,7 +8,7 @@ $isFull = $item['subtype'] === 'dropzone-full';
 if($item['subtype'] === 'dropzone-single') $item['attributes']['max'] = 1;
 ?>
 <?php if($fieldPosition === 'side'): ?>
-<div class="col-sm-12 form-validation-unit dropzone-wrapper" id="<?=$field?>-dropzone-wrapper" data-field="<?=$field?>" <?=set_dropzone_attributes($item['attributes'])?>>
+<div class="col-sm-12 form-validation-unit dropzone-wrapper" id="<?=$item['id']?>-dropzone-wrapper" data-field="<?=$field?>" <?=set_dropzone_attributes($item['attributes'])?>>
 	<input type="hidden" name="<?=$field?>" value="">
 	<div class="input-group input-group-merge">
 		<div class="form-floating form-floating-outline">
@@ -16,20 +16,20 @@ if($item['subtype'] === 'dropzone-single') $item['attributes']['max'] = 1;
 				<div class="dz-message needsclick"><?=get_admin_form_text($item)?></div>
 				<div class="fallback"><?=get_side_form_input_by_type($item, 'side')?></div>
 			</div>
-			<?=form_label(lang($item['label']), "{$field}-dropzone-wrapper")?>
+			<?=form_label(lang($item['label']), "{$item['id']}-dropzone-wrapper")?>
 		</div>
 	</div>
 </div>
 <?php return; endif; ?>
 <?php if($isFull): ?>
-<div class="row form-validation-unit mb-4" id="<?=$field?>-dropzone-wrapper">
+<div class="row form-validation-unit mb-4" id="<?=$item['id']?>-dropzone-wrapper">
 	<div class="col-sm-12">
 		<div class="input-group">
 <?php elseif($fieldPosition === 'grid'): ?>
-<div class="col-md-<?=$item['colspan']?> mb-6 form-validation-unit" data-field-name="<?=$field?>" id="<?=$field?>-dropzone-wrapper">
+<div class="col-md-<?=$item['colspan']?> mb-6 form-validation-unit" data-field-name="<?=$field?>" id="<?=$item['id']?>-dropzone-wrapper">
 	<?=get_builder_form_label($item, ['class' => 'd-block col-form-label fs-6 text-primary py-0 mb-2 fw-bolder'])?>
 <?php else: ?>
-<div class="row mb-3 form-validation-unit" id="<?=$field?>-dropzone-wrapper">
+<div class="row mb-3 form-validation-unit" id="<?=$item['id']?>-dropzone-wrapper">
 	<?=get_builder_form_label($item, ['class' => 'col-sm-2 col-form-label text-primary fw-bolder'])?>
 	<div class="col-sm-10">
 <?php endif; ?>

@@ -1,7 +1,7 @@
 <?php extract($item['data']); ?>
 <div class="col-sm-12 form-validation-unit">
 	<div class="input-group input-group-merge mb-3">
-		<span id="<?=$zipcode['field']?>-ico" class="input-group-text"><i class="ri-building-line ri-18px"></i></span>
+		<span id="<?=$zipcode['id']?>-ico" class="input-group-text"><i class="ri-building-line ri-18px"></i></span>
 		<div class="form-floating form-floating-outline">
 			<?php
 				echo form_input([

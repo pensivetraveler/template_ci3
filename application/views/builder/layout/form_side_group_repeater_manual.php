@@ -40,7 +40,7 @@
 						foreach ($item['data'] as $fieldName=>$fieldData) :
 							// 행마다 group[i][field] (envelope 아니면 field[i]) name/id
 							$fieldData['name'] = get_group_field_name($fieldData['group_attributes'], $fieldData['group'], $fieldData['field'], $i);
-							$fieldData['id'] = get_group_field_id($fieldData['group_attributes'], $fieldData['group'], $fieldData['field'], $i);
+							$fieldData['id'] = get_group_field_id($fieldData['group_attributes'], $fieldData['group'], $fieldData['field'], $i, $formWidgetId.'-');
 							if($fieldData['type'] === 'hidden') :
 								echo form_input(
 									[
@@ -141,7 +141,7 @@
 						foreach ($item['data'] as $fieldName=>$fieldData) :
 							// 행마다 group[i][field] (envelope 아니면 field[i]) name/id
 							$fieldData['name'] = get_group_field_name($fieldData['group_attributes'], $fieldData['group'], $fieldData['field'], $i);
-							$fieldData['id'] = get_group_field_id($fieldData['group_attributes'], $fieldData['group'], $fieldData['field'], $i);
+							$fieldData['id'] = get_group_field_id($fieldData['group_attributes'], $fieldData['group'], $fieldData['field'], $i, $formWidgetId.'-');
 							if($fieldData['type'] === 'hidden') :
 								echo form_input(
 									[

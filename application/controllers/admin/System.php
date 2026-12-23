@@ -21,7 +21,7 @@ class System extends Common
         $data = $this->prepareFormData($data);
 
         $bigCfgColumns = $this->setFormColumns('big_cfg');
-        $bigCfgFormData = $this->setFormData($bigCfgColumns);
+        $bigCfgFormData = $this->setFormData($bigCfgColumns, 'big-cfg-form');
 
         $this->load->model('Model_Sys_Cfg');
         $data['category'] = $this->Model_Sys_Cfg->getBigCfgList();
@@ -51,7 +51,7 @@ class System extends Common
         $data = $this->prepareFormData($data);
 
         $bigCdColumns = $this->setFormColumns('big_code');
-        $bigCdFormData = $this->setFormData($bigCdColumns);
+        $bigCdFormData = $this->setFormData($bigCdColumns, 'big-cd-form');
 
         $this->load->model('Model_Sys_Code');
         $data['category'] = $this->Model_Sys_Code->getBigCodeList();

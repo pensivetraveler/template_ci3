@@ -1,6 +1,4 @@
-function getFormData(form = null) {
-    if(!form) form = document.getElementById('formRecord');
-
+function getFormData(form) {
     const formData = new FormData();
     form.querySelectorAll('input, textarea, select').forEach(function(node) {
         if(!node.name) return;

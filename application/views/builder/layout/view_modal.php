@@ -1,22 +1,21 @@
 <?php
 /**
  * 목록 화면의 모달 상세 보기 (list method properties.viewConfig)
- * 값은 app-page-view.js applyViewData 가, 열기·버튼 표시는 app-page-list.js openViewModal 이 맡는다.
+ * 값 넣기·버튼 표시는 BuilderView 가, 열기는 BuilderList.openView 가 맡는다.
  * 수정·삭제 버튼은 목록의 .edit-record·.delete-record 처리(옆 폼·수정 페이지·삭제)를 그대로 쓴다.
  */
 ?>
-<div class="modal fade view-modal" id="viewModal" data-widget="<?=$viewWidgetId?>" tabindex="-1" aria-labelledby="viewModalLabel" aria-hidden="true">
+<div class="modal fade view-modal" id="<?=$viewWidgetId?>-modal" data-widget="<?=$viewWidgetId?>" tabindex="-1" aria-labelledby="<?=$viewWidgetId?>-modal-label" aria-hidden="true">
 	<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
 		<div class="modal-content">
 			<div class="modal-header">
-				<h5 class="modal-title" id="viewModalLabel"><?=lang('View Record')?></h5>
+				<h5 class="modal-title" id="<?=$viewWidgetId?>-modal-label"><?=lang('View Record')?></h5>
 				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?=lang('Close')?>"></button>
 			</div>
 			<div class="modal-body">
 				<?php
 					echo form_open_multipart('', [
-						'id' => 'viewRecord',
-						'name' => 'viewRecord',
+						'id' => $viewWidgetId.'-form',
 						'class' => "view-form view-type-{$viewType}",
 						'data-no-submit' => 'true',
 					], [
