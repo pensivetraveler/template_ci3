@@ -512,7 +512,7 @@ v3.0 직후(v4.0)에 하는 이유: v3.0 감사로 출력·CSP 를 정리한 직
 | 0 | 규약: 컴포넌트 이름 규칙(`field.*`·`block.*`, 한 번 정하면 안 바꿈), 정의 값은 JSON 으로 옮길 수 있는 것만(0장 요구 2), 파생 프로젝트 전용 칸은 `views/{플랫폼}/…`(`builder_view` 폴백), 칸 추가 체크리스트 | 문서 | — | — |
 | 1 | **schema 형식 + 칸 공통 props**: `components/field._base.php` 에 form.md 3장 표를 데이터로 옮김. 꾸밈 칸(cleave·flatpickr·coloris·select2·selectpicker·autosize)을 컴포넌트 파일로, `get_admin_form_attributes` switch 는 폴백. 쓰이지 않는 `get_admin_form_textarea()`(`sub_type` 오타)는 `field.textarea` 로 옮기며 정리(v3 는 그대로 — 8장 5). 저장 의미(onoff 'N', quill 정화)는 API 에 그대로 두고 정의에 `save` 키 자리만(8장 4) | builder 설정(새), builder_form_helper.php | 옮기기 전후 칸 HTML 같음(시험) | — |
 | 2 | **schema 검사 CLI**: `resource_check` 를 넓혀 모든 엔티티 설정을 schema 로 검사(모르는 키·타입·enum·없는 필드·**구조 값 허용 목록**). 개발 환경에서는 화면에도 경고 | Resource_loader/cli | 일부러 틀린 설정 시험 | — |
-| 3 | 화면 JS 등록표 + 자기 마크업 칸 이행(dropzone·onoff·quill), 뷰 조각 하나로 | app-page-form.js, 새 JS, 뷰 조각 | 화면 시험·브라우저 | 다음 태그 감사 범위 |
+| 3 | (구현 2026-12-24, 빌더-138 — [components.md](components.md) 7장) 화면 JS 등록표 + 자기 마크업 칸 이행(dropzone·onoff·quill, tag 도 함께), 뷰 조각 하나로. quill·tagify 는 쓰는 화면만 읽음 | app-page-form.js, 새 JS, 뷰 조각 | 화면 시험·브라우저 | 다음 태그 감사 범위 |
 | 4 | **화면 스크립트 클래스화 + 인스턴스 id**(5-3): `class/BuilderForm.js`·`BuilderList.js`·`BuilderView.js`, `common.WIDGETS[id]` 로 widget 별 설정, DOM·칸 id 에 widget id 접두, `[data-widget]` 마운트·`BuilderWidgets.get(id)`, 생애주기 이벤트를 widget 요소로. **먼저 인스턴스 하나로 지금과 똑같이** 동작하게(한 화면 여러 개는 5단계). 템플릿 자체 화면 스크립트(`formRecord` 를 쓰는 8개 파일)를 같이 옮김 | app-page-form/list/add/edit/view.js, class/ 새 파일, 레이아웃 뷰(id), MY_Builder_WEB(addJsVars) | 화면 시험·브라우저(목록·사이드 폼·등록·수정·상세) | 다음 태그 감사 범위 |
 | 5 | **블록 컴포넌트 + `widgets` 트리 구현**: 기존 list·form·view·filter·tabs 를 `block.*` 로 등록, `widgets` 가 있으면 여러 블록을 칸 배치로 그림(없으면 지금과 같음). 첫 사용처는 비어 있는 대시보드(`dashboard.php` 1줄) | MY_Builder_WEB, BuilderWebFormTrait/ListTrait, 레이아웃 뷰 | 기존 화면 회귀 + 대시보드 | 감사 |
 | 6 | **`layout` 구현 + fragment 렌더**: 블록 하나를 page·modal·offcanvas·fragment 로. 사이드 폼·모달 상세 특례를 이것으로 정리. **모달 안 블록(5-4)**: fragment 응답 JSON·자원 로더·`BuilderModal` 쌓기 관리자·`block.modal-trigger`, `pick` 과 `field.record-picker` 먼저 | MY_Builder_WEB, 레이아웃 | 시험·브라우저 | 감사(새 주소) |
@@ -584,8 +584,8 @@ v4.0 착수 전에(v3.0 태그 뒤) 정할 것:
 
 기존 프로젝트가 v3 에 남으므로 덜 급해진 것:
 
-6. ~~bizsoft 전용 칸 뷰 2개를 `views/admin/layout/` 으로 옮기는 요청~~ → **v4 안에서, 칸 컴포넌트 단계(7-1 1·3단계)** 에 한다(사용자 2026-12-04).
-7. ~~quill·tagify 상시 로드를 "쓰는 화면만"으로 바꾸기~~ → **v4 안에서** 한다(사용자 2026-12-04).
+6. ~~bizsoft 전용 칸 뷰 2개를 `views/admin/layout/` 으로 옮기는 요청~~ → **v4 안에서, 칸 컴포넌트 단계(7-1 1·3단계)** 에 한다(사용자 2026-12-04). 3단계에서는 그 뷰를 템플릿에 넣지 않고 플랫폼 덮어쓰기 자리가 동작하는지만 확인했다(components.md 4-1).
+7. ~~quill·tagify 상시 로드를 "쓰는 화면만"으로 바꾸기~~ → **v4 안에서** 한다(사용자 2026-12-04). 3단계에서 함(빌더-138).
 
 v6.0 에서 정할 것(지금은 기록만):
 

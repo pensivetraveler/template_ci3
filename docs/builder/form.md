@@ -36,7 +36,7 @@
    ▼ restructure_form_data_by_type()  (builder_form_helper.php)
    │    - get_admin_form_attributes(): form_attributes → data-*, type/subtype → class/플러그인, rules → HTML 속성
    │    - 그룹 묶기, hidden 분리, grid 행(12 col) 분할, tabs(tab_index) 분할
-   ▼ views/builder/layout/form_{type}.php → form_{x}_group_{view} / form_{x}_custom_{view}
+   ▼ views/builder/layout/form_{type}.php → form_{x}_group_{view} / form_{x}_custom_{view} / fields/{칸 컴포넌트 조각}
    ▼ JS: app-page-form.js 라이프사이클 (preparePlugins → resetFrmInputs → readyFrmInputs → fetch/apply → refreshPlugins)
    ▼ 제출: FormValidation(reformatFormData) → getFormData/checkInputSubmittable → submitAjax(POST)
    ▼ API: MY_Builder_API::validateFormRules(form_{class}_config) → validateManually → checkUniqueExist → setData
@@ -157,6 +157,7 @@ JS 는 `[max]` 속성이 있는 input/textarea 의 입력 길이를 `max` 로 �
 | 사이드 (`form_side.php`) | `form_side_group_{view}` | `form_side_custom_{view}` | `form_side_file_{view}` | `get_side_form_input_by_type()` |
 
 - 뷰는 `builder_base_helper.php` `builder_view()` 로 로드한다. `{platformName}/layout/...` 이 없으면 `builder/layout/...` 을 쓴다. 즉 **플랫폼 폴더에 같은 파일명을 만들면 오버라이드**된다.
+- 칸 컴포넌트가 뷰 조각을 정했으면(quill·dropzone·tag) 표의 `custom`·`file` 뷰 대신 `fields/{이름}.php` 를 쓴다. 플랫폼 폴더에 표의 파일이 있으면 그것이 이긴다(`builder_field_view()`, [components.md](components.md) 4-1).
 - hidden 타입은 폼 상단에 따로 출력된다(`form_base.php`, `form_side.php`). 이때 `name` 은 `field` 다.
 - 일반 경로의 HTML 은 `get_form_input_by_type()` 가 만든다: `password`→`form_password`, `checkbox`→onoff/choice, `radio`→choice, `select`→`form_dropdown`, `textarea`→`form_textarea`, `file`→`form_upload`, `number`(unit 처리), 그 외 → `<input type="{type}">`.
 - 페이지 폼은 `with_btn && btn_type === 'dup_check'` 이면 중복확인 버튼을 덧붙인다(`get_page_form_input_by_type()`). 사이드 폼은 라벨을 input 뒤에 붙인다(floating label, 체크/라디오 single 제외, `get_side_form_input_by_type()`).
@@ -165,7 +166,7 @@ JS 는 `[max]` 속성이 있는 input/textarea 의 입력 길이를 `max` 로 �
 
 PHP 클래스는 공통으로 `form-control dt-{field} form-input_{category} form-input_{type}-{subtype}` 가 붙는다(`get_admin_form_attributes()`). 아래 표는 그 외 추가분이다. "값 적용"은 `app-page-form.js` `applyFrmValuesByCategory()` 의 분기다.
 
-꾸밈 칸(cleave·flatpickr·coloris·select2·selectpicker·autosize, textarea base)의 추가 클래스·속성·에셋은 v4 에서 칸 컴포넌트 정의 `config/extra/builder/components/field.*.php` 의 `variants` 에 있다. 나머지는 `get_admin_form_attributes()` 의 type/subtype switch(폴백)다 — [components.md](components.md) 4장.
+꾸밈 칸(cleave·flatpickr·coloris·select2·selectpicker·autosize, textarea base)의 추가 클래스·속성·에셋은 v4 에서 칸 컴포넌트 정의 `config/extra/builder/components/field.*.php` 의 `variants` 에 있다. 자기 마크업 칸(onoff·quill·dropzone·tag)은 거기에 뷰 조각 `views/builder/fields/*.php` 와 화면 JS 등록표 `app-page-field-types.js` 항목이 더 있다. 나머지는 `get_admin_form_attributes()` 의 type/subtype switch(폴백)다 — [components.md](components.md) 4·5장.
 
 | type | subtype | 렌더링 HTML / PHP 처리 | JS 플러그인 (preparePlugins / refreshPlugins) | 값 적용 | reset | 제출 |
 |---|---|---|---|---|---|---|
@@ -195,24 +196,24 @@ PHP 클래스는 공통으로 `form-control dt-{field} form-input_{category} for
 | `select` | `select2-repeater` | class `select2-repeater` | 리피터용 select2 (`preparePlugins()`, `addRepeaterItem` 이벤트 핸들러) | 동일 | | |
 | `textarea` | `base` | `form_textarea`, class `h-px-100`, rows 사이드 3 / 페이지 5 | - | `textareas` | value='' | |
 | `textarea` | `autosize` | class `textarea-autosize`, rows 2. **사이드 폼에서는 모든 textarea 가 autosize 로 강제**(`setFormData()`) | `autosize()`, refresh 때 높이 재계산 | textareas | | |
-| `textarea` | `quill` | 페이지 폼이면 `custom/quill` 뷰로 그림(그 폼 type 의 `form_{type}_custom_quill.php` 가 있을 때). 목록 사이드 폼은 autosize | 아래 `custom/quill` 과 같음 | 아래와 같음 | | |
+| `textarea` | `quill` | 페이지 폼이면 `custom/quill` 로 그림(`get_field_unit_view()` 또는 그 폼 type 의 `form_{type}_custom_quill.php` 가 있을 때). 목록 사이드 폼은 autosize | 아래 `custom/quill` 과 같음 | 아래와 같음 | | |
 | `checkbox` | `base`(다중) | `get_admin_form_choice()`: options 수만큼 `name[]` 체크박스 | - | `name[]` 중 값이 data(문자열이면 `,` split, 배열이면 includes)에 포함되면 checked | checked=false | 체크된 것만 `name[]` 반복 append. 서버에서 `join(',')`. **주의** — 모두 해제하면 아무것도 전송되지 않아 "전부 해제" 저장 불가 |
 | `checkbox` | `single` | options 있으면 각 옵션을 단일 `name`(배열 아님) 체크박스로, 없으면 value=1 하나 | - | value 일치 시 checked | | 체크 시 `name=value`. **주의** — 서버 `setData()` 의 `join()` 이 스칼라를 받아 PHP 8 에서 TypeError |
-| `checkbox` | `onoff` | `builder/custom/onoff` 뷰: `<input type=checkbox name={field} value=Y>` 토글. **주의** — attributes/data-* 를 출력하지 않음 | custom-toggle CSS | data 가 truthy 면 checked (`'N'` 도 checked) | reset 안 됨 | 체크+변경 시 `Y`. 서버: 미전송이면 `N` 으로 저장 |
+| `checkbox` | `onoff` | 뷰 조각 `fields/onoff.php`: `<input type=checkbox value=Y>` 토글 | custom-toggle CSS | data 가 truthy 면 그 값과 같은 것을 checked(`'N'` 은 꺼짐). 비었으면 그대로 두고 뒤 처리도 건너뜀 | 일반 체크박스와 같음 | 체크+변경 시 `Y`. 서버: 미전송이면 `N` 으로 저장 |
 | `radio` | `base` | 페이지: choice 그룹. **주의** — 사이드 폼은 `get_admin_form_radio()` 를 인자 부족으로 호출해 렌더링 시 오류 | - | value 일치 시 checked | checked=false | 체크된 것만 |
 | `radio` | `single` | choice single | | | | |
 | `file` | `base`/`single`/`thumbnail` | `form_upload`. `accept`/`max_size` 자동 (10장) | - | 값 대입 없음. `with_list` 면 목록 렌더링 | 노드 clone 교체 + value='' | 파일 선택 시만. 1개면 `name`, 여러 개면 `name[]` |
 | `file` | `multiple` | `multiple` 속성 | | 동일 | | 동일 |
 | `file` | `readonly` | class `d-none` + 목록 라벨 (`get_admin_form_list_item()`) | | 목록 있으면 unit 표시, 없으면 숨김 (`setFormListItem()`) | | |
-| `file` | `dropzone` (사이드) | `form_side_file_dropzone.php`: `div.dropzone-wrapper` + `dz-*` 속성(`set_dropzone_attributes()`) | `setDropzone()` | 기본 분기: `form[name].value = data` | | Dropzone 인스턴스 파일을 `field` / `field[i]` 로 append (`getFormData()`) |
-| `file` | `dropzone-full` | **부분 구현** — class `input-dropzone d-none` 만 붙고 페이지에선 일반 경로로 렌더링. dropzone 에셋은 subtype 이 정확히 `dropzone` 일 때만 로드(`MY_Builder_WEB::beforeViewApp()`) | - | 기본 분기(file input 에 문자열 대입) | | |
+| `file` | `dropzone` (사이드) | 뷰 조각 `fields/dropzone.php`(side): `div.dropzone-wrapper` + `dz-*` 속성(`set_dropzone_attributes()`) | `setDropzone()` | 기본 분기: `form[name].value = data` | 고른 파일은 비워지지 않음 | Dropzone 인스턴스 파일을 `field` / `field[i]` 로 append (`getFormData()`) |
+| `file` | `dropzone-full` | **부분 구현** — class `input-dropzone d-none` 만 붙고 페이지에선 일반 경로로 렌더링. dropzone 에셋은 읽는다 | - | 기본 분기(file input 에 문자열 대입) | | |
 | `custom` | `unique` | `form_{base,grid,side}_custom_unique.php`: hidden `{field}_unique` + input(`type="custom"`) + 중복확인 버튼 | `[data-btn-type=dup_check]` input 핸들러로 버튼 활성화(`app-page-form-event.js`), `checkDuplicate()` | `customs` 기본 분기 `form[name].value=data` + `data-original-value` 기록 | | 값 + `{field}_unique`(hidden, 서버에서 컬럼이 아니라 제거) |
 | `custom` | `youtube` | `form_{base,side}_custom_youtube.php`: `<input type=url>` + 링크 목록 | - | `setFormListItem()` (youtube) | | |
 | `custom` | `version` | `form_{base,side}_custom_version.php`: 일반 input | - | 기본 분기 | | |
-| `custom` | `quill` | `form_base_custom_quill.php`: hidden(`data-textarea-id`) + `div#{id}-quill.textarea-quill` (**페이지 base 전용**) | refresh 때 `new Quill`, 내용이 바뀔 때마다(`text-change`)와 검증 직전 hidden 에 HTML 복사. **저장 때 서버가 HTML 을 정화**(`sanitize_rich_html`, HTMLPurifier, 허용 태그·속성만) | div innerHTML + hidden value | | hidden |
-| `custom` | `tag-base` | `form_side_custom_tag-base.php`, class `tagify h-auto` (**사이드 전용**) | `new Tagify` (`appPlugins.form.tagify[name]` 로 옵션 지정, 기본은 값 배열) | 기본 분기 | | |
-| `custom` | `dropzone-full` | `form_base_custom_dropzone-full.php`: 넓은 끌어놓기 영역. id `{field}-dropzone-wrapper`, `data-field={field}` (2026-10-29 필드 기준으로) | `setDropzone()` (자동 업로드 없음) | 저장된 파일을 미리보기로(`setDropzoneExistingFile`), 미리보기 삭제 = `deleteFile/{행 id}?type={field}` | | Dropzone 파일을 `field` / `field[i]` 로 append |
-| `custom` | `dropzone-single` | `form_base_custom_dropzone-single.php`: 파일 하나(썸네일 등), `max` 1 고정. 새 파일을 고르면 이전 파일·기존 미리보기를 바꿈 (2026-10-29) | 같음 | 같음 | | 같음 (`field`) |
+| `custom` | `quill` | 뷰 조각 `fields/quill.php`: hidden(`data-textarea-id`) + `div#{id}-quill.textarea-quill` (**페이지 폼 base·grid**) | refresh 때 `new Quill`, 내용이 바뀔 때마다(`text-change`)와 검증 직전 hidden 에 HTML 복사. **저장 때 서버가 HTML 을 정화**(`sanitize_rich_html`, HTMLPurifier, 허용 태그·속성만) | div innerHTML + hidden value | | hidden |
+| `custom` | `tag-base` | 뷰 조각 `fields/tag.php`, class `tagify h-auto` (**사이드 전용**) | `new Tagify` (`appPlugins.form.tagify[name]` 로 옵션 지정, 기본은 값 배열) | 기본 분기 | | |
+| `custom` | `dropzone-full` | 뷰 조각 `fields/dropzone.php`(base): 넓은 끌어놓기 영역. id `{field}-dropzone-wrapper`, `data-field={field}` (2026-10-29 필드 기준으로) | `setDropzone()` (자동 업로드 없음) | 저장된 파일을 미리보기로(`setDropzoneExistingFile`), 미리보기 삭제 = `deleteFile/{행 id}?type={field}` | | Dropzone 파일을 `field` / `field[i]` 로 append |
+| `custom` | `dropzone-single` | 뷰 조각 `fields/dropzone.php`(base·grid): 파일 하나(썸네일 등), `max` 1 고정. 새 파일을 고르면 이전 파일·기존 미리보기를 바꿈 (2026-10-29) | 같음 | 같음 | | 같음 (`field`) |
 | `custom` | `domain_register`/`ip_register`/`domain_list` | grid 전용 뷰, 에셋 등록(`get_admin_form_attributes()`) | 각 lib common.js | | | |
 | `custom` | `reply_list` | `*_group_reply_list` 그룹 뷰와 연동 | | 아무것도 안 함 | | |
 | `common` | `space`/`text`/`divider` | 필드가 아닌 레이아웃 요소. grid: `form_inputs.php` 에서 공백 / `<h6>{content}</h6>` / 구분선. `form_base.php` grid 에선 공백만. base subtype 에선 제외(`reformat_form_data_by_type()`) | - | - | - | - |
@@ -663,9 +664,10 @@ $config['tabs_frames_config'] = [
 | 라이프사이클 이벤트 | `document.querySelector('#formRecord').addEventListener('refreshPlugins', e => e.detail.record ...)` | 예시: `public/assets/admin/js/system_onload.js` |
 | 클래스별 JS | `{class}[_{method}]_preset.js`(head) / `_onload.js`(tail). `PLATFORM_ASSET_JS_PATH` 에 파일이 있을 때만 붙인다(없으면 건너뜀, 자동 생성 안 함). index/list/add/edit/excel 은 method 접미사 없음 | `MY_Builder_WEB::afterViewApp()` |
 | `appPlugins.form.select2[name]` | select2 옵션 덮어쓰기, `onHandler.{change,'select2:select'}`, `beforeHand()` | `initSelect2()`, `applyFrmValuesByCategory()`, `builder-common.js` |
-| `appPlugins.form.tagify[name]` | Tagify 옵션 | `preparePlugins()` |
+| `appPlugins.form.tagify[name]` | Tagify 옵션 | `app-page-field-types.js` `field.tag` |
 | `window.applyFrmValues{Group}` | 그룹 값 적용 대체 | `applyFrmValues()` |
-| `window.applyFrmValuesCustom{Field}` | custom 필드 값 적용 대체 | `applyFrmValuesByCategory()` |
+| `window.applyFrmValuesCustom{Field}` | 필드 하나의 값 적용 대체. `custom` 칸과 등록표에 `apply` 가 있는 칸에서만 부르고, 등록표보다 먼저다 | `applyFrmValuesByCategory()` |
+| `BuilderFieldTypes.register(이름, {init, apply, refresh, reset, read})` | 칸 컴포넌트의 화면 동작 등록·바꾸기. 정의의 `js` 가 그 이름 | `app-page-field-types.js`, [components.md](components.md) 5장 |
 | `addRepeaterItem` (window 이벤트) | 리피터 행 추가 후 | `preparePlugins()`, `app-page-form-event.js` |
 | `form_attributes.change_after` | select2 change 콜백 | 5-2 |
 
