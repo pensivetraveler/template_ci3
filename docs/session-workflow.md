@@ -35,7 +35,7 @@ v4 브랜치가 있다(2026-12-04, v3.1 태그에서, [template-audit.md](templa
    - 그 뒤 모든 명령은 작업 트리 안에서 한다.
 2. **구현**: 요청으로 거슬러 올라가는 줄만 바꾼다. 결함 수정에는 회귀 시험을 넣고, 수정을 되돌리면 그 시험이 실패하는 것까지 본다.
 3. **확인**: `npm run lint`, `npm run test:js`, `scripts/test.sh all`.
-   - 시험 DB·포트가 하나라 여러 작업 트리의 시험은 차례로 돈다. 기다림 메시지가 나오면 그대로 둔다.
+   - 전체 시험은 2분쯤 걸린다(두 환경 동시). 여러 작업 트리의 시험은 차례로 돈다. 기다림 메시지가 나오면 그대로 둔다.
    - 브라우저 확인: localhost:8080 은 원래 체크아웃만 보여 주므로 작업 트리에서 `scripts/preview.sh` 를 실행해 http://127.0.0.1:8090/admin 으로 본다(5장). 로그인이 필요해 못 본 것은 통합 요청에 "브라우저 확인 필요"로 적는다.
 4. **커밋**: 자기 브랜치에, 파일을 하나씩 지정해서(`git add <파일>`) 커밋한다. 커밋 메시지 끝에 요청 번호(`bizsoft 요청 #bizsoft-N` 등)와 Co-Authored-By 줄을 적는다.
 5. **통합 요청**: 상위 세션에 아래 양식으로 보낸다. 상위 세션이 합칠 때까지 브랜치를 그대로 둔다(고칠 것이 있으면 상위 세션이 알린다).
@@ -74,6 +74,6 @@ stash 는 작업 트리끼리 같이 쓰므로 맨 `git stash`/`git stash pop`�
 ## 5. 작업 트리와 시험 서버
 
 - 컨테이너(`template-ci3-web-1`)는 원래 체크아웃을 `/var/www/html` 로 마운트한다. 작업 트리는 그 아래 `.claude/worktrees/<이슈>` 로 보인다. 그래서 작업 트리는 반드시 원래 체크아웃의 `.claude/worktrees/` 아래에 만든다.
-- `scripts/test.sh` 는 실행한 작업 트리의 코드로 시험한다. 잠금(`/tmp/template_ci3_test.lock`)으로 한 번에 하나만 돈다.
+- `scripts/test.sh` 는 실행한 작업 트리의 코드로 시험한다(코드를 컨테이너 안에 복사해 개발·운영 환경을 동시에 돌린다, [tests/app/README.md](../tests/app/README.md)). 작업 트리끼리는 잠금(`/tmp/template_ci3_test.lock`)으로 한 번에 하나만 돈다.
 - `scripts/preview.sh`(v4 에 있음)는 실행한 작업 트리를 http://127.0.0.1:8090/admin 에 띄운다. 개발 DB 와 업로드 파일의 복사본을 써서 저장·삭제해 봐도 개발 자료는 그대로다. 로그인 계정은 개발 DB 와 같다. 한 번에 한 작업 트리만 뜨고, 다시 실행하면 복사부터 새로 한다. 끝나면 `scripts/preview.sh down`.
 - `scripts/worktree-setup.sh` 는 커밋하지 않는 `vendor`·`.dev-vendor`·`node_modules`·`.env.development` 를 원래 체크아웃에 상대 경로 링크로 잇는다. 호스트와 컨테이너 양쪽에서 같은 곳을 가리킨다. 의존성을 바꾸는 이슈(composer·npm)는 상위 세션과 먼저 정한다.

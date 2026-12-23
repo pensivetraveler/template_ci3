@@ -10,7 +10,7 @@ class SessionCookieTest extends ApiTestCase
     {
         $http = ['ignore_errors' => true];
         if ($host !== null) $http['header'] = "Host: {$host}\r\n";
-        $body = file_get_contents(ApiClient::BASE.'/admin/auth', false, stream_context_create(['http' => $http]));
+        $body = file_get_contents(ApiClient::base().'/admin/auth', false, stream_context_create(['http' => $http]));
         $response = new ApiResponse($http_response_header ?? [], (string)$body);
         $cookies = preg_grep('/^Set-Cookie:/i', $response->headers);
         $this->assertNotEmpty($cookies, '로그인 화면이 세션 쿠키를 내린다');

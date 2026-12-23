@@ -7,14 +7,13 @@ class PasswordFindTest extends ApiTestCase
     const FIND_PASSWORD = '/admin/api/auth/findPassword';
     const FIND_ID = '/admin/api/auth/findId';
     const RESET = '/admin/api/auth/resetPassword';
-    const MAIL_FILE = '/tmp/template_test_mail.txt';
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->clearUserCfg();
         TestDb::exec('DELETE FROM tbl_password_reset');
-        @unlink(self::MAIL_FILE);
+        @unlink(getenv('TEST_MAIL_FILE'));
     }
 
     protected function tearDown(): void
@@ -24,7 +23,7 @@ class PasswordFindTest extends ApiTestCase
 
     private function mailEnv(): array
     {
-        return ['MAIL_HOST' => '127.0.0.1', 'MAIL_PORT' => '2526', 'MAIL_USERNAME' => '', 'MAIL_PASSWORD' => '', 'MAIL_ENCRYPTION' => '', 'MAIL_FROM_ADDRESS' => 'no-reply@example.test', 'MAIL_BCC' => 'bcc@example.test', 'APP_URL' => 'https://app.example.test'];
+        return ['MAIL_HOST' => '127.0.0.1', 'MAIL_PORT' => getenv('TEST_MAIL_PORT'), 'MAIL_USERNAME' => '', 'MAIL_PASSWORD' => '', 'MAIL_ENCRYPTION' => '', 'MAIL_FROM_ADDRESS' => 'no-reply@example.test', 'MAIL_BCC' => 'bcc@example.test', 'APP_URL' => 'https://app.example.test'];
     }
 
     private function identity(string $id): array
@@ -90,9 +89,9 @@ class PasswordFindTest extends ApiTestCase
 
     private function mailedToken(string $id): string
     {
-        @unlink(self::MAIL_FILE);
+        @unlink(getenv('TEST_MAIL_FILE'));
         (new ApiClient())->request('POST', self::FIND_PASSWORD, $this->identity($id), $this->mailEnv());
-        return $this->token(new ApiResponse([], quoted_printable_decode((string)@file_get_contents(self::MAIL_FILE))));
+        return $this->token(new ApiResponse([], quoted_printable_decode((string)@file_get_contents(getenv('TEST_MAIL_FILE')))));
     }
 
     public function testResetChangesPasswordOnceAndClosesOldSession(): void
@@ -134,18 +133,18 @@ class PasswordFindTest extends ApiTestCase
         $env = $this->mailEnv();
 
         $unknown = (new ApiClient())->request('POST', self::FIND_PASSWORD, ['id' => 'nobody', 'email' => 'a@b.test', 'tel' => '0'], $env);
-        $this->assertFileDoesNotExist(self::MAIL_FILE);
+        $this->assertFileDoesNotExist(getenv('TEST_MAIL_FILE'));
 
         $known = (new ApiClient())->request('POST', self::FIND_PASSWORD, $this->identity($id), $env);
         $this->assertSame($unknown->status, $known->status);
         $this->assertSame($unknown->json['msg'], $known->json['msg'], '계정 유무로 응답이 달라지면 안 됨');
 
-        $mail = quoted_printable_decode((string)file_get_contents(self::MAIL_FILE));
+        $mail = quoted_printable_decode((string)file_get_contents(getenv('TEST_MAIL_FILE')));
         $this->assertStringContainsString('https://app.example.test/admin/auth/resetPassword?token=', $mail);
         $this->assertStringNotContainsString('bcc@example.test', $mail);
 
         (new ApiClient())->request('POST', self::FIND_PASSWORD, $this->identity($id), $env);
-        $this->assertSame(1, substr_count((string)file_get_contents(self::MAIL_FILE), '====='), '60초 안에 다시 보내지 않음');
+        $this->assertSame(1, substr_count((string)file_get_contents(getenv('TEST_MAIL_FILE')), '====='), '60초 안에 다시 보내지 않음');
     }
 
     private function saveCfg(ApiClient $client, string $sml, string $value): ApiResponse

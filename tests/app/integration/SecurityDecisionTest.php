@@ -9,7 +9,6 @@ class SecurityDecisionTest extends ApiTestCase
 {
     const LOGIN_FAILED = 4048;
     const WITHDRWAN_USER = 4032;
-    const SELF_ORIGIN = 'http://127.0.0.1:8081';
 
     public function testLoginDoesNotTellMissingAccountFromWrongPassword(): void
     {
@@ -79,7 +78,7 @@ class SecurityDecisionTest extends ApiTestCase
         $this->assertSame(403, $client->request('POST', '/admin/api/auth/passwordCheck', ['password' => self::PASSWORD], [], $evil)->status, '다른 Origin');
         $this->assertSame(403, $client->request('POST', '/admin/api/auth/passwordCheck', ['password' => self::PASSWORD], [], ['Referer: http://127.0.0.1.evil.example/x'])->status, '다른 Referer');
         $this->assertSame(403, $client->request('POST', '/admin/api/auth/passwordCheck', ['password' => self::PASSWORD], [], ['Origin: null'])->status, 'Origin: null');
-        $this->assertSame(200, $client->request('POST', '/admin/api/auth/passwordCheck', ['password' => self::PASSWORD], [], ['Origin: '.self::SELF_ORIGIN])->status, '같은 Origin');
+        $this->assertSame(200, $client->request('POST', '/admin/api/auth/passwordCheck', ['password' => self::PASSWORD], [], ['Origin: '.ApiClient::base()])->status, '같은 Origin');
         $this->assertSame(200, $client->request('POST', '/admin/api/auth/passwordCheck', ['password' => self::PASSWORD])->status, 'Origin·Referer 없음');
         $this->assertSame(200, $client->request('GET', '/admin/api/users', [], [], $evil)->status, 'GET 은 보지 않음');
 

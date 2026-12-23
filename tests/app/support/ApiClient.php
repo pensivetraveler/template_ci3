@@ -4,7 +4,11 @@
  */
 class ApiClient
 {
-    const BASE = 'http://127.0.0.1:8081';
+    /** 시험 서버 주소. 포트는 scripts/test.sh 가 환경마다 정한다 */
+    public static function base(): string
+    {
+        return 'http://127.0.0.1:'.(getenv('TEST_PORT') ?: '8081');
+    }
 
     public array $cookies = [];
     public string $token = '';
@@ -28,7 +32,7 @@ class ApiClient
         }
         $options['header'] = implode("\r\n", $headers);
 
-        $body = file_get_contents(self::BASE.$path, false, stream_context_create(['http' => $options]));
+        $body = file_get_contents(self::base().$path, false, stream_context_create(['http' => $options]));
         $responseHeaders = $http_response_header ?? [];
 
         foreach ($responseHeaders as $line) {
