@@ -172,7 +172,7 @@ $(function() {
 		if(event.element.hasAttribute('data-textarea-id')) {
 			if(event.element.getAttribute('data-textarea-id')) {
 				const textareaId = event.element.getAttribute('data-textarea-id');
-				event.element.value = editors[`${textareaId}`].root.innerHTML;
+				event.element.value = BuilderForm.of(formComment).editors[`${textareaId}`].root.innerHTML;
 			}
 		}
 		console.log('value : ', event.element.value);
@@ -197,7 +197,7 @@ $(function() {
 				showAlert({
 					type: 'success',
 					title: 'Complete',
-					text: formComment['_mode'].value === 'edit' ? 'Your Data Is Updated' : 'Registered Successfully',
+					text: BuilderForm.of(formComment).savedMessage,
 					callback: getCommentList,
 				});
 			},

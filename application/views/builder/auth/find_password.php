@@ -21,6 +21,7 @@ extract(trans_formdata_dit_type($formData));
 					<?php
 					echo form_open('', [
 						'id' => 'formAuth',
+						'data-widget' => $formWidgetId,
 						'class' => "needs-validation form-type-page",
 						'data-no-submit' => 'true',
 					], []);

@@ -121,8 +121,11 @@ function executeAjax(obj = {}, test = false) {
 	}
 }
 
-function submitAjax(selector, options = {}, queryString = false, test = false) {
-	const form = document.querySelector(selector);
+/**
+ * @param {string|HTMLFormElement} target 폼 요소 또는 선택자
+ */
+function submitAjax(target, options = {}, queryString = false, test = false) {
+	const form = typeof target === 'string' ? document.querySelector(target) : target;
 	const formData = Object.hasOwn(options, 'data') ? options.data : getFormData(form);
 
 	let url;
@@ -133,7 +136,7 @@ function submitAjax(selector, options = {}, queryString = false, test = false) {
 			, getIdentifiersDataFromForm(form
 				, common.IDENTIFIER
 				, false
-				, Object.hasOwn(form, '_mode')?form._mode.value === 'add':false)
+				, Object.hasOwn(form, '_mode')?formModeName(form._mode.value) === 'create':false)
 			, common.API_PARAMS)
 	}else{
 		url = options.url;
@@ -150,7 +153,7 @@ function submitAjax(selector, options = {}, queryString = false, test = false) {
 			showAlert({
 				type: 'success',
 				title: 'Complete',
-				text: form['_mode'].value === 'edit' ? 'Your Data Is Updated' : 'Registered Successfully',
+				text: BuilderForm.of(form).savedMessage,
 			});
 		},
 	}, options);

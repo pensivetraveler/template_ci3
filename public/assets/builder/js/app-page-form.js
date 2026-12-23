@@ -1,38 +1,16 @@
-let record;
-let editors = {};
+/**
+ * 폼 칸을 다루는 함수 모음. 폼마다 다른 상태(record·editors·fv·리피터·생애주기)는 BuilderForm.of(form) 에 있다 (class/BuilderForm.js)
+ */
 
-const FORM_LIFECYCLE = {
-    onLoadedLayout : false,
-    preparePlugins : false,
-    resetFrmInputs : false,
-    readyFrmInputs : false,
-    fetchFrmValues : false,
-    applyFrmValues : false,
-    refreshPlugins : false,
-    checkFrmValues : false,
-    transFrmValues : false,
-};
+/** 폼 생애주기 단계를 기록하고 폼 요소에 이벤트로 알린다 */
+function updateFormLifeCycle(state, form, detail = {}) {
+    BuilderForm.of(form).lifecycle[state] = true;
 
-common.FORM_LIFECYCLE = [];
-common.FORM_REPEATER = [];
-common.DYNAMIC_FIELDS = [];
+    detail = Object.assign({
+        formSelector: form.getAttribute('id'),
+    }, detail);
 
-function updateFormLifeCycle(state, form = null, detail = {}) {
-    if(common.FORM_LIFECYCLE[form.getAttribute('name')] === undefined) {
-        common.FORM_LIFECYCLE[form.getAttribute('name')] = Object.assign({}, FORM_LIFECYCLE);
-    }
-
-    common.FORM_LIFECYCLE[form.getAttribute('name')][state] = true;
-
-    // Event trigger
-    const target = form ?? window;
-    if(form) {
-        detail = Object.assign({
-            formSelector: form.getAttribute('id'),
-        }, detail);
-    }
-
-    target.dispatchEvent(
+    form.dispatchEvent(
         new CustomEvent(state, {
             bubbles : false,
             cancelable : true,
@@ -98,7 +76,7 @@ function preparePlugins(form) {
         $(form).find('[data-repeater-type="jquery"]').each(function() {
             var formType = $(this).data('form-type');
             var groupName = $(this).data('group-name');
-            var repeater = common.FORM_REPEATER[groupName] = $(this).repeater({
+            BuilderForm.of(form).repeaters[groupName] = $(this).repeater({
                 initEmpty: false,
                 defaultValues: {},
                 show: function () {
@@ -181,15 +159,15 @@ function preparePlugins(form) {
      * file list sortable
      * 끌어놓으면 그 목록의 순서 전체(file_ids)를 reorder/{행 id}?type={list_delete 종류} 로 보낸다 (전에는 두 개만 자리 바꿈, 서버 저장 없음)
      */
-    if($('.form-list-item-wrap_sorter').length){
-        $('.form-list-item-wrap_sorter').each((k, v) => {
+    if($(form).find('.form-list-item-wrap_sorter').length){
+        $(form).find('.form-list-item-wrap_sorter').each((k, v) => {
             Sortable.create(v, {
                 animation: 150,
                 handle: '.drag-handle',
                 onEnd: function (event) {
                     if(event.oldIndex === event.newIndex) return;
                     const wrap = event.from;
-                    const field = (common.FORM_DATA ?? []).find((item) => `${item.id}-list` === wrap.id);
+                    const field = BuilderForm.of(form).fields.find((item) => `${item.id}-list` === wrap.id);
                     const type = field?.form_attributes?.list_delete || field?.field;
                     const fileIds = [...wrap.querySelectorAll('[data-file-id]')].map((item) => item.getAttribute('data-file-id'));
                     if(!type || !fileIds.length || !common.KEY) return;
@@ -214,8 +192,8 @@ function preparePlugins(form) {
     }
 
     // [data-show-if-target]
-    if($('[data-show-if-field]').length > 0) {
-        $('[data-show-if-field]').each((k, v) => {
+    if($(form).find('[data-show-if-field]').length > 0) {
+        $(form).find('[data-show-if-field]').each((k, v) => {
             const target = $(v).attr('data-show-if-field');
             if(target) $(v).closest('form').find(`.form-validation-unit:has([name="${target}"])`).addClass('d-none');
         });
@@ -371,40 +349,50 @@ function resetFrmInputs(form, fields = []) {
     });
 
     // life cycle 초기화
-    Object.keys(common.FORM_LIFECYCLE[form.getAttribute('name')]).forEach((v, k) => {
+    const instance = BuilderForm.of(form);
+    Object.keys(instance.lifecycle).forEach((v, k) => {
         if(!k) return;
-        common.FORM_LIFECYCLE[form.getAttribute('name')][v] = false;
+        instance.lifecycle[v] = false;
     });
 
     // form validation reset
-    if(typeof fv !== 'undefined') safeReset(fv);
+    if(instance.fv) safeReset(instance.fv);
 
     // 마지막에 폼 전체 및 레코드 리셋
-    record = null;
+    instance.record = null;
 
     // Event trigger
     updateFormLifeCycle('resetFrmInputs', form);
 }
 
 /**
- * 칸 규칙 mode 목록에 지금 mode 가 있는지. 설정은 create·update(v4 로더가 예전 add·edit 를 바꿔 넣음),
- * 화면 스크립트가 넘기는 mode 는 아직 add·edit 이므로 양쪽을 같은 말로 견준다 (Resource_loader::LEGACY_MODES 와 같은 대응)
+ * 폼 mode 의 이름을 create·update 로 맞춘다. 예전 add·edit 를 넘기는 화면별 스크립트·칸 속성도 받는다 (Resource_loader::LEGACY_MODES 와 같은 대응)
+ * @param {string} mode
+ */
+function formModeName(mode) {
+    return ({ add: 'create', edit: 'update' })[String(mode).trim()] || String(mode).trim();
+}
+
+/**
+ * 칸 규칙 mode 목록에 지금 mode 가 있는지
  * @param {string[]} modes
  * @param {string} mode
  */
 function formModeIncludes(modes, mode) {
-    const name = (value) => ({ add: 'create', edit: 'update' })[String(value).trim()] || String(value).trim();
-    return modes.map(name).includes(name(mode));
+    return modes.map(formModeName).includes(formModeName(mode));
 }
 
 /**
  * readyFrmInputs
  * - form mode 에 따라 변경되는 input 처리
  * @param form
- * @param mode
+ * @param mode create·update·filter (예전 add·edit 는 바꿔 넣는다). _mode 입력에도 이 이름이 들어가 저장 요청으로 나간다
  * @param fields
  */
 function readyFrmInputs(form, mode = null, fields = []) {
+    if(mode !== null) mode = formModeName(mode);
+    BuilderForm.of(form).mode = mode;
+
     form.querySelectorAll('[data-view-mod]').forEach((node) => {
         // '' 이면 전체 노출, 배열 설정은 PHP 에서 "['add','edit']" 형태의 문자열로 출력됨
         const viewMod = node.getAttribute('data-view-mod').trim();
@@ -424,7 +412,7 @@ function readyFrmInputs(form, mode = null, fields = []) {
     });
 
     form.querySelectorAll('[data-editable="0"]').forEach((node) => {
-        if(mode === 'edit') {
+        if(mode === 'update') {
             node.setAttribute('readonly', 'readonly');
         }else{
             node.removeAttribute('readonly');
@@ -433,7 +421,7 @@ function readyFrmInputs(form, mode = null, fields = []) {
 
     if(form['_mode'] !== undefined) form['_mode'].value = mode;
 
-    if(mode === 'add' || mode === 'filter') {
+    if(mode === 'create' || mode === 'filter') {
         const data = {};
         form.querySelectorAll('[data-default-value], [data-set-default-first]').forEach(function (node, i){
             const value = node.getAttribute('data-default-value');
@@ -456,7 +444,7 @@ function readyFrmInputs(form, mode = null, fields = []) {
  * @returns {*}
  */
 /**
- * 값은 fetchFrmValues 이벤트와 전역 record 로 받는다. 화면 첫 로드처럼 바로 record 를 읽는 곳만 options.async = false 를 넘긴다
+ * 값은 fetchFrmValues 이벤트와 BuilderForm.of(form).record 로 받는다. 화면 첫 로드처럼 바로 record 를 읽는 곳만 options.async = false 를 넘긴다
  */
 function fetchFrmValues(form = null, key = {}, params = {}, options = {}) {
     let data;
@@ -471,7 +459,7 @@ function fetchFrmValues(form = null, key = {}, params = {}, options = {}) {
         success: function(response, textStatus, jqXHR) {
             data = isObject(response.data)?response.data:response.data[0];
             if(form) {
-                record = data;
+                BuilderForm.of(form).record = data;
 
                 // Event trigger
                 updateFormLifeCycle('fetchFrmValues', form, {
@@ -487,7 +475,7 @@ function fetchFrmValues(form = null, key = {}, params = {}, options = {}) {
                 text: getAjaxErrorMessage(jqXHR),
             };
 
-            if(['view','edit'].includes(form._mode.value)) {
+            if(formModeIncludes(['view', 'update'], form._mode.value)) {
                 opt.callback = back;
             }
 
@@ -568,15 +556,15 @@ function applyFrmValues(form, data, fields = [], triggerEvent = true) {
             // group_repeater type jquery
             // group_repeater type manual: 데이터 개수만큼 행을 만든다
             if(groupAttrs[groupName].repeater_type === 'manual') {
-                const wrap = document.querySelector(`[data-repeater-type="manual"][data-group-name="${groupName}"]`);
+                const wrap = form.querySelector(`[data-repeater-type="manual"][data-group-name="${groupName}"]`);
                 if(wrap && Object.hasOwn(data, groupName) && Array.isArray(data[groupName])) {
                     while(wrap.querySelectorAll('[data-repeater-list] > [data-repeater-item]').length < data[groupName].length) {
                         if(!addManualRepeaterRow(wrap)) break;
                     }
                 }
             }
-            if(groupAttrs[groupName].repeater_type === 'jquery' && $('[data-repeater-type="jquery"]').length) {
-                const repeater = document.querySelector(`[data-repeater-type="jquery"][data-group-name="${groupName}"]`);
+            if(groupAttrs[groupName].repeater_type === 'jquery' && $(form).find('[data-repeater-type="jquery"]').length) {
+                const repeater = form.querySelector(`[data-repeater-type="jquery"][data-group-name="${groupName}"]`);
                 const rowCount = parseInt(repeater.getAttribute('data-repeater-count'));
                 if(Object.hasOwn(data, groupName)) {
                     for(let i = rowCount+1; i <= data[groupName].length; i++) repeater.querySelector('[data-repeater-create]').click();
@@ -586,7 +574,7 @@ function applyFrmValues(form, data, fields = [], triggerEvent = true) {
         }
 
         if(typeof window[`applyFrmValues${pascalize(groupName)}`] === 'function') {
-            window[`applyFrmValues${pascalize(groupName)}`](form, data[groupName], groupAttrs[groupName], cloneFields, dto);
+            window[`applyFrmValues${pascalize(groupName)}`](form, data[groupName], groupAttrs[groupName], cloneFields, dto, BuilderForm.of(form));
         }else{
             Object.keys(dto).map((category) => {
                 if(dto[category].length > 0) {
@@ -675,7 +663,7 @@ function applyFrmValuesByCategory(category, groupAttr, fieldName, fields, form, 
     const fieldType = BuilderFieldTypes.find(field);
     const hasApply = typeof fieldType?.apply === 'function';
     if(typeof customHook === 'function' && (category === 'customs' || hasApply)) {
-        customHook(form, data[fieldName]);
+        customHook(form, data[fieldName], BuilderForm.of(form));
     }else if(hasApply) {
         if(fieldType.apply(form, data[fieldName], field, data) === false) return;
     }else switch (category) {
@@ -808,7 +796,7 @@ function refreshPlugins(form, data = null) {
 
         const shouldDisabled =
             parseInt(select.dataset.editable, 10) === 0 &&
-            form._mode.value === 'edit';
+            formModeName(form._mode.value) === 'update';
 
         /*
          * 이미 원하는 상태라면 처리하지 않는다.
@@ -1249,39 +1237,21 @@ function setSelect2Readonly(selector, reverse = false) {
  * Dynamic Fields 관련 methods
  */
 function addDynamicField(fvInstance, name, options) {
-    const form = fvInstance.form; // 또는 document.querySelector('form');
-    const formName = form.getAttribute('name');
-
-    if(common.DYNAMIC_FIELDS[formName] === undefined) {
-        common.DYNAMIC_FIELDS[formName] = new Set();
-    }
+    const form = fvInstance.form;
 
     // 이미 등록되어 있으면 중복 추가 방지
     if (!Object.hasOwn(fvInstance.getFields(), name)) {
         fvInstance.addField(name, options);
-        common.DYNAMIC_FIELDS[formName].add(name);
+        BuilderForm.of(form).dynamicFields.add(name);
     }
 }
 
 // 2) 안전 리셋: 동적 필드 먼저 정리 후 전체 resetForm
 function safeReset(fvInstance) {
-    const form = fvInstance.form; // 또는 document.querySelector('form');
-    const formName = form.getAttribute('name');
-
-    if(common.DYNAMIC_FIELDS[formName] !== undefined) {
-        for (const name of common.DYNAMIC_FIELDS[formName]) {
-            const el = form.querySelector(`[name="${name}"]`);
-            if (!el || common.DYNAMIC_FIELDS[formName]) {
-                // DOM에 없거나 완전히 제거하고 싶다면 FV에서 먼저 제거
-                fvInstance.removeField(name);
-            } else {
-                // DOM에는 남겨두고 값만 초기화하고 싶다면 필드 단위 리셋
-                // true = 값까지 초기화
-                fvInstance.resetField(name, true);
-            }
-        }
-        common.DYNAMIC_FIELDS[formName].clear();
-    }
+    const form = fvInstance.form;
+    const dynamicFields = BuilderForm.of(form).dynamicFields;
+    for (const name of dynamicFields) fvInstance.removeField(name);
+    dynamicFields.clear();
 
     // 마지막에 폼 전체 리셋
     fvInstance.resetForm(true); // 값/상태/메시지 초기화

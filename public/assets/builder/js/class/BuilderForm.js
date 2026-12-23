@@ -1,0 +1,262 @@
+/**
+ * 폼 하나의 상태(fv·record·editors·mode·offcanvas)와 저장 흐름. 등록·수정 화면, 목록 옆 폼, 전용 화면의 폼이 함께 쓴다.
+ * 칸을 다루는 함수(preparePlugins·resetFrmInputs·readyFrmInputs·applyFrmValues·refreshPlugins, app-page-form.js)는 폼 요소를 받는
+ * 함수로 두고, 상태는 BuilderForm.of(form) 에서 읽는다.
+ *
+ * - 생애주기는 폼 요소(widget 요소)의 이벤트로 알린다: form.addEventListener('applyFrmValues', …) (updateFormLifeCycle)
+ * - mode 는 create·update·filter. readyFrmInputs 가 예전 add·edit 를 바꿔 넣고, 저장 요청의 _mode 로 나가 서버가 대조한다
+ * - 마운트만으로는 아무것도 하지 않는다. 여는 쪽(app-page-add.js·app-page-edit.js, 목록, 전용 화면)이 시작한다
+ */
+class BuilderForm {
+    static instances = new WeakMap();
+
+    /** 폼 요소의 인스턴스. widget 이 아닌 폼(댓글·상세 폼)도 처음 부를 때 만든다 */
+    static of(form) {
+        let instance = BuilderForm.instances.get(form);
+        if(!instance) {
+            const id = form.dataset.widget ?? form.id;
+            instance = new BuilderForm(form, id, BuilderWidgets.config(id));
+            BuilderForm.instances.set(form, instance);
+        }
+        return instance;
+    }
+
+    constructor(form, id, config) {
+        this.form = form;
+        this.id = id;
+        this.config = config;
+        this.fields = config.FORM_DATA ?? config.FILTER_COLUMNS ?? [];
+        this.mode = null;
+        this.fv = null;
+        this.record = null;
+        this.offcanvas = null;
+        this.editors = {};
+        this.repeaters = {};
+        this.dynamicFields = new Set();
+        this.lifecycle = {
+            onLoadedLayout : false,
+            preparePlugins : false,
+            resetFrmInputs : false,
+            readyFrmInputs : false,
+            fetchFrmValues : false,
+            applyFrmValues : false,
+            refreshPlugins : false,
+            checkFrmValues : false,
+            transFrmValues : false,
+        };
+    }
+
+    init() {}
+
+    get isUpdate() {
+        return formModeName(this.form['_mode'].value) === 'update';
+    }
+
+    /** 저장 완료 문구 */
+    get savedMessage() {
+        return this.isUpdate ? 'Your Data Is Updated' : 'Registered Successfully';
+    }
+
+    prepare() {
+        onLoadedLayout(this.form);
+        preparePlugins(this.form);
+        this.reset();
+    }
+
+    reset() {
+        resetFrmInputs(this.form, this.fields);
+    }
+
+    ready(mode, fields = this.fields) {
+        readyFrmInputs(this.form, mode, fields);
+    }
+
+    fetch(key = {}, params = {}, options = {}) {
+        return fetchFrmValues(this.form, key, params, options);
+    }
+
+    apply(data, fields = this.fields) {
+        applyFrmValues(this.form, data, fields);
+    }
+
+    refresh(data = null) {
+        refreshPlugins(this.form, data);
+    }
+
+    /** 폼 화면(등록·수정)을 연다 */
+    openPage(mode) {
+        this.prepare();
+        this.ready(mode);
+        if(mode === 'update') {
+            // 프로젝트 onload 스크립트가 첫 로드 때 record 를 바로 읽는다
+            this.fetch(common.KEY, {}, {async: false});
+            this.apply(this.record);
+        }
+        this.refresh(this.record);
+
+        this.validate({
+            onValid: () => this.save({
+                success: (response) => {
+                    updateFormLifeCycle('transFrmValues', this.form);
+                    showAlert({
+                        type: 'success',
+                        title: 'Complete',
+                        text: this.savedMessage,
+                        ...this.getPageMove(mode === 'update' ? response.data : response.data[0]),
+                    });
+                },
+                error: (jqXHR) => {
+                    this.showServerErrors(jqXHR);
+                    if(jqXHR.status === 422) showInvalidFieldTab(this.form);
+                },
+            }),
+            onInvalid: () => showInvalidFieldTab(this.form),
+        });
+
+        if(common.PAGE_LIST_URI === undefined) $('.btn-list').addClass('d-none');
+    }
+
+    /** 저장 뒤 갈 곳: 응답의 redirect_to > 목록 > 새로 고침 */
+    getPageMove(data) {
+        if(data && Object.hasOwn(data, 'redirect_to')) return { callback: redirect, params: data.redirect_to };
+        if(common.PAGE_LIST_URI) return { callback: redirect, params: common.PAGE_LIST_URI };
+        return { callback: reload };
+    }
+
+    /**
+     * 옆 폼(offcanvas): 등록은 준비되면, 수정은 값을 받아 넣은 뒤 열고, 닫히면 비운다. 저장이 끝나면(transFrmValues) 닫는다
+     */
+    bindOffcanvas(element) {
+        if(element === null) throw new Error(`${this.id} : offcanvas is not exist`);
+        this.offcanvas = new bootstrap.Offcanvas(element);
+
+        element.addEventListener('show.bs.offcanvas', () => {
+            this.refresh(this.record);
+            element.querySelector('.offcanvas-title').textContent = getLocale(this.isUpdate ? 'Edit Record' : 'Add Record', common.LOCALE);
+        });
+        element.addEventListener('hidden.bs.offcanvas', () => this.reset());
+
+        this.form.addEventListener('readyFrmInputs', () => {
+            if(!this.isUpdate) this.offcanvas.show();
+        });
+        this.form.addEventListener('fetchFrmValues', () => {
+            this.apply(this.record);
+            this.offcanvas.show();
+        });
+        this.form.addEventListener('transFrmValues', () => this.offcanvas.hide());
+    }
+
+    /**
+     * 화면 검사(FormValidation)를 건다
+     * @param {function} onValid
+     * @param {function} [onInvalid]
+     * @param {array|null} [fields] 검사할 칸 설정. null 이면 화면의 입력칸을 모두 필수로 본다 (reformatFormData)
+     * @param {boolean} [side] reformatFormData 의 side
+     * @param {object} [plugins] 더할 FormValidation 플러그인
+     * @param {function} [onMessagePlaced] 오류 문구를 놓은 뒤 (plugins.message.placed)
+     */
+    validate({ onValid, onInvalid, fields = this.fields, side = false, plugins = {}, onMessagePlaced }) {
+        for(const rule of Object.keys(customValidatorsPreset.validators))
+            FormValidation.validators[rule] = customValidatorsPreset.validators[rule];
+
+        const dropzoneFields = new Set(
+            (fields ?? []).filter((item) => item.subtype.indexOf('dropzone') !== -1).map((item) => item.field)
+        );
+
+        this.fv = FormValidation.formValidation(this.form, {
+            fields: reformatFormData(this.form, fields ?? undefined, this.config.FORM_REGEXP, side),
+            plugins: {
+                ...plugins,
+                trigger: new FormValidation.plugins.Trigger(),
+                bootstrap5: new FormValidation.plugins.Bootstrap5({
+                    eleValidClass: '',
+                    rowSelector: (field) => dropzoneFields.has(field) ? `#${field}-dropzone-wrapper` : '.form-validation-unit',
+                }),
+                submitButton: new FormValidation.plugins.SubmitButton(),
+                autoFocus: new FormValidation.plugins.AutoFocus(),
+            },
+            ...(onMessagePlaced && { init: (fv) => { fv.on('plugins.message.placed', onMessagePlaced); } }),
+        }).on('core.field.init', (event) => {
+            const element = event.elements[0];
+            element.addEventListener('change', () => {
+                // flatpickr 는 change 만 낸다
+                if(element.classList.contains('form-input_date-flatpickr')) this.fv.revalidateField(event.field);
+            });
+        }).on('core.form.validating', () => {
+            if(this.form['_event'] !== undefined) this.form['_event'].value = 'submit';
+        }).on('core.validator.validating', (event) => {
+            // 에디터 내용은 검사 전에 숨은 입력으로 옮긴다
+            const editorId = event.element.getAttribute('data-textarea-id');
+            if(editorId) event.element.value = this.editors[editorId].root.innerHTML;
+            console.log(`validating ${event.field} :`, event.element.type === 'password' ? '********' : event.element.value);
+        }).on('core.validator.validated', (event) => {
+            if(!event.result.valid) console.log(`%c invalid ${event.field} (${event.validator})`, 'color: red', event.result);
+        }).on('core.form.valid', () => {
+            updateFormLifeCycle('checkFrmValues', this.form);
+            onValid();
+        }).on('core.form.invalid', () => {
+            console.log('core.form.invalid');
+            onInvalid?.();
+        });
+    }
+
+    /** 저장 요청. query 가 참이면 식별자를 주소 뒤 쿼리로 보낸다 (submitAjax) */
+    save({ success, error = (jqXHR) => this.showServerErrors(jqXHR), query = false }) {
+        submitAjax(this.form, {
+            success: success,
+            error: (jqXHR) => {
+                console.warn(jqXHR.responseJSON);
+                error(jqXHR);
+            },
+        }, query);
+    }
+
+    /** 저장 실패: 422 는 칸마다 서버 문구를 표시하고, 나머지는 알림으로 보여 준다 */
+    showServerErrors(jqXHR) {
+        if(jqXHR.status !== 422) {
+            showAlert({ type: 'warning', text: getAjaxErrorMessage(jqXHR) });
+            return;
+        }
+
+        const fv = this.fv;
+        // 화면 검사기에 없는 칸(숨은 칸 등)의 오류는 표시할 곳이 없어 알림으로 보여 준다
+        const unshown = [];
+        (jqXHR.responseJSON?.errors ?? []).forEach((error) => {
+            const field = getFvFieldKey(fv, error.param);
+            if(!field) {
+                unshown.push(error.msg);
+                return;
+            }
+            // FormValidation 은 메시지를 innerHTML 로 그린다 — 서버 문구는 이스케이프 (v3.0 감사 영역 5)
+            const msg = escapeHtml(getLocale(error.msg, common.LOCALE));
+            // 서버 type → FV validator 매핑 (있으면 사용)
+            const validator = { password_matches: 'identical', required: 'notEmpty' }[error.type];
+            if(validator && fv.fields[field].validators?.[validator]) {
+                fv.updateValidatorOption(field, validator, 'message', msg);
+                fv.updateFieldStatus(field, 'Invalid', validator);
+            }else{
+                // 항상 있는 server validator 로
+                fv.updateValidatorOption(field, 'server', 'message', msg);
+                fv.enableValidator(field, 'server');
+                fv.updateFieldStatus(field, 'Invalid', 'server');
+            }
+        });
+        if(unshown.length) showAlert({ type: 'warning', text: unshown.join('\n') });
+    }
+
+    /** 저장 실패(로그인·전용 화면): 422 는 칸에 화면 검사기의 문구로 표시한다 */
+    markServerErrors(jqXHR) {
+        if(jqXHR.status !== 422) {
+            showAlert({ type: 'warning', text: getAjaxErrorMessage(jqXHR) });
+            return;
+        }
+        (jqXHR.responseJSON?.errors ?? []).forEach((error) => {
+            if(Object.hasOwn(this.fv.fields, error.param)) {
+                this.fv.updateFieldStatus(error.param, 'Invalid', customValidatorsPreset.inflector(error.type));
+            }
+        });
+    }
+}
+
+BuilderWidgets.register('block.form', (element) => BuilderForm.of(element));
+BuilderWidgets.register('block.filter', (element) => BuilderForm.of(element));

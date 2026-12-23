@@ -8,6 +8,7 @@
 				<?php
 				echo form_open_multipart('', [
 					'id' => 'formAuth',
+					'data-widget' => $formWidgetId,
 					'class' => "add-new-record needs-validation form-type-page",
 					'action' => '',
 					'method' => 'post'

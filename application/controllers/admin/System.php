@@ -32,7 +32,7 @@ class System extends Common
             base_url('public/assets/builder/js/app-page-system-config.js'),
         ];
 
-        $this->addWidgetVars('big-cfg-form', ['FORM_DATA' => $bigCfgFormData, 'FORM_REGEXP' => $this->config->item('regexp')]);
+        $this->addWidgetVars('big-cfg-form', ['component' => 'block.form', 'FORM_DATA' => $bigCfgFormData, 'FORM_REGEXP' => $this->config->item('regexp')]);
         $this->addJsVars([
             'API_URI' => $this->apiUri.'sysCfg',
             'FORM_REGEXP' => $this->config->item('regexp'),
@@ -87,7 +87,7 @@ class System extends Common
             base_url('public/assets/builder/js/app-page-system-code.js'),
         ];
 
-        $this->addWidgetVars('big-cd-form', ['FORM_DATA' => $bigCdFormData, 'FORM_REGEXP' => $this->config->item('regexp')]);
+        $this->addWidgetVars('big-cd-form', ['component' => 'block.form', 'FORM_DATA' => $bigCdFormData, 'FORM_REGEXP' => $this->config->item('regexp')]);
         $this->addJsVars([
             'API_PARAMS' => count($data['category'])>0?['big_cd' => $data['category'][0]->big_cd]:'',
             'API_URI' => $this->apiUri.'sysCode',

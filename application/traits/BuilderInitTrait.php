@@ -45,8 +45,10 @@ trait BuilderInitTrait
                 'rules' => 'required',
             ]
         ]);
-        $this->addJsVars([
-            'API_URI' => base_url('api/setup/').'addTables/',
+        $this->addJsVars(['API_URI' => base_url('api/setup/').'addTables/']);
+        $formId = $data['formWidgetId'] = $this->presetWidgetId('form');
+        $this->addWidgetVars($formId, [
+            'component' => 'block.form',
             'FORM_DATA' => $this->setFormData(),
             'FORM_REGEXP' => $this->config->item('regexp'),
         ]);
@@ -54,7 +56,7 @@ trait BuilderInitTrait
         $data['platformName'] = BUILDER_FLAGNAME;
         $data['subPage'] = 'builder/setup/set_db';
         $data['backLink'] = WEB_HISTORY_BACK;
-        $data['formData'] = restructure_form_data_by_type($this->jsVars['FORM_DATA'], 'base');
+        $data['formData'] = restructure_form_data_by_type($this->widgetVar($formId, 'FORM_DATA', []), 'base');
         $data['hideLogoAtLogin'] = $this->hideLogoAtLogin;
         $data['includes'] = [
             'head' => true,
@@ -83,8 +85,10 @@ trait BuilderInitTrait
         }
 
         $this->formColumns = $this->setFormColumns($userColumns);
-        $this->addJsVars([
-            'API_URI' => base_url('api/setup/').'addSystemUser/',
+        $this->addJsVars(['API_URI' => base_url('api/setup/').'addSystemUser/']);
+        $formId = $data['formWidgetId'] = $this->presetWidgetId('form');
+        $this->addWidgetVars($formId, [
+            'component' => 'block.form',
             'FORM_DATA' => $this->setFormData(),
             'FORM_REGEXP' => $this->config->item('regexp'),
         ]);
@@ -92,7 +96,7 @@ trait BuilderInitTrait
         $data['platformName'] = BUILDER_FLAGNAME;
         $data['subPage'] = 'builder/setup/add_system_user';
         $data['backLink'] = WEB_HISTORY_BACK;
-        $data['formData'] = restructure_form_data_by_type($this->jsVars['FORM_DATA'], 'base');
+        $data['formData'] = restructure_form_data_by_type($this->widgetVar($formId, 'FORM_DATA', []), 'base');
         $data['hideLogoAtLogin'] = $this->hideLogoAtLogin;
         $data['includes'] = [
             'head' => true,

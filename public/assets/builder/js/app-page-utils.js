@@ -394,6 +394,14 @@ function reformatFormData(form, data, regexp = {}, side = false) {
 }
 
 /**
+ * FormValidation 오류 문구를 input-group 밖(아래)으로 옮긴다 (plugins.message.placed)
+ */
+function moveMessageOutOfInputGroup(event) {
+    if(event.element.parentElement.classList.contains('input-group'))
+        event.element.parentElement.insertAdjacentElement('afterend', event.messageElement);
+}
+
+/**
  * 탭 폼(form_tabs)에서 첫 오류 칸이 다른 탭에 있으면 그 탭을 연다
  */
 function showInvalidFieldTab(form) {

@@ -32,6 +32,14 @@ class Auth extends Common
         ]);
     }
 
+    /** 인증 폼도 다른 화면의 폼처럼 widget 하나로 내려 준다 (login-form·find-id-form 등) */
+    private function prepareAuthForm(array $data): array
+    {
+        $data['formWidgetId'] = $this->presetWidgetId('form');
+        $data['formData'] = restructure_admin_form_data($this->widgetVar($data['formWidgetId'], 'FORM_DATA', []), 'page');
+        return $data;
+    }
+
     public function login()
     {
         if($this->isLoggedIn) redirect($this->loggedInRedirect);
@@ -43,7 +51,7 @@ class Auth extends Common
 
         $data['subPage'] = 'admin/auth/login';
         $data['backLink'] = WEB_HISTORY_BACK;
-        $data['formData'] = restructure_admin_form_data($this->jsVars['FORM_DATA'], 'page');
+        $data = $this->prepareAuthForm($data);
 
         $this->viewApp($data);
     }
@@ -56,12 +64,14 @@ class Auth extends Common
         $this->addJsVars([
             'API_URI_ADD' => 'findId',
             'REDIRECT_URI' => base_url($this->noLoginRedirect),
-            'FORM_DATA' => filter_auth_form($this->jsVars['FORM_DATA'], 'find_id'),
         ]);
+
+        $formId = $this->presetWidgetId('form');
+        $this->addWidgetVars($formId, ['FORM_DATA' => filter_auth_form($this->widgetVar($formId, 'FORM_DATA', []), 'find_id')]);
 
         $data['subPage'] = 'admin/auth/find_id';
         $data['backLink'] = WEB_HISTORY_BACK;
-        $data['formData'] = restructure_admin_form_data($this->jsVars['FORM_DATA'], 'page');
+        $data = $this->prepareAuthForm($data);
 
         $this->viewApp($data);
     }
@@ -85,7 +95,7 @@ class Auth extends Common
         $data['subPage'] = 'admin/auth/reset_password';
         $data['backLink'] = WEB_HISTORY_BACK;
         $data['token'] = $token;
-        $data['formData'] = restructure_admin_form_data($this->jsVars['FORM_DATA'], 'page');
+        $data = $this->prepareAuthForm($data);
 
         $this->viewApp($data);
     }
@@ -98,12 +108,14 @@ class Auth extends Common
         $this->addJsVars([
             'API_URI_ADD' => 'findPassword',
             'REDIRECT_URI' => base_url($this->noLoginRedirect),
-            'FORM_DATA' => filter_auth_form($this->jsVars['FORM_DATA'], 'find_password'),
         ]);
+
+        $formId = $this->presetWidgetId('form');
+        $this->addWidgetVars($formId, ['FORM_DATA' => filter_auth_form($this->widgetVar($formId, 'FORM_DATA', []), 'find_password')]);
 
         $data['subPage'] = 'admin/auth/find_password';
         $data['backLink'] = WEB_HISTORY_BACK;
-        $data['formData'] = restructure_admin_form_data($this->jsVars['FORM_DATA'], 'page');
+        $data = $this->prepareAuthForm($data);
 
         $this->viewApp($data);
     }

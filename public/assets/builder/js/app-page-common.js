@@ -94,7 +94,7 @@ function checkDuplicate(button) {
 
         // checked val 임시 처리
         if(form['_event'] !== undefined) form['_event'].value = 'dup_check';
-        fv.revalidateField(input.name).then((status) => {
+        BuilderForm.of(form).fv.revalidateField(input.name).then((status) => {
             if(status === 'Valid') {
                 executeAjax({
                     url: common.API_URI + '/checkDuplicate',

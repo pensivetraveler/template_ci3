@@ -6,10 +6,7 @@ $(function() {
             if (node.type === 'hidden') return;
 
             node.addEventListener('change', function () {
-                if (
-                    // form.name 은 name 입력칸이 있으면 그 입력칸을 가리킨다
-                    common.FORM_LIFECYCLE?.[form.getAttribute('name')]?.refreshPlugins === true
-                ) {
+                if (BuilderForm.of(form).lifecycle.refreshPlugins) {
                     node.setAttribute('data-input-changed', 'true');
                 }
             });

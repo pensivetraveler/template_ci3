@@ -18,7 +18,8 @@ function flatMenuList(container, depth = 1) {
         })).sort((a, b) => a.sort - b.sort);
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+// 폼 인스턴스(BuilderWidgets 마운트)가 준비된 뒤에 돈다
+$(function() {
     // 메뉴 데이터 로드
     loadMenuData();
 
@@ -334,7 +335,8 @@ document.addEventListener('DOMContentLoaded', function() {
         $('[name="depth"]').val(1);
         $('[name="srt"]').val(document.querySelectorAll('#menuContainer .menu-item[data-depth="1"]').length+1);
 
-        readyFrmInputs(formRecord, 'add', common.FORMDATA);
+        // 위에서 넣은 단계·순서를 칸 기본값으로 덮어쓰지 않도록 칸 설정을 넘기지 않는다
+        form.ready('create', []);
     }
 
     // 하위메뉴 추가 핸들러
@@ -348,7 +350,7 @@ document.addEventListener('DOMContentLoaded', function() {
         $('[name="is_sub_menu"]').val(subItems>0);
         $('[name="srt"]').val(subItems+1);
 
-        readyFrmInputs(formRecord, 'add', common.FORMDATA);
+        form.ready('create', []);
     }
 
     // 메뉴 수정 핸들러
@@ -357,8 +359,8 @@ document.addEventListener('DOMContentLoaded', function() {
         // TODO: 메뉴 수정 모달 표시
         console.log('Edit menu:', menuItem.dataset.menuId);
 
-        readyFrmInputs(formRecord, 'edit', common.FORMDATA);
-        fetchFrmValues(document.querySelector(formSelector), {
+        form.ready('update');
+        form.fetch({
             'menu_id' : menuItem.dataset.menuId
         });
     }
@@ -506,158 +508,29 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // offcanvas
-    const formSelector = '#formRecord';
-    const offCanvasElement = document.querySelector('#offcanvasRecord');
+    const form = BuilderWidgets.get('menu-list-form');
+    if(form === null) throw new Error(`menu-list-form is not exist`);
+    form.prepare();
+    form.bindOffcanvas(document.querySelector('#offcanvasRecord'));
 
-    const formRecord = document.querySelector(formSelector);
-    if(formRecord === null) throw new Error(`formRecord is not exist`);
-    onLoadedLayout(document.querySelector(formSelector));
-    preparePlugins(formRecord);
-    resetFrmInputs(formRecord, common.EXTRA_FORMDATA);
-
-    offCanvasEl = new bootstrap.Offcanvas(offCanvasElement);
-
-    offCanvasElement.addEventListener('show.bs.offcanvas', function(e) {
-        console.log('offcanvas show');
-        refreshPlugins(formRecord, record);
-        document.getElementById('offcanvasLabel').textContent = getLocale(`${capitalize(this.querySelector(formSelector)['_mode'].value)} Record`, common.LOCALE);
-    });
-
-    offCanvasElement.addEventListener('shown.bs.offcanvas', function(e) {
-        console.log('offcanvas shown');
-    });
-
-    offCanvasElement.addEventListener('hide.bs.offcanvas', function(e) {
-        console.log('offcanvas hide');
-    });
-
-    offCanvasElement.addEventListener('hidden.bs.offcanvas', function(e) {
-        resetFrmInputs(document.querySelector(formSelector), common.EXTRA_FORMDATA);
-    });
-
-    formRecord.addEventListener('readyFrmInputs', (e) => {
-        if(formRecord._mode.value !== 'edit') offCanvasEl.show();
-    });
-
-    formRecord.addEventListener("fetchFrmValues", (e) => {
-        applyFrmValues(formRecord, record, common.FORM_DATA);
-        offCanvasEl.show();
-    });
-
-    formRecord.addEventListener('transFrmValues', (e) => {
-        offCanvasEl.hide();
-    });
-
-    // Form validation for Add new record
-    fv = FormValidation.formValidation(
-        formRecord,
-        {
-            fields: reformatFormData(formRecord, common.EXTRA_FORMDATA, common.FORM_REGEXP, true),
-            plugins: {
-                trigger: new FormValidation.plugins.Trigger(),
-                bootstrap5: new FormValidation.plugins.Bootstrap5({
-                    // Use this for enabling/changing valid/invalid class
-                    // eleInvalidClass: '',
-                    eleValidClass: '',
-                    rowSelector: function(field, ele) {
-                        switch (field) {
-                            default:
-                                return '.form-validation-unit';
-                        }
-                    },
-                }),
-                submitButton: new FormValidation.plugins.SubmitButton(),
-                // submit button의 type을 submit으로 원할 경우
-                // defaultSubmit: new FormValidation.plugins.DefaultSubmit(),
-                autoFocus: new FormValidation.plugins.AutoFocus(),
-            },
-            init: instance => {
-                instance.on('plugins.message.placed', function (e) {
-                    //* Move the error message out of the `input-group` element
-                    if (e.element.parentElement.classList.contains('input-group')) {
-                        // `e.field`: The field name
-                        // `e.messageElement`: The message element
-                        // `e.element`: The field element
-                        e.element.parentElement.insertAdjacentElement('afterend', e.messageElement);
-                    }
-                });
-            }
-        }
-    ).on('plugins.message.displayed', function (event) {
-        // e.messageElement presents the error message element
-    }).on('core.field.init', function(event) {
-        // When a field is initialized, bind the input event to it
-        var field = event.field;
-        var element = event.elements[0];  // The field element
-        element.addEventListener('change', function() {
-            // Revalidate field when flatpickr
-            if(element.classList.contains('.form-input_date-flatpickr')) fv.revalidateField(field);
-            // Revalidate field whenever input changes
-            // e.fv.revalidateField(field);
-        });
-    }).on('core.form.validating', function(event) {
-        // 유효성 검사 시작 전
-        console.log('%c The form validation has started.', 'color: green')
-        const form = event.formValidation.form;
-        if(form['_event'] !== undefined) form['_event'].value = 'submit';
-    }).on('core.validator.validating', function(event) {
-        // 특정 요소에 대한 유효성 검사 시작 전
-        console.log('============================================================');
-        console.log('%c Validator for the field ' + event.field + ' is validating.', 'color: skyblue');
-        if(event.element.hasAttribute('data-textarea-id')) {
-            if(event.element.getAttribute('data-textarea-id')) {
-                const textareaId = event.element.getAttribute('data-textarea-id');
-                event.element.value = editors[`${textareaId}`].root.innerHTML;
-            }
-        }
-        console.log('value : ', event.element.type === 'password' ? '********' : event.element.value);
-    }).on('core.validator.validated', function(event) {
-        // 특정 요소에 대한 유효성 검사 시작 후
-        console.log('%c Validator for the field ' + event.field + ' is validated.', 'color: skyblue');
-        if(!event.result.valid) {
-            console.log('------------------------------------------------------------');
-            console.log('%c Validator for the field ' + event.field + ' is invalid.', 'color: red');
-            console.log('Invalid validator:', event.validator);
-            console.log('Invalid field:', event.field);
-            console.log('Error message:', event.result.message);
-            console.log('Result Object:',event.result)
-            console.log('------------------------------------------------------------');
-        }
-    }).on('core.form.valid', function(event) {
-        // 유효성 검사 완료 후
-        updateFormLifeCycle('checkFrmValues', formRecord);
-
-        // Send the form data to back-end
-        // You need to grab the form data and create an Ajax request to send them
-        submitAjax(formSelector, {
-            success: function(response) {
+    form.validate({
+        // 칸 검사는 서버가 한다
+        fields: null,
+        side: true,
+        onMessagePlaced: moveMessageOutOfInputGroup,
+        onValid: () => form.save({
+            query: true,
+            success: () => {
                 showAlert({
                     type: 'success',
                     title: 'Complete',
-                    text: formRecord['_mode'].value === 'edit' ? 'Your Data Is Updated' : 'Registered Successfully',
+                    text: form.savedMessage,
                     callback: loadMenuData,
                     params: [false]
                 });
-                updateFormLifeCycle('transFrmValues', formRecord);
+                updateFormLifeCycle('transFrmValues', form.form);
             },
-            error: function(jqXHR, textStatus, errorThrown) {
-                console.warn(jqXHR.responseJSON)
-                if(jqXHR.status === 422) {
-                    (jqXHR.responseJSON?.errors ?? []).forEach(error => {
-                        if(Object.hasOwn(fv.fields, error.param)) {
-                            fv.updateFieldStatus(error.param, 'Invalid', customValidatorsPreset.inflector(error.type));
-                        }
-                    });
-                }else{
-                    showAlert({
-                        type: 'warning',
-                        text: getAjaxErrorMessage(jqXHR),
-                    });
-                }
-            }
-        }, true);
-    }).on('core.form.invalid', function () {
-        // if fields are invalid
-        console.log('core.form.invalid')
+            error: (jqXHR) => form.markServerErrors(jqXHR),
+        }),
     });
 });

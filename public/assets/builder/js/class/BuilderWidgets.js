@@ -1,16 +1,17 @@
 /**
  * 화면 블록의 등록·마운트. 서버가 common.WIDGETS[{id}] = {component, …설정} 을 내려 주고(BuilderWebWidgetTrait),
- * mount() 가 [data-widget="{id}"] 요소마다 컴포넌트 이름으로 인스턴스를 만든다. 칸은 BuilderFieldTypes 가 맡는다.
+ * [data-widget="{id}"] 요소마다 컴포넌트 이름으로 인스턴스를 만든다. 칸은 BuilderFieldTypes 가 맡는다.
  *
- * - 인스턴스는 new Class(요소, id, 설정) 뒤 init() 을 부른다. BuilderWidgets.get(id) 로 꺼낸다.
- * - 등록하지 않은 컴포넌트는 건너뛴다. 전용 화면(메뉴 관리·시스템 설정 등)은 자기 스크립트가 인스턴스를 다룬다.
+ * - 화면이 준비되면 저절로 마운트한다. 화면 스크립트($addJS['tail'])의 $(function(){…}) 보다 먼저 돌아 BuilderWidgets.get(id) 로 꺼내 쓴다
+ * - 만든 뒤 init() 을 부른다. 등록하지 않은 컴포넌트는 건너뛴다
  */
 const BuilderWidgets = {
     components: {},
     instances: new Map(),
 
-    register(component, WidgetClass) {
-        this.components[component] = WidgetClass;
+    /** create(요소, id, 설정) 은 인스턴스를 돌려준다 */
+    register(component, create) {
+        this.components[component] = create;
     },
 
     /** 선택자·id 접두로 쓰므로 형식을 검사한다 (서버 addWidgetVars 와 같은 규칙) */
@@ -42,13 +43,17 @@ const BuilderWidgets = {
         if(this.instances.has(id)) return this.instances.get(id);
 
         const config = this.config(id);
-        const WidgetClass = this.components[config.component];
-        if(!WidgetClass) return null;
+        const create = this.components[config.component];
+        if(!create) return null;
 
-        const instance = new WidgetClass(element, id, config);
+        const instance = create(element, id, config);
         // init 안에서 부르는 화면별 훅이 BuilderWidgets.get(id) 를 쓸 수 있게 먼저 넣는다
         this.instances.set(id, instance);
         instance.init();
         return instance;
     },
 };
+
+$(function () {
+    BuilderWidgets.mount();
+});

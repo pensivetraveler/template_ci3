@@ -60,7 +60,7 @@ BuilderFieldTypes.register('field.onoff', {
     },
 });
 
-// 에디터. 편집기는 값이 들어간 뒤(refresh) 만들고 editors[{id}-quill] 에 둔다. 저장되는 값은 숨은 입력이다
+// 에디터. 편집기는 값이 들어간 뒤(refresh) 만들고 BuilderForm.of(form).editors[{id}-quill] 에 둔다. 저장되는 값은 숨은 입력이다
 BuilderFieldTypes.register('field.quill', {
     selector: '.textarea-quill',
 
@@ -70,8 +70,8 @@ BuilderFieldTypes.register('field.quill', {
         form[field.name].value = value ?? '';
     },
 
-    refresh(node) {
-        const editor = editors[node.id] = new Quill(`#${node.id}`, {
+    refresh(node, form) {
+        const editor = BuilderForm.of(form).editors[node.id] = new Quill(`#${node.id}`, {
             bounds: `#${node.id}`,
             placeholder: 'Type Something...',
             modules: {
