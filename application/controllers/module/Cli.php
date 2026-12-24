@@ -107,9 +107,14 @@ class Cli extends Common
      *  - 필드: 엔티티 설정의 field 가 API 컨트롤러 모델 테이블에 없음 (warning, DB 가 있을 때만)
      *  - 공개 데이터(public): 칸이 모델·표에 없음 (error, DB 가 있을 때만)
      * 검사는 로더가 값을 고치기(normalizeConfigs) 전의 설정을 본다 — 예전 mode add·edit 를 경고하려고.
+     * 둘째 인자가 json 이면 표준 출력에 JSON 만 낸다. 종료 코드의 뜻은 같고, 검사하지 못하면 표준 출력이 빈다.
      */
-    public function resource_check($flag = 'admin')
+    public function resource_check($flag = 'admin', $output = '')
     {
+        if($output === 'json') {
+            ob_start(function (string $text) { fwrite(STDERR, $text); return ''; });
+            $this->requirePlatform($flag);
+        }elseif($output !== '') $this->cliFail('usage: php index.php module/cli resource_check {flag} [json]');
         $this->loadBuilderPlatform($flag, false);
         $loader = $this->resourceLoader;
         require_once APPPATH.'libraries/Resource_checker.php';
@@ -148,11 +153,34 @@ class Cli extends Common
         $issues = array_merge($issues, $this->modelFieldIssues($loader), $this->publicFieldIssues());
 
         $errors = array_filter($issues, function ($issue) { return $issue['level'] === 'error'; });
+        if($output === 'json') {
+            $json = $this->issuesToJson($flag, array_merge($errors, array_diff_key($issues, $errors)), count($errors));
+            ob_end_flush();
+            echo $json.PHP_EOL;
+            if(count($errors)) exit(1);
+            return;
+        }
         foreach (['error', 'warning'] as $level) {
             foreach ($issues as $issue) if($issue['level'] === $level) echo Resource_checker::format($issue).PHP_EOL;
         }
         echo (count($errors) ? 'FAIL' : 'OK').': '.count($errors).' errors, '.(count($issues) - count($errors)).' warnings'.PHP_EOL;
         if(count($errors)) exit(1);
+    }
+
+    /** 메시지에는 설정과 DB 오류의 글이 들어간다. 파일로 남기고 다른 곳에 주는 JSON 이므로 .env 의 값과 이 컴퓨터의 경로를 뺀다 */
+    protected function issuesToJson(string $flag, array $issues, int $errors): string
+    {
+        $hidden = [APPPATH => 'application/', FCPATH => ''];
+        foreach (getenv() as $name => $value) {
+            // 짧은 값(true, USR010)은 비밀번호·키만 뺀다. 메시지의 다른 글까지 지워진다
+            if(strlen($value) < (preg_match('/PASS|SECRET|TOKEN|KEY/i', $name) ? 4 : 8)) continue;
+            $hidden += [$value => '***', substr(var_export($value, true), 1, -1) => '***'];
+        }
+        foreach ($issues as $index => $issue) {
+            foreach (['config', 'path', 'message'] as $key) $issues[$index][$key] = strtr((string)$issue[$key], $hidden);
+        }
+        $doc = ['format' => 1, 'platform' => $flag, 'errors' => $errors, 'warnings' => count($issues) - $errors, 'issues' => $issues];
+        return json_encode($doc, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
     }
 
     /**

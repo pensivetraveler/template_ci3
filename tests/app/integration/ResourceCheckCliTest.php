@@ -7,6 +7,13 @@ use PHPUnit\Framework\TestCase;
  */
 class ResourceCheckCliTest extends TestCase
 {
+    use DemoResource;
+
+    protected function tearDown(): void
+    {
+        self::removeDemo();
+    }
+
     private function runCheck(string $flag): array
     {
         exec('cd '.escapeshellarg(FCPATH).' && DB_DATABASE='.escapeshellarg(TestDb::name()).' php index.php module/cli resource_check '.escapeshellarg($flag).' 2>&1', $output, $code);
@@ -51,5 +58,59 @@ class ResourceCheckCliTest extends TestCase
         $response = (new ApiClient())->request('GET', '/admin/auth/login');
         $this->assertSame(200, $response->status, '로그인 화면이 그려짐');
         $this->assertStringNotContainsString('data-config-issues', $response->body);
+    }
+
+    /** @return array [종료 코드, 표준 출력, 표준 오류] */
+    private static function runSplit(string $arguments, array $env = []): array
+    {
+        $process = proc_open('exec php index.php module/cli resource_check '.$arguments, [1 => ['pipe', 'w'], 2 => ['file', $errorFile = tempnam(sys_get_temp_dir(), 'check'), 'w']], $pipes, FCPATH, ['DB_DATABASE' => TestDb::name()] + $env + getenv());
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        $code = proc_close($process);
+        $errors = file_get_contents($errorFile);
+        unlink($errorFile);
+        return [$code, $output, $errors];
+    }
+
+    /** JSON 은 글 출력과 같은 내용·차례·종료 코드다. 표준 출력에 다른 글이 섞이지 않고, .env 의 값과 이 컴퓨터의 경로가 없다 (빌더-272) */
+    public function testJsonSaysTheSameAsText(): void
+    {
+        $toLines = function (array $doc): array {
+            return array_merge(array_map(['Resource_checker', 'format'], $doc['issues']), [($doc['errors'] ? 'FAIL' : 'OK').": {$doc['errors']} errors, {$doc['warnings']} warnings"]);
+        };
+        require_once APPPATH.'libraries/Resource_checker.php';
+        [$textCode, $text] = $this->runCheck('admin');
+        [$code, $output, $errors] = self::runSplit('admin json');
+        $doc = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame([0, 0, ''], [$textCode, $code, $errors]);
+        $this->assertSame(['format', 'platform', 'errors', 'warnings', 'issues'], array_keys($doc));
+        $this->assertSame([1, 'admin'], [$doc['format'], $doc['platform']]);
+        $this->assertGreaterThan(0, $doc['warnings']);
+        $this->assertSame($text, $toLines($doc));
+
+        self::writeDemo('config/extra/admin/resources/demoCheck.php', <<<'PHP'
+<?php
+echo "demo-noise\n";
+return ['route' => ['methods' => ['index' => ['category' => 'blank', 'access' => 'public', 'type' => getenv('DEMO_API_KEY'), 'subtype' => APPPATH.'x y', 'resourceConfig' => getenv('DEMO_LONG')]]]];
+PHP);
+        $env = ['DEMO_API_KEY' => "a'b c", 'DEMO_LONG' => 'long value of env'];
+        [$textCode, $text] = self::runSplit('admin', $env);
+        [$code, $output, $errors] = self::runSplit('admin json', $env);
+        $doc = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame([1, 1], [$textCode, $code]);
+        $this->assertSame(preg_match_all('/^error /m', $text), $doc['errors']);
+        $this->assertSame('error', $doc['issues'][0]['level']);
+        $this->assertStringContainsString('demo-noise', $errors);
+        $messages = array_column($doc['issues'], 'message', 'path');
+        foreach (['type' => "'***'", 'subtype' => "'application/x y'", 'resourceConfig' => "'***'"] as $key => $shown) $this->assertStringContainsString($shown, $messages["demoCheck.methods.index.{$key}"]);
+        foreach (["a'b c", "a\\'b c", 'long value', FCPATH] as $hidden) $this->assertStringNotContainsString($hidden, implode("\n", $messages));
+    }
+
+    public function testWrongArgumentsPrintNoJson(): void
+    {
+        [$code, $output, $errors] = self::runSplit('nope json');
+        $this->assertSame([1, ''], [$code, $output]);
+        $this->assertStringContainsString('no such platform', $errors);
+        $this->assertSame(1, self::runSplit('admin jsno')[0]);
     }
 }
