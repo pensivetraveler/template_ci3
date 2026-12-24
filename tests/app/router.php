@@ -21,6 +21,11 @@ $env = array_merge($env, [
     'SIGNUP_USER_CD' => '',
     'MAIL_HOST' => '',
     'MAIL_BCC' => '',
+    'WEB_ORDER' => '',
+    'ORDER_SHIPPING_FEE' => '',
+    'ORDER_FREE_SHIPPING_OVER' => '',
+    'ORDER_EXPIRE_MINUTES' => '',
+    'ORDER_PENDING_MAX' => '',
 ]);
 if (!empty($_SERVER['HTTP_X_TEST_ENV'])) {
     $env = array_merge($env, (array)json_decode(base64_decode($_SERVER['HTTP_X_TEST_ENV']), true));

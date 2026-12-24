@@ -21,6 +21,21 @@ class Cli extends Common
         echo "Expired GeoIP cache deleted." . PHP_EOL;
     }
 
+    /**
+     * 결제하지 않고 시간이 지난 주문을 만료시키고 재고를 되돌린다. cron 으로 5분마다 부른다 (docs/builder/components.md 7-21).
+     * 동시에 두 번 돌아도 된다. 주문 받기(.env WEB_ORDER)를 끈 뒤에도 남은 주문은 처리한다. 하나라도 실패하면 종료 코드 1
+     */
+    public function order_expire()
+    {
+        // 개발 환경에서도 한 주문의 DB 오류로 멈추지 않고 나머지를 계속한다
+        $this->db->db_debug = false;
+        $this->load->library('shop_order', null, 'shopOrder');
+        if(!Shop_order::hasTables()) { echo 'no order tables - nothing to do'.PHP_EOL; return; }
+        $result = $this->shopOrder->expireOverdue();
+        echo "expired: {$result['expired']}, failed: {$result['failed']}".PHP_EOL;
+        if($result['failed']) exit(1);
+    }
+
     /* --------------------------------------------------------------- */
     /* 빌더 리소스 확인                                                  */
     /*   php index.php module/cli resource_dump admin administrators     */
