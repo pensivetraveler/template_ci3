@@ -1,0 +1,81 @@
+<?php
+use PHPUnit\Framework\TestCase;
+
+require_once APPPATH.'libraries/Resource_checker.php';
+require_once APPPATH.'helpers/builder/builder_form_helper.php';
+
+/**
+ * 정적 블록의 주소 규칙과 설정 검사 (빌더-199, docs/builder/components.md 7-15). 화면은 integration/StaticBlockTest
+ */
+class StaticBlockRuleTest extends TestCase
+{
+    private const GOOD = ['https://example.com', 'HTTP://example.com:8080/a?b=1&c=2#d', 'https://예시.한국/경로', '/', '/about', '/a/b?x=1&copy=2#c', '/a:b', '/소개'];
+    private const LINK_ONLY = ['mailto:a@example.com', 'mailto:a@example.com?subject=hi', 'tel:+82-2-123-4567', 'tel:(02)123', '#contact'];
+    private const BAD = [
+        'javascript:alert(1)', 'JaVaScRiPt:alert(1)', ' javascript:alert(1)', "java\tscript:alert(1)", "java\nscript:alert(1)", "\x01javascript:alert(1)", "javascript\0:alert(1)",
+        "\u{00A0}javascript:alert(1)", "\u{200B}javascript:alert(1)", 'javascript&#58;alert(1)', 'javascript&colon;alert(1)', '&#106;avascript:alert(1)', '/a&Tab;b', 'javascript%3Aalert(1)',
+        "javascript://example.com/%0aalert(1)", 'data:text/html,<script>1</script>', 'data:image/svg+xml;base64,AAAA', 'vbscript:x', 'blob:https://example.com/1', 'file:///etc/passwd', 'ftp://example.com',
+        '//evil.example', '///evil.example', '/\\evil.example', '\\\\evil.example', "/\t/evil.example", 'http:evil.example', 'https:/evil.example', 'https://', 'https:///evil.example', 'https://good.example@evil.example', "https://example.com\n", "/about\n",
+        'www.example.com', 'about', './about', '?a=1', '#', '', "/\xff", null, 1, true, ['/about'],
+    ];
+
+    public function testUrlRule(): void
+    {
+        foreach (self::GOOD as $url) $this->assertSame([true, true], [is_block_url($url), is_block_url($url, 'image')], $url);
+        foreach (self::LINK_ONLY as $url) $this->assertSame([true, false], [is_block_url($url), is_block_url($url, 'image')], $url);
+        foreach (self::BAD as $url) $this->assertSame([false, false], [is_block_url($url), is_block_url($url, 'image')], json_encode($url, JSON_PARTIAL_OUTPUT_ON_ERROR));
+    }
+
+    public function testOptionFallsBackToDefault(): void
+    {
+        $this->assertSame('h1', get_block_option('block.text', 'level', ['level' => 'h1']));
+        foreach (['script', 'H1', 'h1 onclick=x', 1, true, ['h1'], null] as $value) $this->assertSame('h2', get_block_option('block.text', 'level', ['level' => $value]));
+        $this->assertSame([4, 3, 3], [get_block_option('block.repeat', 'columns', ['columns' => 4]), get_block_option('block.repeat', 'columns', ['columns' => '4']), get_block_option('block.repeat', 'columns', [])]);
+    }
+
+    /** @return string[] 'settings 아래 경로: 문제' */
+    private function check(string $component, array $settings): array
+    {
+        $config = ['route_config' => ['demo' => ['methods' => ['page' => ['category' => 'blank', 'access' => 'public', 'widgets' => [['id' => 'a', 'component' => $component, 'settings' => $settings]]]]]]];
+        return array_map(function ($issue) { return explode('widgets[0].settings.', $issue['path'])[1].': '.$issue['message']; }, (new Resource_checker())->checkPlatform($config, 'web'));
+    }
+
+    public function testChecker(): void
+    {
+        $item = ['title' => 'a', 'text' => "b\nc", 'image' => '/a.png', 'alt' => '', 'url' => 'https://example.com', 'new_tab' => true];
+        foreach ([
+            ['block.text', ['title' => 'lang:Home', 'level' => 'h1', 'html' => '<p>a</p>', 'align' => 'center']],
+            ['block.image', ['src' => '/a.png', 'alt' => '', 'width' => 10, 'height' => 20]],
+            ['block.image', ['src' => 'https://example.com/a.png', 'alt' => 'a', 'ratio' => '16x9', 'link' => '/about', 'new_tab' => true]],
+            ['block.button', ['text' => 'a', 'url' => 'tel:02-123', 'style' => 'outline-primary', 'align' => 'end']],
+            ['block.repeat', ['items' => [$item, ['title' => 'b']], 'card' => 'plain', 'columns' => 4, 'level' => 'h2', 'ratio' => '1x1']],
+        ] as [$component, $settings]) $this->assertSame([], $this->check($component, $settings), $component);
+
+        foreach ([
+            ["url: 'javascript:alert(1)' is not allowed as a link", 'block.button', ['text' => 'a', 'url' => 'javascript:alert(1)']],
+            ['style: value ', 'block.button', ['text' => 'a', 'url' => '/a', 'style' => 'danger']],
+            ['text: required key', 'block.button', ['url' => '/a']],
+            ['alt: required key', 'block.image', ['src' => '/a.png']],
+            ["src: 'mailto:a@example.com' is not allowed as an image", 'block.image', ['src' => 'mailto:a@example.com', 'alt' => 'a']],
+            ['alt: an image with link needs a text', 'block.image', ['src' => '/a.png', 'alt' => '', 'link' => '/a']],
+            ['level: value ', 'block.text', ['level' => 'h4']],
+            ['items: required key', 'block.repeat', []],
+            ['items[1].alt: required with image', 'block.repeat', ['items' => [$item, array_diff_key($item, ['alt' => 1])]]],
+            ["items[0].url: '//evil.example' is not allowed", 'block.repeat', ['items' => [['url' => '//evil.example'] + $item]]],
+            ['items[0].title: required key', 'block.repeat', ['items' => [['text' => 'a']]]],
+            ['resource: unknown key', 'block.repeat', ['items' => [], 'resource' => 'articles']],
+        ] as [$message, $component, $settings]) {
+            $issues = $this->check($component, $settings);
+            $this->assertCount(1, $issues, $message);
+            $this->assertStringStartsWith($message, $issues[0]);
+        }
+    }
+
+    public function testLinkAddressIsNotOverridable(): void
+    {
+        $checker = new Resource_checker();
+        $this->assertSame([], $checker->checkWidgetOverride('block.button', ['text' => 'b', 'style' => 'label-primary']));
+        $this->assertSame(['url'], array_keys($checker->checkWidgetOverride('block.button', ['url' => '/b'])));
+        $this->assertSame(['src'], array_keys($checker->checkWidgetOverride('block.image', ['src' => '/b.png'])));
+    }
+}

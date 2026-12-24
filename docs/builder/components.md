@@ -88,7 +88,7 @@ v4 컴포넌트화([componentization-review.md](componentization-review.md) 방�
 | `string_ref` | 문자열도 받는 값(`{callback, params}` 또는 함수 이름)에서 문자열일 때 쓸 정의 |
 | `required`·`not_empty` | 키가 꼭 있어야 함 / 비면 안 됨(route `methods`) |
 | `generated` | `true` = 자동 생성 키. 설정에 쓰면 경고 |
-| 참조 검사 | `same_config`(같은 설정의 칸 이름), `config_ref`(`{kind}_{값}_config` 가 있어야 함), `method_ref`(route methods), `route_ref`(route_config 키), `route_method_ref`(메뉴 method), `component_ref`(등록된 컴포넌트), `token_ref`(그 묶음의 스타일 토큰 이름, 7-14), `max_depth`(메뉴 깊이) |
+| 참조 검사 | `same_config`(같은 설정의 칸 이름), `config_ref`(`{kind}_{값}_config` 가 있어야 함), `method_ref`(route methods), `route_ref`(route_config 키), `route_method_ref`(메뉴 method), `component_ref`(등록된 컴포넌트), `token_ref`(그 묶음의 스타일 토큰 이름, 7-14), `url_ref`(`link`·`image` 로 쓸 수 있는 주소, 7-15), `max_depth`(메뉴 깊이) |
 | `overridable` | `true` = 덮어쓰기 층이 바꿀 수 있는 블록 prop([resources.md](resources.md) 8장). 적지 않으면 막힌다. 표시 방식만 바꾸는 단순 값에만 적고, 권한·데이터 출처를 바꾸는 값(구조 값, `ref`·`*_ref`, `checkOwner`·`key` 등)에는 적지 않는다 |
 | `legacy` | `enum` 밖의 예전 값 → 새 값. 검사기는 경고, 로더가 바꿔 넣음 |
 
@@ -598,6 +598,40 @@ return [
 `static` 블록의 값은 그릴 때 schema 로 보지 않으므로 뷰가 `is_theme_token('color', $value)` 로 다시 보고 `builder-…-{이름}` 같은 클래스로 낸다. `style` 속성에 넣지 않는다.
 
 진한 구역(`primary`·`dark`) 안에서는 `theme.css` 가 글자·링크·버튼 색을 뒤집고, 그 안의 `.card` 는 원래 색으로 되돌린다. 새 블록의 CSS 는 `--b-color-primary` 대신 자리에 따라 바뀌는 `--b-accent`(링크·강조)·`--b-button-*` 와 `--bs-body-color`·`--bs-heading-color` 를 쓴다.
+
+### 7-15. 정적 블록 (`block.text`·`image`·`button`·`repeat`)
+
+설정에 적은 것만 그린다. 스크립트가 없어서 이 블록만 있는 사용자 페이지에는 빌더 스크립트가 붙지 않는다.
+
+```php
+'sections' => [['id' => 'hero', 'background' => 'primary-soft', 'space' => 'lg'], ['id' => 'items']],
+'widgets' => [
+    ['id' => 'h3k9d2a', 'component' => 'block.text', 'section' => 'hero', 'settings' => ['title' => '회사 소개', 'level' => 'h1', 'html' => '<p>…</p>', 'align' => 'center']],
+    ['id' => 'b7w1x0q', 'component' => 'block.button', 'section' => 'hero', 'colspan' => 6, 'settings' => ['text' => '문의하기', 'url' => '/contact', 'align' => 'end']],
+    ['id' => 'b2m8r5t', 'component' => 'block.button', 'section' => 'hero', 'colspan' => 6, 'settings' => ['text' => '전화', 'url' => 'tel:02-123-4567', 'style' => 'outline-primary']],
+    ['id' => 'r5n2c8e', 'component' => 'block.repeat', 'section' => 'items', 'settings' => ['columns' => 3, 'items' => [
+        ['title' => '빠른 제작', 'text' => "첫 줄\n둘째 줄", 'image' => '/public/uploads/a.jpg', 'alt' => '작업 화면', 'url' => '/works'],
+    ]]],
+    ['id' => 'i4f6z1u', 'component' => 'block.image', 'section' => 'items', 'settings' => ['src' => '/public/uploads/map.png', 'alt' => '오시는 길 지도', 'width' => 1200, 'height' => 600]],
+],
+```
+
+| 블록 | props (굵은 것은 필수, 첫 값이 기본) |
+|---|---|
+| `block.text` | `title`(글자), `level` `h2`·`h1`·`h3`, `html`, `align` `start`·`center`·`end` |
+| `block.image` | **`src`**, **`alt`**, `ratio` 없음·`1x1`·`4x3`·`16x9`·`21x9`, `width`+`height`(파일의 px), `link`, `new_tab` |
+| `block.button` | **`text`**, **`url`**, `style` `primary`·`outline-primary`·`label-primary`, `align`, `new_tab` |
+| `block.repeat` | **`items`** `[{`**`title`**`, text, image, alt, url, new_tab}]`, `columns` `3`·`1`·`2`·`4`, `card` `card`·`plain`, `level` `h3`·`h2`, `ratio` `16x9`·`1x1`·`4x3` |
+
+- 글자 props 는 모두 이스케이프한다. `lang:` 접두를 받는다. HTML 은 `block.text` 의 `html` 만 받고, 그릴 때마다 `sanitize_rich_html()`(에디터 저장 때와 같은 허용 목록)을 거친다. 그 안의 `tel:` 링크는 지워지므로 `block.button` 을 쓴다. 글 안의 링크·이미지 주소는 아래 규칙이 아니라 그 허용 목록을 따른다: `javascript:` 등은 지워지고, `//호스트` 와 PNG·JPEG·GIF 의 `data:` 는 남는다. 에디터의 정렬 클래스(`ql-align-*`)는 사용자 페이지에 모양이 없다 → `align`.
+- **주소**(`src`·`link`·`url`·`image`)는 `is_block_url()` 이 본다: `http(s)://`, `/` 로 시작하는 사이트 안 경로, 링크는 `mailto:`·`tel:`·`#이름` 도. 그 밖(`javascript:`, `data:`, `//호스트`, `아이디@호스트`, 공백·제어 문자·역슬래시·HTML 엔티티가 든 것)은 검사기 error 이고 화면에는 나가지 않는다. `about`·`www.example.com` 처럼 뜻이 둘인 것도 받지 않는다. 바깥 이미지는 `https` 만 보인다(`http` 는 CSP 의 `img-src` 가 막는다).
+- 그릴 수 없는 것: 주소가 틀린 이미지·버튼과 글자가 없는 버튼은 HTML 이 없다. 링크만 틀리면 링크 없이 그린다.
+- **`alt`**: 장식용이면 `'alt' => ''` 라고 적는다. 빠뜨리면 검사기 error. 링크가 있는 이미지는 비울 수 없다(링크의 이름이 된다).
+- 크기: `ratio` 는 칸 폭에 맞춰 자르고, `width`+`height` 는 원본 비율대로 줄인다. 둘 다 이미지를 받기 전에 자리를 잡는다. 아무것도 적지 않으면 밀린다.
+- 카드에 `url` 이 있으면 카드 전체가 링크다. `new_tab` 링크에는 `rel="noopener"` 가 붙는다.
+- 관리자 화면에서도 그려지지만 이미지 자르기 같은 모양은 `web/css/theme.css` 에만 있다.
+
+**새 정적 블록의 뷰**도 같은 함수(`builder_widget_helper.php`)를 쓴다: `get_block_text($값)` 뒤 `html_escape`, 클래스·태그가 되는 값은 `get_block_option('block.이름', 'prop', $settings)`(정의의 `enum` 에 없으면 `default` — 둘 다 적어야 한다), 주소는 `get_block_url($값[, 'image'])`, 링크는 `get_block_link_attributes($주소, $new_tab)`. 정의에는 `'url_ref' => 'link'|'image'` 를 적어 검사기도 같은 규칙으로 보게 한다.
 
 ## 8. 지금 상태
 

@@ -105,7 +105,10 @@ trait ResourceWidgetCheckTrait
 
         $this->checkValue($settings, ['type' => 'object', 'extends' => $component], "{$path}.settings");
         // 고르는 리소스가 없다
-        if($this->components[$component]['kind'] === 'static') return;
+        if($this->components[$component]['kind'] === 'static') {
+            $this->checkImageAlt($component, $settings, "{$path}.settings");
+            return;
+        }
         if($component === 'block.modal-trigger') {
             $this->checkTrigger($settings, $components, "{$path}.settings");
             return;
@@ -129,6 +132,20 @@ trait ResourceWidgetCheckTrait
         }
         if($component === 'block.filter' && !isset($filterUsers[$widget['id']])) {
             $this->addIssue('warning', $path, "no block.list points to this filter (settings.filter)");
+        }
+    }
+
+    /** 이미지의 대체 글: 링크인 이미지는 비울 수 없고(링크의 이름이 된다), 카드의 이미지는 장식용이어도 '' 를 적는다 */
+    protected function checkImageAlt(string $component, array $settings, string $path): void
+    {
+        if($component === 'block.image' && ($settings['link'] ?? '') !== '' && ($settings['alt'] ?? null) === '') {
+            $this->addIssue('error', "{$path}.alt", 'an image with link needs a text - the link is not drawn');
+        }
+        if($component !== 'block.repeat' || !is_array($settings['items'] ?? null)) return;
+        foreach (array_values($settings['items']) as $index => $item) {
+            if(is_array($item) && ($item['image'] ?? '') !== '' && !array_key_exists('alt', $item)) {
+                $this->addIssue('error', "{$path}.items[{$index}].alt", "required with image (write '' for a decorative image)");
+            }
         }
     }
 

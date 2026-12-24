@@ -120,3 +120,14 @@ a:focus-visible, .btn:focus-visible { outline: 2px solid var(--b-accent); outlin
 	--b-button-text: var(--b-color-on-primary);
 }
 .builder-section .card a:not(.btn) { text-decoration: none; }
+
+/* 정적 블록 (block.text·image·button·repeat) */
+/* 한글은 낱말 사이에서 줄을 바꾸고, 긴 주소만 중간에서 끊는다 */
+.builder-text, .builder-repeat { word-break: keep-all; overflow-wrap: anywhere; }
+.builder-text.text-center :is(ul, ol), .builder-text.text-end :is(ul, ol) { padding-left: 0; list-style-position: inside; }
+.builder-text > :last-child { margin-bottom: 0; }
+.builder-text img { max-width: 100%; height: auto; }
+.builder-text pre { overflow-x: auto; }
+.builder-image .ratio > img, .builder-repeat .ratio > img { object-fit: cover; }
+/* 연한 버튼이 같은 색 배경에 묻히지 않게 */
+.builder-section-background-primary-soft .btn-label-primary { background: var(--b-color-background) !important; }

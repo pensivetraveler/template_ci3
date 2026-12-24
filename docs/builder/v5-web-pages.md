@@ -269,6 +269,13 @@ return [
     - W10 이 볼 것: 한 번에 100행까지다. 사이트맵은 `pages` 만큼 되풀이한다.
     - W13·W15 가 볼 것: 회원용 컨트롤러는 따로 만들고 엔드포인트마다 `'member'` 를 적는다. 폼 설정이 없는 엔티티는 본문의 칸을 거르지 않으므로 저장할 칸을 직접 고른다.
     - W14 가 볼 것: `where` 는 한 표의 칸만 본다. 게시판의 접근 칸으로 글을 거르려면 글 표에 칸을 두거나 `Public_reader` 에 조건 방식을 더해야 한다.
+  - W6 (2026-12-24, 빌더-199): `block.text`·`image`·`button`·`repeat`. 쓰는 법은 [components.md](components.md) 7-15, 시험은 `StaticBlockTest`·`StaticBlockRuleTest`.
+    - 정의와 뷰만 더했다(`kind: static`, `prepare` 없음, `js` 없음). 뷰가 쓰는 검사 함수는 `builder_widget_helper.php` 에 있고, 주소 규칙은 검사기(`url_ref`)와 화면이 같은 함수를 쓴다. 메뉴의 `get_menu_href()` 는 `//호스트` 를 받고 `mailto:`·`tel:` 을 막아 쓰지 않았다.
+    - 2-3 과 다른 것: `block.text` 에 `title`·`level` 을 더했다(HTML 을 쓰지 않고 제목 단계를 고르고 `lang:` 을 쓰려고). `block.image` 에 `width`·`height`·`new_tab` 을 더했다(자르지 않는 이미지도 자리를 잡으려고). 버튼의 `style` 은 색 토큰 이름이 아니라 W5 의 버튼 클래스 이름 셋이다(대비를 확인한 조합만).
+    - `primary-soft` 구역의 `label-primary` 버튼은 배경을 화면 배경색으로 바꿔 보이게 했다.
+    - 저장된 HTML 은 화면을 열 때마다 정화한다(결과를 캐시하지 않는다).
+    - W7 이 볼 것: 히어로의 버튼 둘은 `colspan` 6 두 칸에 `align` `end`·`start` 로 놓는다. 가격표·FAQ 는 `block.repeat`(FAQ 는 `columns: 1`, `card: plain`). 카드마다 따로 있는 버튼은 없고 카드 전체가 링크다. 메뉴·바닥글의 주소도 `get_block_url()`·`get_block_link_attributes()` 를 쓴다. 첫 화면의 `h1` 은 `level: h1` 로 하나만 적는다.
+    - W9 가 볼 것: `block.repeat` 의 `items` 는 지금 필수다. `resource` 를 더하면 둘 중 하나로 바꾸고, 행을 `items` 와 같은 모양(`title`·`text`·`image`·`alt`·`url`)으로 만들어 같은 뷰에 넘기면 이스케이프·주소 검사를 그대로 탄다. `format: 'html'` 칸은 뷰에 자리가 없다. 이미지의 `alt` 는 데이터에서 올 때도 정해야 한다.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.

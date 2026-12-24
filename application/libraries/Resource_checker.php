@@ -435,6 +435,9 @@ class Resource_checker
         if(isset($schema['token_ref']) && $value !== '' && !is_theme_token($schema['token_ref'], $value)) {
             $this->addIssue('error', $path, "'{$value}' is not a {$schema['token_ref']} token: ".implode(', ', array_keys(THEME_TOKENS[$schema['token_ref']] ?? [])));
         }
+        if(isset($schema['url_ref']) && $value !== '' && !is_block_url($value, $schema['url_ref'])) {
+            $this->addIssue('error', $path, "'{$value}' is not allowed as ".($schema['url_ref'] === 'image' ? 'an image address: http(s) or a path starting with /' : 'a link: http(s), mailto:, tel:, a path starting with / or #id'));
+        }
         if(!empty($schema['component_ref']) && $value !== '' && !isset($this->components[$value])) {
             $this->addIssue('error', $path, "component '{$value}' is not registered");
         }

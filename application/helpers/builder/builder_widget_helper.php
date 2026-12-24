@@ -184,3 +184,47 @@ function get_widget_data_errors(string $component, array $settings): array
     }
     return $errors;
 }
+
+/*
+ * 정적 블록(kind static)의 뷰가 settings 를 읽는 함수. 설정은 그릴 때 schema 로 다시 보지 않으므로 이것이 마지막 검사다 (docs/builder/components.md 7-15)
+ */
+
+/** 보일 글자('lang:' 이면 번역). 이스케이프 전이다. 글자가 아니면 '' */
+function get_block_text($value): string
+{
+    if(!is_string($value)) return '';
+    return strpos($value, 'lang:') === 0 ? (string)lang(substr($value, 5)) : $value;
+}
+
+/** 정의(components/{이름}.php)의 enum 에 있는 값만. 아니면 정의의 default — 클래스·태그 이름이 되는 값에 쓴다 */
+function get_block_option(string $component, string $name, array $settings)
+{
+    $prop = get_builder_components()[$component]['props'][$name];
+    return in_array($settings[$name] ?? null, $prop['enum'], true) ? $settings[$name] : $prop['default'];
+}
+
+/**
+ * 화면에 낼 수 있는 주소인지. 설정 검사기(url_ref)와 뷰가 함께 쓴다.
+ *  - link: http(s), mailto, tel, '/' 로 시작하는 사이트 안 경로, '#이름'.  image: http(s) 와 사이트 안 경로
+ *  - 브라우저가 지우거나 바꿔 읽는 글자(공백·제어 문자·보이지 않는 글자·역슬래시)와 HTML 엔티티가 있으면 받지 않는다
+ *  - '//호스트' 와 '아이디@호스트'(앞의 이름으로 다른 사이트를 속인다)도 받지 않는다
+ */
+function is_block_url($url, string $kind = 'link'): bool
+{
+    if(!is_string($url) || preg_match('/[\p{C}\p{Z}\\\\]|&#?\w+;/u', $url) !== 0) return false;
+    if(preg_match('~^(?:https?://[\p{L}\p{N}.-]+(?::\d+)?(?:[/?#].*)?|/(?!/).*)$~iuD', $url)) return true;
+    return $kind === 'link' && preg_match('~^(?:mailto:[^@:/?]+@[^@:/?]+(?:\?.*)?|tel:\+?[0-9().-]+|#.+)$~iuD', $url) === 1;
+}
+
+/** href·src 에 넣을 주소(이스케이프 전). 사이트 안 경로에는 사이트 주소를 붙인다. 쓸 수 없으면 '' */
+function get_block_url($url, string $kind = 'link'): string
+{
+    if(!is_block_url($url, $kind)) return '';
+    return $url[0] === '/' ? rtrim(base_url(), '/').$url : $url;
+}
+
+/** get_block_url() 이 준 주소의 <a> 속성 */
+function get_block_link_attributes(string $url, $isNewTab): string
+{
+    return ' href="'.html_escape($url).'"'.($isNewTab === true ? ' target="_blank" rel="noopener"' : '');
+}
