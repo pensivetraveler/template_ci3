@@ -108,10 +108,7 @@ trait BuilderWebFragmentTrait
 
         // 레코드 키: 값 하나 또는 {식별자: 값}. 화면 주소의 키(/edit/{key})와 같은 글자만 받는다 — 칸의 기본값으로 HTML 에 들어간다
         $key = $get('key', '');
-        $allowed = '/^['.config_item('permitted_uri_chars').']+$/iuD';
-        foreach ((array)$key as $name => $value) {
-            if(!is_string($value) || strlen($value) > 255 || ($value !== '' && !preg_match($allowed, $value)) || (is_array($key) && !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', (string)$name))) $this->sendFragmentError(400, 'invalid key');
-        }
+        if(!$this->isFragmentKey($key)) $this->sendFragmentError(400, 'invalid key');
 
         return [
             'widget' => (string)$this->uri->rsegment(4, ''),
@@ -120,6 +117,16 @@ trait BuilderWebFragmentTrait
             'suffix' => $number === '' ? '' : "--m{$number}",
             'key' => $key,
         ];
+    }
+
+    /** @param mixed $key */
+    protected function isFragmentKey($key): bool
+    {
+        $allowed = '/^['.config_item('permitted_uri_chars').']+$/iuD';
+        foreach ((array)$key as $name => $value) {
+            if(!is_string($value) || strlen($value) > 255 || ($value !== '' && !preg_match($allowed, $value)) || (is_array($key) && !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', (string)$name))) return false;
+        }
+        return true;
     }
 
     /**

@@ -71,6 +71,13 @@ trait BuilderWebPublicBlockTrait
         return ['record' => $record];
     }
 
+    /** block.record 의 키는 화면 주소의 키처럼 Public_reader 가 본다(한글 키도 열리고, 틀린 키는 404). 다른 블록은 바탕 클래스의 규칙 */
+    protected function isFragmentKey($key): bool
+    {
+        $components = array_column($this->getScreenWidgets(), 'component', 'id');
+        return ($components[(string)$this->uri->rsegment(4, '')] ?? '') === 'block.record' || parent::isFragmentKey($key);
+    }
+
     /** 블록이 가리키는 public 섹션. 섹션이 없거나 bind 가 fields 밖의 칸을 가리키면 null (로그) */
     private function getBoundSection(array $settings, string $id): ?array
     {

@@ -239,6 +239,26 @@ class PublicBlockTest extends ApiTestCase
         foreach (['<nav', '<form', '다 글'] as $word) $this->assertStringNotContainsString($word, $html);
     }
 
+    /** 한글 키도 화면과 블록 요청이 같은 레코드를 열고, 없는 키·틀린 키는 둘 다 404 */
+    public function testFragmentKeyIsReadLikeTheAddress(): void
+    {
+        TestDb::exec("INSERT INTO tbl_sys_code (cmb_cd, big_cd, sml_cd, cd_name, cd_srt, use_yn, created_dt) VALUES ('BRD가', 'BRD', '가', '한글 키', 99, 'Y', NOW())");
+        try {
+            $key = rawurlencode('BRD가');
+            $this->assertStringContainsString('한글 키', $this->open("/pubshop/code/$key")->body);
+            $response = (new ApiClient())->request('GET', "/pubshop/fragment/code/r?key=$key");
+            $this->assertSame(200, $response->status, $response->body);
+            $this->assertStringContainsString('한글 키', json_decode($response->body, true)['html']);
+            foreach ([rawurlencode('없음'), '%FF', '%3Cb%3E', str_repeat('a', 300)] as $wrong) {
+                $this->assertSame(404, (new ApiClient())->request('GET', "/pubshop/fragment/code/r?key=$wrong")->status, $wrong);
+            }
+            // 다른 블록의 키 규칙은 그대로
+            $this->assertSame(400, (new ApiClient())->request('GET', "/pubshop/fragment/index/main?key=$key")->status);
+        } finally {
+            TestDb::exec("DELETE FROM tbl_sys_code WHERE cmb_cd = 'BRD가'");
+        }
+    }
+
     public function testResourceCheck(): void
     {
         exec('cd '.escapeshellarg(FCPATH).' && DB_DATABASE='.escapeshellarg(TestDb::name()).' php index.php module/cli resource_check web 2>&1', $output);
