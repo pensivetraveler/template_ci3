@@ -362,8 +362,7 @@ class Cli extends Common
         $applier = new Resource_applier($this->resourceLoader, $this->resourceConverter, $this->config);
         try {
             $doc = Resource_applier::readDoc(Page_applier::toJson($row, Site_draft::fromParts(Site_draft::readParts($this->resourceLoader, $this->config->config))));
-            $upload = $this->config->item('page_image_upload_config') ?: $this->config->item('thumbnail_upload_config');
-            $images = new Page_applier($this->storage, (int)($upload['max_size'] ?? 0) * 1024, [base_url(), get_site_url()]);
+            $images = Page_applier::fromConfig($this->storage, $this->config);
             $doc = $images->replaceImages($doc);
             $plan = $applier->plan($doc);
             // 이미지를 먼저 놓는다. 도중에 죽어도 없는 이미지를 가리키는 페이지는 생기지 않는다

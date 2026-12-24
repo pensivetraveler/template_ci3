@@ -123,24 +123,4 @@ class PageImageTest extends TestCase
             $this->assertNull(Page_image::findKey($storage(false), $other), $other);
         }
     }
-
-    /** 적용할 때 복사한 이미지와 견주려고 주소를 맞춘다 (빌더-236) */
-    public function testToPageAddresses(): void
-    {
-        $id = str_repeat('0a', 16);
-        $page = "/public/assets/web/img/pages/{$id}.png";
-        $local = new class { public function isS3(): bool { return false; } };
-        $s3 = new class {
-            public function isS3(): bool { return true; }
-            public function url($key): string { return 'https://cdn.example.com/'.substr($key, 7); }
-        };
-        foreach ([
-            [$local, "/public/uploads/pageImages/2026/{$id}.png"],
-            [$local, "https://dev.example.com/public/uploads/pageImages/2026/{$id}.png"],
-            [$local, "/public/assets/web/img/pages/{$id}-0123456789abcdef.png"],
-            [$local, $page],
-            [$s3, "https://cdn.example.com/uploads/pageImages/2026/{$id}.png"],
-        ] as [$storage, $address]) $this->assertSame('{"html":"<img src=\\"'.$page.'\\">"}', Page_image::toPageAddresses($storage, '{"html":"<img src=\\"'.$address.'\\">"}'), $address);
-        foreach (["/public/uploads/articles/2026/{$id}.png", "https://cdn.example.com/uploads/pageImages/2026/{$id}.png", '/public/assets/web/img/pages/b.png'] as $other) $this->assertSame($other, Page_image::toPageAddresses($local, $other));
-    }
 }

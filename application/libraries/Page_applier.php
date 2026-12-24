@@ -41,6 +41,29 @@ class Page_applier
         $this->shapes = array_merge([], ...array_values(array_column($this->blocks, 'definitions')));
     }
 
+    /** 업로드 한도와 이 사이트의 주소를 설정에서 읽는다 */
+    public static function fromConfig($storage, CI_Config $config): self
+    {
+        $upload = $config->item('page_image_upload_config') ?: $config->item('thumbnail_upload_config');
+        return new self($storage, (int)($upload['max_size'] ?? 0) * 1024, [base_url(), get_site_url()]);
+    }
+
+    /**
+     * 파일의 값이 이 초안을 적용한 것인지. 이미지 주소를 바꾸기 전의 값(resource_apply)이거나, 이미지가 모두 복사되어 있고 주소를 바꾼 값이다.
+     * 비슷해 보이는 주소를 같다고 하면 저장할 때 해시가 바뀌어 남의 변경을 덮는다. 그래서 적용할 때와 같은 함수로 만든 값과 견준다
+     * @param string $type screen | site
+     */
+    public function isApplied(string $type, array $draft, array $file): bool
+    {
+        if(Page_draft::isSame($draft, $file)) return true;
+        try {
+            $applied = $this->replaceImages([$type => $draft])[$type];
+        } catch (RuntimeException $e) {
+            return false;
+        }
+        return !count($this->files) && Page_draft::isSame($applied, $file);
+    }
+
     /**
      * 초안 한 행 → resource_export 와 같은 모양의 글. 이름·해시·모양은 Resource_applier::readDoc() 이 본다
      * @param array $siteFile 사이트 공통 모양의 파일 값 (Site_draft::fromParts)
@@ -66,7 +89,7 @@ class Page_applier
             }
         }else{
             if(is_string($doc['screen']['seo']['image'] ?? null)) $doc['screen']['seo']['image'] = $this->replaceAddress($doc['screen']['seo']['image']);
-            foreach ($doc['screen']['widgets'] as $index => $widget) {
+            foreach ($doc['screen']['widgets'] ?? [] as $index => $widget) {
                 if(!is_array($widget) || !is_string($widget['component'] ?? null) || !is_array($widget['settings'] ?? null)) continue;
                 $doc['screen']['widgets'][$index]['settings'] = $this->replaceInBlock($widget['settings'], $widget['component']);
             }

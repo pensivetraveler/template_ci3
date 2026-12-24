@@ -43,14 +43,10 @@ class Page_draft
         return hash('sha256', self::toJson(self::sortKeys($value)));
     }
 
-    /**
-     * 초안과 파일의 값이 같은지(적용한 초안). page_apply 가 복사한 이미지는 초안과 파일의 주소가 달라도 같은 것이다
-     * @param object $storage libraries/Storage.php
-     */
-    public static function isApplied($storage, array $draft, array $file): bool
+    /** 키의 차례를 보지 않고 같은 값인지 */
+    public static function isSame(array $one, array $other): bool
     {
-        $read = function (array $value) use ($storage): string { return Page_image::toPageAddresses($storage, self::toJson(self::sortKeys($value))); };
-        return $read($draft) === $read($file);
+        return self::toJson(self::sortKeys($one)) === self::toJson(self::sortKeys($other));
     }
 
     private static function sortKeys(array $value): array

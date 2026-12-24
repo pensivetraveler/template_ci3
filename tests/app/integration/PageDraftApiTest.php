@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__.'/../support/ApiTestCase.php';
 require_once __DIR__.'/../support/DemoResource.php';
+require_once __DIR__.'/../support/ImageFiles.php';
 require_once APPPATH.'libraries/Page_draft.php';
 
 /**
@@ -9,10 +10,14 @@ require_once APPPATH.'libraries/Page_draft.php';
 class PageDraftApiTest extends ApiTestCase
 {
     use DemoResource;
+    use ImageFiles;
 
     private const ENV = ['PAGE_EDITOR' => 'file'];
     private const ABOUT = '?class=about&method=index';
     private const MIGRATION = 'docs/migrations/2026-12-24-page-draft.sql';
+
+    /** @var string[] 시험이 만든 이미지 */
+    private array $images = [];
 
     protected function setUp(): void
     {
@@ -23,6 +28,8 @@ class PageDraftApiTest extends ApiTestCase
     protected function tearDown(): void
     {
         self::removeDemo();
+        foreach ($this->images as $file) if (is_file($file)) unlink($file);
+        $this->images = [];
     }
 
     /** 운영에서는 편집기가 늘 닫혀 있어 여는 시험을 하지 않는다 (testClosedByDefaultAndInProduction 이 본다) */
@@ -411,6 +418,10 @@ class PageDraftApiTest extends ApiTestCase
             self::removeDemo();
             self::makeDemo('demoApplied', ['route' => ['category' => 'page', 'type' => 'page', 'subtype' => 'base', 'methods' => ['index' => $change + $method]]], '', 'web');
         };
+        // 올린 원본과 page_apply 가 놓은 복사본
+        $this->images = [FCPATH.ltrim($upload, '/'), FCPATH.ltrim($copied, '/')];
+        if (!is_dir(dirname($this->images[0]))) mkdir(dirname($this->images[0]), 0777, true);
+        file_put_contents($this->images[0], self::png());
         $write([]);
         $admin = $this->systemAdmin();
         $query = '?class=demoApplied&method=index';
@@ -424,7 +435,13 @@ class PageDraftApiTest extends ApiTestCase
         $saved = self::call($admin, 'PUT', $query, self::body($opened))->json['data'][0];
         $this->assertSame($draft['base_hash'], $saved['base_hash'], '다른 내용이면 처음의 해시를 지킨다');
 
+        // 이름만 같은 다른 이미지는 이 초안을 적용한 것이 아니다
+        file_put_contents($this->images[1], 'other');
+        $write(['widgets' => [array_replace_recursive($widget, ['settings' => ['src' => $copied]])]]);
+        $this->assertFalse($this->open($admin, $query)['is_applied']);
+
         // 복사한 이미지는 주소가 달라도 같은 것이다
+        file_put_contents($this->images[1], Page_image::read(self::png(), 'png')['bytes']);
         $write(['widgets' => [array_replace_recursive($widget, ['settings' => ['src' => $copied]])]]);
         $opened = $this->open($admin, $query);
         $this->assertSame([true, $draft['base_hash']], [$opened['is_applied'], $opened['base_hash']]);
@@ -432,5 +449,26 @@ class PageDraftApiTest extends ApiTestCase
         $this->assertSame([409, $draft['base_hash']], [$stale->status, TestDb::value('SELECT base_hash FROM tbl_page_draft')]);
         $saved = self::call($admin, 'PUT', $query, self::body($opened, ['seo' => ['title' => '이어서']]))->json['data'][0];
         $this->assertSame([$opened['file_hash'], false, ['title' => '이어서']], [$saved['base_hash'], $saved['is_applied'], $saved['screen']['seo']]);
+    }
+
+    /** 이미지 칸이 아닌 글자는 주소처럼 보여도 그대로 견준다. 같다고 하면 저장할 때 해시가 바뀌어 다음 적용이 파일의 변경을 덮는다 */
+    public function testTextThatLooksLikeAnImageIsNotApplied(): void
+    {
+        $this->needsOpenEditor();
+        $name = str_repeat('a', 32).'.png';
+        $method = ['category' => 'blank', 'access' => 'public', 'seo' => ['title' => '처음'], 'widgets' => []];
+        $write = function (string $title) use ($method) {
+            self::removeDemo();
+            self::makeDemo('demoApplied', ['route' => ['category' => 'page', 'type' => 'page', 'subtype' => 'base', 'methods' => ['index' => ['seo' => ['title' => $title]] + $method]]], '', 'web');
+        };
+        $write('처음');
+        $admin = $this->systemAdmin();
+        $query = '?class=demoApplied&method=index';
+        $draft = self::call($admin, 'PUT', $query, self::body($this->open($admin, $query), ['seo' => ['title' => "/public/uploads/pageImages/2026/$name"]]))->json['data'][0];
+        $write("/public/assets/web/img/pages/$name");
+        $opened = $this->open($admin, $query);
+        $this->assertFalse($opened['is_applied']);
+        $saved = self::call($admin, 'PUT', $query, self::body($opened))->json['data'][0];
+        $this->assertSame($draft['base_hash'], $saved['base_hash']);
     }
 }

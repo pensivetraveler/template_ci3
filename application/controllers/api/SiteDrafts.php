@@ -11,6 +11,8 @@ require_once APPPATH.'libraries/Site_draft.php';
  */
 class SiteDrafts extends PageDrafts
 {
+    protected const APPLY_TYPE = 'site';
+
     /** 설정이 적힌 자리 (Site_draft::readParts) */
     private array $parts = [];
 

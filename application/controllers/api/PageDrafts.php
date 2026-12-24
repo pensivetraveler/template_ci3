@@ -2,6 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once __DIR__.'/Common.php';
+require_once APPPATH.'libraries/Page_applier.php';
 require_once APPPATH.'libraries/Page_draft.php';
 require_once APPPATH.'traits/PageEditorApiTrait.php';
 
@@ -20,6 +21,8 @@ class PageDrafts extends Common
     /** 지금은 사용자 페이지의 주소(/api/*)만. 관리자 화면은 v8 */
     private const PLATFORM = 'web';
     private const LOCATION = 'draft';
+    /** 적용하는 JSON 에서 초안의 이름 (Page_applier) */
+    protected const APPLY_TYPE = 'screen';
 
     // 메뉴 권한 대신 canEditPage 로 본다 (관리자 주소도 checkPlatformAccess 를 지나 닫힌다)
     protected array $permissionFlags = [];
@@ -131,7 +134,8 @@ class PageDrafts extends Common
         if($row->base_hash === $this->getFileHash($config)) return false;
         $draft = $this->readDraft($config, $row);
         $this->load->library('storage');
-        return $draft !== null && Page_draft::isApplied($this->storage, $draft, $this->readFile($config));
+        $this->load->helper('builder/builder_page');
+        return $draft !== null && Page_applier::fromConfig($this->storage, $this->config)->isApplied(static::APPLY_TYPE, $draft, $this->readFile($config));
     }
 
     /** 답에 넣을 {screen, warnings}: 초안의 값, 없으면 파일 값. 저장된 초안을 읽을 수 없으면 null */

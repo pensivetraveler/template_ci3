@@ -748,7 +748,7 @@ image: {
 | `module/cli page_apply`, `libraries/Page_applier.php` | 초안 한 행을 `resource_apply` 의 JSON 으로 바꾸고, 복사할 이미지를 모아 주소를 바꾼다. 검사와 쓰기는 `Resource_applier` ([resources.md](resources.md) 12장) |
 | `module/cli page_create`, `libraries/Page_creator.php`, `core/MY_URI.php` | 이름 검사, 설정과 컨트롤러 만들기 (13장). `MY_URI` 는 한글 제목이 주소의 글자 검사에 걸리지 않게 한다 |
 | `Resource_applier::write()` | 설정 말고도 web 컨트롤러와 페이지 이미지를 **새 파일로만** 받는다. 한 번의 쓰기라 되돌림이 하나다 |
-| 초안 API 의 `is_applied`, 편집기 | "적용"이 명령을 보여 준다. 적용된 초안은 그렇게 알리고 이어 고칠 수 있다 |
+| 초안 API 의 `is_applied`(`Page_applier::isApplied`: 적용할 때와 같은 함수로 만든 값과 파일을 견준다), 편집기 | "적용"이 명령을 보여 준다. 적용된 초안은 그렇게 알리고 이어 고칠 수 있다 |
 | `PageApplyCliTest`·`PageCreateCliTest`·`ResourceApplyWriteTest`·`PageDraftApiTest` | |
 
 **정한 것**

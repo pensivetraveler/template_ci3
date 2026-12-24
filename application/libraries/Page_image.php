@@ -185,13 +185,4 @@ class Page_image
         }
         return null;
     }
-
-    /** 설정 JSON 의 올린 이미지 주소를 page_apply 가 복사한 뒤의 주소로 바꾼 글. 초안과 파일이 같은 내용인지 견줄 때만 쓴다 */
-    public static function toPageAddresses($storage, string $json): string
-    {
-        $bases = '(?:https?://[^/"\s]+)?/'.preg_quote(self::DIR, '~').'|'.preg_quote(self::address($storage, rtrim(self::DIR, '/')).'/', '~');
-        // 이름이 겹쳐 뒤에 해시를 붙인 복사본도 같은 이미지다
-        $bases = "(?:{$bases})\d{4}/([0-9a-f]{32})|/".preg_quote(self::PAGE_DIR, '~').'([0-9a-f]{32})-[0-9a-f]{16}';
-        return preg_replace('~(?:'.$bases.')(\.(?:'.implode('|', array_keys(self::TYPES)).'))~', '/'.self::PAGE_DIR.'$1$2$3', $json);
-    }
 }
