@@ -250,6 +250,42 @@ class ResourceCheckerTest extends TestCase
         $this->assertStringContainsString('source: required key is missing', implode("\n", $this->lines($this->checkWidgets([['id' => 'x', 'component' => 'block.modal-trigger', 'settings' => ['label' => 'a']]]), 'error')));
     }
 
+    /** 로그 목록은 로그 메서드만 가리키고, 읽을 곳을 설정으로 적을 수 없다 */
+    public function testLogList(): void
+    {
+        $check = function (array $settings, array $more = [], array $properties = []): string {
+            $route = $this->base()['route_config'];
+            $route['items']['methods']['access'] = ['category' => 'list', 'type' => 'log', 'subtype' => 'access', 'properties' => $properties];
+            $route['items']['methods']['board'] = ['category' => 'blank', 'widgets' => array_merge([['id' => 'log0001', 'component' => 'block.log-list', 'settings' => $settings + ['resource' => 'items', 'method' => 'access']]], $more)];
+            return implode("\n", $this->lines($this->check(['route_config' => $route]), 'error'));
+        };
+        $settings = ['title' => 'Log', 'display' => 'timeline', 'badge' => 'type', 'details' => ['class', 'method'], 'limit' => 25, 'interval' => 5000, 'filterConfig' => 'items'];
+        $this->assertSame('', $check($settings));
+        $this->assertSame('', $check([], [], array_diff_key($settings, ['title' => 1])));
+
+        $cases = [
+            '로그가 아닌 메서드' => [['method' => 'list'], 'needs a list method of type log'],
+            '없는 메서드' => [['method' => 'nothing'], "method 'nothing' is not in methods"],
+            'API 주소' => [['api' => 'users'], 'settings.api: unknown key'],
+            '파일' => [['log_path' => '/etc/'], 'settings.log_path: unknown key'],
+            '모르는 모양' => [['display' => 'table'], 'is not one of'],
+            '필드 이름이 아님' => [['details' => ['<b>']], "structure value '<b>' does not match"],
+            '쪽 크기' => [['limit' => 30], 'limit: value 30 is not one of'],
+            '너무 잦은 갱신' => [['interval' => 10], 'out of range'],
+        ];
+        foreach ($cases as $name => [$wrong, $message]) $this->assertStringContainsString($message, $check($wrong), $name);
+        $this->assertStringContainsString('is not one of', $check([], [], ['display' => 'table']), '메서드 설정도 같은 schema');
+        $this->assertStringContainsString("is taken by the filter block of list 'log0001'", $check([], [['id' => 'log0001-filter', 'component' => 'block.list', 'settings' => ['resource' => 'items']]]));
+
+        $trigger = function (string $source): array {
+            return [['id' => 'btn0001', 'component' => 'block.modal-trigger', 'settings' => ['label' => 'Log', 'source' => $source]]];
+        };
+        $this->assertSame('', $check([], $trigger('items/access')));
+        $this->assertStringContainsString('has no such block', $check([], $trigger('items/access/list-table')));
+        // 로그 화면이 없는 리소스
+        $this->assertStringContainsString('needs a list method of type log', implode("\n", $this->lines($this->checkWidgets([['id' => 'x', 'component' => 'block.log-list', 'settings' => ['resource' => 'items']]]), 'error')));
+    }
+
     /** 레코드 고르기 칸의 picker 는 그 칸에서만 받고, 있는 목록을 가리킨다 */
     public function testRecordPicker(): void
     {

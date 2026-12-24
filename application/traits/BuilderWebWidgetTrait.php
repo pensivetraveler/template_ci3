@@ -14,7 +14,7 @@ trait BuilderWebWidgetTrait
 
     /**
      * route 설정에 widgets 를 적지 않은 화면의 고정 id.
-     *   list(표) list-table · filter(검색 폼) list-filter · side(목록 옆 폼) list-form · modal(목록 모달 상세) list-view
+     *   list(표) list-table · log(로그 목록) list-log · filter(검색 폼) list-filter · side(목록 옆 폼) list-form · modal(목록 모달 상세) list-view
      *   form(폼 화면) {메서드}-form — add-form·edit-form·sys-cfg-form · view(상세 화면) view-detail
      * widgets 블록을 준비하는 동안에는 그 블록의 id 다 (blockWidgetId)
      */
@@ -24,6 +24,7 @@ trait BuilderWebWidgetTrait
 
         switch ($role) {
             case 'list' : return 'list-table';
+            case 'log' : return 'list-log';
             case 'filter' : return 'list-filter';
             case 'side' : return 'list-form';
             case 'modal' : return 'list-view';
@@ -36,11 +37,12 @@ trait BuilderWebWidgetTrait
         throw new InvalidArgumentException("unknown widget role: {$role}");
     }
 
-    /** 목록 블록에 딸린 옆 폼·모달 상세는 {id}-side·{id}-modal, 나머지는 블록 id 그대로 */
+    /** 목록 블록에 딸린 옆 폼·모달 상세는 {id}-side·{id}-modal, 로그 블록의 검색 폼은 {id}-filter, 나머지는 블록 id 그대로 */
     protected function blockWidgetId(string $role): string
     {
         $id = $this->currentBlock['id'];
         if($this->currentBlock['kind'] === 'list' && $role !== 'list') return "{$id}-{$role}";
+        if($this->currentBlock['kind'] === 'log' && $role === 'filter') return "{$id}-filter";
         return $id;
     }
 

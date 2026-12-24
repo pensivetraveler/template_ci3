@@ -30,7 +30,7 @@ trait ResourceWidgetCheckTrait
         foreach ($filled as $index => $widget) {
             if(!is_array($widget) || !is_string($widget['id'])) continue;
             $itemPath = "{$path}[{$index}]";
-            if(preg_match('/^(.+)-(side|modal)$/', $widget['id'], $m) && ($components[$m[1]] ?? '') === 'block.list') {
+            if(preg_match('/^(.+)-(side|modal|filter)$/', $widget['id'], $m) && ($components[$m[1]] ?? '') === ($m[2] === 'filter' ? 'block.log-list' : 'block.list')) {
                 $this->addIssue('error', "{$itemPath}.id", "widget id '{$widget['id']}' is taken by the {$m[2]} block of list '{$m[1]}'");
             }
             $this->checkWidgetSettings($widget, $components, $filterUsers, $itemPath);
@@ -108,6 +108,7 @@ trait ResourceWidgetCheckTrait
         }
 
         $category = $config['category'] ?? '';
+        if($category === 'list' && ($config['type'] ?? '') === 'log') $category = 'log';
         $widgets = array_filter($config['widgets'] ?? [], 'is_array');
         if($widgets) {
             $ids = array_column(Resource_loader::fillWidgetIds(array_values($widgets)), 'component', 'id');
@@ -118,6 +119,7 @@ trait ResourceWidgetCheckTrait
         }else{
             $preset = [
                 'list' => ['list-table' => 'block.list', 'list-filter' => 'block.filter', 'list-form' => 'block.form', 'list-view' => 'block.view'],
+                'log' => ['list-log' => 'block.log-list'],
                 'form' => ["{$method}-form" => 'block.form'],
                 'view' => ['view-detail' => 'block.view'],
             ][$category] ?? [];
@@ -148,9 +150,18 @@ trait ResourceWidgetCheckTrait
         }
 
         $method = $settings['method'] ?? '';
-        if(!is_string($method) || $method === '') return;
+        if(!is_string($method)) return;
         $routes = $this->config['route_config'] ?? [];
         $route = $resource === '' ? $this->context['route'] : ($routes[$resource] ?? $routes[strtolower($resource)] ?? null);
+        if($component === 'block.log-list' && is_array($route)) {
+            $logs = array_keys(array_filter($route['methods'] ?? [], function ($item) {
+                return is_array($item) && ($item['category'] ?? '') === 'list' && ($item['type'] ?? '') === 'log';
+            }));
+            if($method === '' ? !count($logs) : isset($route['methods'][$method]) && !in_array($method, array_map('strval', $logs), true)) {
+                $this->addIssue('error', $this->join($path, 'method'), "block.log-list needs a list method of type log in '".($resource ?: $this->context['routeClass'])."'");
+            }
+        }
+        if($method === '') return;
         if(is_array($route) && !isset($route['methods'][$method])) {
             $this->addIssue('error', $this->join($path, 'method'), "method '{$method}' is not in methods of '".($resource ?: $this->context['routeClass'])."'");
         }

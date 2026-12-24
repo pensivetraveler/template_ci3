@@ -29,6 +29,19 @@ trait BuilderWebListTrait
         $this->addWidgetVars($this->presetWidgetId('list'), $vars);
     }
 
+    /** 로그 목록 블록(block.log-list)의 설정 */
+    protected function addLogWidget(array $methodConfig): void
+    {
+        if($methodConfig['type'] !== 'log') return;
+
+        $this->addWidgetVars($this->presetWidgetId('log'), [
+            'component' => 'block.log-list',
+            'filter' => $this->presetWidgetId('filter'),
+            'LOG_LIMIT' => (int)$methodConfig['properties']['limit'],
+            'LOG_INTERVAL' => (int)$methodConfig['properties']['interval'],
+        ]);
+    }
+
     /** 검색 폼 블록의 설정 */
     protected function addFilterWidget(): void
     {
@@ -130,11 +143,34 @@ trait BuilderWebListTrait
             ];
         }
 
+        if($this->methodConfig['type'] === 'log') $data = $this->prepareLogData($data);
+
         if(!array_key_exists('subPage', $data))
             $data['subPage'] = 'builder/layout/list';
 
         $this->addListScripts($this->methodConfig['subtype']);
 
+        return $data;
+    }
+
+    /** 로그 목록(type log). 필드 이름은 항목 템플릿의 {필드} 가 되므로 모양이 맞는 것만 */
+    protected function prepareLogData(array $data): array
+    {
+        $properties = $this->methodConfig['properties'];
+        $fields = function (array $names): array {
+            return array_values(array_filter($names, function ($name) { return is_string($name) && preg_match('/^[A-Za-z0-9_]+$/D', $name); }));
+        };
+
+        $data['logWidgetId'] = $this->presetWidgetId('log');
+        $data['logDisplay'] = $properties['display'];
+        $data['logBadge'] = $fields([$properties['badge']])[0] ?? 'level';
+        $data['logDetails'] = $fields((array)$properties['details']);
+        if(!array_key_exists('subPage', $data)) $data['subPage'] = 'builder/layout/log';
+
+        $this->addJS['tail'][] = [
+            base_url('public/assets/builder/js/class/CommonLogList.js'),
+            base_url('public/assets/builder/js/class/BuilderLogList.js'),
+        ];
         return $data;
     }
 

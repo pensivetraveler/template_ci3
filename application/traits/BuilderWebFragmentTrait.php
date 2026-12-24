@@ -133,6 +133,7 @@ trait BuilderWebFragmentTrait
         $type = $this->methodConfig['type'] ?? '';
         switch ($this->methodConfig['category']) {
             case 'list' :
+                if($type === 'log') return [['id' => $this->presetWidgetId('log'), 'component' => 'block.log-list', 'settings' => []]];
                 if($type !== 'table') return [];
                 return [
                     ['id' => $this->presetWidgetId('list'), 'component' => 'block.list', 'settings' => ['filter' => $this->presetWidgetId('filter')]],
@@ -337,13 +338,14 @@ trait BuilderWebFragmentTrait
         ], true);
     }
 
-    /** 내보낼 블록 id (그린 블록과 목록에 딸린 옆 폼·모달 상세) */
+    /** 내보낼 블록 id (그린 블록과 목록에 딸린 옆 폼·모달 상세, 로그 목록의 검색 폼) */
     protected function getFragmentWidgetIds(): array
     {
         $ids = [];
         foreach ($this->blocks as $id => $block) {
             $ids[$id] = true;
             if($block['kind'] === 'list') $ids["{$id}-side"] = $ids["{$id}-modal"] = true;
+            if($block['kind'] === 'log') $ids["{$id}-filter"] = true;
         }
         return $ids;
     }

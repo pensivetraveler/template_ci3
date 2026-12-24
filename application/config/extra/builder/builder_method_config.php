@@ -101,6 +101,28 @@ $config['method_list_log_config'] = [
         'isCheckbox' => false,
         'isRowNumber' => false,
         'formExist' => false,
+        // 블록 block.log-list 의 props (components/block.log-list.php)
+        'display' => 'list',
+        'badge' => 'level',
+        'details' => [],
+        'limit' => 10,
+        'interval' => 5000,
+    ],
+];
+
+$config['method_list_log_access_config'] = [
+    'subtype' => 'access',
+    'properties' => [
+        'display' => 'timeline',
+        'badge' => 'type',
+        'limit' => 50,
+    ],
+];
+
+$config['method_list_log_error_config'] = [
+    'subtype' => 'error',
+    'properties' => [
+        'details' => ['location', 'params', 'value', 'type'],
     ],
 ];
 

@@ -51,6 +51,8 @@ class WidgetIdTest extends ApiTestCase
                 ['big-cfg-form-big_cfg', 'sys-cfg-form-big_cfg', 'big-cfg-form-offcanvas', 'sys-cfg-form-offcanvas']],
             '시스템 코드(폼 둘)' => ['system', 'sysCode', '/admin/system/sysCode', ['big-cd-form', 'list-form', 'list-table'],
                 ['big-cd-form-big_cd', 'list-form-big_cd', 'big-cd-form-offcanvas', 'list-form-offcanvas']],
+            '오류 로그' => ['logs', 'errors', '/admin/logs/errors', ['list-filter', 'list-log'], ['list-filter-form', 'list-filter-on_date']],
+            '사용자 접근 로그' => ['logs', 'userAccess', '/admin/logs/userAccess', ['list-filter', 'list-log'], ['list-filter-form', 'list-filter-on_date']],
             '메뉴 관리' => ['system', 'menuList', '/admin/system/menuList', ['menu-list-form'],
                 ['menu-list-form-form', 'menu-list-form-class', 'menu-list-form-offcanvas']],
         ];

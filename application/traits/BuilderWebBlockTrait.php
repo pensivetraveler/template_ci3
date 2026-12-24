@@ -19,7 +19,7 @@ trait BuilderWebBlockTrait
     /** 컴포넌트 → 블록 종류. 종류가 메서드 설정의 category 와 준비 함수를 정한다 */
     protected array $blockKinds = [
         'block.list' => 'list', 'block.filter' => 'filter', 'block.form' => 'form', 'block.tabs' => 'form', 'block.view' => 'view',
-        'block.modal-trigger' => 'trigger',
+        'block.modal-trigger' => 'trigger', 'block.log-list' => 'log',
     ];
 
     /** settings 에서 메서드 설정 properties 로 넘기는 키 */
@@ -48,8 +48,8 @@ trait BuilderWebBlockTrait
 
         $ids = array_column($widgets, 'component', 'id');
         foreach ($widgets as $widget) {
-            // 목록의 옆 폼·모달 상세가 쓰는 이름 (blockWidgetId)
-            if(preg_match('/^(.+)-(side|modal)$/', (string)($widget['id'] ?? ''), $m) && ($ids[$m[1]] ?? '') === 'block.list') {
+            // 목록의 옆 폼·모달 상세, 로그 목록의 검색 폼이 쓰는 이름 (blockWidgetId)
+            if(preg_match('/^(.+)-(side|modal|filter)$/', (string)($widget['id'] ?? ''), $m) && ($ids[$m[1]] ?? '') === ($m[2] === 'filter' ? 'block.log-list' : 'block.list')) {
                 $this->skipBlock("widget id '{$widget['id']}' is taken by list '{$m[1]}'");
                 continue;
             }
@@ -115,8 +115,11 @@ trait BuilderWebBlockTrait
         if($target === null) return $this->skipBlock("widget '{$id}' finds no '{$kind}' method in '{$class}'");
         [$method, $config] = $target;
 
-        $auth = $own ? $this->pageAuth : $this->getResourceAuth($class, $method, $route['properties']['baseMethod']);
-        if($auth === null || !$this->isBlockAllowed($kind, $own, $hasRecord, $auth)) return null;
+        // 로그는 같은 class 라도 화면마다 메뉴가 다르다(오류 로그는 시스템 관리자만) → 지금 화면의 로그가 아니면 그 메뉴로 본다
+        $ownAuth = $own && ($kind !== 'log' || $method === $this->blockScreenMethod());
+        if($kind === 'log' && !$ownAuth && !$this->hasLogMenu($class, $method, $route['properties']['baseMethod'])) return null;
+        $auth = $ownAuth ? $this->pageAuth : $this->getResourceAuth($class, $method, $route['properties']['baseMethod']);
+        if($auth === null || !$this->isBlockAllowed($kind, $ownAuth, $hasRecord, $auth)) return null;
 
         return [
             'id' => $id,
@@ -189,11 +192,12 @@ trait BuilderWebBlockTrait
      */
     protected function findBlockMethod(string $kind, string $component, array $settings, array $route, bool $own, string $mode): ?array
     {
-        $category = $kind === 'filter' ? 'list' : $kind;
+        $category = in_array($kind, ['filter', 'log'], true) ? 'list' : $kind;
+        $listType = $kind === 'log' ? 'log' : 'table';
         $methods = $route['methods'];
-        $fits = function (string $name, array $config) use ($category, $mode) {
+        $fits = function (string $name, array $config) use ($category, $listType, $mode) {
             if(($config['category'] ?? '') !== $category) return false;
-            if($category === 'list') return ($config['type'] ?? 'table') === 'table';
+            if($category === 'list') return ($config['type'] ?? 'table') === $listType;
             if($category === 'view') return ($config['type'] ?? 'base') === 'base';
             return $this->getBlockMethodMode($name, $config) === $mode;
         };
@@ -237,6 +241,11 @@ trait BuilderWebBlockTrait
                 break;
             case 'block.filter' :
                 if(!empty($settings['config'])) $config['properties']['filterConfig'] = $settings['config'];
+                break;
+            case 'block.log-list' :
+                foreach (['display', 'badge', 'details', 'interval', 'filterConfig'] as $name) {
+                    if(array_key_exists($name, $settings)) $config['properties'][$name] = $settings[$name];
+                }
                 break;
             case 'block.tabs' :
                 $config['type'] = 'tabs';
@@ -283,7 +292,13 @@ trait BuilderWebBlockTrait
         return count($visible) ? ($visible[0]['menuAuth'] ?? INIT_AUTH_CHAR) : null;
     }
 
-    /** 목록·검색 폼·상세 read, 폼 create|update. 자기 리소스는 화면과 같은 기준(목록은 화면을 연 것으로 충분, 상세는 read|update) */
+    /** 다른 화면에 놓은 로그: 그 로그 화면을 가리키는 메뉴가 없으면 시스템 관리자만. 같은 class 의 다른 메뉴로 대신하지 않는다 */
+    protected function hasLogMenu(string $class, string $method, string $baseMethod): bool
+    {
+        return $this->isSystemAdmin || count($this->findPageMenus($this->fullMenuList, $method, $baseMethod, $class)) > 0;
+    }
+
+    /** 목록·로그·검색 폼·상세 read, 폼 create|update. 자기 리소스는 화면과 같은 기준(목록은 화면을 연 것으로 충분, 상세는 read|update) */
     protected function isBlockAllowed(string $kind, bool $own, bool $hasRecord, string $auth): bool
     {
         if($kind === 'form') return is_auth_avaliable($hasRecord ? 'update' : 'create', $auth);
@@ -342,6 +357,11 @@ trait BuilderWebBlockTrait
                     $this->addWidgetVars($block['id'], ['LIST_LIMIT' => (int)$this->methodConfig['properties']['limit']]);
                 }
                 break;
+            case 'log' :
+                $this->addLogWidget($this->methodConfig);
+                $this->addFilterWidget();
+                $this->addWidgetVars($this->presetWidgetId('filter'), ['owner' => $block['id']]);
+                break;
             case 'filter' :
                 $this->addFilterWidget();
                 break;
@@ -383,6 +403,13 @@ trait BuilderWebBlockTrait
         if($block['key'] !== '') $context['KEY'] = $block['key'];
         // 목록이 상세·폼을 모달로 쌓거나(stack) 고르기만 하면 화면을 옮기지 않는다
         if(isset($block['stack'])) $context = array_merge($context, array_fill_keys(preg_grep('/^PAGE_/', array_keys($context)), ''));
+        // 로그의 API 는 그 로그 화면의 것으로 고정한다. 화면의 API_URI 는 다른 로그일 수 있다
+        if($block['kind'] === 'log') {
+            return array_merge($context, $this->fragment === null ? [] : $this->getFragmentContext($block), [
+                'API_URI' => $this->apiUri."{$block['class']}/{$block['method']}",
+                'API_PARAMS' => [],
+            ]);
+        }
         if($block['own']) return $this->fragment === null ? $context : array_merge($context, $this->getFragmentContext($block));
 
         return array_merge($context, [
@@ -437,6 +464,7 @@ trait BuilderWebBlockTrait
                 $data['triggerFilter'] = $this->getTriggerFilter($block);
                 break;
             case 'list' :
+            case 'log' :
                 $data = $this->prepareListData($data);
                 break;
             case 'filter' :

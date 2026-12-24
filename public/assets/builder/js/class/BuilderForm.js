@@ -58,7 +58,9 @@ class BuilderForm {
         this.offcanvas?.dispose();
         this.fv?.destroy();
         this.fv = null;
-        $(this.form).find('.select2-hidden-accessible').select2('destroy');
+        // select2 를 싣지 않은 화면에는 함수가 없다
+        const $select2 = $(this.form).find('.select2-hidden-accessible');
+        if($select2.length) $select2.select2('destroy');
         $(this.form).find('select.selectpicker').selectpicker('destroy');
         this.form.querySelectorAll('input, textarea').forEach((node) => {
             node._flatpickr?.destroy();

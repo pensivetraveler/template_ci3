@@ -5,6 +5,9 @@ require_once __DIR__.'/Common.php';
 
 class Logs extends Common
 {
+    // 아래 함수는 제목과 API 주소만 정한다. 블록은 둘 다 스스로 정하므로 fragment 로 내줄 수 있다
+    protected array $fragmentMethods = ['userAccess', 'errors'];
+
     public function __construct()
     {
         parent::__construct();
@@ -19,10 +22,6 @@ class Logs extends Common
             ],
         ]);
 
-        $this->addJS['tail'][] = [
-            base_url('public/assets/builder/js/class/CommonLogList.js'),
-        ];
-
         $this->list();
     }
 
@@ -35,17 +34,6 @@ class Logs extends Common
             ],
         ]);
 
-        $this->addJS['tail'][] = [
-            base_url('public/assets/builder/js/class/CommonLogList.js'),
-        ];
-
         $this->list();
-    }
-
-    protected function prepareListData($data): array
-    {
-        $data['subPage'] = 'builder/logs/'.snakeize($this->router->method);
-
-        return parent::prepareListData($data);
     }
 }

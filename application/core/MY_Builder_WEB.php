@@ -512,6 +512,7 @@ class MY_Builder_WEB extends MY_Controller_WEB
             switch ($methodConfig['category']) {
                 case 'list' :
                     $this->addListWidget($methodConfig);
+                    $this->addLogWidget($methodConfig);
                     $this->addFilterWidget();
                     $this->addListSideWidgets($methodConfig);
                     break;

@@ -88,6 +88,12 @@ return [
                         'tabsConfig' => ['type' => 'string', 'ref' => 'config_name', 'config_ref' => ['tabs']],
                         'checkOwner' => ['type' => 'bool'],
                         'isComments' => ['type' => 'bool'],
+                        // type log (block.log-list)
+                        'display' => ['component_prop' => 'block.log-list.display'],
+                        'badge' => ['component_prop' => 'block.log-list.badge'],
+                        'details' => ['component_prop' => 'block.log-list.details'],
+                        'limit' => ['component_prop' => 'block.log-list.limit'],
+                        'interval' => ['component_prop' => 'block.log-list.interval'],
                         // 컨트롤러에 메서드가 없을 때 대신 부를 PHP 메서드 이름 (_remap)
                         'perform' => ['type' => 'string', 'ref' => 'function_name'],
                         'redirectUri' => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_/-]*$', 'structure' => true],
