@@ -31,6 +31,28 @@ class SessionTokenTest extends ApiTestCase
         $this->assertSame(401, $old->request('POST', '/admin/api/auth/passwordCheck', ['password' => self::PASSWORD])->status, '키 없는 엔드포인트도');
     }
 
+    /** 로그인한 뒤 등급이 바뀌거나 삭제·탈퇴된 계정의 열린 세션은 옛 권한으로 쓸 수 없다 (빌더-217) */
+    public function testSessionEndsWhenGradeChangesOrAccountIsClosed(): void
+    {
+        foreach (["user_cd = 'USR002'", "del_yn = 'Y'", "withdraw_yn = 'Y'"] as $change) {
+            [$id, $userId] = self::makeUser('USR000');
+            $client = $this->login($id);
+            $this->assertSame(200, $client->request('GET', '/admin/api/administrators')->status);
+            $this->assertSame(404, $client->request('GET', '/module/file')->status, '편집 범위가 없는 파일 편집기');
+            TestDb::exec("UPDATE tbl_user SET $change WHERE user_id = $userId");
+            $this->assertSame(401, $client->request('GET', '/admin/api/administrators')->status, $change);
+            $this->assertSame(401, $client->request('GET', '/module/file')->status, $change);
+            $this->assertStringNotContainsString('id="layout-menu"', $client->request('GET', '/admin/administrators')->body, $change);
+        }
+
+        // 등급이 바뀐 계정은 다시 로그인하면 새 등급으로 쓴다
+        [$id, $userId] = self::makeUser('USR000');
+        $client = $this->login($id);
+        $this->assertStringContainsString('id="layout-menu"', $client->request('GET', '/admin/administrators')->body);
+        TestDb::exec("UPDATE tbl_user SET user_cd = 'USR001' WHERE user_id = $userId");
+        $this->assertSame(200, $this->login($id)->request('GET', '/admin/api/users')->status);
+    }
+
     public function testLoginRenewsSessionIdAndLogoutDropsToken(): void
     {
         [$id, $userId] = self::makeUser('USR003');

@@ -667,7 +667,8 @@ class MY_Controller extends CI_Controller
     }
 
     /**
-     * 세션 토큰 상태: none(세션에 없음) | replaced(다른 곳 로그인으로 바뀜) | expired(token_lifetime() 지남) | current
+     * 세션 토큰 상태: none(세션에 없음) | replaced(다른 곳 로그인으로 바뀜) | current
+     * | expired(token_lifetime() 지남, 또는 로그인한 뒤 등급이 바뀌거나 삭제·탈퇴됨 — 권한을 세션의 등급으로 보므로 다시 로그인해야 한다)
      */
     protected function getSessionTokenState(): string
     {
@@ -678,6 +679,10 @@ class MY_Controller extends CI_Controller
         $row = $this->Model_User_Token->getDataWhere(['token', 'created_dt'], ['user_id' => $userId]);
         if(!is_object($row) || (string)$row->token !== (string)$token) return 'replaced';
         if(is_token_expired($row->created_dt ?? null)) return 'expired';
+
+        $user = $this->Model_User->getDataWhere([], ['user_id' => $userId]);
+        if(!is_object($user) || $user->user_cd !== $this->session->userdata('user_cd')
+            || ($user->del_yn ?? 'N') === 'Y' || ($user->withdraw_yn ?? 'N') === 'Y') return 'expired';
 
         return 'current';
     }
