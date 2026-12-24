@@ -3,6 +3,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once __DIR__.'/Common.php';
 require_once APPPATH.'libraries/Member_cart.php';
+require_once APPPATH.'libraries/Shop_order.php';
 
 /**
  * 회원의 장바구니 /cart (docs/builder/components.md 7-20). 볼 때마다 가격과 품절을 상품에서 다시 읽는다(libraries/Member_cart.php).
@@ -25,6 +26,8 @@ class Cart extends Common
             'subPage' => 'web/cart/index',
             'cart' => $this->memberCart->getCart((string)$this->session->userdata('user_id')),
             'api' => $this->apiUri.'memberCart/',
+            // 주문을 받지 않는 프로젝트(.env WEB_ORDER)에는 버튼이 없다
+            'orderUrl' => Shop_order::isEnabled() ? base_url('order') : '',
         ]);
     }
 }
