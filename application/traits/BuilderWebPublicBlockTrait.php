@@ -34,6 +34,10 @@ trait BuilderWebPublicBlockTrait
             if(!is_string($field) || !in_array($field, $section['fields'], true)) return $this->skipBlock("widget '{$id}' settings.filter is not in the public fields");
             $filter = [$field => $this->publicReader->parseFilter($settings['resource'], $field, $this->getAddressKey())];
             if($filter[$field] === null) $this->denyUnknownScreen();
+            // 목록만 따로 그릴 때도 화면이 404 인 주소(닫힌 게시판)는 404 다. 화면에서는 block.record 가 스스로 본다
+            foreach ($this->fragment === null ? [] : $this->getScreenWidgets() as $widget) {
+                if(($widget['component'] ?? '') === 'block.record' && $this->publicReader->getRecord((string)($widget['settings']['resource'] ?? ''), $this->getAddressKey()) === null) $this->denyUnknownScreen();
+            }
         }
         $list = $this->publicReader->getList($settings['resource'], $request, is_int($settings['limit'] ?? null) ? $settings['limit'] : null, $filter, array_map('get_bind_field', array_values($settings['bind'])));
         if($list === null) return $this->skipBlock("widget '{$id}' : resource '{$settings['resource']}' is not public");

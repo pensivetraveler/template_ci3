@@ -169,10 +169,11 @@ class BoardPageTest extends ApiTestCase
                 $response = (new ApiClient())->request('GET', "/board/fragment/$block?key=".self::${$list}[$name]);
                 $this->assertStringNotContainsString(trim(json_encode('제목'), '"'), $response->body);
                 $this->assertStringNotContainsString('제목', str_replace('본문제목', '', $response->body), "$block $name");
-                if ($block !== 'index/d9p2x6h') $this->assertSame(404, $response->status, "$block $name");
+                $this->assertSame(404, $response->status, "$block $name");
             }
-            foreach (['', '?key=x', '?key[a]=1'] as $query) $this->assertSame(404, (new ApiClient())->request('GET', "/board/fragment/$block$query")->status, "$block$query");
+            foreach (['', '?key=x', '?key[a]=1', '?key=99999999'] as $query) $this->assertSame(404, (new ApiClient())->request('GET', "/board/fragment/$block$query")->status, "$block$query");
         }
+        $this->assertSame(200, (new ApiClient())->request('GET', '/board/fragment/index/d9p2x6h?key='.self::$boards['open'])->status);
     }
 
     public function testDownload(): void
