@@ -314,12 +314,7 @@ class Cli extends Common
             $plan = $applier->plan($doc);
 
             echo "resource_apply {$flag} {$class}".(isset($doc['method']) ? " {$doc['method']}" : '').PHP_EOL;
-            foreach ($plan['access'] as $line) echo "  !! ACCESS : {$line}".PHP_EOL;
-            foreach ($plan['changes'] as $line) echo "  change : {$line}".PHP_EOL;
-            foreach ($plan['comments'] as $line) echo "  comment lost : {$line}".PHP_EOL;
-            foreach ($plan['notes'] as $line) echo "  note   : {$line}".PHP_EOL;
-            foreach ($plan['warnings'] as $line) echo "  new {$line}".PHP_EOL;
-            foreach ($plan['files'] as $file => $change) echo '  '.($change['before'] === null ? 'create' : 'write ').' : '.str_replace(APPPATH, 'application/', $file).PHP_EOL;
+            $this->printPlan($plan);
             if(!count($plan['files'])) { echo 'nothing to change - the file already has these values'.PHP_EOL; return; }
             if($mode !== 'apply') { echo "dry run - 'apply'를 붙이면 실행".PHP_EOL; return; }
 
@@ -328,6 +323,63 @@ class Cli extends Common
             $this->cliFail($e->getMessage());
         }
         echo 'done'.(count($plan['access']) ? ' - ACCESS changed, see above' : '')." - next: git diff, php index.php module/cli resource_check {$flag}".PHP_EOL;
+    }
+
+    /** Resource_applier::plan() 의 내용 */
+    protected function printPlan(array $plan): void
+    {
+        foreach ($plan['access'] as $line) echo "  !! ACCESS : {$line}".PHP_EOL;
+        foreach ($plan['changes'] as $line) echo "  change : {$line}".PHP_EOL;
+        foreach ($plan['comments'] as $line) echo "  comment lost : {$line}".PHP_EOL;
+        foreach ($plan['notes'] as $line) echo "  note   : {$line}".PHP_EOL;
+        foreach ($plan['warnings'] as $line) echo "  new {$line}".PHP_EOL;
+        foreach ($plan['files'] as $file => $change) echo '  '.($change['before'] === null ? 'create' : 'write ').' : '.str_replace([APPPATH, FCPATH], ['application/', ''], $file).PHP_EOL;
+    }
+
+    /* --------------------------------------------------------------- */
+    /* 시각 빌더의 초안을 파일에 적용                                      */
+    /*   php index.php module/cli page_apply 12                          */
+    /*   php index.php module/cli page_apply 12 apply                    */
+    /* --------------------------------------------------------------- */
+
+    /**
+     * 초안 번호로 화면이나 사이트 모양의 초안을 설정 파일에 적용한다. 편집기에서 올린 이미지는 배포하는 폴더로 복사한다 (docs/builder/resources.md 12장).
+     * 마지막 인자가 apply 가 아니면 바꿀 내용만 출력한다. 못 하면 종료 코드 1 이고 파일은 그대로다. 초안은 지우지 않는다.
+     */
+    public function page_apply($id = '', $mode = 'dry')
+    {
+        if(ENVIRONMENT === 'production') $this->cliFail('config files cannot be changed in production - apply it in development and deploy');
+        if(!preg_match('/^[1-9][0-9]{0,17}$/D', $id) || !in_array($mode, ['dry', 'apply'], true)) $this->cliFail('usage: php index.php module/cli page_apply {draft number} [apply]');
+        $this->load->model('Model_Page_Draft');
+        $row = $this->Model_Page_Draft->findById((int)$id);
+        if(!$row) $this->cliFail("no such draft: {$id}");
+
+        $this->loadBuilderPlatform('web', false);
+        $this->load->helper(['builder/builder_api', 'builder/builder_page']);
+        $this->load->library('resource_converter', null, 'resourceConverter');
+        $this->load->library('storage');
+        require_once APPPATH.'libraries/Page_applier.php';
+        $applier = new Resource_applier($this->resourceLoader, $this->resourceConverter, $this->config);
+        try {
+            $doc = Resource_applier::readDoc(Page_applier::toJson($row, Site_draft::fromParts(Site_draft::readParts($this->resourceLoader, $this->config->config))));
+            $upload = $this->config->item('page_image_upload_config') ?: $this->config->item('thumbnail_upload_config');
+            $images = new Page_applier($this->storage, (int)($upload['max_size'] ?? 0) * 1024, [base_url(), get_site_url()]);
+            $doc = $images->replaceImages($doc);
+            $plan = $applier->plan($doc);
+            // 이미지를 먼저 놓는다. 도중에 죽어도 없는 이미지를 가리키는 페이지는 생기지 않는다
+            $plan['files'] = $images->files + $plan['files'];
+            $plan['notes'] = array_merge($plan['notes'], $images->notes);
+
+            echo "page_apply {$id}: ".(isset($doc['site']) ? 'web '.Site_draft::NAME : "web {$doc['class']} {$doc['method']}").PHP_EOL;
+            $this->printPlan($plan);
+            if(!count($plan['files'])) { echo 'nothing to change - the file already has these values'.PHP_EOL; return; }
+            if($mode !== 'apply') { echo "dry run - 'apply'를 붙이면 실행".PHP_EOL; return; }
+
+            $applier->write($plan['files']);
+        } catch (RuntimeException | JsonException $e) {
+            $this->cliFail($e->getMessage());
+        }
+        echo 'done - the draft is kept. next: git status, git diff, php index.php module/cli resource_check web'.PHP_EOL;
     }
 
     /* --------------------------------------------------------------- */

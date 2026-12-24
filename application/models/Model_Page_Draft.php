@@ -38,6 +38,12 @@ class Model_Page_Draft extends Model_Common
         return $row && (int)$row->draft_id === $draftId ? $row : null;
     }
 
+    /** 번호만으로 찾는다. 권한을 볼 화면이 없는 명령(module/cli page_apply)에서만 쓴다 */
+    public function findById(int $draftId): ?object
+    {
+        return $this->db->get_where($this->table, ['draft_id' => $draftId])->row();
+    }
+
     /** 화면의 첫 초안. 다른 사람이 먼저 만들었으면 덮지 않고 false */
     public function insertDraft(array $screen, string $doc, string $baseHash, int $userId): bool
     {
@@ -46,10 +52,11 @@ class Model_Page_Draft extends Model_Common
         return $this->db->query($sql.' ON DUPLICATE KEY UPDATE `draft_id` = `draft_id`') && $this->db->affected_rows() === 1;
     }
 
-    public function updateDraft(array $screen, int $draftId, int $rowVersion, string $doc, int $userId): bool
+    /** @param string|null $baseHash 파일에 적용한 초안을 이어 고칠 때 지금 파일의 해시 */
+    public function updateDraft(array $screen, int $draftId, int $rowVersion, string $doc, int $userId, ?string $baseHash = null): bool
     {
         return $this->db->set('row_version', 'row_version + 1', false)
-            ->update($this->table, ['doc' => $doc, 'updated_dt' => date('Y-m-d H:i:s'), 'updated_id' => $userId], $screen + ['draft_id' => $draftId, 'row_version' => $rowVersion])
+            ->update($this->table, ($baseHash === null ? [] : ['base_hash' => $baseHash]) + ['doc' => $doc, 'updated_dt' => date('Y-m-d H:i:s'), 'updated_id' => $userId], $screen + ['draft_id' => $draftId, 'row_version' => $rowVersion])
             && $this->db->affected_rows() === 1;
     }
 

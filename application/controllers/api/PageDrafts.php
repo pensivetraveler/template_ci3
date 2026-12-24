@@ -83,7 +83,10 @@ class PageDrafts extends Common
             if($body['base_hash'] !== $hash) $this->refuse([['path' => 'base_hash', 'message' => 'the file changed after the screen was opened']], 'file_changed', RestController::HTTP_CONFLICT);
             $isSaved = $this->Model->insertDraft($key, $doc, $hash, $userId);
         }else{
-            $isSaved = $this->Model->updateDraft($key, $body['draft_id'], $body['row_version'], $doc, $userId);
+            // 파일에 적용한 초안을 이어 고치면 지금 파일에서 시작한 것이 된다. 그대로 두면 다음에 적용할 때 "파일이 바뀌었다"로 멈춘다
+            $row = $this->Model->findScreen(...array_values($key));
+            $isSameRow = $row && [(int)$row->draft_id, (int)$row->row_version] === [$body['draft_id'], $body['row_version']];
+            $isSaved = $this->Model->updateDraft($key, $body['draft_id'], $body['row_version'], $doc, $userId, $isSameRow && $this->isApplied($config, $row) ? $this->getFileHash($config) : null);
         }
         if(!$isSaved) $this->refuseConflict();
 
@@ -110,10 +113,31 @@ class PageDrafts extends Common
         return Page_draft::hash($config);
     }
 
+    /** 파일의 값 가운데 초안이 되는 것 */
+    protected function readFile(array $config): array
+    {
+        return Page_draft::fromMethod($config);
+    }
+
+    /** 저장된 초안. 읽을 수 없으면 null */
+    protected function readDraft(array $config, object $row): ?array
+    {
+        return Page_draft::decode($row->doc);
+    }
+
+    /** 편집을 시작한 뒤 파일이 이 초안의 값으로 바뀌었는지 (page_apply·resource_apply) */
+    private function isApplied(array $config, object $row): bool
+    {
+        if($row->base_hash === $this->getFileHash($config)) return false;
+        $draft = $this->readDraft($config, $row);
+        $this->load->library('storage');
+        return $draft !== null && Page_draft::isApplied($this->storage, $draft, $this->readFile($config));
+    }
+
     /** 답에 넣을 {screen, warnings}: 초안의 값, 없으면 파일 값. 저장된 초안을 읽을 수 없으면 null */
     protected function describeScreen(array $config, ?object $row, array $warnings): ?array
     {
-        $screen = $row ? Page_draft::decode($row->doc) : Page_draft::fromMethod($config);
+        $screen = $row ? $this->readDraft($config, $row) : $this->readFile($config);
         return $screen === null ? null : ['screen' => Page_draft::keepObjects($screen), 'warnings' => $warnings];
     }
 
@@ -153,7 +177,7 @@ class PageDrafts extends Common
         return $body;
     }
 
-    /** file_hash 가 base_hash 와 다르면 편집을 시작한 뒤 파일이 바뀐 것이다 */
+    /** file_hash 가 base_hash 와 다르면 편집을 시작한 뒤 파일이 바뀐 것이다. 이 초안을 적용해서 바뀐 것이면 is_applied */
     private function sendDraft(array $key, array $config, ?object $row, int $code, array $warnings = []): void
     {
         $fileHash = $this->getFileHash($config);
@@ -165,6 +189,7 @@ class PageDrafts extends Common
             'row_version' => $row ? (int)$row->row_version : 0,
             'base_hash' => $row ? $row->base_hash : $fileHash,
             'file_hash' => $fileHash,
+            'is_applied' => $row !== null && $this->isApplied($config, $row),
             'saved_dt' => $row ? ($row->updated_dt ?? $row->created_dt) : null,
         ] + $screen]);
     }

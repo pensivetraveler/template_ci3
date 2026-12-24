@@ -52,7 +52,7 @@ class Server {
     gate = null;
     running = 0;
     data() {
-        return { draft_id: this.row?.id ?? null, row_version: this.row?.version ?? 0, base_hash: 'h', file_hash: 'h', saved_dt: null, screen: copy(this.row?.screen ?? SCREEN), warnings: [] };
+        return { draft_id: this.row?.id ?? null, row_version: this.row?.version ?? 0, base_hash: 'h', file_hash: 'h', is_applied: this.isApplied, saved_dt: null, screen: copy(this.row?.screen ?? SCREEN), warnings: [] };
     }
     save(screen) {
         this.row = { id: this.row?.id ?? 7, version: (this.row?.version ?? 0) + 1, screen: copy(screen) };
@@ -102,6 +102,15 @@ async function start() {
 }
 const titles = (draft) => copy(draft.screen.widgets.map((widget) => widget.settings.title ?? null));
 const ids = (draft) => draft.screen.widgets.map((widget) => widget.id).join('');
+
+test('파일에 적용된 초안인지는 서버의 답을 따른다', async () => {
+    const { clock, server, draft } = await start();
+    assert.strictEqual(draft.info.is_applied, false);
+    draft.setSetting('a', 'title', '적용');
+    server.isApplied = true;
+    await clock.pass(600);
+    assert.strictEqual(draft.info.is_applied, true);
+});
 
 test('여는 것만으로는 저장하지 않고, 고친 뒤 멈추면 한 번 저장한다', async () => {
     const { clock, server, draft } = await start();

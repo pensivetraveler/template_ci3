@@ -47,8 +47,8 @@ class EditorDraft {
         this.failures = 0;
     }
 
-    setInfo({ draft_id, row_version, base_hash, file_hash, saved_dt, warnings }) {
-        this.info = { draft_id, row_version, base_hash, file_hash, saved_dt, warnings: warnings ?? [] };
+    setInfo({ draft_id, row_version, base_hash, file_hash, is_applied, saved_dt, warnings }) {
+        this.info = { draft_id, row_version, base_hash, file_hash, is_applied: is_applied === true, saved_dt, warnings: warnings ?? [] };
     }
 
     /** 새로 읽는다. 저장되지 않은 것은 버린다. 열지 못하면 까닭(denied|no_widgets|failed), 열었으면 '' */

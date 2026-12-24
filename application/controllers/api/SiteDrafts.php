@@ -49,10 +49,20 @@ class SiteDrafts extends PageDrafts
         return Page_draft::hashValue($config);
     }
 
+    protected function readFile(array $config): array
+    {
+        return $config;
+    }
+
+    protected function readDraft(array $config, object $row): ?array
+    {
+        return Site_draft::decode($row->doc, $config);
+    }
+
     /** 대비 경고는 고치기 전에도 알 수 있게 열 때부터 보낸다 */
     protected function describeScreen(array $config, ?object $row, array $warnings): ?array
     {
-        $screen = $row ? Site_draft::decode($row->doc, $config) : $config;
+        $screen = $row ? $this->readDraft($config, $row) : $this->readFile($config);
         if($screen === null) return null;
         $readonly = array_filter($this->parts, function (array $part): bool { return count($part['problems']) > 0; });
         return [

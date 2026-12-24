@@ -3,6 +3,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 require_once __DIR__.'/Resource_loader.php';
 require_once __DIR__.'/Resource_checker.php';
+require_once __DIR__.'/Page_image.php';
 
 /**
  * 시각 빌더의 화면 초안 {seo, sections, widgets} (빌더-213, docs/builder/v6-visual-builder.md 3-3·3-4·3-5).
@@ -40,6 +41,16 @@ class Page_draft
     public static function hashValue(array $value): string
     {
         return hash('sha256', self::toJson(self::sortKeys($value)));
+    }
+
+    /**
+     * 초안과 파일의 값이 같은지(적용한 초안). page_apply 가 복사한 이미지는 초안과 파일의 주소가 달라도 같은 것이다
+     * @param object $storage libraries/Storage.php
+     */
+    public static function isApplied($storage, array $draft, array $file): bool
+    {
+        $read = function (array $value) use ($storage): string { return Page_image::toPageAddresses($storage, self::toJson(self::sortKeys($value))); };
+        return $read($draft) === $read($file);
     }
 
     private static function sortKeys(array $value): array

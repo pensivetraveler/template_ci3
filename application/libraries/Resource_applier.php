@@ -2,6 +2,7 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 require_once __DIR__.'/Resource_exporter.php';
+require_once __DIR__.'/Page_image.php';
 
 /**
  * resource_export 의 JSON 을 설정 파일에 적용한다 (빌더-219, docs/builder/resources.md 11장). module/cli resource_apply 가 쓴다.
@@ -471,6 +472,7 @@ class Resource_applier
 
     /**
      * plan() 의 files 를 쓴다. 모든 파일을 같은 폴더의 임시 파일로 만들어 확인한 뒤 차례로 바꾸고, 하나라도 실패하면 모두 원래대로 돌린다.
+     * 설정 파일 말고는 새 파일(before null)만 받는다: 페이지의 이미지(page_apply), web 컨트롤러(page_create). 이 둘에는 sets 가 없다
      */
     public function write(array $files): void
     {
@@ -490,8 +492,10 @@ class Resource_applier
             foreach ($files as $file => $change) {
                 clearstatcache();
                 if((is_file($file) ? file_get_contents($file) : null) !== $change['before']) throw new RuntimeException(self::relative($file).' was changed by someone else meanwhile');
-                $done[] = $file;
-                if(!$this->replaceFile($ready[$file], $file) || file_get_contents($file) !== $change['after']) throw new RuntimeException('cannot replace '.self::relative($file));
+                $isReplaced = $change['before'] === null ? $this->addFile($ready[$file], $file) : $this->replaceFile($ready[$file], $file);
+                // 그 사이 다른 사람이 만든 새 파일을 되돌리며 지우지 않는다
+                if($isReplaced || $change['before'] !== null) $done[] = $file;
+                if(!$isReplaced || file_get_contents($file) !== $change['after']) throw new RuntimeException('cannot replace '.self::relative($file));
             }
         } catch (Throwable $e) {
             $failed = [];
@@ -509,13 +513,25 @@ class Resource_applier
         }
     }
 
-    /** 심볼릭 링크를 지나거나 설정 폴더 밖인 자리, 쓸 수 없는 파일, 그 사이 바뀐 파일은 거절한다 */
+    /** 쓸 수 있는 자리의 종류: config | controller | image, 나머지는 '' */
+    private static function findPlace(string $file): string
+    {
+        if(strpos($file, '..') !== false) return '';
+        if(strpos($file, APPPATH.'config/extra/') === 0) return 'config';
+        if(preg_match('~^'.preg_quote(APPPATH, '~').'controllers/web/[A-Z][A-Za-z0-9_]*\.php$~D', $file)) return 'controller';
+        return preg_match('~^'.preg_quote(FCPATH.Page_image::PAGE_DIR, '~').'[0-9a-f-]+\.(?:'.implode('|', array_keys(Page_image::TYPES)).')$~D', $file) ? 'image' : '';
+    }
+
+    /** 심볼릭 링크를 지나거나 정한 폴더 밖인 자리, 쓸 수 없는 파일, 그 사이 바뀐 파일은 거절한다 */
     private function requireSafePlace(string $file, ?string $before): void
     {
         $name = self::relative($file);
-        $root = realpath(APPPATH);
-        if(strpos($file, APPPATH.'config/extra/') !== 0 || strpos($file, '..') !== false) throw new RuntimeException("{$name} is not a config file");
-        if(realpath(dirname($file)) !== $root.'/'.dirname(substr($file, strlen(APPPATH))) || is_link($file)) throw new RuntimeException("{$name} is behind a symbolic link");
+        $place = self::findPlace($file);
+        if($place === '') throw new RuntimeException("{$name} is not a config file");
+        if($place !== 'config' && $before !== null) throw new RuntimeException("{$name} already exists");
+        if(!is_dir(dirname($file))) throw new RuntimeException('no such folder: '.self::relative(dirname($file)));
+        $base = $place === 'image' ? FCPATH : APPPATH;
+        if(realpath(dirname($file)) !== realpath($base).'/'.dirname(substr($file, strlen($base))) || is_link($file)) throw new RuntimeException("{$name} is behind a symbolic link");
         if((is_file($file) ? file_get_contents($file) : null) !== $before) throw new RuntimeException("{$name} was changed by someone else meanwhile");
         if(!is_writable(dirname($file)) || ($before !== null && !is_writable($file))) throw new RuntimeException("{$name} is not writable");
     }
@@ -523,7 +539,7 @@ class Resource_applier
     /** 대상과 같은 폴더의 임시 파일(이름이 점으로 시작해 설정으로 읽히지 않는다). 권한과 소유자는 대상과 같다 */
     private function writeTemporary(string $file, string $content): string
     {
-        $path = dirname($file).'/.resource_apply.'.bin2hex(random_bytes(6)).'.php';
+        $path = dirname($file).'/.resource_apply.'.bin2hex(random_bytes(6)).'.'.pathinfo($file, PATHINFO_EXTENSION);
         $handle = @fopen($path, 'x');
         if($handle === false) throw new RuntimeException('cannot write in '.self::relative(dirname($file)));
         $this->temporary[] = $path;
@@ -544,13 +560,19 @@ class Resource_applier
         return $path;
     }
 
-    /** 임시 파일의 문법을 보고, 다시 읽은 값이 "지금 값에 바꿀 값만 넣은 것"과 같은지 본다 */
+    /** 임시 파일의 문법을 보고, 다시 읽은 값이 "지금 값에 바꿀 값만 넣은 것"과 같은지 본다. 이미지는 올릴 때의 정리를 이미 지난 것이어야 한다 */
     private function requireExpected(string $file, string $temporary, array $change): void
     {
+        $place = self::findPlace($file);
+        if($place === 'image') {
+            if((Page_image::read($change['after'], pathinfo($file, PATHINFO_EXTENSION))['bytes'] ?? null) !== $change['after']) throw new RuntimeException(self::relative($file).' is not a clean image');
+            return;
+        }
         $output = [];
         $code = 1;
         exec(escapeshellarg(PHP_BINARY).' -l '.escapeshellarg($temporary).' 2>&1', $output, $code);
         if($code !== 0) throw new RuntimeException('syntax check failed for '.self::relative($file).': '.self::printable(implode(' ', $output)));
+        if($place === 'controller') return;
 
         $expected = $change['before'] === null ? [] : self::readConfig($file);
         foreach ($change['sets'] as [$keys, $value]) $expected = count($keys) ? self::setValue($expected, $keys, $value) : $value;
@@ -574,6 +596,14 @@ class Resource_applier
     protected function replaceFile(string $temporary, string $file): bool
     {
         return @rename($temporary, $file);
+    }
+
+    /** 새 파일을 놓는다. rename 은 그 사이 생긴 파일을 덮으므로 link 를 먼저 쓴다(있으면 실패한다). link 를 쓸 수 없는 디스크에서만 rename */
+    protected function addFile(string $temporary, string $file): bool
+    {
+        if(@link($temporary, $file)) return true;
+        clearstatcache();
+        return !file_exists($file) && !is_link($file) && $this->replaceFile($temporary, $file);
     }
 
     public function removeTemporary(): void
@@ -664,6 +694,6 @@ class Resource_applier
 
     private static function relative(string $file): string
     {
-        return str_replace(APPPATH, 'application/', $file);
+        return str_replace([APPPATH, FCPATH], ['application/', ''], $file);
     }
 }

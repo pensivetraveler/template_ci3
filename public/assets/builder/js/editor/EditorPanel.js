@@ -521,9 +521,9 @@ function startPageEditor() {
     function ask(name, actions) {
         const dialog = get('dialog');
         get('dialog-title').textContent = text[`${name}_title`];
-        get('dialog-body').textContent = fill(`${name}_body`, info);
+        get('dialog-body').textContent = fill(`${name}_body`, { ...info, draft_id: draft.info.draft_id });
         get('dialog-buttons').replaceChildren(
-            makeButton(name === 'apply' ? 'close' : 'cancel', () => dialog.close(), 'btn-outline-secondary'),
+            makeButton(name.startsWith('apply') ? 'close' : 'cancel', () => dialog.close(), 'btn-outline-secondary'),
             ...actions.map(([label, run, className, isKept]) => makeButton(label, () => {
                 if(!isKept) dialog.close();
                 run();
@@ -613,7 +613,8 @@ function startPageEditor() {
             }[problem.type];
             showNotice(problem.type, text[`error_${problem.type}`], actions, 'error', fields.filter((field) => field.kind === 'screen' && field.prop === '').map((field) => field.message));
         }else if(draft.info.draft_id !== null && draft.info.file_hash !== draft.info.base_hash) {
-            showNotice('file', text.file_changed_note, []);
+            const isApplied = draft.info.is_applied;
+            showNotice(isApplied ? 'applied' : 'file', isApplied ? text.applied_note : text.file_changed_note, []);
         }else if(draft.info.warnings.length) {
             showNotice('warnings', fill('warnings', { n: draft.info.warnings.length }), [], 'warning', draft.info.warnings.map((warning) => panel.explainWarning(warning)));
         }else{
@@ -679,7 +680,8 @@ function startPageEditor() {
         redo: () => step('redo'),
         download: downloadJson,
         discard: () => ask('discard', [['discard', discardDraft, 'btn-danger']]),
-        apply: () => ask('apply', [['download', downloadJson, 'btn-primary', true]]),
+        // 명령은 저장된 초안을 읽는다. 파일을 쓰는 것은 명령뿐이고 여기서는 보여 주기만 한다
+        apply: () => (draft.info.draft_id === null ? ask('apply_none', []) : ask('apply', [['download', downloadJson, 'btn-primary', true]])),
     };
     Object.entries(run).forEach(([name, action]) => button(name).addEventListener('click', () => {
         if(draft.isOpen && button(name).getAttribute('aria-disabled') !== 'true') action();

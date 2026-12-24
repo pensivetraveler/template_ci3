@@ -11,6 +11,8 @@ class Page_image
 {
     /** 편집기에서 올린 것만 이 폴더에 있다. 고르기 목록이 다른 업로드와 구별하는 기준이라 다른 곳에서 쓰지 않는다 */
     const DIR = 'public/uploads/pageImages/';
+    /** page_apply 가 위의 이미지를 복사해 넣는 곳. git 으로 배포한다 */
+    const PAGE_DIR = 'public/assets/web/img/pages/';
     const TYPES = ['gif' => 'gif', 'jpg' => 'jpeg', 'jpeg' => 'jpeg', 'png' => 'png'];
     /** 블록의 width·height 가 받는 가장 큰 값 */
     const MAX_SIDE = 10000;
@@ -182,5 +184,14 @@ class Page_image
             if(preg_match('~^\d{4}/[0-9a-f]{32}\.(?:'.implode('|', array_keys(self::TYPES)).')$~D', $name)) return self::DIR.$name;
         }
         return null;
+    }
+
+    /** 설정 JSON 의 올린 이미지 주소를 page_apply 가 복사한 뒤의 주소로 바꾼 글. 초안과 파일이 같은 내용인지 견줄 때만 쓴다 */
+    public static function toPageAddresses($storage, string $json): string
+    {
+        $bases = '(?:https?://[^/"\s]+)?/'.preg_quote(self::DIR, '~').'|'.preg_quote(self::address($storage, rtrim(self::DIR, '/')).'/', '~');
+        // 이름이 겹쳐 뒤에 해시를 붙인 복사본도 같은 이미지다
+        $bases = "(?:{$bases})\d{4}/([0-9a-f]{32})|/".preg_quote(self::PAGE_DIR, '~').'([0-9a-f]{32})-[0-9a-f]{16}';
+        return preg_replace('~(?:'.$bases.')(\.(?:'.implode('|', array_keys(self::TYPES)).'))~', '/'.self::PAGE_DIR.'$1$2$3', $json);
     }
 }

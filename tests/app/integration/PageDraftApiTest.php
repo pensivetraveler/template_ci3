@@ -399,4 +399,38 @@ class PageDraftApiTest extends ApiTestCase
         } while ($db->more_results() && $db->next_result());
         $this->assertSame('', $db->error);
     }
+
+    /** 적용한 초안(page_apply)은 이어 고칠 수 있다: 다음 저장부터 지금 파일에서 시작한 것이 된다. 다른 내용으로 바뀐 파일은 그대로 알린다 */
+    public function testAppliedDraftContinues(): void
+    {
+        $this->needsOpenEditor();
+        $upload = '/public/uploads/pageImages/2026/'.str_repeat('a', 32).'.png';
+        $copied = '/public/assets/web/img/pages/'.str_repeat('a', 32).'.png';
+        $method = ['category' => 'blank', 'access' => 'public', 'seo' => ['title' => '처음'], 'widgets' => []];
+        $write = function (array $change) use ($method) {
+            self::removeDemo();
+            self::makeDemo('demoApplied', ['route' => ['category' => 'page', 'type' => 'page', 'subtype' => 'base', 'methods' => ['index' => $change + $method]]], '', 'web');
+        };
+        $write([]);
+        $admin = $this->systemAdmin();
+        $query = '?class=demoApplied&method=index';
+        $widget = ['id' => 'aaaaaaa', 'component' => 'block.image', 'settings' => ['src' => $upload, 'alt' => '']];
+        $draft = self::call($admin, 'PUT', $query, self::body($this->open($admin, $query), ['widgets' => [$widget]]))->json['data'][0];
+        $this->assertFalse($draft['is_applied']);
+
+        $write(['seo' => ['title' => '남이 바꿈']]);
+        $opened = $this->open($admin, $query);
+        $this->assertSame([false, $draft['base_hash']], [$opened['is_applied'], $opened['base_hash']]);
+        $saved = self::call($admin, 'PUT', $query, self::body($opened))->json['data'][0];
+        $this->assertSame($draft['base_hash'], $saved['base_hash'], '다른 내용이면 처음의 해시를 지킨다');
+
+        // 복사한 이미지는 주소가 달라도 같은 것이다
+        $write(['widgets' => [array_replace_recursive($widget, ['settings' => ['src' => $copied]])]]);
+        $opened = $this->open($admin, $query);
+        $this->assertSame([true, $draft['base_hash']], [$opened['is_applied'], $opened['base_hash']]);
+        $stale = self::call($admin, 'PUT', $query, self::body(['row_version' => 1] + $opened));
+        $this->assertSame([409, $draft['base_hash']], [$stale->status, TestDb::value('SELECT base_hash FROM tbl_page_draft')]);
+        $saved = self::call($admin, 'PUT', $query, self::body($opened, ['seo' => ['title' => '이어서']]))->json['data'][0];
+        $this->assertSame([$opened['file_hash'], false, ['title' => '이어서']], [$saved['base_hash'], $saved['is_applied'], $saved['screen']['seo']]);
+    }
 }
