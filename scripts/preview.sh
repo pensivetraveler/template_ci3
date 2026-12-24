@@ -3,6 +3,7 @@
 # localhost:8080 은 원래 체크아웃(v3)만 보여 주므로, 실행한 작업 트리를 다른 포트에 띄운다.
 #  - DB: 개발 DB(template)를 복사한 template_preview. 업로드 파일도 복사본이라 저장·삭제해 봐도 개발 자료는 바뀌지 않는다. 로그인 계정은 개발 DB 와 같다.
 #    원래 체크아웃에 없는 docs/migrations/*.sql 은 이 복사본에만 적용한다(이미 개발 DB 에 적용했어도 다시 실행할 수 있게 쓴다)
+#  - 8090 을 다른 세션이 쓰고 있으면 PREVIEW_PORT=8091 scripts/preview.sh up 처럼 띄운다(DB 복사본도 따로). 내릴 때도 같은 값을 준다
 #  - up 을 다시 하면 복사부터 새로 한다(전에 입력한 것은 사라짐). down 은 컨테이너와 복사본을 지운다
 #  - 주소는 127.0.0.1 로 연다: localhost 로 열면 8080 과 쿠키를 같이 써서 서로 로그아웃된다
 #  - 메일·문자·S3·결제 등 바깥 서비스 값은 비운다. 여기 없는 이름의 키를 더 쓰는 프로젝트는 아래 sed 에 더한다
@@ -10,7 +11,12 @@
 #  - 비밀번호 없이 보기: http://127.0.0.1:8090/preview-login 을 열면 시스템 관리자로 로그인된다. 이 컨테이너에만 있는 주소다(preview-login.php)
 set -eu
 cd "$(dirname "$0")/.."
-WEB=template-ci3-web-1; DB=template-ci3-db-1; NAME=template-ci3-preview; DBNAME=template_preview; PORT=8090
+WEB=template-ci3-web-1; DB=template-ci3-db-1; PORT=${PREVIEW_PORT:-8090}
+case "$PORT" in
+    8090) NAME=template-ci3-preview; DBNAME=template_preview ;;
+    809[1-9]) NAME=template-ci3-preview-$PORT; DBNAME=template_preview_$PORT ;;
+    *) echo 'PREVIEW_PORT 는 8090~8099 입니다'; exit 2 ;;
+esac
 MAIN=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
 
 dbroot() { docker exec -i "$DB" sh -c "$1"; }
