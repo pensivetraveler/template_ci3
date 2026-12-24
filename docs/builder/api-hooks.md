@@ -200,9 +200,10 @@ index_post($key=0) → handlePost($key)
  │    MY_Controller_API: $data = input->post()
  │    checkIdentifierExist($key) → idData
  │    defaultList: isset 아닌 필드에 기본값
+ │    validateFormRules(formConfig) 한 번, 실패 시 422
+ │    validateOptionValues($data, true)  선택지에 없는 값 422. 수정이면 지금 저장된 값은 통과
  │    getModelPipeline() 순서(Model_Parent → Model → Model_Child) 중 존재하는 모델마다:
- │       validate($data, $model)   = validateFormRules(formConfig) 실패 시 422
- │                                 + validateManually(notNullList) 실패 시 400 EMPTY_REQUIRED_DATA
+ │       validate($data, $model)   = validateManually(notNullList) 실패 시 400 EMPTY_REQUIRED_DATA
  │                                   (앞 모델이 생성할 FK 컬럼은 필수 검사 제외)
  │       checkUniqueExist($data, $model)  중복이면 409 DATA_ALREADY_EXIST
  │    count($this->fileList) > 0 이면 uploadFileInList($data)  → $data[field] = file_id (실패 시 500)
@@ -244,7 +245,8 @@ PUT    index_put → handlePut
         afterPut           idData 있으면 modify(), 없으면 add()
 
 PATCH  index_patch → handlePatch
-        ★beforePatch($key) checkIdentifierExist($key) 후 input->patch(). 기본값·검증·중복검사·업로드 모두 없음
+        ★beforePatch($key) checkIdentifierExist($key) 후 input->patch(). 보낸 필드만 form 규칙(validatePatchFormRules)과
+                           선택지(validateOptionValues, 저장된 값은 통과)를 본다(422). 기본값·notNullList·중복검사·업로드 없음
         afterPatch         modify($key, $data, true)  (목록 인라인 토글 등)
 
 DELETE index_delete → handleDelete
@@ -266,8 +268,9 @@ remove($key, $data, $bool=true)
 
 | 모델 | idData | 비고 |
 |---|---|---|
-| `isAutoIncrement` | `[identifier => $key ?: GET[identifier]]` | key가 0/빈 값이면 GET 파라미터를 본다 |
-| non-AI + `primaryKeyList` | PK 컬럼을 **모두** GET에서 찾으면 `[pk => 값, …]`, 일부만 있으면 `[]` | URL key는 쓰지 않는다. `$strict=true`면 일부만 있을 때 500 |
+| `isAutoIncrement` | `[identifier => $key ?: GET[identifier]]` | key가 0/빈 값이면 GET 파라미터를 본다. 숫자가 아니면 404 |
+| non-AI + `primaryKeyList` 하나 + URL key | `[pk => $key]` | 행이 있으면 저장된 키 값으로 바꿔 쓴다(`useStoredKeyValues`) |
+| non-AI + `primaryKeyList` (복합 키이거나 URL key 가 없을 때) | PK 컬럼을 **모두** GET에서 찾으면 `[pk => 값, …]`, 일부만 있으면 `[]` | 복합 키는 URL key를 쓰지 않는다. `$strict=true`면 일부만 있을 때 500 |
 | 둘 다 아님 | `[]` | |
 
 `idData`는 GET에서 list/view 분기, POST/PUT에서 add/modify 분기, 응답 `data`, 삭제 대상 조회에 쓰인다.
@@ -276,16 +279,16 @@ remove($key, $data, $bool=true)
 
 엔티티 → `api/Common` → `MY_Builder_API` 순으로 호출되지만, 실제 처리 순서는 각 클래스가 `parent::transformView()`를 앞에서 부르느냐 뒤에서 부르느냐로 정해진다. 부모 쪽 처리 내용:
 
-1. `MY_Builder_API::transformView()`: GET `_mode`가 `list`/`view`면 `transTargetKeys`의 값을 옵션 텍스트로 치환. `fileList` 컬럼을 `Model_File` 행 배열로 치환(`'0'`이나 없는 파일은 `null`).
+1. `MY_Builder_API::transformView()`: GET `_mode`가 `list`/`view`면 `transTargetKeys`의 값을 옵션 텍스트로 치환(`_label=1`이면 `{필드}_label` 추가). `hiddenResponseFields`(password 등)를 뺀다. `fileList` 컬럼을 `Model_File` 행 배열로 치환(`'0'`이나 없는 파일은 `null`).
 2. `api/Common::transformView()`: `0000-00-00` → `''`, `recent_dt`(updated_dt 우선) 추가, `created_id`/`updated_id`를 **사용자 로그인 id 문자열로 덮어씀**, 마지막에 `transformViewByMode()`.
 3. `api/Common::transformViewByMode()`: `$this->mode === 'form'`이면 select2 multiple 필드를 `explode(',')`.
 
 > **주의**
 > - `beforePost()`에서 parent 이후에 바꾼 값은 검증·중복검사를 거치지 않는다. 검증 대상이 되어야 하면 parent 호출 전에 `$_POST`를 바꾸거나 `beforeAdd/beforeModify`에서 직접 검사한다.
-> - 기본 `executeModify()`는 메인 `Model`의 수정 대상을 `$this->idData`(URL·쿼리로 확인한 식별자)로 정한다. 부모·자식 모델은 바디의 식별자/PK를 쓰므로 폼에 해당 hidden 필드가 있어야 한다. 식별자가 하나라도 빠지면 `checkModifyIdData()`가 400으로 멈추고, 모델 단에서도 `Model_Common::validateWhereCondition()`이 빈 WHERE의 수정·삭제를 거부한다.
+> - 기본 `executeModify()`는 메인 `Model`의 수정 대상을 `$this->idData`(URL·쿼리로 확인한 식별자)로 정한다. 부모·자식 모델은 바디가 아니라 메인 행(`getDeleteBaseRow()`)의 값으로 정한다(3-4). 식별자가 하나라도 빠지면 `checkModifyIdData()`가 400으로 멈추고, 모델 단에서도 `Model_Common::validateWhereCondition()`이 빈 WHERE의 수정·삭제를 거부한다.
 > - `afterAdd/afterModify/afterRemove`가 부르는 `beforeResponse()`의 반환값은 버려진다. 응답 data는 `idData`로 고정이다.
 > - 바디는 `getRequestBody()`가 읽는다. `Content-Type: application/json`이면 JSON 바디, 아니면 form 값(POST는 `$_POST`, PUT/PATCH/DELETE는 urlencoded)이다. DELETE의 `$data`는 바디를 보낼 때만 채워진다.
-> - 각 INSERT/UPDATE는 개별 커밋된다. `afterAdd/afterModify`에서 오류 응답을 보내도 앞서 저장된 행은 남는다.
+> - 쓰기 요청 하나가 한 트랜잭션이다(8장 "요청 트랜잭션"). `afterAdd/afterModify`에서 4xx·5xx로 응답하면 앞서 저장한 행도 되돌아간다. 올린 파일은 되돌리지 못한다.
 
 ---
 
@@ -602,8 +605,8 @@ $this->responseError(
 ```
 
 > **주의**
-> - `code` 없이 `response(['msg' => …])`만 보내면 HTTP 200, `status:false`, `code:0`이 된다. 항상 `code`를 넣는다.
-> - `afterX`에서 오류로 끊어도 저장은 이미 커밋되었다. 되돌려야 하는 검사는 `beforeX`에서 한다.
+> - `code` 없이 `response(['msg' => …])`만 보내면 HTTP 500, `status:false`, `code:5000`이 된다. 항상 `code`를 넣는다.
+> - `afterX`에서 오류(4xx·5xx)로 끊으면 그 요청의 저장이 롤백된다. 파일·외부 호출과 트랜잭션을 쓰지 않는 엔드포인트(`$noTransactionEndpoints`, `$useRequestTransaction = false`)는 남으므로 거부할 검사는 `beforeX`에서 한다.
 > - `executeRemove()` 앞에서 삭제 거부 여부를 정하려면 `beforeRemove()`에서 응답한다. `$data`가 비어 있으므로 필요한 값은 `$this->idData`로 다시 조회한다.
 > - 디버그용 `show_error()`는 JSON이 아닌 HTML 500을 낸다. API hook에서는 `response()`/`responseError()`를 쓴다.
 

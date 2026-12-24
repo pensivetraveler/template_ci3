@@ -280,7 +280,8 @@ method config 기본값은 `method_list_base_config` + `method_list_table_datata
    - `filters` → `filter.{where|whereIn|like|date}` (5-6). `render`, `select`는 그대로 전달.
 2. `api/Common::beforeList()`: `format`이 `datatable` 또는 `log`일 때
    - `extraFields.draw = (int)draw`
-   - `extraFields.recordsTotal = Model->getCnt($data)`, `extraFields.recordsFiltered = Model->getCnt($data)`
+   - `extraFields.recordsTotal` = `filters` 를 걸기 전의 수(`filter` 를 뺀 조건으로 `getCnt()`. 데이터 범위와 `filters` 밖의 `where` 는 걸린다)
+   - `extraFields.recordsFiltered` = `filters` 까지 건 수(`getCnt($data)`)
    - `limit !== -1`이면 `data.limit = {limit: limit ?: 10, offset: pageNo * limit}`
 3. `MY_Builder_API::executeList()` → `Model->getList(select, $data)` → `Model_Common::setCondition()`이 `where, whereIn, whereNot, like, orLike, limit, orderBy, groupBy, filter, join` 키를 처리.
 4. `MY_Builder_API::transformList()` → row마다 `transformView()`: 모델 `fileList` 필드는 파일 DTO 배열로 치환(img/download 셀용). `api/Common::transformView()`에서 `0000-00-00` → `''`, `recent_dt` 계산, `created_id/updated_id` → 사용자 id.
@@ -288,17 +289,16 @@ method config 기본값은 `method_list_base_config` + `method_list_table_datata
 
 ```json
 {
-  "status": true, "code": 2000, "msg": "...",
+  "status": true, "code": 2001, "msg": "...",
   "data": [ { "administrator_id": 1, "id": "admin", "name": "...", "...": "..." } ],
   "errors": [],
-  "draw": 1, "recordsTotal": 12, "recordsFiltered": 12
+  "draw": 1, "recordsTotal": 12, "recordsFiltered": 5
 }
 ```
 
 `extra`의 키가 최상위로 펼쳐지므로 DataTables가 그대로 읽는다. `code/10`이 200이 아니면 ajax `complete`에서 경고 알림을 띄운다.
 
 > **주의**
-> - `recordsTotal`도 필터가 적용된 조건으로 계산되어 항상 `recordsFiltered`와 같다.
 > - ajax가 동기로 실행되어 조회 중 UI가 멈춘다.
 
 ### 4-4. Row actions (`LIST_ACTIONS`)
@@ -493,7 +493,7 @@ filters = {
 | `where` | `null`, `''`, `'*'`(All) 값 제외 | `col = v` (배열이면 `IN`) — `MY_Model::where()` |
 | `whereIn` | 빈 값 제외(`'*'`는 제외 안 됨) | `col IN (…)` — `MY_Model::whereIn()` |
 | `like` | `value`가 빈 항목 제외 | `field`가 있으면 `col LIKE '%v%'`(`MY_Model::like()`), 없으면 API 가 정한 칸(`fields`: 모델 `strList` 중 허용 목록에 든 칸, 비밀 칸 제외) `OR LIKE` 그룹(`MY_Model::orLike()`) — `setFilterLike()` |
-| `date` | `date_range` 프리셋(`today, yesterday, last7days, last30days, currentMonth, lastMonth, thisYear, lastYear`) 처리 후 falsy 값 제외. **주의** — 프리셋 적용 조건이 반전되어 사실상 동작 안 함 | `DATE_FORMAT(filteringDateColumn, '%Y-%m-%d')`에 대해 `on_date`면 `=`, 아니면 `>= start_date`, `<= end_date` — `setFilterDate()` |
+| `date` | `date_range` 프리셋(`today, yesterday, last7days, last30days, currentMonth, lastMonth, thisYear, lastYear`) 처리 후 falsy 값 제외. 프리셋은 `start_date`·`end_date`·`on_date` 가 모두 비었을 때만 적용한다(하나라도 있으면 `date_range` 는 무시). 목록에 없는 값(`none` 등)은 조건을 만들지 않는다 | `DATE_FORMAT(filteringDateColumn, '%Y-%m-%d')`에 대해 `on_date`면 `=`, 아니면 `>= start_date`, `<= end_date` — `setFilterDate()` |
 | `whereNot` | JS가 만들지 않음 | `NOT IN` (서버만 지원) |
 
 filter 밖의 top-level 파라미터(`API_PARAMS` 등)는 `where`로 들어간다. `format=datatable`이고 `searchWord && searchCategory`면 `filter.like[searchCategory] = searchWord`를 넣는다(현재 JS는 항상 빈 값을 보냄).
