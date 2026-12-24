@@ -104,6 +104,7 @@ $config['api_method_config'] = [
     // 시각 빌더의 화면 초안: 편집 권한이 없으면 비로그인도 401 이 아니라 404 가 되게 인증은 컨트롤러가 본다(canEditPage).
     // 초안은 요청 로그에 남기지 않는다
     'pageDrafts' => ['*' => ['*' => ['auth' => 'none', 'key' => false, 'log' => false]]],
+    'siteDrafts' => ['*' => ['*' => ['auth' => 'none', 'key' => false, 'log' => false]]],
     'pageImages' => ['*' => ['*' => ['auth' => 'none', 'key' => false, 'log' => false]]],
 
     // 회원의 글쓰기·수정·삭제 (web/Board). 게시판이 열려 있는지와 본인 글인지는 컨트롤러가 본다. 회원별 300초에 정한 횟수까지(도배 방지, 틀린 입력도 센다).

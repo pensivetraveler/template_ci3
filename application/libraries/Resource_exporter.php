@@ -2,6 +2,7 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 require_once __DIR__.'/Page_draft.php';
+require_once __DIR__.'/Site_draft.php';
 
 /**
  * 리소스 설정을 JSON 으로 내보내기 (빌더-214, docs/builder/resources.md 10장). module/cli resource_export 가 쓴다.
@@ -74,11 +75,44 @@ class Resource_exporter
         return ['format' => self::FORMAT, 'platform' => $flag, 'class' => $this->loader->routeKey($class) ?: $class, 'method' => $method, 'base_hash' => Page_draft::hash($config), 'screen' => $screen];
     }
 
+    /**
+     * 사이트 공통 모양: {format, platform, base_hash, site: {theme, nav}}. 값으로 적히지 않은 설정은 빼고 까닭을 알린다. 둘 다 그러면 예외.
+     * base_hash 는 내보내는 설정 전체의 해시다. 초안의 base_hash 와 같다
+     */
+    public function exportSite(string $flag): array
+    {
+        $parts = $this->findSite($flag);
+        $site = Site_draft::fromParts($parts);
+        if(!count($site)) throw new RuntimeException("cannot export values that are not written in the file\n  ".implode("\n  ", array_merge(...array_column($parts, 'problems'))));
+        foreach ($parts as $key => $part) {
+            if(isset($site[$key])) $this->notes[] = "source: {$key} - ".$this->relative($part['file']).':'.$this->converter->valueLine($part['code'], $part['range']);
+            foreach ($part['problems'] as $problem) $this->notes[] = "not exported: {$problem}";
+        }
+        return ['format' => self::FORMAT, 'platform' => $flag, 'base_hash' => Page_draft::hashValue($site), 'site' => $site];
+    }
+
+    /** 사이트 공통 모양의 설정(Site_draft::KEYS)과 적힌 자리. problems 가 있으면 값으로 적힌 것이 아니라 고칠 수 없다 */
+    public function findSite(string $flag): array
+    {
+        $parts = [];
+        foreach (Site_draft::KEYS as $key) {
+            $name = "{$flag}_{$key}_config";
+            $value = $this->config[$name] ?? null;
+            $part = ['path' => [$name], 'value' => $value, 'file' => APPPATH."config/extra/{$flag}/{$name}.php", 'code' => '', 'range' => null];
+            if($value !== null) $part = $this->findSplitSetting($flag, [$name], [$name], $value) ?? $part;
+            $part['problems'] = $this->findProblems($part);
+            if(!count($part['problems']) && !is_array($value)) $part['problems'][] = $this->relative($part['file']).": {$name} is not an array";
+            $parts[$key] = $part;
+        }
+        return $parts;
+    }
+
     /** 다시 읽어 같은 값인지 본 JSON. 옮길 수 없는 값(UTF-8 이 아닌 글자, 무한대)이면 예외 */
     public function toJson(array $doc): string
     {
         $output = $doc;
         if(isset($output['screen'])) $output['screen'] = Page_draft::keepObjects($output['screen']);
+        if(isset($output['site'])) $output['site'] = Site_draft::keepObjects($output['site']);
         $json = json_encode($output, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
         if(json_decode($json, true) !== $doc) throw new RuntimeException('the value changes when it is written as JSON');
         return $json;
@@ -157,24 +191,29 @@ class Resource_exporter
     {
         $problems = [];
         foreach ($settings as $setting) {
-            $name = implode('.', $setting['path']);
-            $file = $this->relative($setting['file']);
-            if($setting['range'] === null) {
-                $problems[] = "{$file}: {$name} is not written once as a plain array";
-                continue;
-            }
-            $computedLines = [];
-            $computed = $this->converter->findComputed($setting['code'], $setting['range']);
-            // 한 줄에 하나만 (getenv( 는 토큰이 둘이다)
-            foreach (array_reverse($computed) as $token) $computedLines[$token['line']] = $token['text'];
-            foreach (array_reverse($computedLines, true) as $line => $text) $problems[] = "{$file}:{$line}: {$name} has a computed value: {$text}";
-            if(count($computed)) continue;
-
-            $line = $this->converter->valueLine($setting['code'], $setting['range']);
-            if($this->converter->readLiteral($setting['code'], $setting['range']) !== $setting['value']) $problems[] = "{$file}:{$line}: {$name} is changed by other code after this line";
-            $this->notes[] = "source: {$name} - {$file}:{$line}";
+            $found = $this->findProblems($setting);
+            $problems = array_merge($problems, $found);
+            if(!count($found)) $this->notes[] = 'source: '.implode('.', $setting['path']).' - '.$this->relative($setting['file']).':'.$this->converter->valueLine($setting['code'], $setting['range']);
         }
         if(count($problems)) throw new RuntimeException("cannot export values that are not written in the file\n  ".implode("\n  ", $problems));
+    }
+
+    /** 설정 하나가 파일에 값으로 적혀 있지 않은 까닭과 위치. 값으로 적혀 있으면 [] */
+    private function findProblems(array $setting): array
+    {
+        $name = implode('.', $setting['path']);
+        $file = $this->relative($setting['file']);
+        if($setting['range'] === null) return ["{$file}: {$name} is not written once as a plain array"];
+
+        $computed = $this->converter->findComputed($setting['code'], $setting['range']);
+        $lines = $problems = [];
+        // 한 줄에 하나만 (getenv( 는 토큰이 둘이다)
+        foreach (array_reverse($computed) as $token) $lines[$token['line']] = $token['text'];
+        foreach (array_reverse($lines, true) as $line => $text) $problems[] = "{$file}:{$line}: {$name} has a computed value: {$text}";
+        if(count($computed)) return $problems;
+
+        if($this->converter->readLiteral($setting['code'], $setting['range']) === $setting['value']) return [];
+        return ["{$file}:{$this->converter->valueLine($setting['code'], $setting['range'])}: {$name} is changed by other code after this line"];
     }
 
     /** route 에 없는 메서드의 분할형 설정은 이름만으로 주인을 알 수 없어 내보내지 않는다. 조용히 빠지지 않게 알린다 */

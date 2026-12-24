@@ -41,8 +41,8 @@ $hasScripts = $hasBuilderScripts || !empty($addJS['head']) || !empty($addJS['tai
 	<link rel="stylesheet" href="<?=$assets?>builder/vendor/libs/spinkit/spinkit.css">
 	<link rel="stylesheet" href="<?=$assets?>builder/css/custom.css">
 <?php endif; ?>
-<?php /* 스타일 토큰: 테마 뒤, 프로젝트 CSS(web/css/style.css) 앞. 글자는 get_theme_css() 가 확인한 것뿐이다 */ ?>
-	<style<?=csp_nonce_attr()?>><?=get_theme_css(get_site_theme())?></style>
+<?php /* 스타일 토큰: 테마 뒤, 프로젝트 CSS(web/css/style.css) 앞. 글자는 get_theme_css() 가 확인한 것뿐이다. $draftTheme 은 ?site_draft= 미리보기에만 있다 */ ?>
+	<style<?=csp_nonce_attr()?>><?=get_theme_css($draftTheme ?? get_site_theme())?></style>
 	<link rel="stylesheet" href="<?=$assets?>web/css/theme.css">
 <?php if(!empty($addCSS)) add_stylesheet($addCSS); ?>
 <?php if($hasScripts): ?>

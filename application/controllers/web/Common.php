@@ -266,6 +266,12 @@ class Common extends MY_Builder_WEB
 
         $data['siteMenu'] = $this->getSiteBlock('menu');
         $data['siteFooter'] = $this->getSiteBlock('footer');
+        if($this->isSiteDraft) {
+            // 없으면 head 가 파일의 토큰을 읽는다
+            $data['draftTheme'] = $this->config->item('web_theme_config');
+            // 흐린 색은 편집기가 그 칸에서 알린다. 개발 환경의 검사 표시가 고치는 모양을 가리지 않게 한다
+            $data['configIssues'] = [];
+        }
 
         $this->phptojs->put($this->getPageVars());
         return $data;
@@ -277,7 +283,10 @@ class Common extends MY_Builder_WEB
         if(($this->methodConfig['layout'][$name] ?? true) === false) return '';
         $config = $this->config->item('web_nav_config');
         $settings = is_array($config[$name] ?? null) ? $config[$name] : [];
-        return render_site_block($name, $settings, $this->prepareBlockSiteLinks($settings)['links'], $this->getSiteName());
+        $render = function () use ($name, $settings): string {
+            return render_site_block($name, $settings, $this->prepareBlockSiteLinks($settings)['links'], $this->getSiteName());
+        };
+        return $this->isSiteDraft ? $this->runDraftBlock($render) ?? $this->renderDraftNotice('error', $this->skipReason) : $render();
     }
 
     /** block.site-menu·block.footer 를 화면의 widgets 로 놓아도 링크는 같은 규칙으로 고른다 (정의의 prepare) */

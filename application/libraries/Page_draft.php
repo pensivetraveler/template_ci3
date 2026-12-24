@@ -49,7 +49,7 @@ class Page_draft
         return $value;
     }
 
-    private static function toJson($value): string
+    public static function toJson($value): string
     {
         return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS | JSON_THROW_ON_ERROR);
     }

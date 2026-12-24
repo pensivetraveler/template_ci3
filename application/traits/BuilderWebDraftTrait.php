@@ -2,6 +2,7 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 require_once APPPATH.'libraries/Page_draft.php';
+require_once APPPATH.'libraries/Site_draft.php';
 
 /**
  * ?draft={번호}: 화면과 fragment 를 저장한 초안으로 그린다 (controllers/web/Common.php, docs/builder/v6-visual-builder.md 3-3).
@@ -9,12 +10,17 @@ require_once APPPATH.'libraries/Page_draft.php';
  * - 초안은 믿지 않는 자료다. route 설정을 읽은 직후 seo·sections·widgets 만 바꿔 끼우고, 그 뒤는 파일 화면과 같은 코드가 그린다
  * - 볼 수 없는 까닭(권한·닫힌 편집기·없는 번호·다른 화면)은 모두 같은 404. 파일 값으로 대신 그리지 않는다
  * - 편집자가 아니라 그 화면의 방문자가 볼 것만 그린다. 그릴 수 없는 블록은 빼지 않고 자리 표시(data-draft-notice)를 낸다
+ * - ?site_draft={번호} 는 파일의 화면을 사이트 공통 모양의 초안(Site_draft: 토큰, 위 메뉴·바닥글)으로 그린다. 규칙은 같고, 둘을 함께 적으면 404.
+ *   두 초안은 표의 자리(class)가 달라 번호를 바꿔 열 수 없다. 초안의 토큰·메뉴는 이 요청의 설정에만 들어가고 파일이나 캐시에 남지 않는다
  * - draft 가 없는 요청은 초안 표를 읽지 않고 이 trait 의 함수는 모두 바탕 함수를 부르기만 한다
  */
 trait BuilderWebDraftTrait
 {
     /** 지금 그리는 초안의 번호. 초안이 아니면 null */
     private ?int $draftId = null;
+
+    /** 사이트 공통 모양의 초안으로 그리는지 */
+    private bool $isSiteDraft = false;
 
     /** 블록을 뺀 까닭 (skipBlock) */
     private string $skipReason = '';
@@ -23,11 +29,12 @@ trait BuilderWebDraftTrait
     {
         parent::setRouteConfig();
         // 첫 주소(/)는 쿼리를 그대로 붙여 첫 화면으로 옮긴다
-        if($this->input->get('draft') !== null && $this->router->class !== 'common') $this->applyDraft($this->input->get('draft'));
+        $ids = array_filter(['draft' => $this->input->get('draft'), 'site_draft' => $this->input->get('site_draft')], function ($id): bool { return $id !== null; });
+        if(count($ids) && $this->router->class !== 'common') $this->applyDraft($ids);
     }
 
-    /** @param mixed $id 요청 값 */
-    private function applyDraft($id): void
+    /** @param array $ids 요청 값 ['draft' | 'site_draft' => 번호] */
+    private function applyDraft(array $ids): void
     {
         header('Cache-Control: no-store');
         header('X-Robots-Tag: noindex, nofollow');
@@ -36,15 +43,21 @@ trait BuilderWebDraftTrait
         if(empty($this->routeConfig)) $this->denyUnknownScreen();
         $class = $this->resourceLoader->routeKey($this->router->class);
         $method = $this->blockScreenMethod();
-        if(!$this->canEditPage('web', $class, $method)) $this->denyUnknownScreen();
+        $this->isSiteDraft = isset($ids['site_draft']);
+        if(!($this->isSiteDraft ? $this->canEditSite() : $this->canEditPage('web', $class, $method)) || count($ids) > 1) $this->denyUnknownScreen();
+        $id = current($ids);
         // 편집기로 열 수 있는 화면만 (초안 API 와 같음)
         $config = $this->routeConfig['methods'][$method] ?? null;
         if(!is_array($config) || !is_array($config['widgets'] ?? null)) $this->denyUnknownScreen();
         if(!is_string($id) || !preg_match('/^[1-9][0-9]{0,9}$/D', $id)) $this->denyUnknownScreen();
 
         $this->load->model('Model_Page_Draft');
-        $row = $this->Model_Page_Draft->findDraft((int)$id, 'web', $class, $method);
-        $screen = $row ? Page_draft::decode($row->doc) : null;
+        if($this->isSiteDraft) {
+            $screen = $this->applySiteDraft((int)$id) ? Page_draft::fromMethod($config) : null;
+        }else{
+            $row = $this->Model_Page_Draft->findDraft((int)$id, 'web', $class, $method);
+            $screen = $row ? Page_draft::decode($row->doc) : null;
+        }
         if($screen === null) $this->denyUnknownScreen();
 
         $this->draftId = (int)$id;
@@ -60,6 +73,17 @@ trait BuilderWebDraftTrait
         $this->routeConfig['methods'][$method] = array_merge($config, $screen);
         // 클래스 주소를 기준 메서드로 옮기면 draft 가 떨어져 파일 화면이 나온다 → 그 자리에서 그린다
         $this->routeConfig['properties']['noIndex'] = false;
+    }
+
+    /** 사이트 초안을 이 요청의 설정에 넣는다. 그 뒤는 파일의 값과 같은 코드가 다시 확인하며 그린다. 없는 번호면 false */
+    private function applySiteDraft(int $id): bool
+    {
+        $row = $this->Model_Page_Draft->findDraft($id, ...array_values(Site_draft::PLACE));
+        $file = Site_draft::fromParts(Site_draft::readParts($this->resourceLoader, $this->config->config));
+        $site = $row ? Site_draft::decode($row->doc, $file) : null;
+        if($site === null) return false;
+        foreach ($site as $key => $value) $this->config->set_item("web_{$key}_config", $value);
+        return true;
     }
 
     /** 그대로 그릴 수 없는 블록에 까닭(notice)을 적는다. 자리(구역·폭)는 남긴다 */

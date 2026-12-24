@@ -11,7 +11,7 @@ require_once APPPATH.'traits/PageEditorApiTrait.php';
  *  - PUT    저장. JSON {draft_id, row_version, base_hash, screen: {seo, sections, widgets}}
  *  - DELETE 버리기. &draft_id=&row_version=
  * 편집 권한과 요청이 온 곳은 PageEditorApiTrait 가 본다.
- * 빌더의 나머지 엔드포인트(복제·내보내기 등)는 열지 않는다.
+ * 빌더의 나머지 엔드포인트(복제·내보내기 등)는 열지 않는다. 사이트 공통 모양의 초안(SiteDrafts)이 이 클래스를 이어 쓴다: 다른 것은 protected 함수뿐이다
  */
 class PageDrafts extends Common
 {
@@ -38,7 +38,7 @@ class PageDrafts extends Common
     }
 
     /** 표에서 이 화면을 찾는 값 */
-    private function screenKey(): array
+    protected function screenKey(): array
     {
         return ['platform' => self::PLATFORM, 'class' => $this->requestedName('class'), 'method' => $this->requestedName('method')];
     }
@@ -47,7 +47,7 @@ class PageDrafts extends Common
      * 화면의 메서드 설정(파일 값). 설정이나 컨트롤러가 없는 화면은 404.
      * widgets 를 적지 않은 화면(목록·폼 등 정해진 모양)은 고칠 블록이 없어 422 — 빈 목록([])이라도 적혀 있으면 연다
      */
-    private function getScreenConfig(array $key): array
+    protected function getScreenConfig(array $key): array
     {
         $config = ($this->config->item('route_config') ?: [])[$key['class']]['methods'][$key['method']] ?? null;
         $controllers = array_map(function ($file) { return strtolower(basename($file, '.php')); }, glob(APPPATH.'controllers/'.self::PLATFORM.'/[!.]*.php') ?: []);
@@ -69,21 +69,17 @@ class PageDrafts extends Common
         $config = $this->getScreenConfig($key);
         $body = $this->readBody();
 
-        $screen = $body['screen'];
-        $errors = Page_draft::refuse($screen);
-        if(count($errors)) $this->refuse($errors);
-        $screen = Page_draft::clean($screen);
-        $issues = Page_draft::check($screen, $this->config->config, self::PLATFORM, $key['class'], $key['method']);
+        [$screen, $issues] = $this->readScreen($body['screen'], $key, $config);
         $errors = $this->pickIssues($issues, 'error');
         if(count($errors)) $this->refuse($errors);
-        $doc = Page_draft::encode($screen, self::PLATFORM);
+        $doc = $this->encodeScreen($screen);
         // 정화가 글자를 늘릴 수 있어(& → &amp;) 저장할 것도 본다
         if(strlen($doc) > Page_draft::MAX_BYTES) $this->refuseSize();
 
         $userId = (int)$this->session->userdata('user_id');
         if($body['draft_id'] === null) {
             // 연 뒤에 파일이 바뀌었으면 옛 원본에서 고친 것이다
-            $hash = Page_draft::hash($config);
+            $hash = $this->getFileHash($config);
             if($body['base_hash'] !== $hash) $this->refuse([['path' => 'base_hash', 'message' => 'the file changed after the screen was opened']], 'file_changed', RestController::HTTP_CONFLICT);
             $isSaved = $this->Model->insertDraft($key, $doc, $hash, $userId);
         }else{
@@ -92,6 +88,33 @@ class PageDrafts extends Common
         if(!$isSaved) $this->refuseConflict();
 
         $this->sendDraft($key, $config, $this->Model->findScreen(...array_values($key)), DATA_EDITED, $this->pickIssues($issues, 'warning'));
+    }
+
+    /** 받은 화면을 정화하고 검사한다: [화면, 문제 목록]. 내용을 볼 수 없는 것은 여기서 거절한다 */
+    protected function readScreen(array $screen, array $key, array $config): array
+    {
+        $errors = Page_draft::refuse($screen);
+        if(count($errors)) $this->refuse($errors);
+        $screen = Page_draft::clean($screen);
+        return [$screen, Page_draft::check($screen, $this->config->config, self::PLATFORM, $key['class'], $key['method'])];
+    }
+
+    /** 저장할 JSON */
+    protected function encodeScreen(array $screen): string
+    {
+        return Page_draft::encode($screen, self::PLATFORM);
+    }
+
+    protected function getFileHash(array $config): string
+    {
+        return Page_draft::hash($config);
+    }
+
+    /** 답에 넣을 {screen, warnings}: 초안의 값, 없으면 파일 값. 저장된 초안을 읽을 수 없으면 null */
+    protected function describeScreen(array $config, ?object $row, array $warnings): ?array
+    {
+        $screen = $row ? Page_draft::decode($row->doc) : Page_draft::fromMethod($config);
+        return $screen === null ? null : ['screen' => Page_draft::keepObjects($screen), 'warnings' => $warnings];
     }
 
     /** 파일에서 사라진 화면의 초안도 버릴 수 있게 화면 설정은 보지 않는다 */
@@ -133,8 +156,8 @@ class PageDrafts extends Common
     /** file_hash 가 base_hash 와 다르면 편집을 시작한 뒤 파일이 바뀐 것이다 */
     private function sendDraft(array $key, array $config, ?object $row, int $code, array $warnings = []): void
     {
-        $fileHash = Page_draft::hash($config);
-        $screen = $row ? Page_draft::decode($row->doc) : Page_draft::fromMethod($config);
+        $fileHash = $this->getFileHash($config);
+        $screen = $this->describeScreen($config, $row, $warnings);
         if($screen === null) $this->response(['code' => INTERNAL_SERVER_ERROR]);
 
         $this->response(['code' => $code, 'data' => $key + [
@@ -143,12 +166,10 @@ class PageDrafts extends Common
             'base_hash' => $row ? $row->base_hash : $fileHash,
             'file_hash' => $fileHash,
             'saved_dt' => $row ? ($row->updated_dt ?? $row->created_dt) : null,
-            'screen' => Page_draft::keepObjects($screen),
-            'warnings' => $warnings,
-        ]]);
+        ] + $screen]);
     }
 
-    private function pickIssues(array $issues, string $level): array
+    protected function pickIssues(array $issues, string $level): array
     {
         $picked = [];
         foreach ($issues as $issue) if($issue['level'] === $level) $picked[] = ['path' => $issue['path'], 'message' => $issue['message']];

@@ -86,7 +86,16 @@ trait BuilderCommonTrait
      */
     protected function canEditPage(string $platform, string $class, string $method): bool
     {
-        if(page_editor_mode() !== 'file' || $platform !== 'web' || $class === '' || $method === '') return false;
+        return $platform === 'web' && $class !== '' && $method !== '' && $this->canEditSite();
+    }
+
+    /**
+     * 시각 빌더로 사이트 공통 모양(토큰, 위 메뉴·바닥글)을 고칠 수 있는지. 화면마다의 판정(canEditPage)도 이 조건을 지난다 —
+     * 편집기를 연 환경과 시스템 관리자라는 조건은 여기 한곳에만 적는다
+     */
+    protected function canEditSite(): bool
+    {
+        if(page_editor_mode() !== 'file') return false;
         // 로그인한 뒤 등급이 내려가거나 삭제·탈퇴된 계정의 세션은 isSessionTokenCurrent 가 막는다
         return $this->session->userdata('user_cd') === 'USR000' && $this->isSessionTokenCurrent();
     }
