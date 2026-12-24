@@ -47,6 +47,17 @@ class Common extends MY_Builder_WEB
         }
     }
 
+    /**
+     * 화면 편집기 메뉴는 편집할 수 있는 사람에게만, 표시할 때만 더한다(컨트롤러 PageEditor, 빌더-220).
+     * 메뉴 설정·tbl_menu·캐시에 넣지 않으므로 편집기를 닫으면 남는 것이 없다. 권한을 주는 메뉴는 고객사 단계(V9)
+     */
+    protected function setupPlatformMenu(): array
+    {
+        $menuList = parent::setupPlatformMenu();
+        if(!$this->isLoggedIn || !$this->canEditPage('web', 'home', 'index')) return $menuList;
+        return array_merge($menuList, $this->setMenuAttributes($this->fillMenuConf([['icon' => 'ri-layout-4-line', 'title' => 'Page Editor', 'class' => 'pageEditor', 'isSuper' => true]])));
+    }
+
     protected function viewApp($data = [])
     {
         $data['isSystemAdmin'] = $this->isSystemAdmin;

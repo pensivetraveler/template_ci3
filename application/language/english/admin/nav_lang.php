@@ -46,6 +46,7 @@ $lang['nav']['MenuAuth'] = 'Menu Auth';
 $lang['nav']['MenuAuth Management'] = $lang['nav']['MenuAuth'];
 
 $lang['nav']['Dashboard'] = 'Dashboard';
+$lang['nav']['Page Editor'] = 'Page Editor';
 $lang['nav']['MyInfo'] = 'MyInfo';
 $lang['nav']['Statistics'] = 'Statistics';
 $lang['nav']['Logs'] = 'Logs';

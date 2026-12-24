@@ -169,6 +169,17 @@ $config['route_config'] = [
             ],
         ],
     ],
+    // 시각 빌더의 편집 화면. 편집기를 연 곳에서 편집 권한이 있을 때만 열린다 (controllers/admin/PageEditor.php)
+    'pageEditor' => [
+        'category' => 'page',
+        'type' => 'page',
+        'subtype' => 'base',
+        'methods' => [
+            'index' => [
+                'category' => 'blank',
+            ],
+        ],
+    ],
     // 가입 승인: 승인을 기다리는 회원 목록. 메뉴 없이 머리글 알림으로 들어오고, 등급은 컨트롤러와 API 가 본다
     'userApprovals' => [
         'category' => 'page',

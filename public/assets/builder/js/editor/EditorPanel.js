@@ -1,0 +1,557 @@
+/**
+ * 속성: 고른 것의 입력을 정의(schema)에서 만든다 (docs/builder/v6-visual-builder.md 3-7). 글·선택·스위치·숫자만. 나머지 값은 보이기만 하고 그대로 둔다.
+ * 값은 value·textContent 로만 넣는다. 글자를 치는 칸의 값은 다시 쓰지 않는다(한글 조합과 커서).
+ * 파일 끝의 startPageEditor() 가 네 파일을 잇는다: 위 막대, 알림, 단축키, 서버 요청.
+ */
+class EditorPanel {
+    constructor({ root, title, draft, fields, text, getName }) {
+        Object.assign(this, { root, title, draft, definitions: fields, text, getName });
+        this.fields = [];
+        // 정화된 HTML 은 칸을 떠난 뒤에 보여 준다
+        root.addEventListener('focusout', () => setTimeout(() => this.refresh()));
+    }
+
+    fill(key, values) {
+        return this.text[key].replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
+    }
+
+    /* 만들기 */
+
+    show(selection) {
+        this.selection = selection;
+        this.title.textContent = this.getName(selection);
+        this.fields = [];
+        const { type, id } = selection;
+        this.root.replaceChildren(...{ screen: () => this.makeScreen(), section: () => this.makeSection(id), widget: () => this.makeWidget(id) }[type]());
+        if(!this.root.childElementCount) this.root.append(this.make('p', 'form-text', this.text.no_fields));
+        this.refresh(true);
+    }
+
+    makeScreen() {
+        const { draft, text } = this;
+        return Object.entries(this.definitions.seo).map(([name, schema]) => this.makeField(name, schema, {
+            label: text[`seo_${name}`] ?? name,
+            help: text[`seo_${name}_help`] ?? '',
+            get: () => draft.screen.seo[name],
+            set: (value) => draft.setSeo(name, value),
+            isLong: name === 'description',
+        })).filter(Boolean);
+    }
+
+    makeSection(id) {
+        const { draft, text } = this;
+        const get = (name) => () => draft.section(id)?.[name];
+        const list = Object.entries(this.definitions.section).filter(([, schema]) => schema.enum).map(([name, schema]) => this.makeField(name, schema, {
+            label: text[`section_${name}`] ?? name,
+            names: text.section_options[name],
+            get: get(name),
+            set: (value) => draft.setSection(id, name, value),
+        }));
+        return [...list, this.makeHide(get('hide'), (value) => draft.setSection(id, 'hide', value))];
+    }
+
+    makeWidget(id) {
+        const { draft, text } = this;
+        const widget = draft.widget(id);
+        const props = draft.blocks[widget.component]?.props ?? {};
+        const unknown = Object.keys(widget.settings ?? {}).filter((name) => !props[name]).map((name) => [name, {}]);
+        const list = [...Object.entries(props), ...unknown].map(([name, schema]) => this.makeField(name, schema, {
+            label: name,
+            help: schema.description ?? '',
+            get: () => draft.widget(id)?.settings?.[name],
+            set: (value) => draft.setSetting(id, name, value),
+            isLong: name === 'html',
+        })).filter(Boolean);
+
+        const heading = this.make('h3', '', text.position);
+        const common = [];
+        if(draft.hasSections) {
+            common.push(this.makeSelect('section', {
+                label: text.field_section,
+                options: draft.sectionIds.map((section) => [section, this.fill('section', { name: section })]),
+                get: () => draft.widget(id) && draft.sectionOf(draft.widget(id)),
+                set: (section) => draft.moveWidget(id, section, draft.widgetsIn(section).length),
+            }));
+        }
+        common.push(...this.makeWidths(id), this.makeHide(() => draft.widget(id)?.hide, (value) => draft.setWidget(id, 'hide', value)));
+        return [...list, heading, ...common];
+    }
+
+    /** 폭 colspan: 수 하나는 태블릿부터의 폭이고, 객체는 기기마다의 폭이다 */
+    makeWidths(id) {
+        const { draft, text } = this;
+        const read = () => {
+            const value = draft.widget(id)?.colspan;
+            if(Number.isInteger(value)) return { md: value };
+            return value && !Array.isArray(value) ? value : {};
+        };
+        return Object.entries({ base: 'phone', md: 'tablet', lg: 'desktop' }).map(([name, device], index) => this.makeSelect('colspan', {
+            label: this.fill('field_width', { device: text[`device_${device}`] }),
+            help: index === 2 ? text.width_help : '',
+            options: [['', text.width_follow], ...Array.from({ length: 12 }, (all, i) => [String(12 - i), i ? this.fill('width_part', { n: 12 - i }) : text.width_all])],
+            get: () => String(read()[name] ?? ''),
+            set: (value) => {
+                const width = { ...read(), [name]: Number(value) };
+                if(value === '') delete width[name];
+                draft.setWidget(id, 'colspan', Object.keys(width).length ? width : undefined);
+            },
+        }));
+    }
+
+    makeHide(get, set) {
+        const { text } = this;
+        const box = this.makeGroup(text.field_hide, text.hide_help);
+        const inputs = Object.entries({ base: 'phone', md: 'tablet', lg: 'desktop' }).map(([name, device]) => {
+            const input = this.makeCheck(box, 'checkbox', text[`device_${device}`]);
+            input.addEventListener('change', () => {
+                const value = inputs.filter(([, node]) => node.checked).map(([key]) => key);
+                set(value.length ? value : undefined);
+            });
+            return [name, input];
+        });
+        return this.addField('hide', box, () => inputs.forEach(([name, input]) => { input.checked = [].concat(get() ?? []).includes(name); }));
+    }
+
+    /**
+     * 정의 하나의 입력. 고칠 수 없는 값은 보이기만 하고, 그런 칸이 비어 있으면 null
+     * - 다른 설정을 가리키는 값(ref·*_ref)과 구조 값은 V6 의 고르는 입력이 맡는다. 주소(url_ref)는 글로 적는다
+     */
+    makeField(name, schema, option) {
+        const isOpen = ['string', 'lang', 'int', 'bool'].includes(schema.type) && !schema.structure && !Object.keys(schema).some((key) => /ref$/.test(key) && key !== 'url_ref');
+        const label = `${option.label}${schema.required ? ` (${this.text.required})` : ''}`;
+        if(!isOpen) return option.get() === undefined ? null : this.makeReadonly(name, { ...option, label });
+        if(schema.enum) {
+            const labels = (value) => option.names?.[value] ?? (value === '' ? this.text.empty_option : String(value));
+            return this.makeSelect(name, {
+                ...option, label,
+                options: schema.enum.map((value) => [String(value), labels(value)]),
+                get: () => String(option.get() ?? schema.default ?? schema.enum[0]),
+                // 정의의 값 그대로(글자 '3' 이 아니라 수 3)
+                set: (value) => option.set(schema.enum.find((item) => String(item) === value)),
+            });
+        }
+        if(schema.type === 'bool') {
+            const box = this.make('div', 'editor-field');
+            const input = this.makeCheck(box, 'checkbox', label, option.help);
+            input.closest('.form-check').classList.add('form-switch');
+            input.setAttribute('role', 'switch');
+            input.addEventListener('change', () => option.set(input.checked));
+            return this.addField(name, box, () => { input.checked = Boolean(option.get() ?? schema.default); });
+        }
+        return this.makeText(name, schema, { ...option, label });
+    }
+
+    makeText(name, schema, { label, help, isLong, get, set }) {
+        const input = this.make(isLong ? 'textarea' : 'input', 'form-control form-control-sm');
+        if(isLong) input.rows = name === 'html' ? 8 : 3;
+        else input.type = schema.type === 'int' ? 'number' : 'text';
+        ['min', 'max'].forEach((key) => { if(!isLong && schema.type === 'int' && schema[key] !== undefined) input[key] = schema[key]; });
+        const helps = [help, name === 'html' ? this.text.html_help : ''];
+        const note = this.make('span', '');
+        const box = this.makeLabelled(label, input, helps.filter(Boolean).join(' '), note);
+        const showNote = () => { note.textContent = /^lang:/.test(input.value) ? ` ${this.text.lang_help}` : ''; };
+        input.addEventListener('input', () => {
+            showNote();
+            // 비운 칸은 적지 않은 것으로. 필수 칸은 빈 글자를 남긴다(키가 없으면 저장되지 않는다)
+            if(input.value === '' && !(schema.required && schema.type !== 'int')) {
+                // 숫자가 아닌 글자를 치는 중이면 브라우저가 '' 을 준다
+                if(!input.validity.badInput) set(undefined);
+            }else set(schema.type === 'int' ? Number(input.value) : input.value);
+        });
+        return this.addField(name, box, () => {
+            input.value = get() ?? '';
+            showNote();
+        });
+    }
+
+    makeSelect(name, { label, help = '', options, get, set }) {
+        const input = this.make('select', 'form-select form-select-sm');
+        input.append(...options.map(([value, text]) => new Option(text, value)));
+        input.addEventListener('change', () => set(input.value));
+        return this.addField(name, this.makeLabelled(label, input, help), () => { input.value = get() ?? ''; });
+    }
+
+    makeReadonly(name, { label, help, get }) {
+        const box = this.makeGroup(label, `${this.text.readonly} ${help ?? ''}`.trim());
+        const value = this.make('pre', '');
+        box.querySelector('legend').after(value);
+        return this.addField(name, box, () => { value.textContent = JSON.stringify(get(), null, 2) ?? ''; });
+    }
+
+    /* 요소 */
+
+    make(tag, className, text = '') {
+        const node = document.createElement(tag);
+        if(className) node.className = className;
+        if(text) node.textContent = text;
+        return node;
+    }
+
+    makeId() {
+        EditorPanel.count = (EditorPanel.count ?? 0) + 1;
+        return `editor-field-${EditorPanel.count}`;
+    }
+
+    makeLabelled(label, input, help, ...notes) {
+        const box = this.make('div', 'editor-field');
+        const name = this.make('label', '', label);
+        input.id = name.htmlFor = this.makeId();
+        box.append(name, input, this.makeHelp(input, help, notes));
+        return box;
+    }
+
+    makeHelp(input, help, notes = []) {
+        const node = this.make('div', 'form-text', help);
+        node.append(...notes);
+        node.id = `${input.id}-help`;
+        input.setAttribute('aria-describedby', node.id);
+        return node;
+    }
+
+    makeGroup(label, help) {
+        const box = this.make('fieldset', 'editor-field');
+        box.append(this.make('legend', '', label));
+        box.id = this.makeId();
+        box.append(this.makeHelp(box, help));
+        return box;
+    }
+
+    /** 이름이 붙은 확인 칸 하나를 box 의 설명 앞에 넣는다 */
+    makeCheck(box, type, label, help = '') {
+        const wrap = this.make('div', 'form-check');
+        const input = this.make('input', 'form-check-input');
+        const name = this.make('label', 'form-check-label', label);
+        input.type = type;
+        input.id = name.htmlFor = this.makeId();
+        wrap.append(input, name);
+        box.insertBefore(wrap, box.querySelector('.form-text'));
+        if(help) box.append(this.makeHelp(input, help));
+        return input;
+    }
+
+    addField(name, box, refresh) {
+        const error = this.make('div', '');
+        error.dataset.errorText = '';
+        error.id = this.makeId();
+        box.append(error);
+        this.fields.push({ name, box, refresh, error });
+        return box;
+    }
+
+    /* 값과 오류 */
+
+    /** 초안의 값을 칸에 넣는다. 초점이 있는 칸은 건드리지 않는다(isForced 면 넣는다) */
+    refresh(isForced = false) {
+        if(this.selection) this.title.textContent = this.getName(this.selection);
+        this.fields.forEach(({ box, refresh }) => {
+            if(isForced || !box.contains(document.activeElement)) refresh();
+        });
+    }
+
+    /** 고른 것의 오류만. 칸을 찾지 못한 것은 위 알림이 보여 준다 */
+    showErrors(problems) {
+        const { type, id } = this.selection;
+        const mine = problems.filter((problem) => problem.kind === type && problem.id === id);
+        this.fields.forEach(({ name, box, error }) => {
+            const problem = mine.find((item) => item.prop === name);
+            error.textContent = problem ? this.explain(problem) : '';
+            const input = box.querySelector('input, select, textarea');
+            if(!input) return;
+            input.classList.toggle('is-invalid', Boolean(problem));
+            input.toggleAttribute('aria-invalid', Boolean(problem));
+            if(problem) input.setAttribute('aria-invalid', 'true');
+            const described = (input.getAttribute('aria-describedby') ?? '').split(' ').filter((item) => item && item !== error.id);
+            input.setAttribute('aria-describedby', [...described, ...(problem ? [error.id] : [])].join(' '));
+        });
+    }
+
+    explain({ kind, id, prop, code, message }) {
+        const schema = (kind === 'widget' ? this.draft.blocks[this.draft.widget(id)?.component]?.props : this.definitions[kind === 'section' ? 'section' : 'seo'])?.[prop] ?? {};
+        if(code === 'number') return this.text.error_number;
+        if(code === 'range') return this.fill('error_range', schema);
+        if(schema.url_ref) return this.text[schema.url_ref === 'image' ? 'error_image' : 'error_link'];
+        // 검사기의 문구(영어)는 개발자에게 전할 수 있게 함께 보인다
+        return `${this.text.error_value} (${message})`;
+    }
+
+    focus(prop = null) {
+        const box = (prop && this.fields.find(({ name }) => name === prop)?.box) ?? this.root;
+        (box.querySelector('input, select, textarea') ?? this.title).focus();
+    }
+}
+
+/** 편집 화면을 시작한다. 이 파일은 편집 화면에만 실린다 (controllers/admin/PageEditor.php) */
+function startPageEditor() {
+    const info = common.EDITOR;
+    const text = common.LOCALE.editor;
+    const root = document.getElementById('page-editor');
+    const get = (id) => document.getElementById(`editor-${id}`);
+    // 읽기 전에 넣은 블록은 저장할 곳이 없다
+    const body = root.querySelector('.editor-body');
+    body.inert = true;
+    const button = (name) => root.querySelector(`[data-editor="${name}"]`);
+    const fill = (key, values) => text[key].replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
+
+    /* 서버 */
+
+    async function request(method, body = null) {
+        const url = new URL(info.api, location.href);
+        url.search = new URLSearchParams({ class: info.class, method: info.method, ...(method === 'DELETE' ? body : {}) });
+        const response = await fetch(url, {
+            method,
+            headers: { 'X-Requested-With': 'XMLHttpRequest', ...getApiAuthHeaders(), ...(method === 'PUT' && { 'Content-Type': 'application/json' }) },
+            body: method === 'PUT' ? JSON.stringify(body) : undefined,
+            cache: 'no-store',
+            // 답이 오지 않는 저장을 끝없이 기다리지 않는다
+            signal: AbortSignal.timeout(20000),
+        });
+        // 프록시의 오류 화면처럼 JSON 이 아닌 답은 status 로만 본다
+        const json = await response.json().catch(() => ({}));
+        return { status: response.status, data: json.data?.[0], errors: json.errors ?? [] };
+    }
+
+    /* 알림 */
+
+    /** 화면 낭독기가 읽는다. 보이는 곳에도 필요하면 isShown */
+    function announce(message, isShown = false) {
+        const live = get('live');
+        // 같은 문구가 이어져도 다시 읽게
+        live.textContent = '';
+        setTimeout(() => { live.textContent = message; }, 50);
+        if(isShown) showNotice('limit', message, []);
+    }
+
+    let noticeKey = '';
+
+    /** 위 막대 아래의 알림. 같은 알림을 다시 그리면 누르려던 버튼에서 초점이 사라진다 */
+    function showNotice(key, message, actions, level = 'warning', items = []) {
+        const nextKey = message ? JSON.stringify([key, message, items]) : '';
+        if(noticeKey === nextKey) return;
+        noticeKey = nextKey;
+        const box = get('notice');
+        const hadFocus = box.contains(document.activeElement);
+        box.replaceChildren();
+        if(message) {
+            const line = document.createElement('div');
+            line.dataset.level = level;
+            const p = document.createElement('p');
+            p.textContent = message;
+            line.append(p, ...actions.map(([name, run]) => makeButton(name, run, 'btn-outline-dark')));
+            if(items.length) {
+                const list = document.createElement('ul');
+                list.append(...items.map((item) => Object.assign(document.createElement('li'), { textContent: item })));
+                line.append(list);
+            }
+            box.append(line);
+        }
+        if(hadFocus) get('panel-title').focus();
+    }
+
+    function makeButton(name, run, className) {
+        const node = document.createElement('button');
+        node.type = 'button';
+        node.className = `btn btn-sm ${className}`;
+        node.textContent = text[name];
+        node.addEventListener('click', run);
+        return node;
+    }
+
+    /** 물어보기. Esc 와 취소는 아무것도 하지 않는다. 닫으면 초점은 브라우저가 누른 버튼으로 돌려준다 */
+    function ask(name, actions) {
+        const dialog = get('dialog');
+        get('dialog-title').textContent = text[`${name}_title`];
+        get('dialog-body').textContent = text[`${name}_body`];
+        get('dialog-buttons').replaceChildren(
+            makeButton(name === 'apply' ? 'close' : 'cancel', () => dialog.close(), 'btn-outline-secondary'),
+            ...actions.map(([label, run, className, isKept]) => makeButton(label, () => {
+                if(!isKept) dialog.close();
+                run();
+            }, className)),
+        );
+        dialog.showModal();
+    }
+
+    /* 네 부분 */
+
+    const draft = new EditorDraft({ request, blocks: info.blocks, onEvent: (name, ...values) => handlers[name](...values) });
+    const preview = new EditorPreview({ frame: get('frame'), note: get('preview-note'), info, text, onPick: (selection) => pick(selection), onReload: () => preview.show(draft.info.draft_id) });
+    const tree = new EditorTree({
+        root: get('tree'), tools: root, adder: get('add'), draft, newBlocks: info.newBlocks, text, announce,
+        onSelect: (selection) => {
+            tree.render(draft.problem?.fields);
+            panel.show(selection);
+            panel.showErrors(draft.problem?.fields ?? []);
+            preview.select(selection);
+        },
+        onEnter: () => {
+            showPane('panel');
+            panel.focus();
+        },
+    });
+    const panel = new EditorPanel({ root: get('panel'), title: get('panel-title'), draft, fields: info.fields, text, getName: (selection) => tree.getName(selection) });
+
+    /** 미리보기에서 누름. 초점을 구조로 옮겨 단축키가 이어지게 한다 */
+    function pick(selection) {
+        // 아직 저장되지 않은 지우기 뒤에는 미리보기에만 남은 블록이 있다
+        if(tree.has(selection)) tree.select(selection, true);
+    }
+
+    const handlers = {
+        open() {
+            body.inert = false;
+            tree.select({ type: 'screen', id: '' });
+            preview.show(draft.info.draft_id);
+        },
+        change() {
+            const { type, id } = tree.selection;
+            tree.render();
+            // 고른 것이 그대로면 칸을 새로 만들지 않는다. 치던 칸이 사라진다
+            if(tree.selection.type !== type || tree.selection.id !== id) tree.select(tree.selection);
+            else panel.refresh();
+        },
+        saved(before, after) {
+            panel.refresh();
+            preview.update(draft.info.draft_id, before, after);
+        },
+        state: showState,
+    };
+
+    /* 저장 상태 */
+
+    const retry = ['save_again', () => draft.save()];
+    const download = ['download', downloadJson];
+    const reload = ['reload', () => ask('reload', [['download', downloadJson, 'btn-outline-primary', true], ['reload', openDraft, 'btn-danger']])];
+
+    function showState() {
+        const { state, problem } = draft;
+        const fields = problem?.fields ?? [];
+        const status = get('status');
+        // 여러 번 이어지는 저장 전·저장 중은 화면 낭독기가 매번 읽지 않게 한다
+        const label = fill(`status_${state}`, { time: (draft.info.saved_dt ?? '').slice(11, 16) });
+        status.setAttribute('aria-live', ['waiting', 'saving'].includes(state) ? 'off' : 'polite');
+        if(status.textContent !== label) status.textContent = label;
+        status.dataset.state = state;
+        button('undo').setAttribute('aria-disabled', !draft.undoList.length);
+        button('redo').setAttribute('aria-disabled', !draft.redoList.length);
+        button('discard').setAttribute('aria-disabled', draft.info.draft_id === null && !draft.hasUnsaved);
+        tree.render(fields);
+        panel.showErrors(fields);
+
+        if(problem) {
+            const actions = {
+                conflict: [download, reload], file_changed: [download, reload], refused: [download, reload],
+                too_large: [retry], offline: [retry], server: [retry],
+                invalid: fields.length ? [['go_to_field', () => goToField(fields[0])]] : [],
+                denied: [['sign_in', () => window.open(info.site + '/admin', '_blank', 'noopener')], retry, download],
+            }[problem.type];
+            showNotice(problem.type, text[`error_${problem.type}`], actions, 'error', fields.filter((field) => field.kind === 'screen' && field.prop === '').map((field) => field.message));
+        }else if(draft.info.draft_id !== null && draft.info.file_hash !== draft.info.base_hash) {
+            showNotice('file', text.file_changed_note, []);
+        }else if(draft.info.warnings.length) {
+            showNotice('warnings', fill('warnings', { n: draft.info.warnings.length }), [], 'warning', draft.info.warnings.map(({ path, message }) => `${path}: ${message}`));
+        }else{
+            showNotice('', '', []);
+        }
+    }
+
+    function goToField({ kind, id, prop }) {
+        const selection = { type: kind, id: kind === 'screen' ? '' : id };
+        if(!tree.has(selection)) return;
+        tree.select(selection);
+        showPane('panel');
+        panel.focus(prop);
+    }
+
+    /* 위 막대 */
+
+    async function openDraft() {
+        const reason = await draft.open();
+        if(reason) showNotice(reason, text[`open_${reason}`], [['reload', openDraft]], 'error');
+        return !reason;
+    }
+
+    function downloadJson() {
+        const url = URL.createObjectURL(new Blob([draft.toJson(info)], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${info.platform}-${info.class}-${info.method}.json`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function discardDraft() {
+        const reason = await draft.discard();
+        if(reason && reason !== 'conflict') showNotice('discard', text.discard_failed, [], 'error');
+    }
+
+    /** 되돌린 값을 칸에 바로 보인다. 다시 나타난 것이 있으면 그것을 고른다 */
+    function step(name) {
+        const before = new Set(tree.items.map(({ type, id }) => type + id));
+        const isDone = draft[name]();
+        announce(isDone ? text[name === 'undo' ? 'live_undone' : 'live_redone'] : text.live_nothing);
+        if(!isDone) return;
+        const { type, id } = tree.items.find((item) => !before.has(item.type + item.id)) ?? tree.selection;
+        tree.select({ type, id });
+    }
+
+    function showPane(name) {
+        root.dataset.pane = name;
+        root.querySelectorAll('[data-pane-button]').forEach((node) => {
+            const isOn = node.dataset.paneButton === name;
+            node.classList.toggle('active', isOn);
+            node.setAttribute('aria-pressed', isOn);
+        });
+        preview.resize();
+        preview.mark(true);
+    }
+
+    const run = {
+        undo: () => step('undo'),
+        redo: () => step('redo'),
+        download: downloadJson,
+        discard: () => ask('discard', [['discard', discardDraft, 'btn-danger']]),
+        apply: () => ask('apply', [['download', downloadJson, 'btn-primary', true]]),
+    };
+    Object.entries(run).forEach(([name, action]) => button(name).addEventListener('click', () => {
+        if(draft.isOpen && button(name).getAttribute('aria-disabled') !== 'true') action();
+    }));
+    root.querySelectorAll('[data-pane-button]').forEach((node) => node.addEventListener('click', () => showPane(node.dataset.paneButton)));
+    root.querySelectorAll('[data-device]').forEach((node) => node.addEventListener('click', () => {
+        root.querySelectorAll('[data-device]').forEach((item) => {
+            item.classList.toggle('active', item === node);
+            item.setAttribute('aria-pressed', item === node);
+        });
+        preview.setWidth(Number(node.dataset.device));
+    }));
+
+    document.addEventListener('keydown', (event) => {
+        if(!draft.isOpen || get('dialog').open) return;
+        const isTyping = event.target.matches('textarea, input:not([type="checkbox"])');
+        if(event.key === 'Escape' && get('panel').contains(event.target)) {
+            showPane('tree');
+            tree.focus();
+            return;
+        }
+        // 글자를 치는 칸의 되돌리기는 브라우저가 한다
+        if(isTyping || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+        const name = { z: event.shiftKey ? 'redo' : 'undo', y: 'redo' }[event.key.toLowerCase()];
+        if(!name) return;
+        event.preventDefault();
+        step(name);
+    });
+    window.addEventListener('online', () => { if(draft.problem?.type === 'offline') draft.save(); });
+    window.addEventListener('beforeunload', (event) => {
+        if(!draft.hasUnsaved) return;
+        event.preventDefault();
+        // Safari
+        event.returnValue = true;
+    });
+
+    get('status').textContent = text.status_loading;
+    // 좁은 창에서는 PC 화면의 글자가 읽히지 않게 작다
+    if(window.innerWidth < 992) root.querySelector('[data-device="375"]').click();
+    openDraft();
+    return { draft, tree, preview, panel };
+}
+
+document.addEventListener('DOMContentLoaded', startPageEditor);

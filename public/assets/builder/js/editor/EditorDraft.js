@@ -1,0 +1,514 @@
+/**
+ * 편집 중인 초안: 값, 되돌리기, 저장 순서 (docs/builder/v6-visual-builder.md 3-1·3-4). DOM 을 쓰지 않는다 — tests/js/editor-draft.test.js
+ *
+ *   const draft = new EditorDraft({ request, blocks, onEvent });
+ *   await draft.open();
+ *   draft.setSetting('a5k1t9w', 'title', '우리 회사');   // 잠시 뒤 저절로 저장한다
+ *
+ * request(method, body) 는 {status, data, errors} 를 돌려주고, 서버에 닿지 못하면 예외를 낸다.
+ * onEvent(name): open 새로 읽음 | change 값이 바뀜 | state 저장 상태 | saved(이전, 지금) 서버의 초안이 바뀜
+ */
+class EditorDraft {
+    /** 입력이 멈춘 뒤 저장까지. 저장해야 미리보기를 그릴 수 있어 둘이 같은 시간이다 */
+    static IDLE = 500;
+    /** 쉬지 않고 쳐도 이만큼마다 저장한다 */
+    static MAX_WAIT = 3000;
+    /** 서버에 닿지 못했을 때 다시 해 보는 간격 */
+    static RETRY = [3000, 10000, 30000];
+    static HISTORY = 50;
+    static MAX_ITEMS = 100;
+
+    constructor({ request, blocks = {}, onEvent = () => {}, now = () => Date.now(), setTimer = (run, delay) => setTimeout(run, delay), clearTimer = (id) => clearTimeout(id) }) {
+        Object.assign(this, { request, blocks, onEvent, now, setTimer, clearTimer });
+        this.saving = null;
+        this.timer = null;
+        // 새로 읽거나 버리는 동안에는 저장하지 않는다
+        this.isBusy = false;
+        this.reset({ draft_id: null, row_version: 0, screen: { seo: {}, sections: [], widgets: [] } });
+        this.isOpen = false;
+    }
+
+    reset(data) {
+        this.clearTimer(this.timer);
+        this.timer = null;
+        this.setInfo(data);
+        this.saved = data.screen;
+        this.screen = EditorDraft.copy(data.screen);
+        this.undoList = [];
+        this.redoList = [];
+        this.lastGroup = null;
+        this.dirtySince = null;
+        // 저장하지 못한 까닭 {type, fields: [{kind, id, prop, code|message}]}. 없으면 null
+        this.problem = null;
+        // 보냈지만 답을 받지 못한 화면들. 그 가운데 하나가 서버에 저장됐을 수 있다
+        this.unanswered = [];
+        this.failures = 0;
+    }
+
+    setInfo({ draft_id, row_version, base_hash, file_hash, saved_dt, warnings }) {
+        this.info = { draft_id, row_version, base_hash, file_hash, saved_dt, warnings: warnings ?? [] };
+    }
+
+    /** 새로 읽는다. 저장되지 않은 것은 버린다. 열지 못하면 까닭(denied|no_widgets|failed), 열었으면 '' */
+    async open() {
+        return this.runAlone(async () => {
+            const response = await this.request('GET');
+            if(response.status !== 200 || !response.data) return response.status === 404 ? 'denied' : response.errors?.[0]?.type === 'no_widgets' ? 'no_widgets' : 'failed';
+            this.reset(response.data);
+            this.isOpen = true;
+            this.onEvent('open');
+            return '';
+        });
+    }
+
+    /** 저장이 끝나기를 기다렸다가, 저장을 멈춰 두고 run 을 한다. 서버에 닿지 못하면 'failed' */
+    async runAlone(run) {
+        this.isBusy = true;
+        this.clearTimer(this.timer);
+        this.timer = null;
+        await this.saving;
+        let reason;
+        try {
+            reason = await run();
+        } catch (error) {
+            reason = 'failed';
+        }
+        this.isBusy = false;
+        this.schedule();
+        this.onEvent('state');
+        return reason;
+    }
+
+    /* 값 */
+
+    static copy(value) {
+        return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+    }
+
+    /** 견줄 때 쓰는 글자. 키의 순서와, PHP 가 구별하지 않는 [] 와 {} 는 같게 본다 */
+    static text(value) {
+        if(value === null || typeof value !== 'object') return JSON.stringify(value) ?? '';
+        const keys = Object.keys(value);
+        if(!keys.length) return '[]';
+        if(Array.isArray(value)) return `[${value.map(EditorDraft.text).join()}]`;
+        return `{${keys.sort().filter((key) => value[key] !== undefined).map((key) => `${JSON.stringify(key)}:${EditorDraft.text(value[key])}`).join()}}`;
+    }
+
+    static isSame(a, b) {
+        return EditorDraft.text(a) === EditorDraft.text(b);
+    }
+
+    get isDirty() {
+        return !EditorDraft.isSame(this.screen, this.saved);
+    }
+
+    /** 답을 받지 못한 저장이 있으면 서버의 초안이 무엇인지 모른다. 되돌려서 같아졌어도 다시 보낸다 */
+    get needsSave() {
+        return this.unanswered.length > 0 || this.isDirty;
+    }
+
+    /** 창을 닫으면 잃는 것이 있는지 */
+    get hasUnsaved() {
+        return this.saving !== null || this.needsSave;
+    }
+
+    get hasSections() {
+        return this.screen.sections.length > 0;
+    }
+
+    widget(id) {
+        return this.screen.widgets.find((widget) => widget.id === id);
+    }
+
+    section(id) {
+        return this.screen.sections.find((section) => section.id === id);
+    }
+
+    /** 블록이 놓인 구역. 적지 않은 블록은 첫 구역, 구역이 없는 화면은 '' */
+    sectionOf(widget) {
+        return this.hasSections ? widget.section || this.screen.sections[0].id : '';
+    }
+
+    widgetsIn(sectionId) {
+        return this.screen.widgets.filter((widget) => this.sectionOf(widget) === sectionId);
+    }
+
+    /** 화면에 나오는 차례의 구역 id. 구역이 없는 화면은 [''] */
+    get sectionIds() {
+        return this.hasSections ? this.screen.sections.map((section) => section.id) : [''];
+    }
+
+    newId() {
+        const used = new Set([...this.screen.widgets, ...this.screen.sections].map((item) => item.id));
+        const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+        let id;
+        do {
+            id = chars[Math.floor(Math.random() * 26)];
+            while(id.length < 7) id += chars[Math.floor(Math.random() * 36)];
+        } while(used.has(id));
+        return id;
+    }
+
+    /* 고치기. 모두 change() 를 지난다 */
+
+    /** group 이 같은 입력이 이어지면(한 칸에 글자를 침) 되돌리기 한 번으로 묶는다 */
+    change(edit, group = null) {
+        const before = EditorDraft.copy(this.screen);
+        edit(this.screen);
+        if(EditorDraft.isSame(before, this.screen)) return;
+
+        const isTyping = group !== null && group === this.lastGroup && this.now() - this.lastTime < 1000;
+        if(!isTyping) {
+            this.undoList.push(before);
+            if(this.undoList.length > EditorDraft.HISTORY) this.undoList.shift();
+        }
+        this.redoList = [];
+        this.lastGroup = group;
+        this.lastTime = this.now();
+        this.changed();
+    }
+
+    undo() {
+        return this.step(this.undoList, this.redoList);
+    }
+
+    redo() {
+        return this.step(this.redoList, this.undoList);
+    }
+
+    step(from, to) {
+        if(!from.length) return false;
+        to.push(this.screen);
+        this.screen = from.pop();
+        this.lastGroup = null;
+        this.changed();
+        return true;
+    }
+
+    setValue(target, name, value, group) {
+        this.change(() => {
+            if(value === undefined) delete target()[name];
+            else target()[name] = value;
+        }, group);
+    }
+
+    setSeo(name, value) {
+        this.setValue(() => this.screen.seo, name, value, `seo.${name}`);
+    }
+
+    setSection(id, name, value) {
+        this.setValue(() => this.section(id), name, value, `section.${id}.${name}`);
+    }
+
+    setWidget(id, name, value) {
+        this.setValue(() => this.widget(id), name, value, `widget.${id}.${name}`);
+    }
+
+    setSetting(id, name, value) {
+        this.setValue(() => {
+            const widget = this.widget(id);
+            // PHP 의 빈 객체는 [] 로 올 수 있다. 배열에 넣은 이름 있는 값은 JSON 에서 사라진다
+            if(!widget.settings || Array.isArray(widget.settings)) widget.settings = {};
+            return widget.settings;
+        }, name, value, `settings.${id}.${name}`);
+    }
+
+    get canAdd() {
+        return this.screen.widgets.length < EditorDraft.MAX_ITEMS;
+    }
+
+    /** 고른 블록 뒤, 고른 구역 끝, 아무것도 고르지 않았으면 마지막 구역 끝에 넣는다 */
+    addWidget(component, settings, { type, id: selected } = {}) {
+        if(!this.canAdd) return null;
+        const id = this.newId();
+        const near = type === 'widget' ? this.widget(selected) : null;
+        const section = near ? this.sectionOf(near) : type === 'section' ? selected : this.sectionIds.at(-1);
+        const index = near ? this.widgetsIn(section).indexOf(near) + 1 : this.widgetsIn(section).length;
+        this.change(() => this.place({ id, component, settings: EditorDraft.copy(settings) }, section, index));
+        return id;
+    }
+
+    duplicateWidget(id) {
+        const widget = this.widget(id);
+        if(!widget || !this.canAdd) return null;
+        const copy = { ...EditorDraft.copy(widget), id: this.newId() };
+        const section = this.sectionOf(widget);
+        this.change(() => this.place(copy, section, this.widgetsIn(section).indexOf(widget) + 1));
+        return copy.id;
+    }
+
+    removeWidget(id) {
+        this.change((screen) => { screen.widgets = screen.widgets.filter((widget) => widget.id !== id); });
+    }
+
+    /** 끌기(V7)와 버튼·키보드가 함께 쓴다. index 는 그 블록을 뺀 구역 안의 자리 */
+    moveWidget(id, section, index) {
+        const widget = this.widget(id);
+        this.change((screen) => {
+            const from = this.sectionOf(widget);
+            screen.widgets.splice(screen.widgets.indexOf(widget), 1);
+            this.place(widget, section, index, from);
+        });
+    }
+
+    /** 배열의 차례가 화면의 차례다. 빈 구역이면 앞 구역들의 블록 뒤에 둔다 */
+    place(widget, section, index, from = null) {
+        const list = this.screen.widgets;
+        const inside = this.widgetsIn(section);
+        if(section !== '' && section !== from) widget.section = section;
+        let position;
+        if(index < inside.length) position = list.indexOf(inside[index]);
+        else if(inside.length) position = list.indexOf(inside.at(-1)) + 1;
+        else {
+            const before = this.sectionIds.slice(0, this.sectionIds.indexOf(section));
+            position = list.reduce((last, item, i) => (before.includes(this.sectionOf(item)) ? i + 1 : last), 0);
+        }
+        list.splice(position, 0, widget);
+    }
+
+    /** 한 칸 옮긴다. 구역의 끝에서는 옆 구역으로 넘어간다. 옮긴 자리 {section, index}, 더 갈 곳이 없으면 null */
+    moveWidgetBy(id, step) {
+        const section = this.sectionOf(this.widget(id));
+        const index = this.widgetsIn(section).findIndex((widget) => widget.id === id);
+        let to = { section, index: index + step };
+        if(to.index < 0 || to.index >= this.widgetsIn(section).length) {
+            const next = this.sectionIds[this.sectionIds.indexOf(section) + step];
+            if(next === undefined) return null;
+            to = { section: next, index: step > 0 ? 0 : this.widgetsIn(next).length };
+        }
+        this.moveWidget(id, to.section, to.index);
+        return to;
+    }
+
+    /** 구역을 적지 않은 블록은 첫 구역의 것이다. 구역의 차례가 바뀌기 전에 적어 둔다 */
+    fixSections() {
+        this.screen.widgets.forEach((widget) => { if(!widget.section) widget.section = this.sectionOf(widget); });
+    }
+
+    addSection(afterId = null) {
+        if(this.screen.sections.length >= EditorDraft.MAX_ITEMS) return null;
+        const id = this.newId();
+        const index = this.screen.sections.findIndex((section) => section.id === afterId);
+        this.change((screen) => screen.sections.splice(index < 0 ? screen.sections.length : index + 1, 0, { id }));
+        return id;
+    }
+
+    /** 안의 블록도 함께 지운다 */
+    removeSection(id) {
+        this.change((screen) => {
+            this.fixSections();
+            screen.sections = screen.sections.filter((section) => section.id !== id);
+            screen.widgets = screen.widgets.filter((widget) => widget.section !== id);
+        });
+    }
+
+    moveSectionBy(id, step) {
+        const index = this.sectionIds.indexOf(id);
+        const to = index + step;
+        if(to < 0 || to >= this.screen.sections.length) return null;
+        this.change((screen) => {
+            this.fixSections();
+            screen.sections.splice(to, 0, ...screen.sections.splice(index, 1));
+        });
+        return { index: to };
+    }
+
+    /* 저장 */
+
+    /** 다른 사람의 저장이나 바뀐 파일과 부딪히면 새로 읽을 때까지 저장하지 않는다 */
+    get isLocked() {
+        return ['conflict', 'file_changed'].includes(this.problem?.type);
+    }
+
+    /** clean 고친 것 없음 | waiting 저장 전 | saving | saved | unsaved 저장하지 못함(problem) */
+    get state() {
+        if(this.problem) return 'unsaved';
+        if(this.saving) return 'saving';
+        if(this.needsSave) return 'waiting';
+        return this.info.draft_id === null ? 'clean' : 'saved';
+    }
+
+    changed() {
+        if(!this.isLocked) {
+            // 한 번 거절된 값은 고쳤으니 다시 보내 본다. 서버에 닿지 못한 것은 닿을 때까지 알려 둔다
+            if(this.problem && !['offline', 'server', 'denied'].includes(this.problem.type)) this.problem = null;
+            this.schedule();
+        }
+        this.onEvent('change');
+        this.onEvent('state');
+    }
+
+    schedule() {
+        this.clearTimer(this.timer);
+        this.timer = null;
+        if(!this.needsSave) {
+            // 되돌려서 저장된 값과 같아졌다
+            this.dirtySince = null;
+            if(!this.isLocked) this.problem = null;
+            return;
+        }
+        this.dirtySince ??= this.now();
+        // 저장은 한 번에 하나씩. 답이 오면 이어서 정한다
+        if(this.saving || this.isLocked || this.isBusy) return;
+        const delay = Math.max(0, Math.min(EditorDraft.IDLE, this.dirtySince + EditorDraft.MAX_WAIT - this.now()));
+        this.timer = this.setTimer(() => this.save(), delay);
+    }
+
+    /** 지금 저장한다. 저장 중이면 그것을 기다린다 */
+    save() {
+        this.clearTimer(this.timer);
+        this.timer = null;
+        if(this.saving) return this.saving;
+        if(!this.needsSave || this.isLocked || this.isBusy) return Promise.resolve();
+
+        const fields = this.findErrors();
+        if(fields.length) {
+            this.problem = { type: 'invalid', fields };
+            this.onEvent('state');
+            return Promise.resolve();
+        }
+
+        this.dirtySince = null;
+        const sent = EditorDraft.copy(this.screen);
+        this.saving = this.send(sent).then(() => {
+            this.saving = null;
+            // 거절된 값을 그대로 다시 보내지 않는다. 닿지 못한 것은 fail() 이 다시 보낼 때를 정했다
+            if(!this.problem || (!this.timer && !EditorDraft.isSame(this.screen, sent))) this.schedule();
+            this.onEvent('state');
+        });
+        this.onEvent('state');
+        return this.saving;
+    }
+
+    async send(sent) {
+        const { draft_id, row_version, base_hash } = this.info;
+        let response;
+        try {
+            response = await this.request('PUT', { draft_id, row_version, base_hash, screen: sent });
+        } catch (error) {
+            return this.fail('offline', sent);
+        }
+
+        if(response.status === 200 && response.data) return this.accept(response.data, sent);
+        const type = response.errors?.[0]?.type;
+        if(response.status === 409 && type === 'conflict' && await this.acceptUnanswered()) return;
+        if(response.status === 409) return this.stop(type === 'file_changed' ? type : 'conflict');
+        if(response.status === 413) return this.stop('too_large');
+        if(response.status === 422) return this.stop('invalid', response.errors.map((error) => EditorDraft.findField(error, sent)));
+        if(response.status === 404 || response.status === 401) return this.stop('denied');
+        if(response.status >= 500 || response.status === 200) return this.fail('server', sent);
+        this.stop('refused');
+    }
+
+    /** 저장된 값을 받는다. 보낸 뒤에 사용자가 고친 것은 남긴다 */
+    accept(data, sent) {
+        const before = this.saved;
+        this.setInfo(data);
+        this.saved = data.screen;
+        this.screen = EditorDraft.merge(this.screen, sent, data.screen);
+        this.problem = null;
+        this.unanswered = [];
+        this.failures = 0;
+        this.onEvent('saved', before, this.saved);
+    }
+
+    /** 보낸 값에서 서버가 바꾼 것(정화한 HTML)만 옮긴다. 그 사이에 사용자가 고친 값은 그대로 둔다 */
+    static merge(current, sent, saved) {
+        if(EditorDraft.isSame(current, sent)) return EditorDraft.copy(saved);
+        const merged = EditorDraft.copy(current);
+        merged.widgets.forEach((widget) => {
+            const find = (screen) => screen.widgets.find((item) => item.id === widget.id)?.settings ?? {};
+            const was = find(sent);
+            const now = find(saved);
+            Object.keys(now).forEach((name) => {
+                if(widget.settings && Object.hasOwn(widget.settings, name) && EditorDraft.isSame(widget.settings[name], was[name])) widget.settings[name] = EditorDraft.copy(now[name]);
+            });
+        });
+        return merged;
+    }
+
+    /**
+     * 앞의 요청이 저장됐는데 답만 받지 못했으면 다음 저장은 자기 자신과 부딪힌다. 서버의 초안이 그때 보낸 것과 같으면 이어서 쓴다.
+     * 다른 사람의 저장이면 false
+     */
+    async acceptUnanswered() {
+        if(!this.unanswered.length) return false;
+        let response;
+        try {
+            response = await this.request('GET');
+        } catch (error) {
+            return false;
+        }
+        const sent = response.data?.draft_id ? this.unanswered.find((screen) => EditorDraft.isSame(response.data.screen, screen)) : null;
+        if(!sent) return false;
+        this.accept(response.data, sent);
+        return true;
+    }
+
+    /** 저장하지 못했다. 사용자가 고치거나(다음에 고칠 때 다시 보낸다) 새로 읽어야 풀린다. 고친 내용은 그대로 둔다 */
+    stop(type, fields = []) {
+        this.problem = { type, fields };
+    }
+
+    /** 서버에 닿지 못했다. 저절로 다시 보낸다 */
+    fail(type, sent) {
+        this.stop(type);
+        if(!this.unanswered.some((screen) => EditorDraft.isSame(screen, sent))) this.unanswered.push(sent);
+        const delay = EditorDraft.RETRY[Math.min(this.failures++, EditorDraft.RETRY.length - 1)];
+        this.timer = this.setTimer(() => this.save(), delay);
+    }
+
+    /** 초안을 지우고 파일 값으로 돌아간다. 실패하면 까닭(conflict|failed 또는 open 의 까닭), 끝났으면 '' */
+    async discard() {
+        if(this.info.draft_id !== null || this.saving) {
+            const reason = await this.runAlone(async () => {
+                if(this.info.draft_id === null) return '';
+                const response = await this.request('DELETE', { draft_id: this.info.draft_id, row_version: this.info.row_version });
+                if(response.status === 409) this.stop('conflict');
+                // 404 는 이미 버린 초안이거나 끊긴 로그인이다. 다시 열어 보면 안다
+                return response.status === 409 ? 'conflict' : [200, 404].includes(response.status) ? '' : 'failed';
+            });
+            if(reason) return reason;
+        }
+        return this.open();
+    }
+
+    /* 틀린 값 */
+
+    /** 보내기 전에 알 수 있는 것: 숫자. 나머지는 서버의 검사기가 본다 */
+    findErrors() {
+        const errors = [];
+        this.screen.widgets.forEach((widget) => {
+            const props = this.blocks[widget.component]?.props ?? {};
+            Object.entries(widget.settings ?? {}).forEach(([prop, value]) => {
+                const { type, min = -Infinity, max = Infinity } = props[prop] ?? {};
+                if(type !== 'int') return;
+                const code = !Number.isInteger(value) ? 'number' : value < min || value > max ? 'range' : '';
+                if(code) errors.push({ kind: 'widget', id: widget.id, prop, code });
+            });
+        });
+        return errors;
+    }
+
+    /** 서버의 errors[].param('widgets[3].settings.items[0].title')을 고칠 칸으로. 번호는 보낸 화면의 것이다 */
+    static findField({ param, msg }, sent) {
+        const [, list, index, path] = /^(widgets|sections)\[(\d+)\]\.?(.*)$/s.exec(param ?? '') ?? [];
+        const first = (text) => text.split(/[.[]/)[0];
+        if(list) return { kind: list === 'widgets' ? 'widget' : 'section', id: sent[list][index]?.id ?? '', prop: first(path.replace(/^settings\./, '')), message: msg };
+        return { kind: 'screen', id: '', prop: param?.startsWith('seo.') ? first(param.slice(4)) : '', message: msg };
+    }
+
+    /* 바깥에서 쓰는 값 */
+
+    /** 두 화면의 차이를 미리보기에서 어떻게 다시 그릴지. 블록의 settings 만 다르면 그 블록만 */
+    static diff(before, after) {
+        const frame = (screen) => [screen.sections, screen.widgets.map((widget) => ({ ...widget, settings: null }))];
+        if(!EditorDraft.isSame(frame(before), frame(after))) return { reload: true, widgets: [] };
+        return { reload: false, widgets: after.widgets.filter((widget, index) => !EditorDraft.isSame(widget.settings, before.widgets[index].settings)).map((widget) => widget.id) };
+    }
+
+    /** resource_export 의 화면 JSON 과 같은 모양. 아직 저장되지 않은 것도 넣는다 */
+    toJson({ platform, class: name, method }) {
+        return `${JSON.stringify({ format: 1, platform, class: name, method, base_hash: this.info.base_hash, screen: this.screen }, null, 4)}\n`;
+    }
+}

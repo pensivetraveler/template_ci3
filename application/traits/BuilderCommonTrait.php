@@ -386,7 +386,8 @@ trait BuilderCommonTrait
         foreach (glob(APPPATH . 'controllers/' . $this->flag . '/[!.]*.php') as $filePath)
         {
             $className = basename($filePath, '.php');
-            if($className === 'Common') continue;
+            // PageEditor 는 메뉴로 여는 화면이 아니고, 편집기를 닫은 곳에서는 이름도 보이지 않아야 한다
+            if(in_array($className, ['Common', 'PageEditor'], true)) continue;
             // 파일명에서 .php 제거
             $classes[lcfirst($className)] = $className;
         }

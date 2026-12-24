@@ -1,0 +1,163 @@
+<?php
+defined('BASEPATH') or exit('No direct script access allowed');
+
+require_once __DIR__.'/Common.php';
+require_once APPPATH.'libraries/Resource_checker.php';
+
+/**
+ * 시각 빌더의 편집 화면 (빌더-220, docs/builder/v6-visual-builder.md 2장·3-9)
+ *  - /admin/pageEditor                          고칠 수 있는 사용자 페이지 목록
+ *  - /admin/pageEditor?class=about&method=index 편집 화면. 초안은 브라우저가 /api/pageDrafts 로 읽고 저장한다
+ * 편집 권한(canEditPage)이 없거나 편집기를 닫은 곳에서는 없는 주소와 같은 404 다. 로그인 화면으로 옮기지 않는다.
+ */
+class PageEditor extends Common
+{
+    private const PLATFORM = 'web';
+
+    /**
+     * 넣을 수 있는 블록과 처음 값. 필수 칸을 채워 두어 넣자마자 저장된다.
+     * 이름·견본을 블록 정의의 controls 로 옮기는 것은 V4 (문서 3-7)
+     */
+    private const NEW_BLOCKS = [
+        'block.text' => ['title' => 'new_title', 'html' => 'new_html'],
+        'block.image' => ['src' => '/public/assets/web/img/sample.svg', 'alt' => 'new_alt'],
+        'block.button' => ['text' => 'new_button', 'url' => '/'],
+        'block.repeat' => ['columns' => 3, 'items' => [['title' => 'new_item', 'text' => 'new_item_text'], ['title' => 'new_item', 'text' => 'new_item_text'], ['title' => 'new_item', 'text' => 'new_item_text']]],
+    ];
+
+    /** @var array 고칠 수 있는 화면 ['class/method' => 메서드 설정] */
+    private array $screens = [];
+    /** 고칠 화면 'class/method'. 목록이면 '' */
+    private string $screen = '';
+
+    /** 관리자 설정·상수를 읽기 전에 본다. 뒤에서 끝내면 관리자 모양의 404 가 나와 없는 주소와 구별된다 */
+    protected function loadConfigs($builderConfigs = []): void
+    {
+        $this->screens = $this->findScreens();
+        $class = $this->input->get('class');
+        $method = $this->input->get('method');
+        $isList = $class === null && $method === null;
+        $this->screen = $isList || !is_string($class) || !is_string($method) ? '' : "{$class}/{$method}";
+
+        $target = $isList ? (string)array_key_first($this->screens) : $this->screen;
+        if($this->router->method !== 'index' || $this->uri->total_rsegments() > 2 || !isset($this->screens[$target]) || !$this->canEditPage(self::PLATFORM, ...explode('/', $target))) $this->denyEditor();
+
+        parent::loadConfigs($builderConfigs);
+        $this->lang->load('builder/editor', $this->config->item('language'));
+    }
+
+    /** 처음 온 사람에게는 세션도 만들지 않는다. 없는 주소의 404 에는 세션 쿠키가 없다 */
+    private function denyEditor(): void
+    {
+        if(!count($_COOKIE) && session_status() === PHP_SESSION_ACTIVE) {
+            session_abort();
+            foreach (['Set-Cookie', 'Expires', 'Pragma', 'Cache-Control'] as $name) header_remove($name);
+        }
+        show_404();
+    }
+
+    /** widgets 를 적은 사용자 페이지. 초안 API 가 여는 화면과 같은 기준이다. 관리자 설정과 같은 키를 쓰므로 config 에 넣지 않고 파일에서 바로 읽는다 */
+    private function findScreens(): array
+    {
+        $config = [];
+        include APPPATH.'config/extra/'.self::PLATFORM.'/'.self::PLATFORM.'_route_config.php';
+        $routes = $config['route_config'] ?? [];
+        foreach (glob(APPPATH.'config/extra/'.self::PLATFORM.'/resources/[!.]*.php') ?: [] as $file) {
+            $data = include $file;
+            if(is_array($data['route'] ?? null)) $routes[basename($file, '.php')] = $data['route'];
+        }
+        $controllers = array_map(function ($file) { return strtolower(basename($file, '.php')); }, glob(APPPATH.'controllers/'.self::PLATFORM.'/[!.]*.php') ?: []);
+
+        $screens = [];
+        foreach ($routes as $class => $route) {
+            if(!in_array(strtolower($class), $controllers, true)) continue;
+            foreach (is_array($route['methods'] ?? null) ? $route['methods'] : [] as $method => $item) {
+                if(is_array($item['widgets'] ?? null)) $screens["{$class}/{$method}"] = $item;
+            }
+        }
+        return $screens;
+    }
+
+    public function index()
+    {
+        $this->titleList[] = 'Page Editor';
+        if($this->screen === '') $this->viewScreens();
+        else $this->viewEditor();
+    }
+
+    private function viewScreens(): void
+    {
+        $this->load->model('Model_Page_Draft');
+        $list = [];
+        foreach ($this->screens as $screen => $config) {
+            [$class, $method] = explode('/', $screen);
+            $row = $this->Model_Page_Draft->findScreen(self::PLATFORM, $class, $method);
+            $list[] = ['title' => $this->getScreenTitle($screen), 'path' => $this->getScreenPath($screen), 'href' => $this->href.'?'.http_build_query(['class' => $class, 'method' => $method]), 'saved' => $row ? ($row->updated_dt ?? $row->created_dt) : null];
+        }
+        $this->viewApp(['subPage' => 'builder/editor/screens', 'screens' => $list, 'text' => $this->lang->line('editor')]);
+    }
+
+    private function viewEditor(): void
+    {
+        [$class, $method] = explode('/', $this->screen);
+        $this->output->enable_profiler(false);
+        $this->routeConfig['properties']['includes'] = ['header' => false, 'footer' => false, 'modalPrepend' => false, 'modalAppend' => false] + $this->routeConfig['properties']['includes'];
+
+        $this->addJsVars(['EDITOR' => [
+            'platform' => self::PLATFORM,
+            'class' => $class,
+            'method' => $method,
+            'api' => base_url('api/pageDrafts'),
+            'site' => rtrim(base_url(), '/'),
+            // 첫 저장 전에는 파일 화면을 띄운다. 편집자가 방문자와 다르게 보는 화면(비로그인 전용 등)은 띄우지 않는다
+            'isPublic' => ($this->screens[$this->screen]['access'] ?? null) === 'public',
+            'blocks' => $this->getBlockDefinitions(),
+            'newBlocks' => $this->getNewBlocks(),
+            'fields' => $this->getScreenFields(),
+        ]]);
+        $this->addCSS[] = base_url('public/assets/builder/css/editor.css');
+        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorPanel'] as $name) $this->addJS['tail'][] = base_url("public/assets/builder/js/editor/{$name}.js");
+
+        $this->viewApp(['subPage' => 'builder/editor/index', 'screenTitle' => $this->getScreenTitle($this->screen), 'screenPath' => $this->getScreenPath($this->screen), 'text' => $this->lang->line('editor')]);
+    }
+
+    private function getScreenTitle(string $screen): string
+    {
+        $title = $this->screens[$screen]['seo']['title'] ?? '';
+        return is_string($title) && $title !== '' && strpos($title, 'lang:') !== 0 ? $title : $screen;
+    }
+
+    private function getScreenPath(string $screen): string
+    {
+        return '/'.preg_replace('~/index$~D', '', $screen);
+    }
+
+    /** 속성 입력을 만들 블록 정의 [이름 => {title, props}] */
+    private function getBlockDefinitions(): array
+    {
+        $files = Resource_checker::readDefinitionFiles(Resource_checker::componentDirs(self::PLATFORM));
+        $list = [];
+        foreach ($files as $name => $item) {
+            if(strpos($name, 'block.') !== 0 || $name === 'block._base') continue;
+            $list[$name] = ['title' => $item['title'] ?? $name, 'props' => array_merge($files[$item['extends'] ?? '']['props'] ?? [], $item['props'] ?? [])];
+        }
+        return $list;
+    }
+
+    private function getNewBlocks(): array
+    {
+        $text = $this->lang->line('editor');
+        $blocks = self::NEW_BLOCKS;
+        array_walk_recursive($blocks, function (&$value) use ($text) {
+            if(is_string($value) && strpos($value, 'new_') === 0) $value = $text[$value];
+        });
+        return $blocks;
+    }
+
+    /** 화면(seo)과 구역의 칸 정의 */
+    private function getScreenFields(): array
+    {
+        $definitions = (include APPPATH.'config/extra/builder/schemas/route.php')['definitions'];
+        return ['seo' => $definitions['method_entry']['props']['seo']['props'], 'section' => $definitions['section']['props']];
+    }
+}
