@@ -16,8 +16,9 @@ class ApiClient
     /**
      * @param array $env 이 요청에서만 쓸 환경 변수 (tests/app/router.php 가 적용)
      * @param array $extraHeaders 'Name: value' 형식의 추가 헤더
+     * @param string $content 그대로 보낼 본문 (파일 올리기). Content-Type 도 $extraHeaders 로 준다
      */
-    public function request(string $method, string $path, array $data = [], array $env = [], array $extraHeaders = []): ApiResponse
+    public function request(string $method, string $path, array $data = [], array $env = [], array $extraHeaders = [], string $content = ''): ApiResponse
     {
         // 같은 헤더를 두 번 보내면 앞의 것만 남는다 → 주소창으로 연 것처럼 보내려면 'X-Requested-With: none'
         $headers = preg_grep('#^X-Requested-With:#i', $extraHeaders) ? $extraHeaders : array_merge(['X-Requested-With: XMLHttpRequest'], $extraHeaders);
@@ -31,6 +32,7 @@ class ApiClient
             if (!$isJson) $headers[] = 'Content-Type: application/x-www-form-urlencoded';
             $options['content'] = $isJson ? json_encode($data) : http_build_query($data);
         }
+        if ($content !== '') $options['content'] = $content;
         $options['header'] = implode("\r\n", $headers);
 
         $body = file_get_contents(self::base().$path, false, stream_context_create(['http' => $options]));

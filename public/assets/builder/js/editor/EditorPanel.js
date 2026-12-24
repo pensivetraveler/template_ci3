@@ -2,11 +2,11 @@
  * 속성: 고른 것의 입력을 정의(schema)에서 만든다 (docs/builder/v6-visual-builder.md 3-7). 묶음·보일 조건·이름은 정의의 controls 와 component_lang.php 가 정한다.
  * 글·선택·스위치·숫자만 고친다. 나머지 값은 보이기만 하고 그대로 둔다.
  * 값은 value·textContent 로만 넣는다. 글자를 치는 칸의 값은 다시 쓰지 않는다(한글 조합과 커서).
- * 파일 끝의 startPageEditor() 가 네 파일을 잇는다: 위 막대, 알림, 단축키, 서버 요청.
+ * 파일 끝의 startPageEditor() 가 편집기의 파일들을 잇는다: 위 막대, 알림, 단축키, 서버 요청.
  */
 class EditorPanel {
-    constructor({ root, title, draft, fields, text, getName }) {
-        Object.assign(this, { root, title, draft, definitions: fields, text, getName });
+    constructor({ root, title, draft, fields, text, getName, images }) {
+        Object.assign(this, { root, title, draft, definitions: fields, text, getName, images });
         this.fields = [];
         this.parts = [];
         // 정화된 HTML 은 칸을 떠난 뒤에 보여 준다
@@ -80,7 +80,7 @@ class EditorPanel {
 
     makeSetting(id, name) {
         const { draft } = this;
-        const { props = {}, labels = {}, controls } = draft.blocks[draft.widget(id).component] ?? {};
+        const { props = {}, labels = {}, controls, sample } = draft.blocks[draft.widget(id).component] ?? {};
         const { label, help, options } = labels[name] ?? {};
         const get = (key) => draft.widget(id)?.settings?.[key];
         const other = controls?.show_if?.[name];
@@ -91,6 +91,7 @@ class EditorPanel {
             input: controls?.inputs?.[name],
             get: () => get(name),
             set: (value) => draft.setSetting(id, name, value),
+            image: { key: `${id}.${name}`, read: () => draft.widget(id)?.settings, write: (values) => draft.setSettings(id, values), props, sample, focusAlt: () => this.focus('alt') },
             isShown: () => other === undefined || EditorPanel.isFilled(get(other) ?? props[other]?.default),
         });
     }
@@ -176,6 +177,7 @@ class EditorPanel {
             input.addEventListener('change', () => set(input.checked === schema.default ? undefined : input.checked));
             return this.addField(name, box, () => { input.checked = Boolean(get() ?? schema.default); });
         }
+        if(schema.url_ref === 'image' && option.image) return this.images.makeField(this, name, schema, option);
         return this.makeText(name, schema, option);
     }
 
@@ -463,9 +465,10 @@ function startPageEditor() {
         dialog.showModal();
     }
 
-    /* 네 부분 */
+    /* 부분들 */
 
     const draft = new EditorDraft({ request, blocks: info.blocks, onEvent: (name, ...values) => handlers[name](...values) });
+    const images = new EditorImage({ info, text, announce, root });
     const preview = new EditorPreview({ frame: get('frame'), note: get('preview-note'), info, text, onPick: (selection) => pick(selection), onReload: () => preview.show(draft.info.draft_id) });
     const tree = new EditorTree({
         root: get('tree'), tools: root, adder: get('add'), draft, text, announce,
@@ -480,7 +483,7 @@ function startPageEditor() {
             panel.focus();
         },
     });
-    const panel = new EditorPanel({ root: get('panel'), title: get('panel-title'), draft, fields: info.fields, text, getName: (selection) => tree.getName(selection) });
+    const panel = new EditorPanel({ root: get('panel'), title: get('panel-title'), draft, fields: info.fields, text, getName: (selection) => tree.getName(selection), images });
 
     /** 미리보기에서 누름. 초점을 구조로 옮겨 단축키가 이어지게 한다 */
     function pick(selection) {
@@ -491,6 +494,7 @@ function startPageEditor() {
     const handlers = {
         open() {
             body.inert = false;
+            images.cancel();
             tree.select({ type: 'screen', id: '' });
             preview.show(draft.info.draft_id);
         },
@@ -635,7 +639,7 @@ function startPageEditor() {
     });
     window.addEventListener('online', () => { if(draft.problem?.type === 'offline') draft.save(); });
     window.addEventListener('beforeunload', (event) => {
-        if(!draft.hasUnsaved) return;
+        if(!draft.hasUnsaved && !images.job) return;
         event.preventDefault();
         // Safari
         event.returnValue = true;
@@ -645,7 +649,7 @@ function startPageEditor() {
     // 좁은 창에서는 PC 화면의 글자가 읽히지 않게 작다
     if(window.innerWidth < 992) root.querySelector('[data-device="375"]').click();
     openDraft();
-    return { draft, tree, preview, panel };
+    return { draft, tree, preview, panel, images };
 }
 
 document.addEventListener('DOMContentLoaded', startPageEditor);

@@ -3,19 +3,23 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once __DIR__.'/Common.php';
 require_once APPPATH.'libraries/Page_draft.php';
+require_once APPPATH.'traits/PageEditorApiTrait.php';
 
 /**
  * 시각 빌더의 화면 초안 (빌더-213, docs/builder/v6-visual-builder.md 3-9). 화면은 언제나 ?class=&method= 로 가리킨다
  *  - GET    열기. 초안이 없으면 파일 값(draft_id null, row_version 0). 아무것도 저장하지 않는다
  *  - PUT    저장. JSON {draft_id, row_version, base_hash, screen: {seo, sections, widgets}}
  *  - DELETE 버리기. &draft_id=&row_version=
- * 편집 권한(canEditPage)이 없으면 무엇을 부르든 같은 404 다. 그래서 인증은 auth none 으로 두고(api_method_config) 여기서 본다.
+ * 편집 권한과 요청이 온 곳은 PageEditorApiTrait 가 본다.
  * 빌더의 나머지 엔드포인트(복제·내보내기 등)는 열지 않는다.
  */
 class PageDrafts extends Common
 {
+    use PageEditorApiTrait;
+
     /** 지금은 사용자 페이지의 주소(/api/*)만. 관리자 화면은 v8 */
     private const PLATFORM = 'web';
+    private const LOCATION = 'draft';
 
     // 메뉴 권한 대신 canEditPage 로 본다 (관리자 주소도 checkPlatformAccess 를 지나 닫힌다)
     protected array $permissionFlags = [];
@@ -27,34 +31,10 @@ class PageDrafts extends Common
         $this->load->model('Model_Page_Draft', 'Model');
     }
 
-    /** 다른 검사보다 먼저 편집 권한을 본다. 쓰기는 어디서 왔는지 모르는 요청(Origin·Referer 없음)도 거부한다 */
-    protected function checkRequestOrigin(): void
-    {
-        if(!$this->canEditPage($this->requestedName('platform', self::PLATFORM), $this->requestedName('class'), $this->requestedName('method'))) show_404();
-
-        $isRead = in_array(strtolower($this->input->method()), ['get', 'head', 'options'], true);
-        if(!$isRead && (string)$this->input->server('HTTP_ORIGIN') === '' && (string)$this->input->server('HTTP_REFERER') === '') {
-            $this->refuse([['path' => 'origin', 'message' => 'Origin or Referer is required']], 'origin', RestController::HTTP_FORBIDDEN);
-        }
-        parent::checkRequestOrigin();
-    }
-
-    protected function checkPlatformAccess(): void
-    {
-        if($this->flag !== self::PLATFORM) show_404();
-    }
-
     public function _remap($object_called, $arguments = [])
     {
         if($object_called !== 'index' || count($arguments) || !in_array(strtolower($this->input->method()), ['get', 'put', 'delete'], true)) show_404();
         parent::_remap($object_called, $arguments);
-    }
-
-    /** 주소의 이름 하나. 설정의 이름 모양이 아니면 '' */
-    private function requestedName(string $key, string $default = ''): string
-    {
-        $value = $this->input->get($key) ?? $default;
-        return is_string($value) && preg_match('/^[A-Za-z][A-Za-z0-9_]{0,63}$/D', $value) ? $value : '';
     }
 
     /** 표에서 이 화면을 찾는 값 */
@@ -173,14 +153,6 @@ class PageDrafts extends Common
         $picked = [];
         foreach ($issues as $issue) if($issue['level'] === $level) $picked[] = ['path' => $issue['path'], 'message' => $issue['message']];
         return $picked;
-    }
-
-    /** @param array $errors [['path' => 틀린 칸, 'message' => ], …] */
-    private function refuse(array $errors, string $type = 'invalid', int $status = RestController::HTTP_UNPROCESSABLE_ENTITY): void
-    {
-        $this->responseError(array_map(function (array $error) use ($type): array {
-            return ['location' => 'draft', 'param' => $error['path'], 'value' => null, 'type' => $type, 'msg' => $error['message']];
-        }, $errors), [], $status);
     }
 
     private function refuseSize(): void

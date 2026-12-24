@@ -1,0 +1,42 @@
+<?php
+defined('BASEPATH') OR exit('No direct script access allowed');
+
+/**
+ * 시각 빌더의 API 가 함께 쓰는 문지기 (api/PageDrafts, api/PageImages). 화면은 언제나 ?class=&method= 로 가리킨다.
+ * 편집 권한(canEditPage)이 없으면 무엇을 부르든 같은 404 다. 그래서 인증은 auth none 으로 두고(api_method_config) 여기서 본다.
+ * 쓰는 클래스는 상수 PLATFORM(고치는 화면의 플랫폼)과 LOCATION(오류 응답의 자리 이름)을 적는다
+ */
+trait PageEditorApiTrait
+{
+    /** 다른 검사보다 먼저 편집 권한을 본다. 쓰기는 어디서 왔는지 모르는 요청(Origin·Referer 없음)도 거부한다 */
+    protected function checkRequestOrigin(): void
+    {
+        if(!$this->canEditPage($this->requestedName('platform', self::PLATFORM), $this->requestedName('class'), $this->requestedName('method'))) show_404();
+
+        $isRead = in_array(strtolower($this->input->method()), ['get', 'head', 'options'], true);
+        if(!$isRead && (string)$this->input->server('HTTP_ORIGIN') === '' && (string)$this->input->server('HTTP_REFERER') === '') {
+            $this->refuse([['path' => 'origin', 'message' => 'Origin or Referer is required']], 'origin', RestController::HTTP_FORBIDDEN);
+        }
+        parent::checkRequestOrigin();
+    }
+
+    protected function checkPlatformAccess(): void
+    {
+        if($this->flag !== self::PLATFORM) show_404();
+    }
+
+    /** 주소의 이름 하나. 설정의 이름 모양이 아니면 '' */
+    private function requestedName(string $key, string $default = ''): string
+    {
+        $value = $this->input->get($key) ?? $default;
+        return is_string($value) && preg_match('/^[A-Za-z][A-Za-z0-9_]{0,63}$/D', $value) ? $value : '';
+    }
+
+    /** @param array $errors [['path' => 틀린 칸, 'message' => ], …] */
+    private function refuse(array $errors, string $type = 'invalid', int $status = RestController::HTTP_UNPROCESSABLE_ENTITY): void
+    {
+        $this->responseError(array_map(function (array $error) use ($type): array {
+            return ['location' => self::LOCATION, 'param' => $error['path'], 'value' => null, 'type' => $type, 'msg' => $error['message']];
+        }, $errors), [], $status);
+    }
+}

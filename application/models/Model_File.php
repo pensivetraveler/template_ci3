@@ -55,6 +55,19 @@ class Model_File extends Model_Common
 		return array_map([$this, 'withFileUrl'], $result);
 	}
 
+	/**
+	 * 한 업로드 폴더의 이미지, 새것부터 $limit 개. $before(file_id)보다 앞에 올린 것만(0 이면 처음부터). file_link 는 저장소 키 그대로다
+	 */
+	public function findImagesIn(string $dir, int $before, int $limit): array
+	{
+		if ($before > 0) $this->db->where('file_id <', $before);
+		$rows = $this->db->select('file_id, file_link, client_name, image_width, image_height')
+			->where('is_image', 1)->like('file_link', $dir, 'after')
+			->order_by('file_id', 'DESC')->limit($limit)->get($this->table)->result();
+		// DB 비교는 대소문자를 가리지 않는다
+		return array_values(array_filter($rows, function ($row) use ($dir) { return strpos($row->file_link, $dir) === 0; }));
+	}
+
 	protected function withFileUrl($row)
 	{
 		if (is_object($row) && property_exists($row, 'file_link')) {

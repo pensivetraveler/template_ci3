@@ -54,7 +54,7 @@ const Option = function (text, value) { return Object.assign(new Node('option'),
 const DOMParser = class { parseFromString(html) { return { body: { textContent: html.replace(/<[^>]*>/g, '') } }; } };
 
 const read = (name) => fs.readFileSync(path.join(__dirname, `../../public/assets/builder/js/editor/${name}.js`), 'utf8');
-const { EditorDraft, EditorTree, EditorPanel } = vm.runInNewContext(`${['EditorDraft', 'EditorTree', 'EditorPanel'].map(read).join('\n')}; ({ EditorDraft, EditorTree, EditorPanel })`, { document, Option, DOMParser, setTimeout, clearTimeout, console });
+const { EditorDraft, EditorTree, EditorImage, EditorPanel } = vm.runInNewContext(`${['EditorDraft', 'EditorTree', 'EditorImage', 'EditorPanel'].map(read).join('\n')}; ({ EditorDraft, EditorTree, EditorImage, EditorPanel })`, { document, Option, DOMParser, setTimeout, clearTimeout, console });
 // 되풀이해 저장하지 않게
 const never = { setTimer: () => 1, clearTimer() {} };
 
@@ -90,7 +90,8 @@ async function open(widgets, sections = []) {
     const adder = new Node('div');
     const tree = new EditorTree({ root, tools, adder, draft, text: TEXT, announce() {}, onSelect() {}, onEnter() {} });
     tree.focus = () => {};
-    const panel = new EditorPanel({ root: new Node('div'), title: new Node('h2'), draft, fields: { seo: {}, section: {} }, text: TEXT, getName: (item) => tree.getName(item) });
+    const images = new EditorImage({ info: { image: { extensions: ['png'] } }, text: TEXT, announce() {} });
+    const panel = new EditorPanel({ images, root: new Node('div'), title: new Node('h2'), draft, fields: { seo: {}, section: {} }, text: TEXT, getName: (item) => tree.getName(item) });
     document.activeElement = null;
     const find = (name) => panel.fields.find((field) => field.name === name);
     const input = (name) => find(name).box.querySelector('input, select, textarea');
@@ -118,6 +119,18 @@ test('controls 의 묶음 차례로 보이고, 적지 않은 칸은 접힌 묶�
     assert.strictEqual(find('src').box.children[0].textContent, '이미지 주소 (꼭)');
     assert.strictEqual(find('memo').box.children[0].textContent, 'memo', '이름이 없으면 prop 이름');
     assert.deepStrictEqual([input('src').tag, input('memo').tag, input('width').type], ['input', 'textarea', 'number']);
+});
+
+test('이미지 주소 칸에는 올리기와 고르기가 붙고, 주소는 그대로 적을 수 있다', async () => {
+    const { panel, find, input, type, settings } = await show();
+    const buttons = find('src').box.all.filter((node) => node.tag === 'button').map((node) => node.textContent);
+    assert.deepStrictEqual(buttons, ['<image_upload>', '<image_pick>']);
+    assert.strictEqual(find('link').box.querySelector('button'), null);
+    type('src', 'https://example.com/a.png');
+    assert.strictEqual(settings().src, 'https://example.com/a.png');
+    // 오류는 파일 칸이 아니라 주소 칸에 붙는다
+    panel.showErrors([{ kind: 'widget', id: 'a', prop: 'src', message: 'x' }]);
+    assert.deepStrictEqual([input('src').type, input('src').getAttribute('aria-invalid')], ['text', 'true']);
 });
 
 test('조건이 맞지 않는 칸은 숨기되 값은 지우지 않는다', async () => {

@@ -3,6 +3,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once __DIR__.'/Common.php';
 require_once APPPATH.'libraries/Resource_checker.php';
+require_once APPPATH.'libraries/Page_image.php';
 
 /**
  * 시각 빌더의 편집 화면 (빌더-220, docs/builder/v6-visual-builder.md 2장·3-9)
@@ -92,11 +93,14 @@ class PageEditor extends Common
         $this->output->enable_profiler(false);
         $this->routeConfig['properties']['includes'] = ['header' => false, 'footer' => false, 'modalPrepend' => false, 'modalAppend' => false] + $this->routeConfig['properties']['includes'];
 
+        $upload = $this->config->item('page_image_upload_config') ?: $this->config->item('thumbnail_upload_config');
         $this->addJsVars(['EDITOR' => [
             'platform' => self::PLATFORM,
             'class' => $class,
             'method' => $method,
             'api' => base_url('api/pageDrafts'),
+            'images' => base_url('api/pageImages'),
+            'image' => ['max_bytes' => Page_image::maxBytes($upload), 'extensions' => Page_image::extensions($upload)],
             'site' => rtrim(base_url(), '/'),
             // 첫 저장 전에는 파일 화면을 띄운다. 편집자가 방문자와 다르게 보는 화면(비로그인 전용 등)은 띄우지 않는다
             'isPublic' => ($this->screens[$this->screen]['access'] ?? null) === 'public',
@@ -104,7 +108,7 @@ class PageEditor extends Common
             'fields' => $this->getScreenFields(),
         ]]);
         $this->addCSS[] = base_url('public/assets/builder/css/editor.css');
-        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorPanel'] as $name) $this->addJS['tail'][] = base_url("public/assets/builder/js/editor/{$name}.js");
+        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorImage', 'EditorPanel'] as $name) $this->addJS['tail'][] = base_url("public/assets/builder/js/editor/{$name}.js");
 
         $this->viewApp(['subPage' => 'builder/editor/index', 'screenTitle' => $this->getScreenTitle($this->screen), 'screenPath' => $this->getScreenPath($this->screen), 'text' => $this->lang->line('editor')]);
     }

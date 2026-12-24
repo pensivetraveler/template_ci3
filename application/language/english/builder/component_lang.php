@@ -25,7 +25,7 @@ $lang['component'] = [
         'title' => 'Image',
         'description' => 'One photo or picture',
         'props' => [
-            'src' => ['label' => 'Image address', 'help' => 'An address that starts with https:// or /.'],
+            'src' => ['label' => 'Image address', 'help' => 'Filled in when you upload or choose an image. To write it yourself, start with https:// or /.'],
             'alt' => ['label' => 'Image description', 'help' => 'Read aloud to people who cannot see the image. Leave it empty only if the image is just decoration.', 'error' => 'An image with a link needs a description. Say where the link goes.'],
             'link' => ['label' => 'Address to open when clicked', 'help' => 'For example https://example.com or /about. If empty, clicking does nothing.'],
             'new_tab' => ['label' => 'Open in a new window'],

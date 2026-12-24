@@ -27,3 +27,8 @@ $config['uploads_upload_config'] = array_merge($config['base_upload_config'], [
 $config['category_icon_upload_config'] = array_merge($config['base_upload_config'], [
     'allowed_types' => 'gif|jpg|jpeg|png',
 ]);
+
+// 시각 빌더의 이미지(api/PageImages). gif·jpg·png 말고는 적어도 받지 않는다. 폴더와 파일 이름은 컨트롤러가 정한다
+$config['page_image_upload_config'] = array_merge($config['base_upload_config'], [
+    'allowed_types' => 'gif|jpg|jpeg|png',
+]);

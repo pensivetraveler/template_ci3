@@ -205,12 +205,19 @@ class EditorDraft {
     }
 
     setSetting(id, name, value) {
-        this.setValue(() => {
-            const widget = this.widget(id);
-            // PHP 의 빈 객체는 [] 로 올 수 있다. 배열에 넣은 이름 있는 값은 JSON 에서 사라진다
-            if(!widget.settings || Array.isArray(widget.settings)) widget.settings = {};
-            return widget.settings;
-        }, name, value, `settings.${id}.${name}`);
+        this.setValue(() => this.settingsOf(id), name, value, `settings.${id}.${name}`);
+    }
+
+    /** 여러 값을 한 번에. 되돌리기 한 번으로 함께 돌아간다 */
+    setSettings(id, values) {
+        this.change(() => Object.assign(this.settingsOf(id), values));
+    }
+
+    settingsOf(id) {
+        const widget = this.widget(id);
+        // PHP 의 빈 객체는 [] 로 올 수 있다. 배열에 넣은 이름 있는 값은 JSON 에서 사라진다
+        if(!widget.settings || Array.isArray(widget.settings)) widget.settings = {};
+        return widget.settings;
     }
 
     get canAdd() {

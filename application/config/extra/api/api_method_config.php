@@ -104,6 +104,7 @@ $config['api_method_config'] = [
     // 시각 빌더의 화면 초안: 편집 권한이 없으면 비로그인도 401 이 아니라 404 가 되게 인증은 컨트롤러가 본다(canEditPage).
     // 초안은 요청 로그에 남기지 않는다
     'pageDrafts' => ['*' => ['*' => ['auth' => 'none', 'key' => false, 'log' => false]]],
+    'pageImages' => ['*' => ['*' => ['auth' => 'none', 'key' => false, 'log' => false]]],
 
     // 설치 API: 설치 전에는 로그인할 계정이 없어 auth none (전에는 세션 인증을 요구해 빈 DB 에서 설치할 수 없었음).
     // 설치가 끝나면(표와 USR000 이 있으면) Setup 생성자가 403, production 에서는 둘 다 403(2026-12-03 결정). 비밀번호를 받으므로 log 끔
