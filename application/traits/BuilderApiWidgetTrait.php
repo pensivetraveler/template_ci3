@@ -4,10 +4,10 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 require_once APPPATH.'helpers/builder/builder_widget_helper.php';
 
 /**
- * 달력·차트 블록의 데이터 (MY_Builder_API, docs/builder/components.md 7-10)
+ * 달력·차트·통계 카드 블록의 데이터 (MY_Builder_API, docs/builder/components.md 7-10·7-11)
  *
  *   GET {api}/widgetData?source={class}/{method}/{widget id}[&start=Y-m-d&end=Y-m-d]
- *   → data[0] = 달력 {events, truncated} · 차트 {points, others, truncated}
+ *   → data[0] = 달력 {events, truncated} · 차트 {points, others, truncated} · 통계 카드 {value}
  *
  * - 요청이 고르는 것은 서버 설정(route_config 의 widgets)에 있는 블록과 달력의 기간뿐이다. 칸·집계 방식·조건·행 수는 그 블록의 settings 에서만 읽는다
  * - 행은 목록 API 와 같은 조건으로 고른다: 데이터 범위 → beforeList → 데이터 범위, 삭제·미사용 행 제외는 모델 where()
@@ -20,10 +20,14 @@ trait BuilderApiWidgetTrait
     protected int $calendarMaxDays = 62;
 
     /**
-     * list·executeList·afterList 를 다시 만든 엔티티는 목록의 행이 모델 조회와 다를 수 있어 달력·차트를 내주지 않는다.
+     * list·executeList·afterList 를 다시 만든 엔티티는 목록의 행이 모델 조회와 다를 수 있어 달력·차트·통계 카드를 내주지 않는다.
      * 같은 행을 준다고 확인한 엔티티만 true 로 연다
      */
     protected bool $allowWidgetData = false;
+
+    /** 날짜 칸·숫자 칸으로 쓸 수 있는 DB 타입 */
+    protected array $widgetDateTypes = ['date', 'datetime', 'timestamp'];
+    protected array $widgetNumberTypes = ['tinyint', 'smallint', 'mediumint', 'int', 'bigint', 'decimal', 'float', 'double'];
 
     public function widgetData_get()
     {
@@ -33,11 +37,18 @@ trait BuilderApiWidgetTrait
         if(count($unknown)) $this->denyWidgetData('unknown parameter', (string)reset($unknown));
 
         [$component, $settings] = $this->getDataWidget($query['source'] ?? '');
-        $result = $component === 'block.calendar'
-            ? $this->getCalendarData($settings, $query['start'] ?? null, $query['end'] ?? null)
-            : $this->getChartData($settings);
+        switch ($component) {
+            case 'block.calendar' :
+                $result = $this->getCalendarData($settings, $query['start'] ?? null, $query['end'] ?? null);
+                break;
+            case 'block.stat' :
+                $result = $this->getStatData($settings);
+                break;
+            default :
+                $result = $this->getChartData($settings);
+        }
 
-        // 차트는 화면을 열 때마다 저절로 불리고 레코드를 보이지 않는다 → 목록처럼 레코드가 나가는 달력만 남긴다
+        // 차트·통계 카드는 화면을 열 때마다 저절로 불리고 레코드를 보이지 않는다 → 목록처럼 레코드가 나가는 달력만 남긴다
         if($component === 'block.calendar') $this->loggingUserlog();
         $this->response(['code' => DATA_RETRIEVED, 'data' => $result]);
     }
@@ -56,7 +67,7 @@ trait BuilderApiWidgetTrait
         $component = $widget['component'] ?? '';
         $settings = is_array($widget['settings'] ?? null) ? $widget['settings'] : [];
         $api = ($settings['api'] ?? '') ?: (($settings['resource'] ?? '') ?: ($m[1] ?? ''));
-        if(!in_array($component, ['block.calendar', 'block.chart'], true) || !is_string($api) || strcasecmp($api, $this->router->class) !== 0
+        if(!is_string($component) || !isset(WIDGET_DATA_FIELDS[$component]) || !is_string($api) || strcasecmp($api, $this->router->class) !== 0
             || $this->isDisabledEndpoint('index', 'get') || !property_exists($this, 'Model') || !$this->Model) {
             $this->response(['code' => DATA_NOT_EXIST], RestController::HTTP_NOT_FOUND);
         }
@@ -118,7 +129,7 @@ trait BuilderApiWidgetTrait
 
         $end = $settings['end'] ?? '';
         $color = $settings['color'] ?? '';
-        foreach (array_filter(['start' => $settings['start'], 'end' => $end]) as $param => $field) $this->checkWidgetColumn($param, $field, ['date', 'datetime', 'timestamp']);
+        foreach (array_filter(['start' => $settings['start'], 'end' => $end]) as $param => $field) $this->checkWidgetColumn($param, $field, $this->widgetDateTypes);
         foreach (array_filter(['title_field' => $settings['title_field'], 'color' => $color]) as $param => $field) $this->checkWidgetField($param, $field);
 
         $keys = $this->Model->identifier ? [$this->Model->identifier] : $this->Model->primaryKeyList;
@@ -185,18 +196,17 @@ trait BuilderApiWidgetTrait
         $aggregate = $settings['aggregate'] ?? 'count';
         $unit = $settings['unit'] ?? '';
         $field = $settings['field'] ?? '';
-        $this->checkWidgetColumn('group', $settings['group'], $unit === '' ? [] : ['date', 'datetime', 'timestamp']);
-        if($field !== '') $this->checkWidgetColumn('field', $field, ['tinyint', 'smallint', 'mediumint', 'int', 'bigint', 'decimal', 'float', 'double']);
+        $this->checkWidgetColumn('group', $settings['group'], $unit === '' ? [] : $this->widgetDateTypes);
+        if($field !== '') $this->checkWidgetColumn('field', $field, $this->widgetNumberTypes);
 
         $spec = ['aggregate' => $aggregate, 'field' => $field, 'group' => $settings['group'], 'unit' => $unit, 'limit' => 0];
         $data = $this->getWidgetConditions();
         $number = function ($value) use ($aggregate) {
-            if($value === null) return null;
-            return $aggregate === 'count' ? (int)$value : (float)$value;
+            return $this->toWidgetNumber($aggregate, $value);
         };
 
         if($unit !== '') {
-            $labels = $this->getChartDates($unit, (int)($settings['period'] ?? ($unit === 'day' ? 30 : 12)));
+            $labels = $this->getChartDates($unit, get_widget_period($settings));
             $data['period'] = ['start' => $settings['group'], 'end' => '', 'from' => $labels['from'], 'to' => $labels['to']];
             $values = array_column($this->Model->getAggregateList($spec, $data), 'agg_result', 'agg_name');
             // 행이 없는 날도 자리를 둔다. 평균은 0 이 아니라 값 없음
@@ -220,6 +230,34 @@ trait BuilderApiWidgetTrait
             $others = $number($total - array_sum(array_column($points, 'value')));
         }
         return ['points' => $points, 'others' => $others, 'truncated' => $truncated];
+    }
+
+    protected function toWidgetNumber(string $aggregate, $value)
+    {
+        if($value === null) return null;
+        return $aggregate === 'count' ? (int)$value : (float)$value;
+    }
+
+    /* --------------------------------------------------------------- */
+    /* 통계 카드                                                         */
+    /* --------------------------------------------------------------- */
+
+    /** {value}. 행이 없으면 건수·합계는 0, 평균은 null(값 없음) */
+    protected function getStatData(array $settings): array
+    {
+        $aggregate = $settings['aggregate'] ?? 'count';
+        $unit = $settings['unit'] ?? '';
+        $field = $settings['field'] ?? '';
+        if($field !== '') $this->checkWidgetColumn('field', $field, $this->widgetNumberTypes);
+
+        $data = $this->getWidgetConditions();
+        if($unit !== '') {
+            $this->checkWidgetColumn('date', $settings['date'], $this->widgetDateTypes);
+            $dates = $this->getChartDates($unit, get_widget_period($settings));
+            $data['period'] = ['start' => $settings['date'], 'end' => '', 'from' => $dates['from'], 'to' => $dates['to']];
+        }
+        $rows = $this->Model->getAggregateList(['aggregate' => $aggregate, 'field' => $field, 'group' => '', 'unit' => '', 'limit' => 0], $data);
+        return ['value' => $this->toWidgetNumber($aggregate, $rows[0]->agg_result ?? ($aggregate === 'avg' ? null : 0))];
     }
 
     /** 오늘이 든 묶음까지 최근 $count 개 [list 이름들, from, to(그 앞까지)] */

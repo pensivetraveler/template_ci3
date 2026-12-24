@@ -24,7 +24,7 @@ trait BuilderWebBlockTrait
         'block.modal-trigger' => 'trigger', 'block.log-list' => 'log', 'block.menu-list' => 'menu_list', 'block.menu-auth' => 'list',
         'block.comments' => 'comments', 'block.excel-import' => 'excel',
         'block.system-config' => 'system_config', 'block.system-code' => 'system_code',
-        'block.calendar' => 'calendar', 'block.chart' => 'chart',
+        'block.calendar' => 'calendar', 'block.chart' => 'chart', 'block.stat' => 'stat',
     ];
 
     /** settings 에서 메서드 설정 properties 로 넘기는 키 */
@@ -100,7 +100,7 @@ trait BuilderWebBlockTrait
         $kind = is_string($component) ? ($this->blockKinds[$component] ?? '') : '';
         if($kind === '') return $this->skipBlock("widget '{$id}' has no renderable component");
         if($kind === 'trigger') return $this->resolveTrigger($widget, $settings);
-        if(in_array($kind, ['calendar', 'chart'], true)) {
+        if(isset(WIDGET_DATA_FIELDS[$component])) {
             $errors = get_widget_data_errors($component, $settings);
             if(count($errors)) return $this->skipBlock("widget '{$id}' settings.".key($errors).': '.reset($errors));
         }
@@ -167,13 +167,14 @@ trait BuilderWebBlockTrait
             'identifier' => [],
         ];
 
-        if(in_array($kind, ['calendar', 'chart'], true)) {
+        if(isset(WIDGET_DATA_FIELDS[$component])) {
             // 데이터 API 가 이 이름으로 settings 를 다시 읽는다
             $block['source'] = "{$this->router->class}/{$this->blockScreenMethod()}/{$id}";
             // 상세는 이 화면의 fragment 가 준다. 줄 수 없는 화면이면 누를 수 없게 한다
             $block['detail'] = $kind === 'calendar' && $this->hasListChild($block, 'modal')
                 && in_array('modal', $this->methodConfig['layout']['allowed'] ?? [], true) && $this->isFragmentMethod($this->blockScreenMethod());
         }
+        if($kind === 'stat') $block['statLink'] = $this->getStatLink($block);
         if($kind === 'comments') {
             $target = null;
             $this->withBlock($block, function () use ($id, &$target) {
@@ -241,7 +242,7 @@ trait BuilderWebBlockTrait
      */
     protected function findBlockMethod(string $kind, string $component, array $settings, array $route, bool $own, string $mode): ?array
     {
-        $category = ['filter' => 'list', 'log' => 'list', 'calendar' => 'list', 'chart' => 'list', 'comments' => 'view'][$kind] ?? $kind;
+        $category = ['filter' => 'list', 'log' => 'list', 'calendar' => 'list', 'chart' => 'list', 'stat' => 'list', 'comments' => 'view'][$kind] ?? $kind;
         $listType = $kind === 'log' ? 'log' : 'table';
         $methods = $route['methods'];
         $fits = function (string $name, array $config) use ($category, $listType, $mode) {
@@ -379,12 +380,12 @@ trait BuilderWebBlockTrait
         return $this->isSystemAdmin || count($this->findPageMenus($this->menuList, $method, $baseMethod, $class)) > 0;
     }
 
-    /** 목록·로그·검색 폼·상세·댓글 read, 폼 create|update, 엑셀 가져오기 import. 달력·차트는 데이터 API 와 같이 늘 read. 그 밖의 자기 리소스는 화면과 같은 기준(목록은 화면을 연 것으로 충분, 상세·댓글은 read|update) */
+    /** 목록·로그·검색 폼·상세·댓글 read, 폼 create|update, 엑셀 가져오기 import. 달력·차트·통계 카드는 데이터 API 와 같이 늘 read. 그 밖의 자기 리소스는 화면과 같은 기준(목록은 화면을 연 것으로 충분, 상세·댓글은 read|update) */
     protected function isBlockAllowed(string $kind, bool $own, bool $hasRecord, string $auth): bool
     {
         if($kind === 'excel') return is_auth_avaliable('import', $auth);
         if($kind === 'form') return is_auth_avaliable($hasRecord ? 'update' : 'create', $auth);
-        if(!$own || in_array($kind, ['calendar', 'chart'], true)) return is_auth_avaliable('read', $auth);
+        if(!$own || in_array($kind, ['calendar', 'chart', 'stat'], true)) return is_auth_avaliable('read', $auth);
         return !in_array($kind, ['view', 'comments'], true) || is_auth_avaliable('read', $auth) || is_auth_avaliable('update', $auth);
     }
 
@@ -469,6 +470,7 @@ trait BuilderWebBlockTrait
                 break;
             case 'calendar' :
             case 'chart' :
+            case 'stat' :
                 $this->addDataWidget($block);
                 break;
             case 'comments' :
@@ -482,7 +484,7 @@ trait BuilderWebBlockTrait
         $this->addWidgetVars($block['id'], ['CONTEXT' => $this->getBlockContext($block)]);
     }
 
-    /** 달력·차트의 설정. 칸 이름과 집계 방식은 내려 주지 않는다 — 데이터 API 가 SOURCE 로 서버 설정을 다시 읽는다 */
+    /** 달력·차트·통계 카드의 설정. 칸 이름과 집계 방식은 내려 주지 않는다 — 데이터 API 가 SOURCE 로 서버 설정을 다시 읽는다 */
     protected function addDataWidget(array $block): void
     {
         $settings = $block['settings'];
@@ -494,7 +496,7 @@ trait BuilderWebBlockTrait
         if($block['kind'] === 'calendar') {
             $vars['CALENDAR_VIEW'] = $settings['view'] ?? 'month';
             if($block['detail']) $vars['STACK'] = ['view' => $block['source'].'-modal'];
-        }else{
+        }elseif($block['kind'] === 'chart') {
             $vars += ['CHART_TYPE' => $settings['type'], 'CHART_AGGREGATE' => $settings['aggregate'] ?? 'count', 'CHART_UNIT' => $settings['unit'] ?? ''];
         }
         $this->addWidgetVars($block['id'], $vars);
@@ -507,10 +509,26 @@ trait BuilderWebBlockTrait
         if($kind === 'calendar') {
             $this->addCSS[] = [$libs.'fullcalendar/fullcalendar.css'];
             $this->addJS['tail'][] = [$libs.'fullcalendar/fullcalendar.js', $class.'BuilderCalendar.js'];
+        }elseif($kind === 'stat') {
+            $this->addJS['tail'][] = [$class.'BuilderStat.js'];
         }else{
             $this->addCSS[] = [$libs.'apex-charts/apex-charts.css'];
             $this->addJS['tail'][] = [$libs.'apex-charts/apexcharts.js', $class.'BuilderChart.js'];
         }
+    }
+
+    /** 통계 카드가 가리킬 목록 화면. 이 화면 자신이거나 열 수 없으면 '' — 기준은 setupPlatformPage() 와 같다(메뉴 없는 리소스는 시스템 관리자만) */
+    protected function getStatLink(array $block): string
+    {
+        $properties = $block['state']['routeConfig']['properties'];
+        $method = $block['method'];
+        if($block['own'] && $method === $this->blockScreenMethod()) return '';
+        if(!in_array($method, $properties['allows'], true)) return '';
+        if(!$this->isSystemAdmin) {
+            $hasMenu = count($this->findPageMenus($this->fullMenuList, $method, $properties['baseMethod'], $block['class'])) > 0;
+            if($hasMenu ? !count($this->findPageMenus($this->menuList, $method, $properties['baseMethod'], $block['class'])) : !$this->hasClassMenu($this->menuList, $block['class'])) return '';
+        }
+        return $block['state']['href'].($method === $properties['baseMethod'] ? '' : "/{$method}");
     }
 
     /** 옆 폼을 쓰지 않는 목록(settings.formExist false, 또는 등록·수정 권한 없음): 등록·수정 화면이 있으면 그리로 가고, 없으면 그 버튼을 뺀다 */
@@ -631,6 +649,15 @@ trait BuilderWebBlockTrait
             case 'calendar' :
             case 'chart' :
                 $data['dataWidgetId'] = $block['id'];
+                $this->addDataWidgetScripts($block['kind']);
+                break;
+            case 'stat' :
+                $settings = $block['settings'];
+                $data['dataWidgetId'] = $block['id'];
+                $data['statLink'] = $block['statLink'];
+                $data['statIcon'] = $settings['icon'] ?? '';
+                $data['statName'] = ['sum' => 'Sum', 'avg' => 'Average'][$settings['aggregate'] ?? ''] ?? 'Count';
+                $data['statPeriod'] = ($settings['unit'] ?? '') === '' ? '' : sprintf(lang($settings['unit'] === 'day' ? 'Last %d days' : 'Last %d months'), get_widget_period($settings));
                 $this->addDataWidgetScripts($block['kind']);
                 break;
             case 'comments' :

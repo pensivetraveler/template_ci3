@@ -43,6 +43,12 @@ class DataWidgetTest extends ApiTestCase
                 $widget('avg', 'chart', $chart + ['group' => 'open_yn', 'aggregate' => 'avg', 'field' => 'view_count']),
                 $widget('day', 'chart', ['type' => 'line'] + $chart + ['group' => 'created_dt', 'unit' => 'day', 'period' => 3]),
                 $widget('month', 'chart', $chart + ['group' => 'created_dt', 'unit' => 'month', 'period' => 2]),
+                $widget('s-count', 'stat', ['resource' => self::ITEM, 'title' => 'lang:<b>Stat', 'icon' => 'ri-article-line']),
+                $widget('s-sum', 'stat', ['resource' => self::ITEM, 'aggregate' => 'sum', 'field' => 'view_count']),
+                $widget('s-avg', 'stat', ['resource' => self::ITEM, 'aggregate' => 'avg', 'field' => 'view_count']),
+                $widget('s-day', 'stat', ['resource' => self::ITEM, 'date' => 'created_dt', 'unit' => 'day', 'period' => 3]),
+                $widget('s-none', 'stat', ['resource' => self::ITEM, 'aggregate' => 'avg', 'field' => 'view_count', 'date' => 'updated_dt', 'unit' => 'month', 'period' => 1]),
+                $widget('s-zero', 'stat', ['resource' => self::ITEM, 'aggregate' => 'sum', 'field' => 'view_count', 'date' => 'updated_dt', 'unit' => 'month']),
                 $widget('list', 'list', ['resource' => 'articles']),
                 // 설정이 틀린 것
                 $widget('bad-sum', 'chart', $chart + ['group' => 'open_yn', 'aggregate' => 'sum', 'field' => 'subject']),
@@ -50,6 +56,10 @@ class DataWidgetTest extends ApiTestCase
                 $widget('bad-pin', 'chart', $chart + ['group' => 'link']),
                 $widget('bad-date', 'calendar', ['start' => 'subject'] + $calendar),
                 $widget('bad-api', 'chart', $chart + ['group' => 'password']),
+                $widget('bad-stat-sum', 'stat', ['resource' => self::ITEM, 'aggregate' => 'sum', 'field' => 'subject']),
+                $widget('bad-stat-pin', 'stat', ['resource' => self::ITEM, 'aggregate' => 'sum', 'field' => 'link']),
+                $widget('bad-stat-date', 'stat', ['resource' => self::ITEM, 'date' => 'subject', 'unit' => 'day']),
+                $widget('bad-stat-unit', 'stat', ['resource' => self::ITEM, 'unit' => 'day']),
                 $widget('made', 'chart', ['resource' => self::MADE] + $chart + ['group' => 'open_yn']),
             ]]],
         ]]);
@@ -189,6 +199,17 @@ class '.ucfirst($class).' extends Common
         $this->assertSame([date('Y-m', strtotime('first day of last month')) => 0, date('Y-m') => 2], $months);
     }
 
+    public function testStatCountsOnlyRowsOfTheList(): void
+    {
+        $client = $this->client();
+        $values = [];
+        foreach (['s-count', 's-sum', 's-avg', 's-day', 's-none', 's-zero'] as $widget) $values[$widget] = $this->data($client, $widget);
+        // 삭제·숨김·범위 밖의 1000 은 들어가지 않는다. 행이 없으면 평균은 0 이 아니라 값 없음
+        $this->assertEquals(['s-count' => ['value' => 8], 's-sum' => ['value' => 50], 's-avg' => ['value' => 6.25], 's-day' => ['value' => 2], 's-none' => ['value' => null], 's-zero' => ['value' => 0]], $values);
+        $this->assertNull($values['s-none']['value']);
+        $this->assertGreaterThan(8, $this->data($this->systemAdmin(), 's-count')['value'], '범위가 없는 시스템 관리자');
+    }
+
     /** 차트는 화면을 열 때마다 불리므로 사용자 로그를 남기지 않고, 레코드를 보이는 달력은 목록처럼 남긴다 */
     public function testOnlyCalendarWritesUserLog(): void
     {
@@ -196,7 +217,8 @@ class '.ucfirst($class).' extends Common
         $count = function (): int { return (int)TestDb::value('SELECT COUNT(*) FROM tbl_user_logs'); };
         $before = $count();
         $this->data($client, 'open');
-        $this->assertSame($before, $count(), '차트');
+        $this->data($client, 's-count');
+        $this->assertSame($before, $count(), '차트·통계 카드');
         $this->data($client, 'cal', self::FEBRUARY);
         $this->assertSame($before + 1, $count(), '달력');
     }
@@ -215,7 +237,7 @@ class '.ucfirst($class).' extends Common
         // 등록·수정만 있거나(메뉴는 보임) 권한 행이 없다
         foreach (['101000' => 'read', '000000' => 'read', '' => 'menu'] as $auth => $reason) {
             $client = $this->client($auth === '' ? null : (string)$auth);
-            foreach (['cal' => self::FEBRUARY, 'open' => []] as $widget => $query) {
+            foreach (['cal' => self::FEBRUARY, 'open' => [], 's-count' => []] as $widget => $query) {
                 $response = $this->get($client, $widget, $query);
                 $this->assertSame(403, $response->status, "$auth $widget");
                 $this->assertStringNotContainsString('공개', $response->body);
@@ -229,7 +251,7 @@ class '.ucfirst($class).' extends Common
     {
         $client = $this->client();
         foreach ([['group' => 'subject'], ['field' => 'view_count'], ['filters' => ['where' => ['open_yn' => 'N']]], ['format' => 'datatable'], ['limit' => 1], ['_mode' => 'option'], ['orderField' => 'subject'], ['board_id' => self::OUT]] as $extra) {
-            $this->assertSame(400, $this->get($client, 'open', $extra)->status, json_encode($extra));
+            foreach (['open', 's-count'] as $widget) $this->assertSame(400, $this->get($client, $widget, $extra)->status, $widget.json_encode($extra));
         }
         foreach (['list', 'nothing', 'cal-modal', 'open--m1', 'open/x', "open'"] as $widget) $this->assertSame(404, $this->get($client, $widget)->status, $widget);
         // 설정의 리소스와 다른 API 로는 부를 수 없다
@@ -246,7 +268,8 @@ class '.ucfirst($class).' extends Common
     public function testWrongSettingsAreRefused(): void
     {
         $client = $this->client();
-        foreach (['bad-sum' => 'type varchar', 'bad-col' => 'is not a column', 'bad-pin' => 'cannot be shown', 'bad-date' => 'type varchar', 'bad-api' => 'cannot be shown'] as $widget => $message) {
+        foreach (['bad-sum' => 'type varchar', 'bad-col' => 'is not a column', 'bad-pin' => 'cannot be shown', 'bad-date' => 'type varchar', 'bad-api' => 'cannot be shown',
+            'bad-stat-sum' => 'type varchar', 'bad-stat-pin' => 'cannot be shown', 'bad-stat-date' => 'type varchar', 'bad-stat-unit' => 'required with unit'] as $widget => $message) {
             $response = $this->get($client, $widget, $widget === 'bad-date' ? self::FEBRUARY : []);
             $this->assertSame(400, $response->status, $widget);
             $this->assertStringContainsString($message, $response->body, $widget);
@@ -269,12 +292,17 @@ class '.ucfirst($class).' extends Common
     public function testScreen(): void
     {
         [$body, $widgets] = $this->open($this->client());
-        foreach (['cal', 'open', 'sum', 'day'] as $id) $this->assertStringContainsString('data-widget="'.$id.'"', $body);
+        foreach (['cal', 'open', 'sum', 'day', 's-count', 's-day'] as $id) $this->assertStringContainsString('data-widget="'.$id.'"', $body);
         $this->assertStringContainsString('&lt;b&gt;Cal', $body);
+        $this->assertStringContainsString('&lt;b&gt;Stat', $body);
+        $this->assertSame(1, substr_count($body, 'js/class/BuilderStat.js'));
+        $this->assertStringContainsString('최근 3일', $body);
+        $this->assertSame(['component', 'DATA_URI', 'SOURCE', 'CONTEXT'], array_keys($widgets['s-sum']), '칸·집계 방식은 내려 주지 않는다');
         $this->assertSame(1, substr_count($body, 'js/class/BuilderChart.js'));
         $this->assertSame(1, substr_count($body, 'fullcalendar/fullcalendar.js'));
         // 화면이 거절할 수 있는 틀린 설정은 그리지 않는다
         $this->assertArrayNotHasKey('bad-api', $widgets);
+        $this->assertArrayNotHasKey('bad-stat-unit', $widgets);
 
         $this->assertStringEndsWith('/admin/api/'.self::ITEM.'/widgetData', $widgets['cal']['DATA_URI']);
         $this->assertSame([self::SCREEN.'/board/cal', 'month', ['view' => self::SCREEN.'/board/cal-modal']], [$widgets['cal']['SOURCE'], $widgets['cal']['CALENDAR_VIEW'], $widgets['cal']['STACK']]);
@@ -285,9 +313,9 @@ class '.ucfirst($class).' extends Common
         foreach (['101000', null] as $auth) {
             $client = $this->client($auth);
             [$body, $widgets] = $this->open($client);
-            $this->assertDoesNotMatchRegularExpression('/data-(chart|calendar)=/', $body);
-            $this->assertSame([], array_intersect(array_keys($widgets), ['cal', 'open', 'sum']));
-            foreach (['cal', 'open', 'cal-modal?key=1'] as $path) {
+            $this->assertDoesNotMatchRegularExpression('/data-(chart|calendar|stat)=/', $body);
+            $this->assertSame([], array_intersect(array_keys($widgets), ['cal', 'open', 'sum', 's-count']));
+            foreach (['cal', 'open', 's-count', 'cal-modal?key=1'] as $path) {
                 $response = $client->request('GET', '/admin/'.self::SCREEN."/fragment/board/$path");
                 $this->assertContains($response->status, $path === 'cal-modal?key=1' ? [404] : [403], $path);
                 $this->assertSame(['msg'], array_keys($response->json));

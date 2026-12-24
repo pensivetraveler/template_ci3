@@ -255,6 +255,7 @@ class ResourceCheckerTest extends TestCase
     {
         $calendar = ['component' => 'block.calendar', 'start' => 'created_dt', 'title_field' => 'name'];
         $chart = ['component' => 'block.chart', 'type' => 'bar', 'group' => 'name'];
+        $stat = ['component' => 'block.stat'];
         $check = function (array $settings, string $level = 'error'): string {
             $component = $settings['component'];
             unset($settings['component']);
@@ -263,6 +264,7 @@ class ResourceCheckerTest extends TestCase
         foreach ([
             $calendar, $calendar + ['end' => 'updated_dt', 'color' => 'name', 'colors' => ['a' => 'danger'], 'view' => 'list', 'title' => 'lang:x', 'viewConfig' => 'items'], $calendar + ['color' => 'name', 'colors' => ['info', 'danger']],
             $chart, $chart + ['aggregate' => 'sum', 'field' => 'item_id', 'limit' => 30], ['type' => 'line', 'unit' => 'day', 'period' => 92, 'group' => 'created_dt'] + $chart, ['type' => 'donut', 'limit' => 8] + $chart,
+            $stat, $stat + ['aggregate' => 'avg', 'field' => 'item_id', 'icon' => 'ri-article-line'], $stat + ['date' => 'created_dt', 'unit' => 'month', 'period' => 36],
         ] as $settings) {
             if(isset($settings['viewConfig'])) unset($settings['viewConfig']);
             $this->assertSame(['', ''], [$check($settings), $check($settings, 'warning')], json_encode($settings));
@@ -289,6 +291,15 @@ class ResourceCheckerTest extends TestCase
             [$chart + ['unit' => 'month', 'period' => 37], ['must be 1..36']],
             [$chart + ['unit' => 'day', 'limit' => 5], ['only without unit']],
             [$chart + ['where' => ['1' => '1']], ['settings.where: unknown key']],
+            [$stat + ['aggregate' => 'sum'], ['settings.field: required for sum']],
+            [$stat + ['field' => 'item_id'], ['count does not use a field']],
+            [$stat + ['aggregate' => 'sum', 'field' => 'password'], ["'password' cannot be shown"]],
+            [$stat + ['unit' => 'day'], ['settings.date: required with unit']],
+            [$stat + ['date' => 'created_dt'], ['settings.date: only with unit']],
+            [$stat + ['period' => 7], ['settings.period: only with unit']],
+            [$stat + ['date' => 'created_dt', 'unit' => 'day', 'period' => 93], ['settings.period']],
+            [$stat + ['icon' => 'ri-x" onclick="y'], ['settings.icon']],
+            [$stat + ['where' => ['open_yn' => 'Y']], ['settings.where: unknown key']],
         ];
         foreach ($cases as [$settings, $messages]) {
             $errors = $check($settings);
@@ -297,6 +308,7 @@ class ResourceCheckerTest extends TestCase
         // 같은 문제를 두 번 알리지 않는다
         $this->assertSame(1, substr_count($check(['component' => 'block.chart']), 'settings.type'));
         $this->assertStringContainsString("field 'nothing' is not in the form, list or view config", $check(['group' => 'nothing'] + $chart, 'warning'));
+        $this->assertStringContainsString("field 'nothing' is not in the form, list or view config", $check($stat + ['date' => 'nothing', 'unit' => 'day'], 'warning'));
 
         // 달력에 딸린 상세의 이름, 그것을 가리키는 주소
         $items = ['id' => 'cal0001', 'component' => 'block.calendar', 'settings' => ['resource' => 'items', 'start' => 'created_dt', 'title_field' => 'name']];

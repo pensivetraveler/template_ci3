@@ -9,6 +9,11 @@
 	</nav>
 </div>
 <div class="row g-6 mb-6">
+	<?php if(!count($blocks)): ?>
+	<div class="col-12">
+		<div class="card"><div class="card-body text-center text-body-secondary" data-widgets-empty><?=html_escape(lang('Nothing to show with your permission'))?></div></div>
+	</div>
+	<?php endif; ?>
 	<?php foreach ($blocks as $block): ?>
 	<div class="col-md-<?=(int)$block['colspan']?>">
 <?=$block['html']?>

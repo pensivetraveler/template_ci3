@@ -25,6 +25,11 @@ class WidgetScreenTest extends ApiTestCase
         $blank = function (array $widgets): array {
             return ['category' => 'blank', 'widgets' => $widgets];
         };
+        // 대시보드 설정에서 게시글 리소스만 없는 것으로 바꾼다
+        $config = [];
+        include APPPATH.'config/extra/admin/admin_route_config.php';
+        $gone = json_decode(str_replace('"articles"', '"gonearticles"', json_encode($config['route_config']['dashboard']['methods']['view']['widgets'])), true);
+        $stat = function (string $id, array $settings): array { return ['id' => $id, 'component' => 'block.stat', 'settings' => $settings]; };
         $own = [
             ['field' => 'demo_id', 'type' => 'hidden', 'subtype' => 'identifier'],
             ['field' => 'name', 'label' => 'lang:company.company_name'],
@@ -58,6 +63,8 @@ class WidgetScreenTest extends ApiTestCase
                         'widgets' => [$list('own', []), $list('other', ['resource' => 'companies'])]],
                     // 화면이 연 레코드를 고치는 폼과 다른 리소스의 등록 폼
                     'edit' => ['category' => 'form', 'type' => 'base', 'mode' => 'update', 'widgets' => [$form('own', []), $form('other', ['resource' => 'categories'])]],
+                    'gone' => $blank($gone),
+                    'stats' => $blank([$stat('s1', ['resource' => 'articles']), $stat('s2', ['resource' => 'userApprovals']), $stat('s3', ['resource' => self::CLASS_NAME, 'method' => 'items'])]),
                     'tabbed' => $blank([
                         $form('t1', ['resource' => self::CLASS_NAME], 'block.tabs'),
                         $form('t2', ['resource' => self::CLASS_NAME, 'key' => 2], 'block.tabs'),
@@ -234,15 +241,73 @@ class WidgetScreenTest extends ApiTestCase
     public function testDashboardShowsOnlyPermittedLists(): void
     {
         [, $xpath, $widgets] = $this->open($this->systemAdmin(), '/admin/dashboard');
-        $this->assertCount(2, $this->widgetsIn($xpath));
+        $this->assertCount(7, $this->widgetsIn($xpath));
         $this->assertSame($this->widgetsIn($xpath), $this->sortedKeys($widgets));
 
         [$id] = self::makeUser('USR002');
         self::grant('USR002', 'articles', '010000');
         self::grant('USR002', 'companies', '000000');
+        self::grant('USR002', 'administrators', '000000');
         [, $xpath, $widgets] = $this->open($this->login($id), '/admin/dashboard');
-        $this->assertCount(1, $this->widgetsIn($xpath));
-        $this->assertStringEndsWith('/articles', reset($widgets)['CONTEXT']['API_URI']);
+        $this->assertSame(['a2h7j4s', 'n5d8v1x', 'q4w7c2h', 'r4m8t2q'], $this->widgetsIn($xpath));
+        foreach ($widgets as $widget) $this->assertStringEndsWith('/articles', $widget['CONTEXT']['API_URI']);
+        $this->assertSame(0, $xpath->query('//*[@data-widgets-empty]')->length);
+
+        // 남는 것이 없으면 안내
+        self::grant('USR002', 'articles', '000000');
+        [, $xpath, $widgets] = $this->open($this->login($id), '/admin/dashboard');
+        $this->assertSame([[], []], [$this->widgetsIn($xpath), $widgets]);
+        $this->assertSame(1, $xpath->query('//*[@data-widgets-empty]')->length);
+    }
+
+    /** 파생 프로젝트가 게시글을 뺀 대시보드: 그 블록만 빠진다. 대시보드가 쓰는 데이터 주소는 모두 답한다 */
+    public function testDashboardWithoutResourceAndItsData(): void
+    {
+        $client = $this->systemAdmin();
+        [, $xpath, $widgets] = $this->open($client, '/admin/widgetdemo/gone');
+        $this->assertSame(['b6y3g9e', 'c9w3k6p', 'u8z1f5k'], $this->widgetsIn($xpath));
+        $this->assertSame(['b6y3g9e', 'c9w3k6p', 'u8z1f5k'], $this->sortedKeys($widgets));
+
+        [, , $widgets] = $this->open($client, '/admin/dashboard');
+        $count = 0;
+        foreach ($widgets as $id => $widget) {
+            if (!isset($widget['SOURCE'])) continue;
+            $response = $client->request('GET', parse_url($widget['DATA_URI'], PHP_URL_PATH).'?source='.$widget['SOURCE']);
+            $this->assertSame(200, $response->status, "$id {$response->body}");
+            $count++;
+        }
+        $this->assertSame(5, $count);
+        $value = $client->request('GET', '/admin/api/companies/widgetData?source=dashboard/view/b6y3g9e')->json['data'][0]['value'];
+        $this->assertSame((int)TestDb::value("SELECT COUNT(*) FROM tbl_company WHERE del_yn = 'N'"), $value);
+    }
+
+    /** 통계 카드의 링크는 그 목록 화면을 열 수 있을 때만 */
+    public function testStatLinksOnlyToScreensTheUserMayOpen(): void
+    {
+        $links = function (ApiClient $client): array {
+            [, $xpath] = $this->open($client, '/admin/widgetdemo/stats');
+            $found = [];
+            foreach ($xpath->query('//*[@data-widget]') as $node) {
+                $link = $xpath->query('.//a', $node)->item(0);
+                $found[$node->getAttribute('data-widget')] = $link ? parse_url($link->getAttribute('href'), PHP_URL_PATH) : '';
+            }
+            ksort($found);
+            return $found;
+        };
+        $this->assertSame(['s1' => '/admin/articles', 's2' => '/admin/userApprovals', 's3' => '/admin/widgetdemo/items'], $links($this->systemAdmin()));
+
+        self::addDemoMenu(self::CLASS_NAME);
+        [$id] = self::makeUser('USR002');
+        self::grant('USR002', self::CLASS_NAME);
+        self::grant('USR002', 'articles', '010000');
+        // userApprovals 는 메뉴가 없다: 블록은 관리자 등급에 보이지만 화면을 여는 기준을 알 수 없다
+        $client = $this->login($id);
+        $this->assertSame(['s1' => '/admin/articles', 's2' => '', 's3' => '/admin/widgetdemo/items'], $links($client));
+        $this->assertSame(200, $client->request('GET', '/admin/articles')->status);
+
+        // 읽을 수 없으면 카드가 없다
+        self::grant('USR002', 'articles', '100000');
+        $this->assertArrayNotHasKey('s1', $links($this->login($id)));
     }
 
     /** widgets 를 적지 않은 화면은 id 도 설정 키도 전과 같다 (id 는 WidgetIdTest) */

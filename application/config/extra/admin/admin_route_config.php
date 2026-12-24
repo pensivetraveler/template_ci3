@@ -57,6 +57,61 @@ $config['route_config'] = [
                 // 볼 권한이 없는 블록은 서버가 뺀다 (docs/builder/components.md 7장)
                 'widgets' => [
                     [
+                        'id' => 'n5d8v1x',
+                        'component' => 'block.stat',
+                        'colspan' => 3,
+                        'settings' => [
+                            'resource' => 'articles',
+                            'title' => 'lang:New Articles',
+                            'icon' => 'ri-quill-pen-line',
+                            'date' => 'created_dt',
+                            'unit' => 'day',
+                            'period' => 30,
+                        ],
+                    ],
+                    [
+                        'id' => 'a2h7j4s',
+                        'component' => 'block.stat',
+                        'colspan' => 3,
+                        'settings' => [
+                            'resource' => 'articles',
+                            'title' => 'lang:All Articles',
+                            'icon' => 'ri-article-line',
+                        ],
+                    ],
+                    [
+                        'id' => 'b6y3g9e',
+                        'component' => 'block.stat',
+                        'colspan' => 3,
+                        'settings' => [
+                            'resource' => 'companies',
+                            'title' => 'lang:Companies',
+                            'icon' => 'ri-building-line',
+                        ],
+                    ],
+                    [
+                        'id' => 'u8z1f5k',
+                        'component' => 'block.stat',
+                        'colspan' => 3,
+                        'settings' => [
+                            'resource' => 'administrators',
+                            'title' => 'lang:Administrators',
+                            'icon' => 'ri-team-line',
+                        ],
+                    ],
+                    [
+                        'id' => 'q4w7c2h',
+                        'component' => 'block.chart',
+                        'settings' => [
+                            'resource' => 'articles',
+                            'title' => 'lang:Articles by Date',
+                            'type' => 'line',
+                            'group' => 'created_dt',
+                            'unit' => 'day',
+                            'period' => 30,
+                        ],
+                    ],
+                    [
                         'id' => 'r4m8t2q',
                         'component' => 'block.list',
                         'colspan' => 7,

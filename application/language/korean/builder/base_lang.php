@@ -154,3 +154,15 @@ $lang['Calendar'] = '달력';
 $lang['Chart'] = '차트';
 $lang['All day'] = '종일';
 $lang['more'] = '개 더 보기';
+
+/**
+ * Statistic card, Dashboard
+ */
+$lang['Last %d days'] = '최근 %d일';
+$lang['Last %d months'] = '최근 %d개월';
+$lang['Nothing to show with your permission'] = '볼 수 있는 항목이 없습니다.';
+$lang['New Articles'] = '새 게시글';
+$lang['All Articles'] = '전체 게시글';
+$lang['Companies'] = '업체';
+$lang['Administrators'] = '관리자';
+$lang['Articles by Date'] = '날짜별 게시글';

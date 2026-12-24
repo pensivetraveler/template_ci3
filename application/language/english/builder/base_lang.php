@@ -154,3 +154,15 @@ $lang['Calendar'] = 'Calendar';
 $lang['Chart'] = 'Chart';
 $lang['All day'] = 'All day';
 $lang['more'] = 'more';
+
+/**
+ * Statistic card, Dashboard
+ */
+$lang['Last %d days'] = 'Last %d days';
+$lang['Last %d months'] = 'Last %d months';
+$lang['Nothing to show with your permission'] = 'There is nothing to show with your permission.';
+$lang['New Articles'] = 'New Articles';
+$lang['All Articles'] = 'All Articles';
+$lang['Companies'] = 'Companies';
+$lang['Administrators'] = 'Administrators';
+$lang['Articles by Date'] = 'Articles by Date';

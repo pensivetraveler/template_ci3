@@ -1,5 +1,5 @@
 /**
- * 달력·차트 블록 (빌더-171): 보이는 기간만 묻고, 서버 값은 글자로만 들어가고, 지우면 인스턴스·요청이 남지 않는다
+ * 달력·차트 블록 (빌더-171)·통계 카드(빌더-181): 보이는 기간만 묻고, 서버 값은 글자로만 들어가고, 지우면 인스턴스·요청이 남지 않는다
  * 실행: npm run test:js (브라우저 없이 필요한 것만 흉내 낸다)
  */
 const test = require('node:test');
@@ -25,7 +25,7 @@ function load(widgets) {
         const parts = {};
         const element = { dataset: { widget: id }, parts, contains: (node) => node === element };
         element.querySelector = (selector) => {
-            const name = selector.match(/^\[data-(?:calendar|chart)="(.+)"\]$/)[1];
+            const name = selector.match(/^\[data-(?:calendar|chart|stat)="(.+)"\]$/)[1];
             return (parts[name] ??= makeNode());
         };
         elements[id] = element;
@@ -53,7 +53,7 @@ function load(widgets) {
         BuilderModal: { open: async (option) => { state.modals.push(option); return { changed: option.key === 'changed' }; } },
         common: { WIDGETS: widgets, LOCALE: {} },
     };
-    vm.runInNewContext([escapeHtml, ...['BuilderWidgets', 'BuilderCalendar', 'BuilderChart'].map((name) => read(`class/${name}.js`))].join('\n')
+    vm.runInNewContext([escapeHtml, ...['BuilderWidgets', 'BuilderCalendar', 'BuilderChart', 'BuilderStat'].map((name) => read(`class/${name}.js`))].join('\n')
         + '\nObject.assign(this, { BuilderWidgets, BuilderChart });', context);
     Object.values(elements).forEach((element) => context.BuilderWidgets.mountElement(element));
     return { ...context, ...state, elements };
@@ -63,6 +63,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 
 const calendar = (more) => ({ component: 'block.calendar', DATA_URI: '/api/items/widgetData', SOURCE: 'a/b/c', CALENDAR_VIEW: 'month', ...more });
 const chart = (more) => ({ component: 'block.chart', DATA_URI: '/api/items/widgetData', SOURCE: 'a/b/d', CHART_TYPE: 'bar', CHART_AGGREGATE: 'count', CHART_UNIT: '', ...more });
+const stat = () => ({ component: 'block.stat', DATA_URI: '/api/items/widgetData', SOURCE: 'a/b/s' });
 const range = (month) => ({ start: new Date(2026, month, 1), end: new Date(2026, month + 1, 1) });
 const event = (more) => ({ key: 5, title: 'a', start: '2026-01-01', end: null, allDay: true, color: 'info', ...more });
 const nothing = () => {};
@@ -159,4 +160,31 @@ test('지우면 인스턴스를 없애고 늦게 온 응답을 그리지 않는�
     first.reload();
     second.reload();
     assert.deepStrictEqual([got, charts.length, requests.length, calendars[0].refetched], [[], 1, 2, 0]);
+});
+
+test('통계 카드는 블록 이름만 보내고, 값 없음과 오류를 0 과 구별한다', () => {
+    const { BuilderWidgets, requests, elements } = load({ a: stat() });
+    const shown = () => [elements.a.parts.value.textContent, elements.a.parts.message.textContent, elements.a.parts.message.classList.hidden];
+    assert.deepStrictEqual(plain(requests[0].data), { source: 'a/b/s' });
+
+    const answers = [[0, '0'], [1234.567, Number(1234.57).toLocaleString()], [null, '-']];
+    answers.forEach(([number, text]) => {
+        requests.at(-1).success({ data: [{ value: number }] });
+        assert.deepStrictEqual(shown(), [text, '', true]);
+        BuilderWidgets.get('a').reload();
+    });
+    requests.at(-1).error({ responseJSON: { msg: ATTACK } });
+    assert.deepStrictEqual(shown(), ['-', ATTACK, false]);
+});
+
+test('통계 카드를 지우거나 다시 부르면 앞의 응답을 버린다', () => {
+    const { BuilderWidgets, requests, elements } = load({ a: stat() });
+    const instance = BuilderWidgets.get('a');
+    instance.reload();
+    assert.strictEqual(requests[0].aborted, true);
+    requests[0].success({ data: [{ value: 1 }] });
+    BuilderWidgets.unmount(elements.a);
+    requests[1].success({ data: [{ value: 2 }] });
+    instance.reload();
+    assert.deepStrictEqual([elements.a.parts, requests[1].aborted, requests.length], [{}, true, 2]);
 });

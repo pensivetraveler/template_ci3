@@ -62,7 +62,7 @@ trait ResourceWidgetCheckTrait
             return;
         }
         $this->checkWidgetResource($component, $settings, isset($filterUsers[$widget['id']]), "{$path}.settings");
-        if(in_array($component, ['block.calendar', 'block.chart'], true)) $this->checkDataWidget($component, $settings, "{$path}.settings");
+        if(isset(WIDGET_DATA_FIELDS[$component])) $this->checkDataWidget($component, $settings, "{$path}.settings");
 
         $filter = $settings['filter'] ?? '';
         if(is_string($filter) && $filter !== '') {
@@ -77,7 +77,7 @@ trait ResourceWidgetCheckTrait
         }
     }
 
-    /** 달력·차트: 키끼리의 관계와 보일 수 없는 칸은 error(화면·API 도 거절한다), 그 리소스 설정에서 못 찾은 칸은 warning */
+    /** 달력·차트·통계 카드: 키끼리의 관계와 보일 수 없는 칸은 error(화면·API 도 거절한다), 그 리소스 설정에서 못 찾은 칸은 warning */
     protected function checkDataWidget(string $component, array $settings, string $path): void
     {
         $reported = array_column($this->issues, 'path');
@@ -101,7 +101,7 @@ trait ResourceWidgetCheckTrait
         }
         if(!$fields) return;
         $fields = array_merge($fields, ['created_dt', 'updated_dt', 'created_id', 'updated_id', 'use_yn'], (array)($route['properties']['identifier'] ?? []));
-        foreach ($component === 'block.calendar' ? ['start', 'end', 'title_field', 'color'] : ['group', 'field'] as $name) {
+        foreach (WIDGET_DATA_FIELDS[$component] as $name) {
             $value = $settings[$name] ?? '';
             if(is_string($value) && $value !== '' && !in_array($value, $fields, true)) {
                 $this->addIssue('warning', $this->join($path, $name), "field '{$value}' is not in the form, list or view config of '{$class}' - the data API refuses it unless it is a column of the resource");
