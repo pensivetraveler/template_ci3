@@ -157,7 +157,8 @@ class BoardCommentTest extends ApiTestCase
         foreach ([$closed, $deleted, self::$articles['hidden'], self::$articles['readonly'], self::$articles['none'], 99999999] as $articleId) {
             $commentId = self::addComment($articleId, '숨은 댓글', $userId);
             $before = [self::row($commentId), self::countComments()];
-            foreach (["add/$articleId", "edit/$commentId", "remove/$commentId"] as $path) {
+            // 쓰기만 닫은 게시판의 삭제는 testRemoveWhenWritingIsClosed
+            foreach (array_merge(["add/$articleId", "edit/$commentId"], $articleId === self::$articles['readonly'] ? [] : ["remove/$commentId"]) as $path) {
                 $response = self::post($client, $path, ['content' => '바꿈']);
                 $this->assertSame(404, $response->status, $path);
                 $bodies[] = $response->body;
@@ -201,7 +202,9 @@ class BoardCommentTest extends ApiTestCase
         $this->assertStringNotContainsString('보이나', self::open(self::$articles['none'], $client, '?comment='.$ids['none'])->body);
         $page = self::open(self::$articles['readonly'], $client);
         $this->assertStringContainsString('보이나-readonly', $page->body);
-        foreach (['memberComments', 'data-comment-edit', 'data-comment-template'] as $word) $this->assertStringNotContainsString($word, $page->body);
+        foreach (['data-comment-edit>', 'data-comment-reply', '<template', '<noscript><p'] as $word) $this->assertStringNotContainsString($word, $page->body);
+        $this->assertStringContainsString('data-comment-remove>', $page->body);
+        $this->assertStringNotContainsString('memberComments', self::open(self::$articles['readonly'])->body);
         $this->assertStringNotContainsString('auth?return', self::open(self::$articles['readonly'])->body);
 
         foreach ([self::$articles['member'], self::$articles['hidden']] as $articleId) {
@@ -245,6 +248,32 @@ class BoardCommentTest extends ApiTestCase
         $this->assertSame('Y', self::row($commentId)['del_yn']);
         foreach (['edit', 'remove'] as $method) $this->assertSame(404, self::post($owner, "$method/$commentId", ['content' => '다시'])->status);
         $this->assertSame([$added], self::shown(self::open($articleId, $owner)));
+    }
+
+    /** 쓰기를 닫아도 보이는 자기 댓글은 지운다. 남의 것·없는 것·보이지 않는 것은 같은 404 */
+    public function testRemoveWhenWritingIsClosed(): void
+    {
+        [$owner, $ownerId] = $this->member();
+        [$other] = $this->member();
+        $articleId = self::addArticle('readonly');
+        $commentId = self::addComment($articleId, '내 댓글', $ownerId);
+        $this->assertSame([1, 0], [substr_count(self::open($articleId, $owner)->body, 'data-comment-remove>'), substr_count(self::open($articleId, $other)->body, 'data-comment-remove>')]);
+        $this->assertStringContainsString('js/board.js', self::open($articleId, $owner)->body);
+
+        $missing = self::post($other, 'remove/99999999')->body;
+        $denied = self::post($other, "remove/$commentId");
+        $this->assertSame([404, $missing], [$denied->status, $denied->body]);
+        foreach ([['public', 'none'], ['none', 'read']] as [$read, $comment]) {
+            self::setAccess('readonly', $read, $comment);
+            $denied = self::post($owner, "remove/$commentId");
+            $this->assertSame([404, $missing], [$denied->status, $denied->body], "$read $comment");
+        }
+        self::setAccess('readonly', 'member', 'read');
+        $this->assertSame(404, self::post($owner, "edit/$commentId", ['content' => '고침'])->status);
+        $this->assertSame(['내 댓글', 'N'], [self::row($commentId)['content'], self::row($commentId)['del_yn']]);
+        $this->assertSame(200, self::post($owner, "remove/$commentId")->status);
+        $this->assertSame('Y', self::row($commentId)['del_yn']);
+        $this->assertSame(404, self::post($owner, "remove/$commentId")->status);
     }
 
     /** 관리자 화면: 회원이 쓴 댓글은 운영자가 지운다. 수정은 본인만, 관리자끼리는 본인만(시스템 관리자는 모두) */

@@ -285,7 +285,8 @@
 			if (remove !== null) remove.addEventListener('click', () => removeComment(id, buttons, remove));
 			buttons.hidden = false;
 		}
-		section.append(createForm({ url: labels.add, label: labels.writeLabel }).form);
+		// 쓰기를 닫은 게시판에는 폼이 없다. 자기 댓글 삭제만 된다
+		if (template !== null) section.append(createForm({ url: labels.add, label: labels.writeLabel }).form);
 		showCommentStatus(section);
 	}
 

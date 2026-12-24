@@ -47,15 +47,15 @@ class MemberComments extends Common
 
     public function edit_post($commentId = '')
     {
-        $where = $this->getOwnWhere($commentId);
+        $where = $this->getOwnWhere($commentId, true);
         $this->save(['content' => $this->getContent($this->getRequestBody('post'))], $where);
         $this->finish(DATA_EDITED, $where['comment_id']);
     }
 
-    /** 관리자 화면의 삭제와 같다: 행은 del_yn 이 되고 답글은 남는다 */
+    /** 쓰기를 닫은 게시판에서도 보이는 자기 댓글은 지운다. 행은 del_yn 이 되고 답글은 남는다 */
     public function remove_post($commentId = '')
     {
-        $where = $this->getOwnWhere($commentId);
+        $where = $this->getOwnWhere($commentId, false);
         $this->save(['del_yn' => 'Y'], $where);
         $this->finish(DATA_DELETED, $where['comment_id']);
     }
@@ -65,11 +65,12 @@ class MemberComments extends Common
         return (string)$this->session->userdata('user_id');
     }
 
-    /** 고칠 수 있는 자기 댓글을 잠그고, 저장하는 문장에도 걸 같은 조건을 돌려준다 */
-    private function getOwnWhere($commentId): array
+    /** 고치거나($isWriting) 지울 수 있는 자기 댓글을 잠그고, 저장하는 문장에도 걸 같은 조건을 돌려준다 */
+    private function getOwnWhere($commentId, bool $isWriting): array
     {
         $articleId = $this->memberComment->lockComment($this->getUserId(), $commentId);
-        if($articleId === null || !$this->memberComment->isWritable($articleId) || !$this->memberComment->isOwn($articleId, (string)$commentId, $this->getUserId())) $this->denyComment();
+        $isOpen = $articleId !== null && ($isWriting ? $this->memberComment->isWritable($articleId) : $this->memberComment->isReadable($articleId));
+        if(!$isOpen || !$this->memberComment->isOwn($articleId, (string)$commentId, $this->getUserId())) $this->denyComment();
         return ['comment_id' => (string)$commentId, 'article_id' => $articleId, 'created_id' => $this->getUserId(), 'del_yn' => 'N'];
     }
 

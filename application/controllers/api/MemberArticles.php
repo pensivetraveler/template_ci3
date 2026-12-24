@@ -45,7 +45,7 @@ class MemberArticles extends Common
 
     public function edit_post($articleId = '')
     {
-        $article = $this->getOwnArticle($articleId);
+        $article = $this->lockArticle($articleId, true);
         $articleId = (string)$article['article_id'];
         $current = array_column($this->memberArticle->getFiles($articleId), 'file_id');
         // 이 글에 달린 것만 뺀다. 다른 번호는 보내도 쓰지 않는다
@@ -59,10 +59,10 @@ class MemberArticles extends Common
         $this->finish(DATA_EDITED, $articleId, $removedPaths);
     }
 
-    /** 관리자 화면의 삭제와 같다: 글만 del_yn 이 되고 댓글과 첨부는 남는다. 첨부는 비공개라 글이 없으면 받을 수 없다 */
+    /** 쓰기를 닫은 게시판에서도 보이는 자기 글은 지운다. 관리자 화면의 삭제와 같다: 글만 del_yn 이 되고 댓글과 첨부는 남는다. 첨부는 비공개라 글이 없으면 받을 수 없다 */
     public function remove_post($articleId = '')
     {
-        $article = $this->getOwnArticle($articleId);
+        $article = $this->lockArticle($articleId, false);
         if($this->Model_Article->modData(['del_yn' => 'Y'], $this->getArticleWhere($article)) === false) $this->response(['code' => INTERNAL_SERVER_ERROR]);
         $this->finish(DATA_DELETED, (string)$article['article_id']);
     }
@@ -72,11 +72,12 @@ class MemberArticles extends Common
         return (string)$this->session->userdata('user_id');
     }
 
-    private function getOwnArticle($articleId): array
+    /** 고치거나($isEditing) 지울 수 있는 자기 글을 잠그고 돌려준다 */
+    private function lockArticle($articleId, bool $isEditing): array
     {
         $articleId = Public_reader::parseKey($articleId, true);
         $this->memberArticle->lock($this->getUserId(), $articleId);
-        $article = $this->memberArticle->getOwnArticle($articleId, $this->getUserId());
+        $article = $isEditing ? $this->memberArticle->getEditableArticle($articleId, $this->getUserId()) : $this->memberArticle->getOwnArticle($articleId, $this->getUserId());
         if($article === null) $this->denyArticle();
         return $article;
     }
