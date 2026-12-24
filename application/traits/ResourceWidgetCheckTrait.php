@@ -48,6 +48,10 @@ trait ResourceWidgetCheckTrait
         }
 
         $this->checkValue($settings, ['type' => 'object', 'extends' => $component], "{$path}.settings");
+        if($component === 'block.modal-trigger') {
+            $this->checkTrigger($settings, $components, "{$path}.settings");
+            return;
+        }
         $this->checkWidgetResource($component, $settings, isset($filterUsers[$widget['id']]), "{$path}.settings");
 
         $filter = $settings['filter'] ?? '';
@@ -60,6 +64,70 @@ trait ResourceWidgetCheckTrait
         }
         if($component === 'block.filter' && !isset($filterUsers[$widget['id']])) {
             $this->addIssue('warning', $path, "no block.list points to this filter (settings.filter)");
+        }
+    }
+
+    /** 모달 버튼: 가리키는 화면·블록이 있고 조회 조건을 채울 수 있는지 */
+    protected function checkTrigger(array $settings, array $components, string $path): void
+    {
+        $this->checkSource($settings['source'] ?? '', ($settings['mode'] ?? '') === 'pick', $this->join($path, 'source'));
+
+        $reload = $settings['reload'] ?? '';
+        if(is_string($reload) && $reload !== '' && ($components[$reload] ?? '') !== 'block.list') {
+            $this->addIssue('error', $this->join($path, 'reload'), "widget '{$reload}' is not a block.list of this screen");
+        }
+
+        $filter = $settings['params']['filter'] ?? [];
+        if(!is_array($filter)) return;
+        $hasRecord = in_array($this->context['method']['category'] ?? '', ['form', 'view'], true);
+        foreach ($filter as $field => $value) {
+            if(!is_scalar($value) || $value === '') {
+                $this->addIssue('error', $this->join($path, "params.filter.{$field}"), 'must be a value');
+            }elseif(is_string($value) && preg_match('/^\{.*\}$/s', $value) && !($value === '{key}' && $hasRecord)) {
+                $this->addIssue('error', $this->join($path, "params.filter.{$field}"), "'{$value}' cannot be filled on this screen (only '{key}', on a form or view screen)");
+            }
+        }
+    }
+
+    /** '{class}/{method}[/{widget id}]' 가 fragment 로 줄 수 있는 블록인지 (BuilderWebFragmentTrait 와 같은 규칙) */
+    protected function checkSource($source, bool $needsList, string $path): void
+    {
+        if(!is_string($source) || !preg_match('#^([^/]+)/([^/]+)(?:/([^/]+))?$#', $source, $m)) return;
+
+        $routes = $this->config['route_config'] ?? [];
+        $route = $routes[$m[1]] ?? $routes[strtolower($m[1])] ?? null;
+        if(!is_array($route)) {
+            $this->addIssue('error', $path, "class '{$m[1]}' has no route_config entry");
+            return;
+        }
+        $method = $m[2] === 'index' ? ($route['properties']['baseMethod'] ?? 'index') : $m[2];
+        $config = $route['methods'][$method] ?? null;
+        if(!is_array($config)) {
+            $this->addIssue('error', $path, "method '{$method}' is not in route_config[{$m[1]}].methods");
+            return;
+        }
+
+        $category = $config['category'] ?? '';
+        $widgets = array_filter($config['widgets'] ?? [], 'is_array');
+        if($widgets) {
+            $ids = array_column(Resource_loader::fillWidgetIds(array_values($widgets)), 'component', 'id');
+            $id = $m[3] ?? array_key_first($ids);
+            $component = $ids[$id] ?? null;
+            // 목록에 딸린 옆 폼·상세
+            if($component === null && preg_match('/^(.+)-(side|modal)$/', $id, $child) && ($ids[$child[1]] ?? '') === 'block.list') $component = $child[2] === 'side' ? 'block.form' : 'block.view';
+        }else{
+            $preset = [
+                'list' => ['list-table' => 'block.list', 'list-filter' => 'block.filter', 'list-form' => 'block.form', 'list-view' => 'block.view'],
+                'form' => ["{$method}-form" => 'block.form'],
+                'view' => ['view-detail' => 'block.view'],
+            ][$category] ?? [];
+            $component = $preset[$m[3] ?? array_key_first($preset) ?? ''] ?? null;
+        }
+
+        if($component === null) {
+            $this->addIssue('error', $path, "'{$source}' has no such block");
+        }elseif($needsList && $component !== 'block.list') {
+            $this->addIssue('error', $path, "pick needs a block.list, '{$source}' is {$component}");
         }
     }
 

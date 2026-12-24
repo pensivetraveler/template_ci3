@@ -82,6 +82,28 @@ const BuilderWidgets = {
         instance.init();
         return instance;
     },
+
+    /** 마운트만으로 시작하지 않는 블록(폼·상세)을 연다. 목록에 딸린 옆 폼·모달 상세는 목록이 연다 */
+    open(id) {
+        const instance = this.get(id);
+        if(instance instanceof BuilderForm && instance.config.FORM_MODE) instance.openPage(instance.config.FORM_MODE);
+        else if(instance instanceof BuilderView && instance.config.VIEW_TYPE !== 'modal') instance.openPage();
+    },
+
+    /** root 안(자기 포함)의 인스턴스를 없앤다. destroy() 가 요소 밖에 남는 것(document 이벤트, body 에 붙은 달력 등)을 지운다 */
+    unmount(root) {
+        this.instances.forEach((instance, id) => {
+            if(!instance.element && !instance.form) return;
+            if(!root.contains(instance.element ?? instance.form)) return;
+            try {
+                instance.destroy?.();
+            } catch (error) {
+                console.error(`${id} :`, error);
+            }
+            this.instances.delete(id);
+            this.contexts.delete(id);
+        });
+    },
 };
 
 $(function () {

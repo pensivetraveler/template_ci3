@@ -222,6 +222,34 @@ class ResourceCheckerTest extends TestCase
         $this->assertIssue($this->checkWidgets([array_merge($filter, ['settings' => ['resource' => 'items']])]), 'warning', 'no block.list points to this filter');
     }
 
+    /** 모달 버튼은 있는 화면의 블록만 가리킨다 */
+    public function testModalTrigger(): void
+    {
+        $list = ['id' => 'list001', 'component' => 'block.list', 'settings' => ['resource' => 'items']];
+        $trigger = function (array $settings) use ($list): array {
+            return [$list, ['id' => 'btn0001', 'component' => 'block.modal-trigger', 'settings' => $settings + ['label' => 'Pick', 'source' => 'items/list']]];
+        };
+        $this->assertSame([], $this->checkWidgets($trigger(['mode' => 'pick', 'text' => 'name', 'reload' => 'list001', 'params' => ['filter' => ['open_yn' => 'Y']]])));
+        $this->assertSame([], $this->checkWidgets($trigger(['source' => 'items/board/list001-side']), 'blank'));
+        $this->assertSame([], $this->lines($this->checkWidgets($trigger(['params' => ['filter' => ['item_id' => '{key}']]]), 'view'), 'error'));
+
+        $cases = [
+            '모양이 틀린 주소' => [['source' => '../admin/x'], 'does not match'],
+            '없는 클래스' => [['source' => 'nothing/list'], "class 'nothing' has no route_config entry"],
+            '없는 메서드' => [['source' => 'items/nothing'], "method 'nothing' is not in route_config[items].methods"],
+            '없는 블록' => [['source' => 'items/list/nothing'], "'items/list/nothing' has no such block"],
+            '고를 수 없는 블록' => [['source' => 'items/list/list-form', 'mode' => 'pick'], 'pick needs a block.list'],
+            '다시 그릴 목록' => [['reload' => 'nothing'], "widget 'nothing' is not a block.list"],
+            '채울 수 없는 조건' => [['params' => ['filter' => ['item_id' => '{key}']]], "'{key}' cannot be filled"],
+            '모르는 참조' => [['params' => ['filter' => ['item_id' => '{record.x}']]], "'{record.x}' cannot be filled"],
+            '모르는 동작' => [['mode' => 'choose'], 'is not one of'],
+        ];
+        foreach ($cases as $name => [$settings, $message]) {
+            $this->assertStringContainsString($message, implode("\n", $this->lines($this->checkWidgets($trigger($settings)), 'error')), $name);
+        }
+        $this->assertStringContainsString('source: required key is missing', implode("\n", $this->lines($this->checkWidgets([['id' => 'x', 'component' => 'block.modal-trigger', 'settings' => ['label' => 'a']]]), 'error')));
+    }
+
     public function testPositionIdsAvoidWrittenIds(): void
     {
         $widgets = Resource_loader::fillWidgetIds([['component' => 'block.list'], ['id' => 'list-1', 'component' => 'block.list'], ['component' => 'block.list']]);

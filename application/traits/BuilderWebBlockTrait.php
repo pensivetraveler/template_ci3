@@ -19,6 +19,7 @@ trait BuilderWebBlockTrait
     /** 컴포넌트 → 블록 종류. 종류가 메서드 설정의 category 와 준비 함수를 정한다 */
     protected array $blockKinds = [
         'block.list' => 'list', 'block.filter' => 'filter', 'block.form' => 'form', 'block.tabs' => 'form', 'block.view' => 'view',
+        'block.modal-trigger' => 'trigger',
     ];
 
     /** settings 에서 메서드 설정 properties 로 넘기는 키 */
@@ -93,6 +94,7 @@ trait BuilderWebBlockTrait
         if(isset($this->blocks[$id])) return $this->skipBlock("widget id '{$id}' is used twice");
         $kind = is_string($component) ? ($this->blockKinds[$component] ?? '') : '';
         if($kind === '') return $this->skipBlock("widget '{$id}' has no renderable component");
+        if($kind === 'trigger') return $this->resolveTrigger($widget, $settings);
 
         $screenClass = $this->resourceLoader->routeKey($this->router->class);
         $resource = $settings['resource'] ?? '';
@@ -329,6 +331,9 @@ trait BuilderWebBlockTrait
     protected function addBlockVars(array $block): void
     {
         switch ($block['kind']) {
+            case 'trigger' :
+                $this->addTriggerWidget($block);
+                return;
             case 'list' :
                 $this->dropBlockSideForm();
                 $this->addListWidget($this->methodConfig);
@@ -426,6 +431,11 @@ trait BuilderWebBlockTrait
     {
         $data = ['platformName' => PLATFORM_NAME, 'titleList' => $this->titleList, 'subPage' => '', 'blockTitle' => $block['settings']['title'] ?? ''];
         switch ($block['kind']) {
+            case 'trigger' :
+                $data['triggerWidgetId'] = $block['id'];
+                $data['triggerLabel'] = $block['settings']['label'] ?? '';
+                $data['triggerFilter'] = $this->getTriggerFilter($block);
+                break;
             case 'list' :
                 $data = $this->prepareListData($data);
                 break;

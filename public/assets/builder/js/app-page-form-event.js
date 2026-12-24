@@ -1,6 +1,7 @@
-$(function() {
+/** 폼 요소에 직접 거는 이벤트. 화면은 준비될 때 한 번, 나중에 끼운 블록은 그 요소로 부른다 (BuilderFragment.mount) */
+function bindFormEvents(root = document) {
     // 등록·수정 폼(옆 폼·전용 화면의 둘째 폼 포함): 바꾼 칸을 표시해 저장 때 보낸다 (checkInputSubmittable)
-    document.querySelectorAll('form.add-new-record[data-widget]').forEach(function (form) {
+    root.querySelectorAll('form.add-new-record[data-widget]').forEach(function (form) {
         form.querySelectorAll('input, textarea, select').forEach(function (node) {
             if (node.type === 'hidden') return;
 
@@ -12,13 +13,41 @@ $(function() {
         });
     });
 
-    $('.select2, .select2-repeater').on('select2:select', function (e) {
+    $(root).find('.select2, .select2-repeater').on('select2:select', function (e) {
         document.querySelector(`#${e.target.id}`).setAttribute('data-input-changed', true);
     });
 
-    $('.select2, .select2-repeater').on('select2:unselect', function (e) {
+    $(root).find('.select2, .select2-repeater').on('select2:unselect', function (e) {
         document.querySelector(`#${e.target.id}`).setAttribute('data-input-changed', false);
     });
+
+    // data-btn-type event
+    $(root).find('[data-btn-type="dup_check"]').on('input', function(e) {
+        const btnType = this.dataset.btnType;
+        const btn = document.querySelector(`[data-rel-field="${this.name}"].btn-${dashed(btnType)}`);
+        const hidden = this.closest('form').querySelector(`[name="${this.name}_unique"]`);
+        if(hidden) hidden.value = '';
+        if(this.hasAttribute('data-original-value')) {
+            if(btn && this.getAttribute('data-original-value')) {
+                if(this.value === this.getAttribute('data-original-value')){
+                    hidden.value = 1;
+                    btn.setAttribute('disabled', 'disabled');
+                }else{
+                    btn.removeAttribute('disabled');
+                }
+            }
+        }else{
+            if(this.value) {
+                btn.removeAttribute('disabled');
+            }else{
+                btn.setAttribute('disabled', 'disabled');
+            }
+        }
+    });
+}
+
+$(function() {
+    bindFormEvents();
 
     // selectpicker label 관련 class 제어
     $('body').on('show.bs.select', '.selectpicker', function() {
@@ -95,30 +124,6 @@ $(function() {
     });
 
     bindSelectpickerKeyEvents();
-
-    // data-btn-type event
-    $('[data-btn-type="dup_check"]').on('input', function(e) {
-        const btnType = this.dataset.btnType;
-        const btn = document.querySelector(`[data-rel-field="${this.name}"].btn-${dashed(btnType)}`);
-        const hidden = this.closest('form').querySelector(`[name="${this.name}_unique"]`);
-        if(hidden) hidden.value = '';
-        if(this.hasAttribute('data-original-value')) {
-            if(btn && this.getAttribute('data-original-value')) {
-                if(this.value === this.getAttribute('data-original-value')){
-                    hidden.value = 1;
-                    btn.setAttribute('disabled', 'disabled');
-                }else{
-                    btn.removeAttribute('disabled');
-                }
-            }
-        }else{
-            if(this.value) {
-                btn.removeAttribute('disabled');
-            }else{
-                btn.setAttribute('disabled', 'disabled');
-            }
-        }
-    });
 
     // [data-show-if-field] value 에 따른 show hide 제어
     $('body').on('change', '[data-show-if-field]', function(e) {

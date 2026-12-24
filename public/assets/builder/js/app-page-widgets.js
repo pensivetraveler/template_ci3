@@ -7,8 +7,7 @@
 $(function () {
 	BuilderWidgets.instances.forEach((instance, id) => {
 		try {
-			if(instance instanceof BuilderForm && instance.config.FORM_MODE) instance.openPage(instance.config.FORM_MODE);
-			else if(instance instanceof BuilderView && instance.config.VIEW_TYPE !== 'modal') instance.openPage();
+			BuilderWidgets.open(id);
 		} catch (error) {
 			console.error(`${id} :`, error);
 		}

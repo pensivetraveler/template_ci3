@@ -46,9 +46,26 @@ class BuilderList {
 	/** document 에 거는 이벤트. 이 목록의 요소일 때만 handler 를 부른다 */
 	on(event, selector, handler) {
 		const list = this;
-		$(document).on(event, selector, function (...args) {
+		$(document).on(`${event}.${this.eventNamespace}`, selector, function (...args) {
 			if(list.owns(this)) return handler.apply(this, args);
 		});
+	}
+
+	get eventNamespace() {
+		return `builderList-${this.id}`;
+	}
+
+	/** 요소 밖에 남는 것을 지운다 (BuilderWidgets.unmount) */
+	destroy() {
+		this.isDestroyed = true;
+		$(document).off(`.${this.eventNamespace}`);
+		if(!this.table) return;
+		// 아직 오지 않은 응답이 지운 표를 그리지 않게 한다
+		this.table.settings()[0].jqXHR?.abort();
+		$('#loading').hide();
+		$(this.element).find('select.datatable-selectpicker').selectpicker('destroy');
+		this.table.destroy();
+		this.table = null;
 	}
 
 	init() {
@@ -60,6 +77,9 @@ class BuilderList {
 
 	/** 보던 쪽 그대로 다시 불러온다. 첫 쪽부터는 reload(true) */
 	reload(resetPaging = false) {
+		// 알림창을 닫을 때 부르는데 그 사이 모달이 닫혔을 수 있다
+		if(this.isDestroyed) return;
+		BuilderModal.markChanged(this.element);
 		this.table.ajax.reload(null, resetPaging);
 	}
 
@@ -102,6 +122,7 @@ class BuilderList {
 					url: this.context.API_URI,
 					data: (data) => this.getRequestData(data),
 					complete: function(jqXHR) {
+						if(list.isDestroyed) return;
 						// 세션 만료·HTML 오류 화면처럼 JSON 이 아닌 응답도 안내한다 (v3.0 감사 영역 5)
 						const code = jqXHR.responseJSON?.code;
 						if(Math.floor(code/10) !== 200) {
@@ -216,6 +237,8 @@ class BuilderList {
 		}
 
 		if(this.filterElement) req.filters = this.getFilters(this.isFirstDraw);
+		// 여는 쪽이 정한 조건 (BuilderModal.open 의 params.filter). 검색 폼보다 우선한다
+		if(this.config.FIXED_FILTER) req.filters.where = { ...req.filters.where, ...this.config.FIXED_FILTER };
 
 		return req;
 	}
@@ -341,7 +364,7 @@ class BuilderList {
 		};
 
 		// 모달 안의 버튼을 누르면 모달을 먼저 닫는다 (사이드 폼을 가리거나 지운 행이 남지 않도록). 모달 상세(.view-modal)도 같다
-		this.on('click', '.dtr-bs-modal .view-record, .dtr-bs-modal .edit-record, .dtr-bs-modal .delete-record, .dtr-bs-modal .duplicate-record, .view-modal .edit-record, .view-modal .delete-record', function() {
+		this.on('click', '.dtr-bs-modal .view-record, .dtr-bs-modal .edit-record, .dtr-bs-modal .delete-record, .dtr-bs-modal .duplicate-record, .dtr-bs-modal .pick-record, .view-modal .edit-record, .view-modal .delete-record', function() {
 			const modalEl = this.closest('.modal');
 			if(modalEl && window.bootstrap && bootstrap.Modal.getInstance(modalEl)) bootstrap.Modal.getInstance(modalEl).hide();
 			else if(modalEl) $(modalEl).modal('hide');
@@ -355,6 +378,10 @@ class BuilderList {
 
 		this.on('click', '.edit-record', function() {
 			const key = getRowKey(this);
+			if(list.config.STACK?.form) {
+				list.openStackForm(key);
+				return;
+			}
 			if(list.form) {
 				list.form.ready('update');
 				list.form.fetch(key);
@@ -362,6 +389,12 @@ class BuilderList {
 			}
 			if(!list.context.PAGE_EDIT_URI.length) throw new Error(`PAGE_EDIT_URI is not defined`);
 			location.href = getRedirectActionUrl(this, list.context.PAGE_EDIT_URI, list.context.IDENTIFIER);
+		});
+
+		this.on('click', '.pick-record', function() {
+			// 접힌 열을 보여 주는 모달의 버튼은 표의 행 안에 있지 않아 키로 찾는다
+			const key = getRowKey(this);
+			BuilderModal.pick(list, list.table.rows().data().toArray().find((row) => Object.keys(key).every((field) => String(row[field]) === String(key[field]))));
 		});
 
 		this.on('click', '.delete-record', function () {
@@ -421,9 +454,16 @@ class BuilderList {
 
 	/** 등록 버튼: 옆 폼 또는 등록 화면 */
 	openAdd() {
-		if(this.form) this.form.ready('create');
+		if(this.config.STACK?.form) this.openStackForm();
+		else if(this.form) this.form.ready('create');
 		else if(this.context.PAGE_ADD_URI && this.context.PAGE_ADD_URI.length) location.href = this.context.PAGE_ADD_URI;
 		else console.warn('PAGE_ADD_URI is not defined');
+	}
+
+	/** 모달 안의 목록: 옆 폼 대신 모달을 하나 더 쌓는다. 저장하면 목록을 새로 그린다 */
+	async openStackForm(key = '') {
+		const result = await BuilderModal.open({ source: this.config.STACK.form, key });
+		if(result?.changed) this.reload();
 	}
 
 	/**
@@ -432,6 +472,10 @@ class BuilderList {
 	 * @param modalId 다른 모달을 쓸 때 그 요소의 id (컬럼 onclick.attrs.target). 값 요소 id 는 {modalId}-{필드}
 	 */
 	openView(dataId, modalId = '') {
+		if(!modalId && this.config.STACK?.view) {
+			BuilderModal.open({ source: this.config.STACK.view, key: dataId });
+			return;
+		}
 		const modalEl = modalId ? document.getElementById(modalId) : BuilderWidgets.element(this.config.view);
 		if(!modalEl) {
 			console.warn('BuilderList.openView : view modal is not defined (list properties.viewConfig)');

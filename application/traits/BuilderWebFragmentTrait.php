@@ -359,6 +359,86 @@ trait BuilderWebFragmentTrait
         return $assets;
     }
 
+    /* --------------------------------------------------------------- */
+    /* 다른 화면의 블록을 띄우는 버튼 (block.modal-trigger)                */
+    /* --------------------------------------------------------------- */
+
+    /** 'class/method[/widget id]' 의 화면을 이 사용자가 열 수 있는지. 못 열면 버튼을 그리지 않는다 (열 때 fragment 가 다시 본다) */
+    protected function canOpenSource($source): bool
+    {
+        if(!is_string($source) || !preg_match('#^([A-Za-z][A-Za-z0-9_]*)/([A-Za-z][A-Za-z0-9_]*)(/[a-z0-9][a-z0-9-]*)?$#D', $source, $m)) return false;
+
+        $class = $this->resourceLoader->routeKey($m[1]);
+        $route = $class === '' ? null : $this->getBlockRoute($class);
+        if($route === null) return false;
+        $baseMethod = $route['properties']['baseMethod'];
+        $method = $m[2] === 'index' ? $baseMethod : $m[2];
+        if(!isset($route['methods'][$method])) return false;
+
+        $auth = $this->getResourceAuth($class, $method, $baseMethod);
+        if($auth === null) return false;
+        // 메뉴가 가리키는 화면은 메뉴 표시만 본다 (setupPlatformPage 와 같음)
+        if($method === $baseMethod || count($this->findPageMenus($this->fullMenuList, $method, $baseMethod, $class))) return true;
+
+        $mode = $this->getPageAuthMode($method, $this->fillMethodConfigProperties($route['methods'][$method]));
+        if($mode === '') return true;
+        foreach (explode('|', $mode) as $item) if(is_auth_avaliable($item, $auth)) return true;
+        return false;
+    }
+
+    protected function resolveTrigger(array $widget, array $settings): ?array
+    {
+        $source = $settings['source'] ?? '';
+        if(!$this->canOpenSource($source)) return null;
+
+        $state = [];
+        foreach ($this->blockStateKeys as $name) $state[$name] = $this->$name;
+        return [
+            'id' => $widget['id'],
+            'component' => $widget['component'],
+            'kind' => 'trigger',
+            'colspan' => min(12, max(1, (int)($widget['colspan'] ?? 12))),
+            'settings' => $settings,
+            'own' => true,
+            'key' => '',
+            'mode' => '',
+            'class' => $this->router->class,
+            'method' => $this->router->method,
+            'state' => $state,
+            'identifier' => $this->jsVars['IDENTIFIER'] ?? [],
+        ];
+    }
+
+    protected function addTriggerWidget(array $block): void
+    {
+        $settings = $block['settings'];
+        $this->addWidgetVars($block['id'], [
+            'component' => $block['component'],
+            'SOURCE' => $settings['source'],
+            'MODE' => $settings['mode'] ?? 'browse',
+            'LAYOUT' => $settings['layout'] ?? 'modal',
+            'TEXT' => $settings['text'] ?? '',
+            'RELOAD' => $settings['reload'] ?? '',
+        ]);
+    }
+
+    /** params.filter 의 {key} 를 화면이 연 레코드의 키로 채운다. 채울 수 없으면 null — 조건 없이 전체를 보여 주지 않도록 버튼을 그리지 않는다 */
+    protected function getTriggerFilter(array $block): ?array
+    {
+        $filter = $block['settings']['params']['filter'] ?? [];
+        if(!is_array($filter)) return null;
+
+        foreach ($filter as $field => $value) {
+            if($value === '{key}') $value = $this->jsVars['KEY'] ?? null;
+            if(!is_scalar($value) || $value === '' || (is_string($value) && preg_match('/^\{.*\}$/s', $value))) {
+                log_message('error', "widget '{$block['id']}' : params.filter.{$field} cannot be filled on this screen");
+                return null;
+            }
+            $filter[$field] = $value;
+        }
+        return $filter;
+    }
+
     protected function sendFragmentError(int $status, string $message): void
     {
         $this->sendFragment($status, ['msg' => $message]);

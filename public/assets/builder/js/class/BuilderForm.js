@@ -35,6 +35,8 @@ class BuilderForm {
         this.editors = {};
         this.repeaters = {};
         this.dynamicFields = new Set();
+        /** 저장 뒤 화면을 옮기는 대신 부를 함수 (BuilderModal) */
+        this.onSaved = null;
         this.lifecycle = {
             onLoadedLayout : false,
             preparePlugins : false,
@@ -49,6 +51,22 @@ class BuilderForm {
     }
 
     init() {}
+
+    /** 요소 밖에 남는 것(body 에 붙은 달력·창 이벤트)을 지운다 (BuilderWidgets.unmount) */
+    destroy() {
+        this.onSaved = null;
+        this.offcanvas?.dispose();
+        this.fv?.destroy();
+        this.fv = null;
+        $(this.form).find('.select2-hidden-accessible').select2('destroy');
+        $(this.form).find('select.selectpicker').selectpicker('destroy');
+        this.form.querySelectorAll('input, textarea').forEach((node) => {
+            node._flatpickr?.destroy();
+            node.__tagify?.destroy();
+        });
+        if(typeof autosize === 'function') autosize.destroy(this.form.querySelectorAll('textarea'));
+        if(window['Dropzone']) Dropzone.instances.filter((item) => this.form.contains(item.element)).forEach((item) => item.destroy());
+    }
 
     get isUpdate() {
         return formModeName(this.form['_mode'].value) === 'update';
@@ -118,8 +136,9 @@ class BuilderForm {
         if(this.context.PAGE_LIST_URI === undefined) $(BuilderWidgets.scope(this.id)).find('.btn-list').addClass('d-none');
     }
 
-    /** 저장 뒤 갈 곳: 응답의 redirect_to > 목록 > 새로 고침 */
+    /** 저장 뒤 갈 곳: 모달이면 닫기, 아니면 응답의 redirect_to > 목록 > 새로 고침 */
     getPageMove(data) {
+        if(this.onSaved) return { callback: () => this.onSaved?.(data) };
         if(data && Object.hasOwn(data, 'redirect_to')) return { callback: redirect, params: data.redirect_to };
         if(this.context.PAGE_LIST_URI) return { callback: redirect, params: this.context.PAGE_LIST_URI };
         return { callback: reload };

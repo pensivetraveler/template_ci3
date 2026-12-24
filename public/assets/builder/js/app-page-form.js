@@ -477,7 +477,11 @@ function fetchFrmValues(form = null, key = {}, params = {}, options = {}) {
             };
 
             if(formModeIncludes(['view', 'update'], form._mode.value)) {
-                opt.callback = back;
+                opt.callback = () => {
+                    const modal = BuilderModal.find(form);
+                    if(modal) BuilderModal.close(modal);
+                    else back();
+                };
             }
 
             showAlert(opt);

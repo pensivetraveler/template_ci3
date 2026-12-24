@@ -172,12 +172,13 @@ trait BuilderWebPlatformTrait
      *  - 상세(category view): 'read|update' (API 단건 GET 과 같음)
      *  - 그 밖: method 설정의 mode, 없으면 $pageAuthMethodModes. mode 'read' 는 상세 전용 자리라 '' 로 봄
      */
-    protected function getPageAuthMode(string $method): string
+    protected function getPageAuthMode(string $method, ?array $config = null): string
     {
-        $category = $this->methodConfig['category'] ?? '';
+        $config = $config ?? $this->methodConfig;
+        $category = $config['category'] ?? '';
         if($category === 'list') return '';
 
-        $mode = (string)($this->methodConfig['mode'] ?? '');
+        $mode = (string)($config['mode'] ?? '');
         if($category === 'view' && in_array($mode, ['', 'read'], true)) return 'read|update';
         if($mode === 'read') return '';
         if($mode !== '') return $mode;

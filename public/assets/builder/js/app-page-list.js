@@ -626,6 +626,7 @@ function getListExports(list) {
 
 function getListActions(btns, full, identifiers = []) {
 	let btnIcons = {
+		pick : '<i class="ri-check-line ri-20px"></i>',
 		edit : '<i class="ri-edit-box-line"></i>',
 		view : '<i class="ri-eye-line ri-20px"></i>',
 		delete : '<i class="ri-delete-bin-7-line ri-20px"></i>',

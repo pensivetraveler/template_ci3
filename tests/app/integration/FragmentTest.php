@@ -31,6 +31,12 @@ class FragmentTest extends ApiTestCase
                         ['id' => 'f1', 'component' => 'block.filter'],
                         ['id' => 'l2', 'component' => 'block.list', 'settings' => ['resource' => 'companies']],
                         ['id' => 'w1', 'component' => 'block.form', 'settings' => ['resource' => 'categories']],
+                        ['id' => 't1', 'component' => 'block.modal-trigger', 'settings' => ['label' => 'Pick "company"', 'source' => 'companies/list', 'mode' => 'pick', 'text' => 'company_name', 'reload' => 'l2', 'params' => ['filter' => ['company_cd' => '"><b>']]]],
+                        ['id' => 't2', 'component' => 'block.modal-trigger', 'settings' => ['label' => 'Admins', 'source' => 'administrators/list']],
+                        ['id' => 't3', 'component' => 'block.modal-trigger', 'settings' => ['label' => 'Wrong', 'source' => 'companies/list', 'params' => ['filter' => ['company_id' => '{record.x}']]]],
+                    ]],
+                    'view' => ['category' => 'view', 'type' => 'base', 'widgets' => [
+                        ['id' => 't4', 'component' => 'block.modal-trigger', 'settings' => ['label' => 'Children', 'source' => 'articles/list', 'params' => ['filter' => ['board_id' => '{key}']]]],
                     ]],
                     'closed' => $list + ['layout' => ['allowed' => ['page', 'fragment']]],
                     'items' => $list,
@@ -164,6 +170,24 @@ class FragmentTest extends ApiTestCase
         $this->assertSame('f1--m4', $data['widgets']['l1--m4']['filter']);
         $this->assertStringEndsWith('/api/articles', $data['widgets']['l1--m4']['CONTEXT']['API_URI']);
         $this->assertStringContainsString('data-widget="f1--m4"', $data['html']);
+    }
+
+    /** 모달 버튼: 열 수 없는 화면을 가리키면 그리지 않고, 조회 조건은 서버가 채운다 */
+    public function testModalTrigger(): void
+    {
+        self::addDemoMenu(self::CLASS_NAME);
+        [$id] = self::makeUser('USR002');
+        self::grant('USR002', self::CLASS_NAME);
+        self::grant('USR002', 'companies', '010000');
+        TestDb::exec("DELETE FROM tbl_menu_auth WHERE grade_cd = 'USR002' AND menu_id = ".self::menuId('administrators'));
+        $body = $this->login($id)->request('GET', '/admin/'.self::CLASS_NAME.'/board')->body;
+        $this->assertStringContainsString('data-widget="t1" data-filter="{&quot;company_cd&quot;:&quot;\&quot;&gt;&lt;b&gt;&quot;}">Pick &quot;company&quot;</button>', $body);
+        $this->assertStringContainsString('"SOURCE":"companies\/list","MODE":"pick","LAYOUT":"modal","TEXT":"company_name","RELOAD":"l2"', $body);
+        $this->assertStringNotContainsString('administrators', $body);
+        $this->assertStringNotContainsString('data-widget="t3"', $body);
+
+        $body = $this->systemAdmin()->request('GET', '/admin/'.self::CLASS_NAME.'/view/7')->body;
+        $this->assertStringContainsString('data-widget="t4" data-filter="{&quot;board_id&quot;:&quot;7&quot;}"', $body);
     }
 
     /** 서버 설정에 없는 화면·블록은 404, 정해진 값이 아니면 400. 컴포넌트·설정·뷰 이름을 보내도 달라지지 않는다 */

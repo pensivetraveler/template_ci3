@@ -11,5 +11,7 @@ $config['platform_config'] = [
     ],
     'notAllowAccess' => [
         'common',
-    ]
+    ],
+    // 다른 화면의 블록을 띄운 모달을 겹쳐 열 수 있는 단 수 (BuilderModal)
+    'modalMaxDepth' => 3,
 ];

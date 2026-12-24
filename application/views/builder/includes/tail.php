@@ -31,6 +31,8 @@
 		<script src="<?php echo base_url('public/assets/builder/js/class/BuilderForm.js');?>"></script>
 		<script src="<?php echo base_url('public/assets/builder/js/class/BuilderList.js');?>"></script>
 		<script src="<?php echo base_url('public/assets/builder/js/class/BuilderView.js');?>"></script>
+		<script src="<?php echo base_url('public/assets/builder/js/class/BuilderFragment.js');?>"></script>
+		<script src="<?php echo base_url('public/assets/builder/js/class/BuilderModal.js');?>"></script>
 		<?php if(isset($addJS['tail'])) add_javascript($addJS['tail']); ?>
 		<script src="<?php echo base_url('public/assets/builder/js/app-page-onload.js');?>"></script>
 

@@ -105,6 +105,7 @@ class MY_Builder_WEB extends MY_Controller_WEB
             'API_URI' => '',
             'API_PARAMS' => [],
             'FIELD_JS' => get_field_js_map(),
+            'MODAL_MAX_DEPTH' => (int)$this->config->get('platform_config.modalMaxDepth', 3),
         ];
 
         $this->setupFragmentRequest();
