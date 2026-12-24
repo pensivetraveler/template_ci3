@@ -32,7 +32,8 @@ a:focus-visible, .btn:focus-visible { outline: 2px solid var(--b-accent); outlin
 .alert-primary { background-color: var(--b-color-primary-soft); border-color: var(--b-color-primary-soft); color: var(--b-color-primary); }
 
 /* 버튼. 테마가 상태마다 !important 를 쓴다 */
-.btn { --bs-btn-border-radius: var(--b-radius-button); }
+/* 테마는 첫 글자를 대문자로 바꾼다 (iPhone → IPhone) */
+.btn { --bs-btn-border-radius: var(--b-radius-button); text-transform: none; }
 .btn-primary { background-color: var(--b-button-bg); border-color: var(--b-button-bg); color: var(--b-button-text); }
 .btn-primary:hover, .btn-primary:focus, .btn-primary:active, .btn-primary.active, .btn-primary.show {
 	background-color: var(--b-button-hover) !important; border-color: var(--b-button-hover) !important; color: var(--b-button-text) !important;
