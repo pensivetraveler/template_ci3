@@ -60,4 +60,36 @@ class PrivateFileTest extends ApiTestCase
         $this->assertNotFalse($headers);
         $this->assertStringContainsString('403', $headers[0]);
     }
+
+    /** 바탕 클래스의 공통 함수는 주소로 불리지 않는다. 비공개가 아닌 업로드도 로그인 없이 번호로 받을 수 없다 */
+    public function testInheritedMethodsAreNotRoutes(): void
+    {
+        $dir = FCPATH.'public/uploads/articles/test/';
+        if (!is_dir($dir)) mkdir($dir, 0777, true);
+        $name = uniqid('p').'.txt';
+        file_put_contents($dir.$name, 'public-body');
+        $key = 'public/uploads/articles/test/'.$name;
+        TestDb::exec("INSERT INTO tbl_file (file_name, file_type, file_link, file_path, full_path, raw_name, orig_name, client_name, file_ext, file_size, is_image, created_id) VALUES ('$name', 'text/plain', '$key', 'public/uploads/articles/test/', '$key', 'p', '$name', '$name', '.txt', 1, 0, 1)");
+        $id = (int)TestDb::conn()->insert_id;
+        try {
+            $guest = new ApiClient();
+            $this->assertSame(200, $guest->request('GET', '/home')->status);
+            foreach (["downloader/$id", 'logging/x', 'getAttachCd/a.png', 'switchLang', 'web_sendmail/a/b/c', 'response', 'setResponseData', '__construct', '_remap/index', 'getCodeName/x', 'none'] as $path) {
+                $response = $guest->request('GET', "/home/$path");
+                $this->assertSame(404, $response->status, $path);
+                $this->assertStringNotContainsString('public-body', $response->body, $path);
+            }
+            foreach (["auth/downloader/$id", "articles/downloader/$id"] as $path) {
+                $this->assertStringNotContainsString('public-body', $guest->request('GET', "/admin/$path")->body, "$path 비로그인");
+            }
+            foreach (['logging/x', 'getAttachCd/a.png', 'web_sendmail/a/b/c', 'switchLang'] as $path) {
+                $response = $guest->request('GET', "/admin/auth/$path");
+                $this->assertNotSame(500, $response->status, "admin/auth/$path");
+            }
+            $this->assertStringContainsString('public-body', $this->systemAdmin()->request('GET', "/admin/articles/downloader/$id")->body);
+        } finally {
+            @unlink($dir.$name);
+            @rmdir($dir);
+        }
+    }
 }

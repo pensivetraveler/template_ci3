@@ -25,6 +25,22 @@ class MY_Controller extends CI_Controller
         $this->load->library('file_system');
     }
 
+    /**
+     * 주소로 부를 수 있는 함수는 controllers/ 의 클래스에 적은 것(과 그 trait)과 index 뿐이다. 이 클래스에서 물려받은 공통 함수
+     * (downloader·logging·response 등)는 404 — web 화면에서 로그인 없이 첨부를 번호로 받을 수 있었다.
+     * 첨부 받기를 열 화면은 자기 컨트롤러에 downloader() 를 적고 권한을 확인한다. 관리자 화면·API 는 자기 _remap 을 쓴다
+     */
+    public function _remap($method, $params = [])
+    {
+        if(!method_exists($this, $method)) show_404();
+        $target = new ReflectionMethod($this, $method);
+        $file = (string)$target->getDeclaringClass()->getFileName();
+        $isOwn = strpos(str_replace('\\', '/', $file), str_replace('\\', '/', APPPATH).'controllers/') === 0;
+        if(!$target->isPublic() || $target->isConstructor() || (!$isOwn && strtolower($method) !== 'index')) show_404();
+
+        return call_user_func_array([$this, $method], $params);
+    }
+
     function _view($view, $array = [])
     {
         $this->load->view("includes/View_head");
