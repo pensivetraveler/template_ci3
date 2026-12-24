@@ -857,6 +857,47 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 
 시험은 `ShopPageTest`·`ShopProductTest`, 장바구니는 `MemberCartTest`·`tests/js/member-cart.test.js`.
 
+### 7-21. 주문 (web)
+
+회원이 장바구니에서 주문서를 열어 배송지를 적고 주문을 만든다. 지금은 "결제 대기"까지다. 결제는 W22, 회원과 관리자의 주문 목록은 W21 이 더한다. **기본은 꺼짐**이고, 끄면 아래 주소가 모두 404 이고 장바구니에 버튼이 없다.
+
+| 주소 | 하는 일 |
+|---|---|
+| `/order` | 주문서. 장바구니의 상품, 합계, 배송비, 배송지 칸 |
+| `POST /api/memberOrders/add` | 주문 만들기. 응답은 주문 번호(`order_no`)뿐이다 |
+| `/order/complete/{주문 번호}` | 자기 주문의 내용. 남의 번호는 없는 번호와 같은 404 |
+
+**켜는 차례**
+
+1. 상품과 장바구니의 migration 을 먼저, 그다음 `docs/migrations/2026-12-25-order-tables.sql` 을 실행한다.
+2. cron 에 만료를 넣는다. 넣지 않으면 결제하지 않은 주문이 재고를 계속 잡는다.
+   `*/5 * * * * cd /프로젝트/경로 && CI_ENV=production php index.php module/cli order_expire`
+   하나라도 처리하지 못하면 종료 코드가 1 이고 까닭은 오류 로그에 남는다. 두 번 겹쳐 돌아도 된다.
+3. `.env` 에 `WEB_ORDER=TRUE` 를 적는다. 로그인 화면(`WEB_AUTH_API`)도 켜져 있어야 한다.
+
+| `.env` | 비우면 | 뜻 |
+|---|---|---|
+| `ORDER_SHIPPING_FEE` | 0 | 배송비(원) |
+| `ORDER_FREE_SHIPPING_OVER` | 조건 없음 | 상품 합계가 이 금액 이상이면 배송비 무료 |
+| `ORDER_EXPIRE_MINUTES` | 30 | 결제를 기다리는 시간(분). 이미 만든 주문은 만들 때의 시간을 따른다 |
+| `ORDER_PENDING_MAX` | 3 | 회원 한 명의 결제 대기 주문 수 |
+
+값은 숫자만 적는다. `3,000` 처럼 틀린 값이면 0원으로 넘기지 않고 주문이 실패한다(오류 로그에 이름이 남는다).
+
+- **금액**은 서버가 회원·상품·옵션을 잠근 뒤 다시 계산한다. 요청에서 읽는 것은 배송지, `request_key`, `quote` 뿐이다. `quote` 는 주문서에 보인 상품·수량·가격·배송비의 요약값이다. 다르면 409 로 알리고 화면이 상품 부분만 새로 보인다.
+- **재고**는 주문을 만들 때 빼고, 취소하거나 만료되면 뺀 만큼 되돌린다. 재고를 세지 않는 옵션은 빼지 않았으므로 되돌리지 않는다(`stock_taken_yn`).
+- 한 줄이라도 살 수 없으면 아무것도 저장하지 않는다. 일부만 주문하지 않는다.
+- **두 번 보내기**: 주문서마다 `request_key` 가 하나다. 같은 값이 다시 오면 새로 만들지 않고 먼저 만든 주문 번호를 답한다.
+- 상품 이름·옵션 이름·SKU·단가는 주문할 때 베껴 적는다. 관리자가 상품을 고치거나 지워도 주문은 그대로다.
+- **상태**는 `Shop_order::move($orderId, $from, $to)` 로만 바꾼다. 지금 상태가 `$from` 이 아니면 바꾸지 않고 `false` 다. 되는 이동은 `Shop_order::MOVES` 에 있다. 상태와 재고는 한 트랜잭션으로 바뀐다.
+- **탈퇴**하면 결제 대기 주문을 취소하고 재고를 되돌린다. 주문 행과 배송지는 남는다.
+- **배송지**는 로그(`tbl_rest_logs`, 오류 로그)와 주소에 남지 않는다. 화면은 `no-store`·`noindex` 다. 우편번호 찾기 같은 외부 스크립트는 넣지 않았다.
+- 전화번호는 0 으로 시작하는 9~12자리다. 1588 같은 대표 번호는 받지 않는다.
+
+**주문을 받지 않는 프로젝트**는 할 일이 없다. 파일을 지우려면 `controllers/web/Order.php`, `controllers/api/MemberOrders.php`, `config/extra/web/resources/order.php`, `libraries/Member_order.php`, `views/web/order/`, `web/js/order.js`, `language/*/web/order_lang.php` 를 지운다. `libraries/Shop_order.php` 는 장바구니·탈퇴·CLI 가 읽으므로 둔다.
+
+시험은 `MemberOrderTest`·`ShopOrderTest`·`tests/js/member-order.test.js`.
+
 ## 8. 지금 상태
 
 1단계(빌더-122)에서 옮긴 것:

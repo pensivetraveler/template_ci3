@@ -550,9 +550,25 @@ class Auth extends Common
 
         $this->destroyUserData();
 
+        // 탈퇴를 먼저 확정한다. 커밋하기 전에 주문을 찾으면 그 사이에 만든 주문을 놓치고, 주문과 잠그는 차례도 어긋난다
+        if(!$this->finishRequestTransaction(RestController::HTTP_OK)) $this->response(['code' => INTERNAL_SERVER_ERROR]);
+        $this->cancelPendingOrders((string)$user->user_id);
+
         $this->response([
             'code' => DATA_PROCESSED,
         ]);
+    }
+
+    /** 결제하지 않은 주문이 재고를 잡고 있지 않게 한다. 탈퇴는 이미 끝났으므로 실패해도 알리지 않는다 — 남은 주문은 order_expire 가 만료시킨다 */
+    private function cancelPendingOrders(string $userId): void
+    {
+        $this->load->library('shop_order', null, 'shopOrder');
+        if(!Shop_order::hasTables()) return;
+        try {
+            $this->shopOrder->cancelPending($userId);
+        } catch (Throwable $e) {
+            log_message('error', "withdraw {$userId}: pending orders were not cancelled - ".$e->getMessage());
+        }
     }
 
     public function passwordCheck_post()

@@ -5,7 +5,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  * 회원의 장바구니 (docs/builder/components.md 7-20). 화면(web/Cart·web/Shop)과 API(api/MemberCart)가 함께 쓴다.
  *  - 저장하는 것은 옵션 번호와 수량뿐이다. 가격·이름·품절은 볼 때마다 상품에서 다시 읽는다(findLines)
  *  - 상품이 보이는지는 Public_reader 가, 가격과 품절은 Shop_product 가 정한다
- *  - 재고를 줄이거나 예약하지 않는다. 상품과 옵션도 잠그지 않는다 — 주문할 때 잠그고 다시 본다
+ *  - 재고를 줄이거나 예약하지 않는다. 상품과 옵션도 잠그지 않는다 — 주문할 때 잠그고 다시 본다(Member_order)
  *  - $userId 는 세션의 회원이다. 로그인을 확인한 뒤에만 부른다
  */
 class Member_cart
@@ -83,7 +83,7 @@ class Member_cart
 
     /**
      * 화면에 보일 장바구니, 나중에 담은 것부터. 값은 이스케이프 전이다
-     * @return array {items: [{id, quantity, subtotal} + findLines 의 줄], count: 살 수 있는 줄의 수, total: 그 합계}
+     * @return array {items: [{id, variant_id, quantity, subtotal} + findLines 의 줄], count: 살 수 있는 줄의 수, total: 그 합계}
      */
     public function getCart(string $userId): array
     {
@@ -95,7 +95,7 @@ class Member_cart
             $line = $lines[$row['variant_id']];
             $isOpen = $line['problem'] === '';
             $subtotal = $isOpen ? $line['price'] * (int)$row['quantity'] : null;
-            $cart['items'][] = ['id' => (string)$row['cart_item_id'], 'quantity' => (int)$row['quantity'], 'subtotal' => $subtotal] + $line;
+            $cart['items'][] = ['id' => (string)$row['cart_item_id'], 'variant_id' => (string)$row['variant_id'], 'quantity' => (int)$row['quantity'], 'subtotal' => $subtotal] + $line;
             $cart['count'] += $isOpen ? 1 : 0;
             $cart['total'] += (int)$subtotal;
         }
@@ -141,9 +141,10 @@ class Member_cart
 
     /**
      * 같은 회원의 쓰기를 차례로 세운다. 요청 트랜잭션의 첫 조회여야 한다 — 그 뒤의 조회가 앞 요청이 저장한 것을 본다(Member_article::lock 과 같음).
-     * 그래서 동시에 담아도 줄이 하나이고 수량과 줄 수가 맞는다. 그 사이에 탈퇴한 회원이면 false
+     * 그래서 동시에 담아도 줄이 하나이고 수량과 줄 수가 맞는다. 그 사이에 탈퇴한 회원이면 false.
+     * 주문(Member_order::create)도 이것으로 시작한다
      */
-    private function lockMember(string $userId): bool
+    public function lockMember(string $userId): bool
     {
         $user = $this->CI->db->escape_identifiers($this->CI->db->dbprefix('user'));
         return count($this->query("SELECT user_id FROM {$user} WHERE user_id = ? AND withdraw_yn = 'N' AND del_yn = 'N' FOR UPDATE", [$userId])) > 0;

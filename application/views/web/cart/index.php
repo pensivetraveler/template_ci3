@@ -1,6 +1,6 @@
 <?php
 defined('BASEPATH') OR exit('No direct script access allowed');
-/** 회원의 장바구니. $cart 는 Member_cart::getCart() 의 것이고 이스케이프 전이다. $api 는 수량 바꾸기·지우기를 보낼 주소의 앞부분 */
+/** 회원의 장바구니. $cart 는 Member_cart::getCart() 의 것이고 이스케이프 전이다. $api 는 수량 바꾸기·지우기를 보낼 주소의 앞부분, $orderUrl 은 주문서 주소(주문을 받지 않으면 '') */
 ?>
 <div class="web-cart">
 	<h1 id="cart-title" tabindex="-1"><?=html_escape(lang('cart.title'))?></h1>
@@ -51,6 +51,11 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 <?php endforeach; ?>
 	</ul>
 	<p class="web-cart-total"><span><?=html_escape(sprintf(lang('cart.count'), $cart['count']))?></span> <span><?=html_escape(lang('cart.total'))?> <strong><?=html_escape(Shop_product::formatPrice($cart['total']))?></strong></span></p>
+<?php if($orderUrl !== '' && $cart['count'] === count($cart['items'])): ?>
+	<p><a class="btn btn-primary w-100" href="<?=html_escape($orderUrl)?>" rel="nofollow"><?=html_escape(lang('cart.order'))?></a></p>
+<?php elseif($orderUrl !== ''): ?>
+	<p class="web-cart-problem"><?=html_escape(lang('cart.fix_to_order'))?></p>
+<?php endif; ?>
 <?php endif; ?>
 	<p><a href="<?=html_escape(base_url('shop'))?>"><?=html_escape(lang('shop.list'))?></a></p>
 </div>
