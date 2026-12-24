@@ -109,7 +109,7 @@ trait BuilderWebBlockTrait
         $definition = $this->getBlockDefinition($component);
         $screen = $definition['screen'] ?? null;
         // 정의(props)에 없는 설정은 쓰지 않는다. 검사기는 unknown key 로 알린다
-        $settings = array_intersect_key($settings, $definition['props'] + (($definition['extends'] ?? '') === 'block._base' ? $this->getBlockDefinition('block._base')['props'] : []));
+        $settings = array_intersect_key($settings, ($definition['props'] ?? []) + (($definition['extends'] ?? '') === 'block._base' ? ($this->getBlockDefinition('block._base')['props'] ?? []) : []));
         if($screen !== null) $settings = array_merge($settings, ['resource' => $screen['resource'], 'method' => $screen['method'], 'api' => $screen['api'], 'key' => '']);
 
         $screenClass = $this->resourceLoader->routeKey($this->router->class);
@@ -359,13 +359,20 @@ trait BuilderWebBlockTrait
         return count($visible) ? ($visible[0]['menuAuth'] ?? INIT_AUTH_CHAR) : null;
     }
 
-    /** 같은 class 의 다른 화면이 지금 화면과 같은 메뉴로 열리는지 (자기 메뉴가 없는 화면은 기준 화면의 메뉴로 연다) */
+    /**
+     * 같은 class 의 다른 화면(method)도 지금 화면을 연 메뉴(pageAuth 를 준 메뉴)의 권한으로 보는지. 화면을 여는 규칙(setupPlatformPage)과 같다
+     *  - 그 화면의 메뉴는 자기를 가리키는 메뉴, 없으면 기준 화면의 메뉴. 지금 메뉴가 거기 있으면 같은 메뉴다
+     *  - 둘 다 없으면 가려 볼 메뉴가 없어 지금 메뉴로 연다
+     */
     protected function hasSameMenu(string $class, string $method, string $baseMethod): bool
     {
         $find = function (string $name) use ($class, $baseMethod): array {
-            return $this->findPageMenus($this->fullMenuList, $name, $baseMethod, $class) ?: $this->findPageMenus($this->fullMenuList, $baseMethod, $baseMethod, $class);
+            return array_column($this->findPageMenus($this->fullMenuList, $name, $baseMethod, $class) ?: $this->findPageMenus($this->fullMenuList, $baseMethod, $baseMethod, $class), 'menuId');
         };
-        return $find($method) === $find($this->blockScreenMethod());
+        $target = $find($method);
+        if(!count($target)) return true;
+        // 시스템 관리자·로그인 전 화면은 연 메뉴가 없을 수 있다
+        return empty($this->currentMenu) ? $target === $find($this->blockScreenMethod()) : in_array($this->currentMenu['menuId'], $target);
     }
 
     protected function hasClassMenu(array $menus, string $class): bool

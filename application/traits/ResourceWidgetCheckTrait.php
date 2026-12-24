@@ -180,7 +180,7 @@ trait ResourceWidgetCheckTrait
                 'excel' => ['excel-import' => 'block.excel-import'],
             ][$category] ?? [];
             $component = $preset[$m[3] ?? array_key_first($preset) ?? ''] ?? null;
-            if($category === 'list' && in_array($m[3] ?? '', ['list-form', 'list-view'], true)) $child = [$m[3] === 'list-form' ? 'side' : 'modal', []];
+            if($category === 'list' && in_array($m[3] ?? '', ['list-form', 'list-view'], true)) $child = [$m[3] === 'list-form' ? 'side' : 'modal', ['method' => $method]];
         }
         if($child !== null && !$this->hasListChild($child[0], $child[1], $route, $method)) $component = null;
 
@@ -205,9 +205,15 @@ trait ResourceWidgetCheckTrait
             $route = $target;
         }
         $methods = array_filter($route['methods'] ?? [], 'is_array');
-        $isList = function (string $key) use ($methods): bool { return ($methods[$key]['category'] ?? '') === 'list' && ($methods[$key]['type'] ?? '') !== 'log'; };
-        if(is_string($settings['method'] ?? null) && $settings['method'] !== '') $name = $settings['method'];
-        elseif(!$isList($name)) $name = (string)(array_values(array_filter(array_map('strval', array_keys($methods)), $isList))[0] ?? '');
+        if(is_string($settings['method'] ?? null) && $settings['method'] !== '') {
+            $name = $settings['method'];
+        }else{
+            // 지금 화면 → 기준 메서드 → 나머지 순으로 첫 표 목록 (BuilderWebBlockTrait::findBlockMethod)
+            $order = array_merge([$name, (string)($route['properties']['baseMethod'] ?? '')], array_map('strval', array_keys($methods)));
+            $name = (string)(array_values(array_filter($order, function (string $key) use ($methods): bool {
+                return ($methods[$key]['category'] ?? '') === 'list' && ($methods[$key]['type'] ?? 'table') === 'table';
+            }))[0] ?? '');
+        }
 
         $properties = array_intersect_key($settings, ['viewConfig' => 1, 'formExist' => 1]) + ($methods[$name]['properties'] ?? []);
         $names = array_map('strval', array_keys($route['methods'] ?? []));

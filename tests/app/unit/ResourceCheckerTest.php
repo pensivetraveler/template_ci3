@@ -508,6 +508,11 @@ class ResourceCheckerTest extends TestCase
         $this->assertSame('', $errors($plain + $view + $board('items/list/list-view')));
         $this->assertStringContainsString('has no such block', $errors($plain + $view + $board('items/list/list-view'), ['allows' => ['list', 'board']]));
 
+        // 목록이 여럿이면 화면처럼 기준 메서드(list)가 먼저다
+        $archive = function (bool $form): array { return ['archive' => ['category' => 'list', 'type' => 'table', 'subtype' => 'datatable', 'properties' => ['formExist' => $form]]]; };
+        $this->assertSame('', $errors($archive(false) + $board('items/board/list001-side')));
+        $this->assertStringContainsString('has no such block', $errors($archive(true) + $plain + $board('items/board/list001-side')));
+
         // 레코드를 연 화면은 상세와 수정 폼뿐이다
         $block = [['id' => 'x', 'component' => 'block.view']];
         $form = ['category' => 'form', 'type' => 'base', 'widgets' => $block];
