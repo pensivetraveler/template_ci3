@@ -105,7 +105,8 @@ trait BuilderApiWidgetTrait
         foreach ($names as $name) {
             $config = $route['methods'][$name] ?? [];
             if(($config['category'] ?? '') !== 'list' || ($config['type'] ?? 'table') !== 'table') continue;
-            return is_route_access_allowed(get_route_access($route, (string)$name), $grade);
+            // 권한은 화면(web/Common::canOpen)처럼 채우기 전의 설정으로 본다
+            return is_route_access_allowed(get_route_access($this->resourceLoader->routeEntry($resource), (string)$name), $grade);
         }
         return false;
     }

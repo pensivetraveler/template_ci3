@@ -27,6 +27,7 @@ class MemberApiTest extends ApiTestCase
                 'open' => ['category' => 'blank', 'access' => 'public', 'widgets' => $stat('memberitem')],
                 'grade' => ['category' => 'blank', 'access' => ['USR000'], 'widgets' => $stat('memberitem')],
                 'deep' => ['category' => 'blank', 'access' => 'public', 'widgets' => $stat('memberitem', 'closed')],
+                'plain' => ['category' => 'blank', 'access' => 'public', 'widgets' => [['id' => 's1', 'component' => 'block.stat', 'settings' => ['resource' => 'memberbase', 'method' => 'plain', 'api' => 'memberitem']]]],
                 'filled' => ['category' => 'blank', 'access' => 'public', 'widgets' => [['id' => 's1', 'component' => 'block.stat', 'settings' => ['resource' => 'memberbase', 'api' => 'memberitem']]]],
             ],
         ]], '', 'web');
@@ -35,6 +36,8 @@ class MemberApiTest extends ApiTestCase
 return '.var_export(['route' => ['category' => 'page', 'type' => 'page', 'subtype' => 'memberdemo', 'methods' => [
             'open' => $list + ['access' => 'member'],
             'restricted' => $list + ['access' => ['USR000']],
+            // access 를 적지 않으면 회원 화면이다. 기본값의 access 는 화면도 읽지 않는다
+            'plain' => $list,
         ]]], true).';
 ');
         foreach (['memberitem', 'memberwild', 'membertypo'] as $class) {
@@ -62,7 +65,7 @@ class '.ucfirst($class).' extends Common
         ];
         self::$config = file_get_contents(self::$configFile);
         file_put_contents(self::$configFile, self::$config."\n\$config['api_method_config'] += ".var_export($add, true).";\n"
-            ."\$config['route_page_memberdemo_config'] = ['properties' => ['baseMethod' => 'restricted']];\n");
+            ."\$config['route_page_memberdemo_config'] = ['properties' => ['baseMethod' => 'restricted'], 'methods' => ['restricted' => ['access' => 'guest'], 'plain' => ['access' => 'guest']]];\n");
     }
 
     public static function tearDownAfterClass(): void
@@ -161,7 +164,7 @@ class '.ucfirst($class).' extends Common
     {
         [$client] = $this->member();
         $path = '/api/memberitem/widgetData?source=memberitem/';
-        $this->assertSame(200, $client->request('GET', $path.'open/s1')->status);
+        foreach (['open', 'plain'] as $method) $this->assertSame(200, $client->request('GET', $path.$method.'/s1')->status, $method);
         foreach (['grade', 'deep', 'filled'] as $method) $this->assertSame(404, $client->request('GET', $path.$method.'/s1')->status, $method);
         $this->assertSame(200, $this->systemAdmin()->request('GET', $path.'grade/s1')->status);
         $this->assertSame(200, $this->systemAdmin()->request('GET', $path.'deep/s1')->status);
