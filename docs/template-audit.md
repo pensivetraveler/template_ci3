@@ -52,6 +52,7 @@ template_ci3 는 수정할 때마다가 아니라 **정해진 단계에서** 외
 | `v3.1` | 태그가 붙은 커밋(`git rev-list -n1 v3.1`) | v3.0 뒤 수정(1fc09ec → 태그): 옛 주소 검색 CDN 제거, Model_Child 소유 FK 삭제, .env 읽기 실패 503·ALLOWED_IPS, 웹 루트 차단(.htaccess·nginx 예시), 운영 첫 관리자 `scripts/create-admin.php` | 의도 불일치+보안, 위험 대상, Codex(codex-subscription)+Fable 병행, 1차+재감사 1회. 재감사에서 둘 다 새 high 없음 → 종료 | 0 (모두 해결) | 2026-12-03 |
 | `v3.2` | 태그가 붙은 커밋(`git rev-list -n1 v3.2`) | v3.1 뒤 유지 수정(ac772b9 → 태그): 그룹 리피터 select2 클래스·행 추가 초기화, asset 빈 파일 자동 생성 중단, cleave-version placeholder·year_month 에셋, worktree-setup.sh 대상 브랜치 | 의도 불일치+보안, 위험 대상, **Codex(codex-subscription) 만** — 병행 Fable 이 한도(12-10 까지)로 빠짐, 사용자 결정 2026-12-08. 1차+재감사 2회, 2회차에 새 high·medium 없음 → 종료 | 0 (모두 해결) | 2026-12-08 |
 | `v3.3` | 태그가 붙은 커밋(`git rev-list -n1 v3.3`) | v3.2 뒤 유지 수정(8c54eb6 → 태그): 리피터 폼 초기화·select2-repeater·다중 select 값·기본값 되돌리기, 개발 환경 쿠키 Secure(https 일 때만), CI 프로파일러 onclick → nonce, 샘플 설정 group_attributes.key, test.sh 정리 | 의도 불일치+보안, 위험 대상, Codex(codex-subscription)+Fable 병행 1차. 둘 다 high·medium 0 → 종료 | 0 | 2026-12-10 |
+| `v4.0` | 태그가 붙은 커밋(`git rev-list -n1 v4.0`) | v4 첫 단계(8907bbb `v3.3` → 태그): 관리자 화면 컴포넌트화 0~8단계(정의 파일·블록·fragment·모달·데이터 API·대시보드), 가입 승인, v3 유지 수정 합침 | 의도 불일치+보안, 위험 대상, Codex(codex-third-account)+Fable 병행, 3영역 1차+재감사 3회. 1차 high 1(가입 승인 API 가 회원 단건을 줌), 재감사 2회차 high 1(메뉴 캐시를 쓰지 않을 때 시스템 관리자 화면 블록) 모두 해결. 3회차에 둘 다 새 high·medium 없음 → 종료. 그 뒤 브라우저 확인에서 나온 화면 수정 3건(04c60d4)은 Codex 만 확인, 지적 없음 | 0 (모두 해결) | 2026-12-24 |
 
 ### v3.0 진행 (영역별, 모두 끝나면 위 표에 태그 줄)
 
