@@ -67,7 +67,7 @@ const BLOCKS = {
     'block.image': {
         title: '이미지', description: '한 장', sample: { src: '/a.svg', alt: '예시' },
         props: {
-            src: { type: 'string', url_ref: 'image', required: true }, alt: { type: 'lang', required: true }, link: { type: 'string', url_ref: 'link' }, new_tab: { type: 'bool', default: false },
+            src: { type: 'string', url_ref: 'image', required: true }, alt: { type: 'lang', required: true }, link: { type: 'string' }, new_tab: { type: 'bool', default: false },
             ratio: { type: 'string', enum: ['', '1x1', '4x3', '16x9', '21x9'], default: '' }, card: { type: 'int', enum: [1, 2, 3], default: 3 }, width: { type: 'int', min: 1, max: 100 },
             memo: { type: 'string' }, limit: { type: 'int' }, bind: { type: 'object' },
         },

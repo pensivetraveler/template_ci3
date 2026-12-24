@@ -4,6 +4,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 require_once __DIR__.'/Common.php';
 require_once APPPATH.'libraries/Resource_checker.php';
 require_once APPPATH.'libraries/Page_image.php';
+require_once APPPATH.'traits/PageEditorChoiceTrait.php';
 
 /**
  * 시각 빌더의 편집 화면 (빌더-220, docs/builder/v6-visual-builder.md 2장·3-9)
@@ -13,8 +14,12 @@ require_once APPPATH.'libraries/Page_image.php';
  */
 class PageEditor extends Common
 {
+    use PageEditorChoiceTrait;
+
     private const PLATFORM = 'web';
 
+    /** @var array 컨트롤러가 있는 사용자 페이지의 route 설정 [class => 항목] */
+    private array $routes = [];
     /** @var array 고칠 수 있는 화면 ['class/method' => 메서드 설정] */
     private array $screens = [];
     /** 고칠 화면 'class/method'. 목록이면 '' */
@@ -61,6 +66,7 @@ class PageEditor extends Common
         $screens = [];
         foreach ($routes as $class => $route) {
             if(!in_array(strtolower($class), $controllers, true)) continue;
+            $this->routes[$class] = $route;
             foreach (is_array($route['methods'] ?? null) ? $route['methods'] : [] as $method => $item) {
                 if(is_array($item['widgets'] ?? null)) $screens["{$class}/{$method}"] = $item;
             }
@@ -106,9 +112,10 @@ class PageEditor extends Common
             'isPublic' => ($this->screens[$this->screen]['access'] ?? null) === 'public',
             'blocks' => $this->getBlockDefinitions(),
             'fields' => $this->getScreenFields(),
+            'choices' => ['pages' => $this->getLinkPages()],
         ]]);
         $this->addCSS[] = base_url('public/assets/builder/css/editor.css');
-        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorImage', 'EditorList', 'EditorPanel'] as $name) $this->addJS['tail'][] = base_url("public/assets/builder/js/editor/{$name}.js");
+        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorImage', 'EditorList', 'EditorLink', 'EditorPanel'] as $name) $this->addJS['tail'][] = base_url("public/assets/builder/js/editor/{$name}.js");
 
         $this->viewApp(['subPage' => 'builder/editor/index', 'screenTitle' => $this->getScreenTitle($this->screen), 'screenPath' => $this->getScreenPath($this->screen), 'text' => $this->lang->line('editor')]);
     }

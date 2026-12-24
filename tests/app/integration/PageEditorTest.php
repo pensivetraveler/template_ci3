@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/../support/ApiTestCase.php';
+require_once __DIR__.'/../support/DemoResource.php';
 require_once APPPATH.'libraries/Resource_checker.php';
 
 /**
@@ -8,11 +9,14 @@ require_once APPPATH.'libraries/Resource_checker.php';
  */
 class PageEditorTest extends ApiTestCase
 {
+    use DemoResource;
+
     private const ENV = ['PAGE_EDITOR' => 'file'];
     private const EDITOR = '/admin/pageEditor?class=about&method=index';
 
     protected function tearDown(): void
     {
+        self::removeDemo();
         TestDb::exec('DELETE FROM tbl_page_draft');
         parent::tearDown();
     }
@@ -107,7 +111,7 @@ class PageEditorTest extends ApiTestCase
         $page = self::get($admin, self::EDITOR);
         $this->assertSame(200, $page->status, $page->body);
         $this->assertStringNotContainsString('A PHP Error', $page->body);
-        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorImage', 'EditorList', 'EditorPanel'] as $name) $this->assertSame(1, substr_count($page->body, "/js/editor/$name.js"), $name);
+        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorImage', 'EditorList', 'EditorLink', 'EditorPanel'] as $name) $this->assertSame(1, substr_count($page->body, "/js/editor/$name.js"), $name);
         // CSP 차단 모드에서도 움직이게: 인라인 스크립트에는 nonce 가 있고, 인라인 이벤트는 없다
         $this->assertSame(0, preg_match('~<script(?![^>]*\b(?:src|nonce)=)[^>]*>~i', $page->body));
         $editor = substr($page->body, strpos($page->body, 'id="page-editor"'), strpos($page->body, '</dialog>') - strpos($page->body, 'id="page-editor"'));
@@ -120,6 +124,36 @@ class PageEditorTest extends ApiTestCase
     {
         self::assertSame(1, preg_match('~"blocks":(\{.*?\}),"fields"~s', self::get($admin, self::EDITOR)->body, $m));
         return json_decode($m[1], true);
+    }
+
+    /** 고를 페이지 */
+    private static function choices(ApiClient $admin, array $env = []): array
+    {
+        $body = self::get($admin, self::EDITOR, $env + self::ENV)->body;
+        self::assertSame(1, preg_match('~"choices":(\{"pages":.*?\})\}[;,]~s', $body, $m), 'choices 는 EDITOR 의 마지막 값');
+        return json_decode($m[1], true) + ['json' => $m[1]];
+    }
+
+    public function testLinkPagesAreThoseVisitorsCanOpen(): void
+    {
+        self::needsOpenEditor();
+        $screen = function ($access, array $more = []): array { return ['category' => 'blank', 'access' => $access] + $more; };
+        self::makeDemo('demopage', ['route' => ['category' => 'page', 'type' => 'page', 'subtype' => 'base', 'methods' => [
+            'index' => $screen('public', ['seo' => ['title' => '시험 화면']]), 'member' => $screen('member'), 'grade' => $screen(['USR001', 'USR010']),
+            'admin' => $screen(['USR000', 'USR001']), 'nobody' => $screen('oops'), 'item' => $screen('public'), 'missing' => $screen('public'),
+            'filtered' => $screen('public', ['widgets' => [['id' => 'a', 'component' => 'block.repeat', 'settings' => ['resource' => 'articles', 'filter' => 'board_id']]]]),
+        ]]], 'public function index() {} public function member() {} public function grade() {} public function admin() {} public function nobody() {} public function item($id = 0) {}', 'web');
+
+        $admin = $this->systemAdmin();
+        $pages = array_column(self::choices($admin, ['WEB_AUTH_API' => 'false'])['pages'], null, 'path');
+        $this->assertSame(['/demopage' => 'public', '/demopage/member' => 'member', '/demopage/grade' => 'grade'], array_column(array_filter($pages, function ($page) { return strpos($page['path'], '/demopage') === 0; }), 'access', 'path'));
+        $this->assertSame(['시험 화면', '홈', '/'], [$pages['/demopage']['title'], $pages['/home']['title'], $pages['/home']['alias']]);
+        // 번호가 있어야 열리는 화면과, 로그인을 쓰지 않을 때의 로그인·내 정보 화면은 없다
+        $this->assertSame([], preg_grep('~^/(board|auth|myinfo)~', array_keys($pages)));
+
+        $pages = array_column(self::choices($admin, ['WEB_AUTH_API' => 'true'])['pages'], 'access', 'path');
+        $this->assertSame(['guest', 'member'], [$pages['/auth/login'], $pages['/myinfo']]);
+        $this->assertArrayNotHasKey('/auth/findId', $pages, '함수가 없는 화면');
     }
 
     /** 넣을 블록의 처음 값은 필수 칸이 차 있어 바로 저장된다. controls 가 있는 블록만 넣을 수 있다 */
@@ -223,7 +257,8 @@ class PageEditorTest extends ApiTestCase
             if (isset($definition['controls'])) $this->assertSame([], array_keys(array_diff_key($props, $named)), "$name: 이름 없는 칸");
             // 넣을 수 있는 블록은 목록 항목 안의 칸에도 이름이 있다
             foreach (isset($definition['controls']) ? $props : [] as $prop => $schema) {
-                if (is_array($schema['items']['props'] ?? null)) $this->assertSame(array_keys($schema['items']['props']), array_keys($named[$prop]['props'] ?? []), "$name.$prop");
+                $inside = $schema['items']['props'] ?? null;
+                if (is_array($inside)) $this->assertSame(array_keys($inside), array_keys($named[$prop]['props'] ?? []), "$name.$prop");
             }
             foreach ($named as $prop => $label) $this->assertEqualsCanonicalizing($props[$prop]['enum'] ?? [], array_keys($label['options'] ?? []), "$name.$prop");
         }

@@ -5,8 +5,9 @@
  * 파일 끝의 startPageEditor() 가 편집기의 파일들을 잇는다: 위 막대, 알림, 단축키, 서버 요청.
  */
 class EditorPanel {
-    constructor({ root, title, draft, fields, text, getName, images, announce = () => {} }) {
-        Object.assign(this, { root, title, draft, definitions: fields, text, getName, images, announce });
+    constructor({ root, title, draft, fields, text, getName, images, announce = () => {}, choices = {} }) {
+        // choices: 서버가 준 고를 것 {site, pages} (traits/PageEditorChoiceTrait.php)
+        Object.assign(this, { root, title, draft, definitions: fields, text, getName, images, announce, choices: { site: '', pages: [], ...choices } });
         this.fields = [];
         this.parts = [];
         // 정화된 HTML 은 칸을 떠난 뒤에 보여 준다
@@ -150,6 +151,8 @@ class EditorPanel {
     /** 자기 파일이 있는 입력. 블록의 칸과 목록 항목 안의 칸이 모두 여기를 지난다 */
     static findMaker(schema, option) {
         if(schema.type === 'list' && schema.items?.type === 'object' && option.item) return EditorList.make;
+        // 이미지를 고르는 입력(V5)도 여기에 잇는다: schema.url_ref === 'image'
+        if(schema.url_ref === 'link') return EditorLink.make;
         return null;
     }
 
@@ -159,8 +162,9 @@ class EditorPanel {
         const isOpen = maker !== null || ['string', 'lang', 'int', 'bool'].includes(schema.type) && !schema.structure && !Object.keys(schema).some((key) => /ref$/.test(key) && key !== 'url_ref');
         const label = `${option.label ?? name}${schema.required ? ` (${this.text.required})` : ''}`;
         const field = maker ? maker(this, name, schema, { ...option, label }) : this[isOpen ? 'makeInput' : 'makeReadonly'](name, schema, { ...option, label });
+        const { isShown } = field;
         Object.assign(field, { schema, errorText: option.error });
-        field.isShown = () => (isOpen || option.get() !== undefined) && (option.isShown?.() ?? true);
+        field.isShown = () => (isOpen || option.get() !== undefined) && (isShown?.() ?? true) && (option.isShown?.() ?? true);
         return field;
     }
 
@@ -189,14 +193,14 @@ class EditorPanel {
         return this.makeText(name, schema, option);
     }
 
-    /** kind 는 controls.inputs 의 값. rich_text 는 V6 까지 HTML 을 그대로 적는다 */
+    /** kind 가 있으면 여러 줄 */
     makeText(name, schema, { label, help, input: kind, get, set }) {
         const input = this.make(kind ? 'textarea' : 'input', 'form-control form-control-sm');
-        if(kind) input.rows = kind === 'rich_text' ? 8 : 3;
+        if(kind) input.rows = 3;
         else input.type = schema.type === 'int' ? 'number' : 'text';
         ['min', 'max'].forEach((key) => { if(schema.type === 'int' && schema[key] !== undefined) input[key] = schema[key]; });
         const note = this.make('span', '');
-        const box = this.makeLabelled(label, input, [help, kind === 'rich_text' ? this.text.html_help : ''].filter(Boolean).join(' '), note);
+        const box = this.makeLabelled(label, input, help, note);
         const showNote = () => { note.textContent = /^lang:/.test(input.value) ? ` ${this.text.lang_help}` : ''; };
         input.addEventListener('input', () => {
             showNote();
@@ -518,7 +522,7 @@ function startPageEditor() {
             panel.focus();
         },
     });
-    const panel = new EditorPanel({ root: get('panel'), title: get('panel-title'), draft, fields: info.fields, text, announce, getName: (selection) => tree.getName(selection), images });
+    const panel = new EditorPanel({ root: get('panel'), title: get('panel-title'), draft, fields: info.fields, text, announce, choices: { ...info.choices, site: info.site }, getName: (selection) => tree.getName(selection), images });
 
     /** 미리보기에서 누름. 초점을 구조로 옮겨 단축키가 이어지게 한다 */
     function pick(selection) {
@@ -658,14 +662,15 @@ function startPageEditor() {
     }));
 
     document.addEventListener('keydown', (event) => {
-        if(!draft.isOpen || get('dialog').open) return;
-        const isTyping = event.target.matches('textarea, input:not([type="checkbox"], [type="radio"])');
+        // 한글을 조합하는 중의 Esc 는 조합을 끝내는 것이다
+        if(!draft.isOpen || get('dialog').open || event.isComposing) return;
+        const isTyping = event.target.matches('textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"])');
         if(event.key === 'Escape' && get('panel').contains(event.target)) {
             showPane('tree');
             tree.focus();
             return;
         }
-        // 글자를 치는 칸의 되돌리기는 브라우저가 한다
+        // 글자를 치는 칸의 되돌리기는 브라우저와 quill 이 한다
         if(isTyping || event.altKey || !(event.ctrlKey || event.metaKey)) return;
         const name = { z: event.shiftKey ? 'redo' : 'undo', y: 'redo' }[event.key.toLowerCase()];
         if(!name) return;
