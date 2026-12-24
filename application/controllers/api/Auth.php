@@ -434,6 +434,7 @@ class Auth extends Common
         // 이전 비밀번호로 만든 자동 로그인·API 토큰은 쓰지 못하게 한다
         $this->db->where('user_id', $row->user_id)->delete($this->Model_User_Autologin->table);
         $this->db->where('user_id', $row->user_id)->delete($this->Model_User_Token->table);
+        $this->failOnQueryError();
 
         $this->response([
             'code' => DATA_EDITED,
@@ -485,6 +486,12 @@ class Auth extends Common
         ], ['code' => PASSWORD_IS_NOT_MATCHED]);
     }
 
+    /** 이 요청의 쿼리가 하나라도 실패했으면 500 — 요청 전체가 롤백된다. 옛 로그인 수단을 지우지 못한 채 비밀번호만 바뀌지 않게 한다 */
+    private function failOnQueryError(): void
+    {
+        if($this->db->trans_status() === false) $this->response(['code' => INTERNAL_SERVER_ERROR]);
+    }
+
     /** 내 정보 수정. 저장하는 칸은 web_form_config 의 form_myinfo_config 뿐이다 */
     public function profile_post()
     {
@@ -512,8 +519,10 @@ class Auth extends Common
         delete_cookie($this->config->item('autologin_cookie_name') ?: 'autologin');
         // 바꾸기 전에 받은 재설정 링크도 쓰지 못하게 한다
         if($this->db->table_exists('password_reset')) $this->db->where('user_id', $user->user_id)->delete('password_reset');
+        $this->failOnQueryError();
         // 토큰은 회원당 하나라 새로 받으면 다른 세션이 모두 끊긴다. 세션 ID 도 바뀐다
         $this->startUserSession($user);
+        $this->failOnQueryError();
 
         $this->response(['code' => DATA_EDITED]);
     }
@@ -535,6 +544,7 @@ class Auth extends Common
         $this->Model_User_Autologin->delData([
             'user_id' => $user->user_id,
         ]);
+        $this->failOnQueryError();
 
         $this->destroyUserData();
 

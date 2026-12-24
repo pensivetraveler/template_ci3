@@ -117,6 +117,41 @@ class MyinfoTest extends ApiTestCase
         $this->loginOnWeb($id);
     }
 
+    /** 검사한 비밀번호와 저장한 비밀번호가 같다: 앞뒤 공백은 다듬지 않고 거부한다 */
+    public function testNewPasswordWithSpacesIsRejected(): void
+    {
+        [$client, $userId] = $this->member();
+        $before = self::row($userId);
+        foreach ([[], ['Content-Type: application/json']] as $headers) {
+            foreach ([['password' => ' '.self::NEW_PASSWORD.' '], ['password_confirm' => self::NEW_PASSWORD.' ']] as $override) {
+                $this->assertSame(422, self::post('changePassword', self::passwordData($override), $client, $headers)->status);
+            }
+        }
+        $this->assertSame($before, self::row($userId));
+
+        $id = self::uniqueId('sp');
+        $data = ['id' => $id, 'password' => ' '.self::PASSWORD, 'password_confirm' => self::PASSWORD, 'name' => '회원', 'email' => $id.'@example.test', 'tel' => '01055550000'];
+        $this->assertSame(422, self::post('signup', $data)->status, '가입');
+    }
+
+    /** 옛 로그인 수단을 지우지 못하면 비밀번호도 바뀌지 않는다 */
+    public function testChangePasswordRollsBackWhenOldLinksRemain(): void
+    {
+        [$client, $userId, $id] = $this->member();
+        $before = self::row($userId);
+        TestDb::exec("INSERT INTO tbl_password_reset (user_id, token_hash, expires_dt, created_dt) VALUES ($userId, '".hash('sha256', $id)."', NOW() + INTERVAL 1 HOUR, NOW())");
+        TestDb::exec("CREATE TRIGGER test_keep_reset BEFORE DELETE ON tbl_password_reset FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test'");
+        try {
+            $this->assertSame(500, self::post('changePassword', self::passwordData(), $client)->status);
+        } finally {
+            TestDb::exec('DROP TRIGGER test_keep_reset');
+            TestDb::exec("DELETE FROM tbl_password_reset WHERE user_id = $userId");
+        }
+        $this->assertSame($before, self::row($userId));
+        $this->assertSame(200, self::open('/myinfo', $client)->status, '실패하면 지금 로그인은 이어진다');
+        $this->loginOnWeb($id);
+    }
+
     /** 폼 설정에 잘못 적은 칸(옛 형식의 form_myinfo_config 등)도 회원이 바꾸지 못한다 */
     public function testProtectedColumnsInConfigAreIgnored(): void
     {

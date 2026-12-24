@@ -71,11 +71,12 @@ $config['form_find_id_config'] = [
 	],
 ];
 
+// 비밀번호에는 trim 을 쓰지 않는다: 검사만 다듬은 값으로 하고 저장은 보낸 그대로라, 앞뒤 공백이 든 비밀번호가 저장된다. 공백은 strong_password 가 거부한다
 $config['form_reset_password_config'] = [
 	[
 		'field' => 'password',
 		'label' => 'lang:user.password',
-		'rules' => 'trim|required|min_length[4]|max_length[15]|strong_password',
+		'rules' => 'required|min_length[4]|max_length[15]|strong_password',
 		'category' => 'base',
 		'type' => 'password',
 		'icon' => 'ri-lock-password-line',
@@ -88,7 +89,7 @@ $config['form_reset_password_config'] = [
 	[
 		'field' => 'password_confirm',
 		'label' => 'lang:user.password_confirm',
-		'rules' => 'trim|required|password_matches[password]',
+		'rules' => 'required|password_matches[password]',
 		'category' => 'base',
 		'type' => 'password',
 		'icon' => 'ri-lock-password-fill',
@@ -188,7 +189,7 @@ $config['form_signup_config'] = [
 	[
 		'field' => 'password',
 		'label' => 'lang:user.password',
-		'rules' => 'trim|required|min_length[4]|max_length[15]|strong_password',
+		'rules' => 'required|min_length[4]|max_length[15]|strong_password',
 		'form' => true,
 		'errors' => [],
 		'category' => 'group',
@@ -215,7 +216,7 @@ $config['form_signup_config'] = [
 	[
 		'field' => 'password_confirm',
 		'label' => 'lang:user.password_confirm',
-		'rules' => 'trim|required|password_matches[password]',
+		'rules' => 'required|password_matches[password]',
 		'form' => true,
 		'errors' => [],
 		'category' => 'group',
