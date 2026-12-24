@@ -360,7 +360,7 @@ function startPageEditor() {
     function ask(name, actions) {
         const dialog = get('dialog');
         get('dialog-title').textContent = text[`${name}_title`];
-        get('dialog-body').textContent = text[`${name}_body`];
+        get('dialog-body').textContent = fill(`${name}_body`, info);
         get('dialog-buttons').replaceChildren(
             makeButton(name === 'apply' ? 'close' : 'cancel', () => dialog.close(), 'btn-outline-secondary'),
             ...actions.map(([label, run, className, isKept]) => makeButton(label, () => {
