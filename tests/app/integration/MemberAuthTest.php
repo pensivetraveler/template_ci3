@@ -209,7 +209,7 @@ class MemberAuthTest extends ApiTestCase
         $this->assertSame(404, self::open('/auth/signup', null, $env)->status);
         $this->assertStringNotContainsString('auth/signup', self::open('/auth/login', null, $env)->body);
         $this->assertStringContainsString('auth/signup', self::open('/auth/login')->body);
-        // 찾기·재설정 화면은 아직 없다
+        // 찾기·재설정은 메일을 보낼 수 있어야 열린다 (MemberFindTest)
         foreach (['findId', 'findPassword', 'resetPassword'] as $method) $this->assertSame(404, self::open("/auth/$method")->status, $method);
     }
 

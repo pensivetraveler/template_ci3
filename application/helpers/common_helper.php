@@ -465,6 +465,19 @@ if ( ! function_exists('password_reset_mail_ready'))
     }
 }
 
+if ( ! function_exists('web_find_enabled'))
+{
+    /**
+     * 사용자 페이지의 아이디·비밀번호 찾기와 재설정을 여는지 (화면·API·링크가 함께 본다). 결과를 가입한 이메일로만 보내므로
+     * 이메일을 가입에 쓰고 메일을 보낼 수 있을 때만 연다. 관리자 쪽(find_id_enabled·find_password_enabled·PASSWORD_FIND_MODE)과는 따로다
+     */
+    function web_find_enabled(): bool
+    {
+        return web_auth_enabled() && signup_field_enabled('email') && password_reset_mail_ready()
+            && get_instance()->db->table_exists('password_reset');
+    }
+}
+
 if ( ! function_exists('filter_auth_form'))
 {
     /**

@@ -3,6 +3,12 @@ if (!defined("BASEPATH")) exit("No direct script access allowed");
 
 class MY_Email extends CI_Email
 {
+    /** 보내다 끊기면 CI 는 보내던 내용(본문의 재설정 링크, 메일 서버 비밀번호)을 통째로 오류 문구에 넣는다. 이 문구는 tbl_log_email 에 저장되므로 뺀다 */
+    protected function _set_error_message($msg, $val = '')
+    {
+        parent::_set_error_message($msg, $msg === 'lang:email_smtp_data_failure' ? '(생략)' : $val);
+    }
+
     protected function setEmailOptions($options = [])
     {
         $options = array_merge([

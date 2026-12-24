@@ -8,6 +8,9 @@ class Auth extends Common
     // index 차단 여부는 MY_Builder_API::__construct() 안에서 검사하므로 생성자 이후 대입이 아니라 기본값으로 선언
     protected bool $noIndexMethod = true;
 
+    /** 재설정 링크를 쓸 수 있는 시간(분) */
+    private const RESET_MINUTES = 30;
+
     function __construct()
     {
         parent::__construct();
@@ -18,6 +21,7 @@ class Auth extends Common
 
         // 폼 라벨(lang:user.*)은 관리자 언어 파일에 있다. /api 경로에서도 오류 문구에 라벨이 나오게 한다
         $this->lang->load('admin/form', $this->config->item('language'));
+        if(!$this->isAdminRequest()) $this->lang->load('web/member', $this->config->item('language'));
 
         // 자동 로그인 쿠키 이름·기간·사용자당 개수 (WEB 의 loginWithAutologinCookie 와 같은 설정)
         $this->config->load('extra/autologin_config', false);
@@ -27,11 +31,18 @@ class Auth extends Common
 
     /**
      * 사람이 보낸 요청인지 확인할 자리(CAPTCHA 등). 기본은 아무것도 하지 않는다. 막으려면 response() 로 끝낸다.
-     * 로그인·가입·아이디 찾기·비밀번호 찾기가 값을 검사하기 전에 부른다. 관리자 로그인도 지나므로 $this->flag 값(web·admin)으로 나눈다
-     * @param string $action login | signup | findId | findPassword
+     * 로그인·가입·아이디 찾기·비밀번호 찾기가 값을 검사하기 전에 부른다. 관리자 로그인도 지나므로 $this->flag 값(web·admin)으로 나눈다.
+     * 비밀번호 재설정은 사용자 페이지에서 보낸 것만 부른다
+     * @param string $action login | signup | findId | findPassword | resetPassword
      */
     protected function checkHuman(string $action): void
     {
+    }
+
+    /** 관리자 주소(/admin/api/*)로 온 요청인지. 아니면 사용자 페이지의 규칙을 따른다 */
+    private function isAdminRequest(): bool
+    {
+        return in_array($this->flag, $this->permissionFlags, true);
     }
 
     public function dupCheck_get()
@@ -230,7 +241,7 @@ class Auth extends Common
         // 설정한 프로젝트의 공개 경로에서만 받는다. 관리자 경로로는 가입하지 않는다
         $userCd = $this->config->item('signup_user_cd');
         if(!$userCd && getenv('SIGNUP_USER_CD')) log_message('error', 'SIGNUP_USER_CD is an administrator grade - signup is closed');
-        if(!$userCd || in_array($this->flag, $this->permissionFlags, true)) show_404();
+        if(!$userCd || $this->isAdminRequest()) show_404();
 
         $this->checkHuman('signup');
         $this->validateAuthForm('form_signup_config', 'signup');
@@ -274,8 +285,100 @@ class Auth extends Common
         $this->validateFormRules($configName);
     }
 
+    /**
+     * 사용자 페이지의 아이디·비밀번호 찾기. 관리자 쪽은 이 함수를 지나지 않는다.
+     * 정책: 계정이 있는지 알려 주지 않는다. 있든 없든, 탈퇴·승인 대기·관리자 등급이든, 방금 보내서 다시 보내지 않든 응답이 같고
+     * 결과는 가입한 이메일로만 간다. 계정은 응답을 내보낸 다음에 찾는다(걸린 시간으로 구별하지 못하게).
+     * 추천안으로 진행한 것이고 사용자의 결정을 기다린다(대시보드 208). 바꾸려면 여기와 findMember 만 고치면 된다 — docs/builder/api-hooks.md 8-6
+     */
+    private function findByMail(string $action): void
+    {
+        if(!web_find_enabled()) show_404();
+
+        $this->checkHuman($action);
+        $form = $action === 'findId' ? 'find_id' : 'find_password';
+        $data = array_map('trim', $this->getMemberForm("form_{$form}_config", $form));
+
+        $this->sendResponseNow(['code' => DATA_PROCESSED, 'msg' => lang('member.find_sent')]);
+
+        try {
+            $user = $this->findMember($data);
+            if($user !== null) $this->mailFindResult($action, $user);
+        } catch (Throwable $e) {
+            log_message('error', "{$action} mail failed - ".get_class($e).' '.basename($e->getFile()).':'.$e->getLine());
+        }
+        exit;
+    }
+
+    /**
+     * 찾기 폼에 적은 값과 모두 맞는, 메일을 받을 회원. 견주는 칸은 이메일(꼭)·아이디·이름·전화번호이고 폼 설정에 있는 것만 본다.
+     * 관리자 화면에 들어가는 계정은 빼고 관리자 화면의 찾기에 맡긴다 — 여기서 보내면 관리자 쪽에서 닫은 재설정을 돌아가는 길이 된다
+     */
+    private function findMember(array $data): ?object
+    {
+        if(($data['email'] ?? '') === '') return null;
+
+        $user = $this->Model->getDataWhere([], array_intersect_key($data, ['email' => 1, 'id' => 1, 'name' => 1]) + ['withdraw_yn' => 'N']);
+        if(!is_object($user) || is_admin_screen_grade((string)$user->user_cd)) return null;
+        // 받는 사람을 여럿으로 읽히게 하거나 줄을 바꾸는 값이 저장되어 있으면 보내지 않는다
+        if(!filter_var((string)$user->email, FILTER_VALIDATE_EMAIL)) return null;
+
+        if(array_key_exists('tel', $data)) {
+            // 틀려도 알려 주지 않으므로 줄표·공백 차이로 어긋나지 않게 숫자만 견준다
+            $tel = preg_replace('/\D/', '', $data['tel']);
+            if($tel === '' || $tel !== preg_replace('/\D/', '', (string)$user->tel)) return null;
+        }
+        return $user;
+    }
+
+    /** 찾은 결과를 메일로 보낸다. 같은 회원에게 같은 메일은 60초에 한 번. 겹친 요청도 한 번이게 회원 행을 잠그고 본다 */
+    private function mailFindResult(string $action, object $user): void
+    {
+        $this->load->model('Model_Password_Reset');
+        $token = '';
+
+        $this->beginRequestTransaction();
+        $this->db->query('SELECT user_id FROM '.$this->db->dbprefix($this->Model->table).' WHERE user_id = ? FOR UPDATE', [$user->user_id]);
+        if($action === 'findId') {
+            $isAllowed = $this->claimFindIdMail($user->user_id);
+        }else{
+            $isAllowed = !$this->isPasswordResetCoolingDown($user->user_id);
+            if($isAllowed) $token = $this->createPasswordResetToken($user->user_id, self::RESET_MINUTES * 60);
+        }
+        // 토큰을 저장하지 못했으면 쓸 수 없는 링크를 보내지 않는다
+        $isSaved = $this->db->trans_status() !== false;
+        if(!$this->finishRequestTransaction($isSaved ? RestController::HTTP_OK : RestController::HTTP_INTERNAL_SERVER_ERROR) || !$isSaved || !$isAllowed) return;
+
+        if($action !== 'findId') {
+            $this->mailPasswordReset($user, $token);
+            return;
+        }
+        $this->sendEmail([
+            'to' => $user->email,
+            'subject' => lang('member.mail_find_id'),
+            'template' => 'find_id',
+            'doc_id' => $user->user_id,
+            'no_bcc' => true,
+            'loginId' => $user->id,
+            'link' => rtrim(getenv('APP_URL'), '/').'/auth/login',
+        ]);
+    }
+
+    /** 아이디 안내를 보낸 때를 요청 제한 표에 적는다(표를 새로 만들지 않는다). 60초 안에 보냈으면 false */
+    private function claimFindIdMail($userId): bool
+    {
+        $table = $this->config->item('rest_limits_table');
+        $key = ['uri' => 'mail:find_id', 'api_key' => 'user:'.$userId];
+        if($this->db->where($key)->where('hour_started >', time() - 60)->count_all_results($table) > 0) return false;
+
+        $this->db->delete($table, $key);
+        return $this->db->insert($table, $key + ['count' => 1, 'hour_started' => time()]) !== false;
+    }
+
     public function findId_post()
     {
+        if(!$this->isAdminRequest()) $this->findByMail('findId');
+
         if(!find_id_enabled()) show_404();
 
         $this->checkHuman('findId');
@@ -312,6 +415,8 @@ class Auth extends Common
 
     public function findPassword_post()
     {
+        if(!$this->isAdminRequest()) $this->findByMail('findPassword');
+
         if(!find_password_enabled()) show_404();
 
         $this->checkHuman('findPassword');
@@ -363,23 +468,30 @@ class Auth extends Common
 
         $this->load->model('Model_Password_Reset');
         $user = $this->Model->getDataWhere([], array_merge($params, ['withdraw_yn' => 'N']));
-        $path = $this->config->item('password_reset_path');
 
         if($user && !$this->isPasswordResetCoolingDown($user->user_id)) {
-            $token = $this->createPasswordResetToken($user->user_id, 1800);
-            $this->sendEmail([
-                'to' => $user->email,
-                'subject' => '비밀번호 재설정 안내',
-                'template' => 'password_reset',
-                'doc_id' => $user->user_id,
-                'no_bcc' => true,
-                'link' => rtrim(getenv('APP_URL'), '/').'/'.$path.'?token='.$token,
-                'minutes' => 30,
-            ]);
+            $this->mailPasswordReset($user, $this->createPasswordResetToken($user->user_id, self::RESET_MINUTES * 60));
         }
         $this->response([
             'code' => DATA_PROCESSED,
             'msg' => '입력하신 정보가 맞으면 재설정 링크를 메일로 보냈습니다.',
+        ]);
+    }
+
+    /** 링크는 찾기를 부탁한 플랫폼의 화면을 연다 (password_reset_path). 문자열이면 어디서 부탁했든 그 화면이다 */
+    private function mailPasswordReset(object $user, string $token): void
+    {
+        $path = $this->config->item('password_reset_path');
+        if(is_array($path)) $path = $path[$this->flag] ?? $path['web'];
+
+        $this->sendEmail([
+            'to' => $user->email,
+            'subject' => '비밀번호 재설정 안내',
+            'template' => 'password_reset',
+            'doc_id' => $user->user_id,
+            'no_bcc' => true,
+            'link' => rtrim(getenv('APP_URL'), '/').'/'.$path.'?token='.$token,
+            'minutes' => self::RESET_MINUTES,
         ]);
     }
 
@@ -410,23 +522,29 @@ class Auth extends Common
 
     public function resetPassword_post()
     {
-        if(!find_password_enabled() || user_cfg('PASSWORD_FIND_MODE') !== 'reset' || !$this->db->table_exists('password_reset')) show_404();
+        $isAdmin = $this->isAdminRequest();
+        if($isAdmin && (!find_password_enabled() || user_cfg('PASSWORD_FIND_MODE') !== 'reset' || !$this->db->table_exists('password_reset'))) show_404();
+        if(!$isAdmin) {
+            if(!web_find_enabled()) show_404();
+            $this->checkHuman('resetPassword');
+        }
 
         $this->load->model('Model_Password_Reset');
         $this->load->model('Model_User_Token');
 
-        $invalid = ['code' => BAD_REQUEST, 'msg' => '링크가 만료되었거나 이미 사용되었습니다. 비밀번호 찾기를 다시 해 주세요.'];
-        $row = $this->Model_Password_Reset->findValid((string)$this->input->post('token'));
+        $invalid = ['code' => BAD_REQUEST, 'msg' => $isAdmin ? '링크가 만료되었거나 이미 사용되었습니다. 비밀번호 찾기를 다시 해 주세요.' : lang('member.reset_invalid')];
+        $token = $this->getRequestBody('post')['token'] ?? '';
+        $row = $this->Model_Password_Reset->findValid(is_string($token) ? $token : '');
         if(!$row) $this->response($invalid);
 
-        $this->validateFormRules('form_reset_password_config');
+        $data = $this->getMemberForm('form_reset_password_config', 'reset_password');
 
         // 같은 토큰으로 동시에 들어와도 한 번만 쓰이도록 먼저 지운다
         $this->db->where('reset_id', $row->reset_id)->delete($this->Model_Password_Reset->table);
         if($this->db->affected_rows() < 1 || !$this->Model->getCntWhere(['user_id' => $row->user_id, 'withdraw_yn' => 'N'])) $this->response($invalid);
 
         $this->Model->modData([
-            'password' => create_hash($this->input->post('password')),
+            'password' => create_hash($data['password']),
         ], [
             'user_id' => $row->user_id,
         ]);
@@ -439,8 +557,8 @@ class Auth extends Common
         $this->response([
             'code' => DATA_EDITED,
             'data' => [
-                'notice' => '비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.',
-                'redirect_to' => base_url($this->flag.'/auth/login'),
+                'notice' => $isAdmin ? '비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.' : lang('member.reset_done'),
+                'redirect_to' => base_url(($isAdmin ? $this->flag.'/' : '').'auth/login'),
             ],
         ]);
     }

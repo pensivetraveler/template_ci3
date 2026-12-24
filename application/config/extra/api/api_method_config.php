@@ -56,8 +56,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 // 회원가입으로 만들 회원 등급. 비어 있으면 회원가입을 받지 않는다(404). 관리자 등급(USR000·USR001·USR002)을 넣지 말 것
 // 관리자 등급(세션 is_admin)을 적으면 누구나 관리자로 가입하게 되므로 가입을 닫는다
 $config['signup_user_cd'] = in_array($signupUserCd = trim((string)getenv('SIGNUP_USER_CD')), ['USR000', 'USR001', 'USR002'], true) ? '' : $signupUserCd;
-// 비밀번호 재설정 화면 경로. 웹 로그인 화면이 있는 프로젝트는 그쪽으로 바꾼다
-$config['password_reset_path'] = 'admin/auth/resetPassword';
+// 재설정 메일의 링크가 여는 화면. 찾기를 부탁한 플랫폼의 것을 쓴다. 문자열로 적으면 모든 플랫폼이 그 화면을 쓴다
+$config['password_reset_path'] = ['admin' => 'admin/auth/resetPassword', 'web' => 'auth/resetPassword'];
 
 // 회원이 자기 정보를 바꾸는 엔드포인트: /api/auth/* 에서 로그인한 회원만. 관리자 주소는 닫는다(api/Auth::getMember)
 $memberOnly = ['public' => false, 'web' => filter_var(getenv('WEB_AUTH_API'), FILTER_VALIDATE_BOOLEAN) ? 'member' : false];
