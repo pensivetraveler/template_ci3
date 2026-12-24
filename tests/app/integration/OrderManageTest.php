@@ -380,6 +380,9 @@ class OrderManageTest extends ApiTestCase
         }
         self::grant('USR002', 'orders', '000000');
         $this->assertSame([403, 403, 403, 403], $try());
+        // 수정 권한만으로는 배송지를 읽지 못한다
+        self::grant('USR002', 'orders', '001000');
+        foreach (['', "/$orderId", "?order_id=$orderId"] as $path) $this->assertSame(403, $client->request('GET', self::API.$path)->status, $path);
         self::grant('USR002', 'orders', '010000');
         $this->assertSame([200, 200, 200, 403], $try());
         $this->assertStringContainsString('"canMove":false', $client->request('GET', "/admin/orders/view/$orderId", [], [], ['X-Requested-With: none'])->body);

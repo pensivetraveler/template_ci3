@@ -43,10 +43,10 @@ class Orders extends Common
         return !in_array(($isNamed ? $object_called : 'index')."_{$http}", self::ENDPOINTS, true);
     }
 
-    /** 공통은 목록에서 메뉴가 보이는지만 본다. 주문 목록에는 받는 사람의 이름이 있어 읽기 권한을 본다 */
+    /** 공통은 목록에서 메뉴가 보이는지만 보고, 상세는 수정 권한만 있어도 연다. 주문에는 이름과 배송지가 있어 둘 다 읽기 권한을 본다 */
     protected function getApiPermissionMode(string $http, string $object, array $arguments): string
     {
-        return parent::getApiPermissionMode($http, $object, $arguments) ?: 'read';
+        return $http === 'get' ? 'read' : parent::getApiPermissionMode($http, $object, $arguments);
     }
 
     /** 주소로 찾을 수 있는 칸. 배송지와 연락처는 넣지 않는다 */
