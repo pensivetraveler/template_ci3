@@ -31,6 +31,14 @@ return [
                 ],
                 'description' => "Column that says who may read the row: 'public' anyone, 'member' logged-in members, any other value nobody. With model and key the column is in the row of that model whose identifier is in key (an article and its board).",
             ],
+            'has' => [
+                'type' => 'object',
+                'props' => [
+                    'resource' => ['type' => 'string', 'ref' => 'url_name', 'required' => true],
+                    'key' => ['ref' => 'public_field', 'required' => true],
+                ],
+                'description' => 'Only rows that own at least one public row of that resource (categories with a product on sale): key is the column there that holds the identifier of this row.',
+            ],
             'files' => [
                 'type' => 'object',
                 'props' => [

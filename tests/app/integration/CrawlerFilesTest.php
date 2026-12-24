@@ -120,7 +120,7 @@ class CrawlerFilesTest extends ApiTestCase
         $this->assertStringNotContainsString('evil.example', $response->body);
         $paths = $this->paths($response);
 
-        $expected = ['/home', '/about', '/mapdemo', '/mapdemo/own', '/mapmoved/main', '/mapdemo/code/MAP001', '/mapdemo/code/MAP%EA%B0%80%20%26', '/mapdemo/code/MAP%2541'];
+        $expected = ['/home', '/about', '/shop', '/mapdemo', '/mapdemo/own', '/mapmoved/main', '/mapdemo/code/MAP001', '/mapdemo/code/MAP%EA%B0%80%20%26', '/mapdemo/code/MAP%2541'];
         foreach (['open', 'open2', 'open3'] as $name) array_push($expected, '/mapdemo/item/'.self::$ids[$name], '/mapbase/'.self::$ids[$name]);
         $this->assertEqualsCanonicalizing($expected, $paths);
 

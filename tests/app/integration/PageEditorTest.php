@@ -147,10 +147,12 @@ class PageEditorTest extends ApiTestCase
         self::writeDemo('config/extra/web/web_demosplit_config.php', "<?php\n\$config['public_demosplit_config'] = ".var_export($public, true).';');
 
         ['resources' => $resources, 'json' => $json] = self::choices($this->systemAdmin());
-        $this->assertSame(['articles', 'boards', 'demoopen', 'demosplit'], array_keys($resources));
+        $this->assertSame(['articles', 'boards', 'categories', 'demoopen', 'demosplit', 'products'], array_keys($resources));
+        // 가격은 옵션의 차이를 더해 보이므로 칸으로 잇지 못한다
+        $this->assertSame(['product_id', 'category_id', 'product_name', 'content', 'thumbnail', 'thumbnail_alt'], array_column($resources['products']['fields'], 'name'));
         $this->assertSame(['title' => '게시글', 'fields' => [['name' => 'subject', 'label' => '제목'], ['name' => 'created_dt', 'label' => '등록일자']], 'key' => '', 'links' => []], $resources['demoopen']);
         $this->assertSame([['name' => 'article_id', 'label' => '게시글 번호'], 'article_id', ['/board/article']], [$resources['articles']['fields'][0], $resources['articles']['key'], array_column($resources['articles']['links'], 'path')]);
-        foreach (['Model_', 'open_yn', 'read_access', 'where', 'user_email', 'demohidden', 'demobad'] as $text) $this->assertStringNotContainsStringIgnoringCase($text, $json);
+        foreach (['Model_', 'open_yn', 'read_access', 'sale_status', 'cost_price', 'where', 'user_email', 'demohidden', 'demobad'] as $text) $this->assertStringNotContainsStringIgnoringCase($text, $json);
     }
 
     public function testLinkPagesAreThoseVisitorsCanOpen(): void

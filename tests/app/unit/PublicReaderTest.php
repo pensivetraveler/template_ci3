@@ -45,6 +45,8 @@ class PublicReaderTest extends TestCase
             'access.column' => [['access' => ['column' => '1 OR 1']]],
             'files' => [['files' => 'x'], ['files' => ['model' => 'Model_Article_Attachment']]],
             'files.key' => [['files' => ['model' => 'Model_Article_Attachment', 'key' => 'a b']]],
+            'has' => [['has' => null], ['has' => 'products'], ['has' => ['resource' => 'products']], ['has' => ['resource' => 'products', 'key' => 'category_id', 'where' => []]]],
+            'has.key' => [['has' => ['resource' => 'products', 'key' => '1 OR 1']]],
             'jion' => [['jion' => []]],
         ];
         foreach ($cases as $path => $overs) {

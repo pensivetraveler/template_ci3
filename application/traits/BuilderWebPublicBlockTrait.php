@@ -50,7 +50,7 @@ trait BuilderWebPublicBlockTrait
         $bind = $settings['bind'];
         $items = array_map(function (array $row) use ($bind, $settings): array {
             $item = ['url' => get_record_path($settings['link'] ?? '', get_bind_value($row, $bind['key'] ?? ''))];
-            foreach (['title', 'text', 'image', 'alt'] as $slot) $item[$slot] = get_bind_value($row, $bind[$slot] ?? '');
+            foreach (['title', 'text', 'image', 'alt', 'key'] as $slot) $item[$slot] = get_bind_value($row, $bind[$slot] ?? '');
             return $item;
         }, $list['rows']);
         if(!$isPaged) return ['items' => $items, 'list' => ['pages' => 1, 'search' => '']];

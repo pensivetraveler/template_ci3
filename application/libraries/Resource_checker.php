@@ -341,7 +341,7 @@ class Resource_checker
         foreach (Public_reader::getSectionErrors($section) as $path => $message) $this->addIssue('error', $path, $message);
 
         // 삭제·미사용 행은 늘 빠지므로 조건으로 세지 않는다
-        if(!isset($section['access']) && !count(array_diff(array_keys($section['where'] ?? []), ['del_yn', 'use_yn']))) $this->addIssue('warning', 'where', 'no condition - every row of this resource is public');
+        if(!isset($section['access']) && !isset($section['has']) && !count(array_diff(array_keys($section['where'] ?? []), ['del_yn', 'use_yn']))) $this->addIssue('warning', 'where', 'no condition - every row of this resource is public');
     }
 
     protected function collectFields($items): array

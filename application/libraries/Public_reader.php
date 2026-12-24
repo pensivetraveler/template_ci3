@@ -9,6 +9,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  *   $row  = $this->publicReader->getRecord('articles', $key);   // 없거나 닫힌 행이면 null → 부르는 쪽이 404
  *
  * - 리소스의 public 섹션(public_{이름}_config)에 적은 것만 나간다. 섹션이 없거나 틀리면 그 리소스는 닫혀 있다
+ * - has 를 적은 섹션은 딸린 공개 행이 있는 행만 나온다(상품이 있는 분류)
  * - access 를 적은 섹션은 그 칸의 값(누가 읽나)으로도 거른다. 회원에게 여는 행은 화면이 setMember(true) 를 부른 때만 나온다
  * - 모델은 표 이름·칸 목록·식별자를 아는 데만 쓴다. 모델의 조회 함수를 부르지 않아 조인·훅이 칸을 더할 수 없고,
  *   모델이 조회 함수에서 더하던 조건도 붙지 않는다 → 필요한 조건은 where 에 적는다. 삭제·미사용 행은 늘 뺀다
@@ -257,8 +258,8 @@ class Public_reader
         return implode(', ', array_map(function ($field) use ($model) { return $this->column($model, $field); }, $section['fields']));
     }
 
-    /** 요청이 바꿀 수 없는 조건: 삭제·미사용 행 빼기 + where + access. 목록·검색·쪽 수·상세·파일·사이트맵이 모두 이것을 쓴다. 값은 모두 문자열로 묶는다 — 글자 칸을 숫자 0 과 견주면 모든 행이 맞는다 */
-    private function getConditions(array $section, Model_Common $model): array
+    /** 요청이 바꿀 수 없는 조건: 삭제·미사용 행 빼기 + where + access + has. 목록·검색·쪽 수·상세·파일·사이트맵이 모두 이것을 쓴다. 값은 모두 문자열로 묶는다 — 글자 칸을 숫자 0 과 견주면 모든 행이 맞는다. $passed 는 has 를 따라 지나온 리소스 */
+    private function getConditions(array $section, Model_Common $model, array $passed = []): array
     {
         $parts = ['1 = 1'];
         $binds = [];
@@ -283,6 +284,21 @@ class Public_reader
                 [$parentWhere, $parentBinds] = $this->getConditions(['access' => ['column' => $access['column']]], $parent);
                 $parts[] = $this->column($model, $access['key'])." IN (SELECT {$this->column($parent, $parent->identifier)} FROM {$this->table($parent)} WHERE {$parentWhere})";
                 $binds = array_merge($binds, $parentBinds);
+            }
+        }
+
+        $has = $section['has'] ?? null;
+        if($has !== null) {
+            // 딸린 행도 그 리소스의 public 조건으로 본다. 그 리소스가 닫혀 있거나 key 가 그 모델의 칸이 아니면 여기도 닫힌다
+            // 서로를 가리키는 설정도 끝없이 돌지 않고 닫힌다
+            [$childSection, $child] = in_array($has['resource'], $passed, true) ? [[], null] : ($this->getSource($has['resource']) ?? [[], null]);
+            if($child === null || !in_array($has['key'], $child->getRequestColumnList(), true)) {
+                log_message('error', "public section of ".get_class($model)." is closed - has: '{$has['resource']}.{$has['key']}' is not public, or the resources point at each other");
+                $parts[] = '1 = 0';
+            }else{
+                [$childWhere, $childBinds] = $this->getConditions($childSection, $child, array_merge($passed, [$has['resource']]));
+                $parts[] = $this->column($model, $model->identifier)." IN (SELECT {$this->column($child, $has['key'])} FROM {$this->table($child)} WHERE {$childWhere})";
+                $binds = array_merge($binds, $childBinds);
             }
         }
         return [implode(' AND ', $parts), $binds];
@@ -389,7 +405,7 @@ class Public_reader
         $errors = [];
         $isName = function ($value): bool { return is_string($value) && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $value); };
 
-        $unknown = array_diff(array_map('strval', array_keys($section)), ['model', 'where', 'access', 'fields', 'files', 'sort', 'search', 'limit']);
+        $unknown = array_diff(array_map('strval', array_keys($section)), ['model', 'where', 'access', 'has', 'fields', 'files', 'sort', 'search', 'limit']);
         foreach ($unknown as $key) $errors[$key] = 'unknown key';
 
         $checkModel = function ($model, string $path) use (&$errors): void {
@@ -399,7 +415,7 @@ class Public_reader
         $checkModel($section['model'] ?? null, 'model');
 
         // 적었는데 틀린 access 를 못 본 척하면 닫힌 행이 열린다 → 키가 있으면 반드시 맞아야 한다
-        foreach (['access' => ['column' => true, 'model' => false, 'key' => false], 'files' => ['model' => true, 'key' => true]] as $name => $keys) {
+        foreach (['access' => ['column' => true, 'model' => false, 'key' => false], 'files' => ['model' => true, 'key' => true], 'has' => ['resource' => true, 'key' => true]] as $name => $keys) {
             if(!array_key_exists($name, $section)) continue;
             $value = $section[$name];
             if(!is_array($value) || count(array_diff_key($value, $keys)) || count(array_diff_key(array_filter($keys), $value))) {
@@ -410,7 +426,7 @@ class Public_reader
                 if($key === 'model') $checkModel($item, "{$name}.model");
                 elseif(!$isName($item)) $errors["{$name}.{$key}"] = 'must be a column name';
             }
-            if(isset($value['model']) !== isset($value['key'])) $errors[$name] = 'model and key go together';
+            if($name !== 'has' && isset($value['model']) !== isset($value['key'])) $errors[$name] = 'model and key go together';
         }
 
         $fields = $section['fields'] ?? null;
@@ -458,6 +474,8 @@ class Public_reader
         $model = $this->loadModel($section['model']);
         if($model->table === '') return ['model' => "{$section['model']} has no table"];
         if($model->identifier === '') return ['model' => "{$section['model']} has no single identifier"];
+        // 마이그레이션을 하지 않은 프로젝트(상품을 팔지 않는 곳)에서 사이트맵·다른 화면·편집기까지 500 이 되지 않게 그 리소스만 닫는다
+        if(!$this->CI->db->table_exists($model->table)) return ['table' => "table '{$model->table}' not found - run docs/migrations, or remove the resource if it is not used"];
 
         $errors = [];
         $columns = $model->getRequestColumnList();

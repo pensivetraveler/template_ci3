@@ -824,6 +824,29 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 
 시험은 `BoardPageTest`·`BoardWriteTest`·`BoardCommentTest`·`MemberArticleRuleTest`·`MemberCommentRuleTest`, `tests/js/member-board.test.js`·`member-comments.test.js`.
 
+### 7-20. 상품 (web)
+
+관리자가 판매 상태를 "판매 중"으로 둔 상품이 바로 보인다. 메뉴에는 넣지 않았다 → `web_nav_config.php` 의 `links` 에 `['text' => '상품', 'url' => '/shop']` 을 더한다.
+
+| 주소 | 보이는 것 |
+|---|---|
+| `/shop` | 분류 링크, 모든 상품(`?page=2`) |
+| `/shop/category/{분류}` | 그 분류의 상품. 하위 분류의 상품은 넣지 않는다 |
+| `/shop/product/{상품}` | 이미지, 가격, 옵션마다 가격과 품절, 설명 |
+
+- **보이는 상품**은 `resources/products.php` 의 `public` 한 곳이 정한다: `sale_status = 'sale'` 이고 지우지 않은 것. 준비 중·판매 중지·지운 상품·없는 번호·틀린 번호는 모두 같은 404 다. 목록·분류·상세·블록 요청·사이트맵이 같은 조건을 쓴다.
+- **보이는 분류**는 사용 중이고 판매 중인 상품이 있는 것뿐이다(`resources/categories.php` 의 `has`). 나머지는 404 이고 이름도 나가지 않는다. 그런 분류의 상품은 보이고 분류 이름만 빠진다. 링크는 100개까지.
+- **내보내지 않는 것**: 원가, 메모, 재고 수량, SKU, 만든 사람. 재고는 품절 여부만. `public.fields` 에는 가격도 없다. 기본 가격만 보이면 옵션의 차이가 빠지기 때문이다.
+- **가격**은 `libraries/Shop_product.php` 가 `price + price_add` 로 만든다. 살 수 있는 옵션의 값이 서로 다르면 가장 싼 것에 "부터"를 붙인다. 품절인 옵션은 모두 품절일 때만 센다.
+- **옵션**은 표로 모두 보인다(스크립트 없음). 9개부터는 표 안에서 넘긴다. 옵션이 없는 상품은 표가 없다.
+- **이미지**: 목록은 정사각형으로 자르고, 상세는 자르지 않는다. 작은 이미지는 원본으로 가는 링크다. 대체 글이 없으면 상세에서는 상품 이름을 쓴다.
+- **검색 엔진**: 설명은 상품 설명의 앞 150자. 상세에 JSON-LD(`Product`)를 넣는다. 실행하는 스크립트가 아니라 CSP 가 막지 않는다. `APP_URL` 이 비면 넣지 않는다. 통화는 KRW 로 적혀 있다.
+- 가격은 `web/Shop` 의 화면에서만 붙는다. 첫 화면 등에 `block.repeat` 로 상품을 놓으면 이름과 이미지만 나온다.
+
+**팔지 않는 프로젝트**: 상품 표가 없으면(`2026-12-25-product-tables.sql` 을 실행하지 않음) 세 주소가 404 이고 사이트맵에도 없다. 그대로 두어도 되지만 `resource_check web` 에 warning 이 하나 남는다. 없애려면 `config/extra/web/resources/` 의 `shop.php`·`products.php`·`categories.php`, `controllers/web/Shop.php`, `libraries/Shop_product.php`, `views/web/shop/`, `language/*/web/shop_lang.php` 를 지운다. 관리자 쪽은 [v5-web-pages.md](v5-web-pages.md) 의 W17.
+
+시험은 `ShopPageTest`·`ShopProductTest`.
+
 ## 8. 지금 상태
 
 1단계(빌더-122)에서 옮긴 것:
