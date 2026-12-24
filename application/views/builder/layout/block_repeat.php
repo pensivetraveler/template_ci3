@@ -56,25 +56,7 @@ $pageUrl = function (int $page) use ($list): string {
 <?php endif; ?>
 <?php if($list !== null): ?>
 <?php if($list['pages'] > 1): ?>
-<nav class="mt-6" aria-label="<?=html_escape(lang('Page navigation'))?>">
-	<ul class="pagination builder-list-pages">
-<?php if($list['page'] > 1): ?>
-		<li class="page-item"><a class="page-link" rel="prev" href="<?=$pageUrl($list['page'] - 1)?>"><?=html_escape(lang('Previous page'))?></a></li>
-<?php endif; ?>
-<?php foreach (get_page_numbers($list['page'], $list['pages']) as $number): ?>
-<?php if($number === 0): ?>
-		<li class="page-item" aria-hidden="true">…</li>
-<?php elseif($number === $list['page']): ?>
-		<li class="page-item active"><a class="page-link" aria-current="page" href="<?=$pageUrl($number)?>"><?=$number?></a></li>
-<?php else: ?>
-		<li class="page-item"><a class="page-link" href="<?=$pageUrl($number)?>"><?=$number?></a></li>
-<?php endif; ?>
-<?php endforeach; ?>
-<?php if($list['page'] < $list['pages']): ?>
-		<li class="page-item"><a class="page-link" rel="next" href="<?=$pageUrl($list['page'] + 1)?>"><?=html_escape(lang('Next page'))?></a></li>
-<?php endif; ?>
-	</ul>
-</nav>
+<?php $this->load->view('builder/layout/page_links', ['pageLinks' => ['page' => $list['page'], 'pages' => $list['pages'], 'url' => $pageUrl, 'label' => lang('Page navigation')]]); ?>
 <?php endif; ?>
 </div>
 <?php endif; ?>

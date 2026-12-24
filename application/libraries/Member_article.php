@@ -12,6 +12,8 @@ class Member_article
     public const MAX_CONTENT = 100000;
     /** 게시판에 첨부 한도(attach_max)가 없을 때. 관리자는 제한이 없지만 회원은 있다 */
     public const DEFAULT_ATTACH_MAX = 10;
+    /** 글자 방향을 뒤집는 문자 */
+    public const DIRECTION_MARKS = '/[\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u';
     /** 업로드 설정에서 허용해도 회원에게는 받지 않는 형식: 브라우저나 서버가 실행하는 것 */
     private const CLOSED_TYPES = ['svg', 'svgz', 'htm', 'html', 'xhtml', 'xht', 'shtml', 'xml', 'xsl', 'swf', 'js', 'mjs', 'css', 'php', 'php3', 'php4', 'php5', 'php7', 'phtml', 'phar', 'phps', 'cgi', 'pl', 'py', 'asp', 'aspx', 'jsp', 'htaccess', 'exe', 'msi', 'bat', 'cmd', 'com', 'scr', 'vbs', 'ps1', 'sh', 'jar', 'hta', 'lnk'];
 
@@ -128,7 +130,7 @@ class Member_article
     public static function cleanText(string $value): string
     {
         if(!mb_check_encoding($value, 'UTF-8')) return '';
-        $value = preg_replace('/[\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $value);
+        $value = preg_replace(self::DIRECTION_MARKS, '', $value);
         return trim(preg_replace('/[\p{Cc}\p{Z}]+/u', ' ', $value));
     }
 

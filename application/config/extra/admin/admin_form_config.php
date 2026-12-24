@@ -895,6 +895,26 @@ $config['form_boards_config'] = [
             ],
         ],
     ],
+    [
+        'field' => 'comment_access',
+        'label' => 'lang:board.comment_access',
+        'form' => true,
+        'rules' => 'trim',
+        'errors' => [],
+        'category' => 'base',
+        'type' => 'select',
+        'subtype' => 'selectpicker',
+        'default' => 'none',
+        'icon' => null,
+        'form_text' => 'Board comment_access',
+        'option_attributes' => [
+            'option_type' => 'custom',
+            'option_data' => [
+                'method' => 'get_lang_options',
+                'params' => ['board.comment', ['none', 'read', 'member']],
+            ],
+        ],
+    ],
 ];
 
 $config['form_categories_config'] = [

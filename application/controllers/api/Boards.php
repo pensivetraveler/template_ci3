@@ -49,7 +49,7 @@ class Boards extends Common
     /** 빈 접근 값은 닫힘으로 저장한다. 보내지 않은 칸은 그대로 둔다(등록이면 DB 기본값 none). 틀린 값은 선택지 검사가 422 로 막는다 */
     protected function closeEmptyAccess(array $data): array
     {
-        foreach (['read_access', 'write_access'] as $field) {
+        foreach (['read_access', 'write_access', 'comment_access'] as $field) {
             if(array_key_exists($field, $data) && ($data[$field] === null || $data[$field] === '')) $data[$field] = 'none';
         }
         return $data;

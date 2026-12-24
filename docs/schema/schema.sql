@@ -322,6 +322,7 @@ CREATE TABLE `tbl_board` (
   `attach_max` smallint(5) unsigned DEFAULT NULL COMMENT '첨부 최대 개수 (비우면 제한 없음)',
   `read_access` enum('none','public','member') NOT NULL DEFAULT 'none' COMMENT '사용자 페이지 읽기 (none 닫힘, public 누구나, member 로그인한 회원)',
   `write_access` enum('none','member') NOT NULL DEFAULT 'none' COMMENT '사용자 페이지 쓰기 (none 닫힘, member 로그인한 회원)',
+  `comment_access` enum('none','read','member') NOT NULL DEFAULT 'none' COMMENT '사용자 페이지 댓글 (none 보이지 않음, read 보이기만, member 로그인한 회원이 씀)',
   `created_dt` datetime NOT NULL DEFAULT current_timestamp() COMMENT '생성일시',
   `created_id` bigint(20) unsigned NOT NULL COMMENT '생성자 (tbl_user.user_id)',
   `updated_dt` datetime DEFAULT NULL COMMENT '수정일시',

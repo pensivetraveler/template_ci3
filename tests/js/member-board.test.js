@@ -46,6 +46,7 @@ function open({ status = 200, body = {}, headers = {}, subject = '제목', files
             querySelector: (selector) => {
                 if (selector === '[data-post-error]') return alertBox;
                 if (selector === '[data-post-remove]') return isRemove ? remove : null;
+                if (selector === '[data-comments]') return null;
                 return isRemove ? null : form;
             },
             getElementById: (id) => ids[id] || null,

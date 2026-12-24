@@ -262,6 +262,10 @@ $config['list_boards_config'] = [
         'label' => 'lang:board.write_access',
     ],
     [
+        'field' => 'comment_access',
+        'label' => 'lang:board.comment_access',
+    ],
+    [
         'field' => 'created_dt',
         'label' => 'lang:common.created_dt',
     ],

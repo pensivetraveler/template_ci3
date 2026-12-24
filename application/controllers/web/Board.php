@@ -6,7 +6,7 @@ require_once __DIR__.'/Common.php';
 /**
  * 게시판: 목록 /board/{게시판}, 글 /board/article/{글}, 첨부 /board/file/{글}/{파일}, 글쓰기 /board/write/{게시판}, 수정 /board/modify/{글} (docs/builder/components.md 7-19).
  * 목록과 글은 config/extra/web/resources/board.php 의 widgets 가 그린다. 무엇이 열리는지는 public 섹션(resources/boards.php·articles.php)이 정한다.
- * 누가 쓰고 고치는지는 libraries/Member_article.php 가 정하고, 저장은 api/MemberArticles 가 같은 판정으로 한다
+ * 누가 쓰고 고치는지는 libraries/Member_article.php 가 정하고, 저장은 api/MemberArticles 가 같은 판정으로 한다. 댓글은 libraries/Member_comment.php 와 api/MemberComments
  */
 class Board extends Common
 {
@@ -59,7 +59,7 @@ class Board extends Common
         ]);
     }
 
-    /** 글 화면에는 글쓴이와 본인의 수정·삭제 버튼을, 목록 화면에는 글쓰기 버튼을 더한다 */
+    /** 글 화면에는 글쓴이와 본인의 수정·삭제 버튼과 댓글을, 목록 화면에는 글쓰기 버튼을 더한다 */
     protected function prepareBlockRecord(array $settings, string $id): array
     {
         $block = parent::prepareBlockRecord($settings, $id);
@@ -76,10 +76,31 @@ class Board extends Common
             if(!$author['isAdmin']) $block['record']['html'] = sanitize_member_html($block['record']['html']);
             if($this->isLoggedIn && ($article = $this->memberArticle->getOwnArticle($key, $this->session->userdata('user_id'))) !== null) {
                 $actions = ['edit' => base_url('board/modify/'.$key), 'remove' => $this->apiUri.'memberArticles/remove/'.$key, 'list' => base_url('board/'.$article['board_id'])];
-                $this->addJS['tail'][] = [base_url(PLATFORM_ASSET_JS_URI.'board.js')];
             }
+            $comments = $this->getComments($key);
+            if($comments !== null) $block['record']['comments'] = $this->load->view('web/board/comments', ['boardComments' => $comments], true);
+            if(count($actions) || ($comments['isWritable'] ?? false)) $this->addJS['tail'][] = [base_url(PLATFORM_ASSET_JS_URI.'board.js')];
         }
         $block['record']['actions'] = count($actions) ? $this->load->view('web/board/actions', ['actions' => $actions], true) : '';
         return $block;
+    }
+
+    /** 글 화면의 댓글 (views/web/board/comments.php). 댓글을 보이지 않는 게시판이면 null. 주소의 comments 는 쪽, comment 는 그 댓글이 있는 쪽 */
+    private function getComments(string $articleId): ?array
+    {
+        $this->load->library('member_comment', null, 'memberComment');
+        $access = $this->memberComment->getAccess($articleId);
+        if($access === 'none') return null;
+
+        $isWritable = $access === 'member' && $this->isLoggedIn;
+        $userId = $isWritable ? (string)$this->session->userdata('user_id') : null;
+        $path = '/board/article/'.$articleId;
+        return $this->memberComment->getPage($articleId, $userId, $this->input->get('comments'), $this->input->get('comment')) + [
+            'isWritable' => $isWritable,
+            'login' => $access === 'member' && !$this->isLoggedIn && web_auth_enabled() ? base_url('auth?return='.rawurlencode($path)) : '',
+            'view' => base_url(ltrim($path, '/')),
+            'api' => $this->apiUri.'memberComments/',
+            'articleId' => $articleId,
+        ];
     }
 }
