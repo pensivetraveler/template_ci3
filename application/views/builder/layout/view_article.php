@@ -102,5 +102,5 @@ $uploads = isset($viewFields['uploads']);
 		echo form_close();
 		?>
 	</div>
-	<?php if($isComments) builder_view("{$platformName}/layout/view_comments"); ?>
+	<?php if($isComments) builder_view("{$platformName}/layout/block_comments"); ?>
 </div>

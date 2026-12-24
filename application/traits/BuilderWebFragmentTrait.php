@@ -148,7 +148,8 @@ trait BuilderWebFragmentTrait
                     ['id' => $this->presetWidgetId('filter'), 'component' => 'block.filter', 'settings' => []],
                 ];
             case 'view' :
-                return $this->isDetailView() ? [['id' => $this->presetWidgetId('view'), 'component' => 'block.view', 'settings' => []]] : [];
+                if(!$this->isDetailView()) return [];
+                return [['id' => $this->presetWidgetId('view'), 'component' => 'block.view', 'settings' => array_intersect_key($this->methodConfig['properties'], ['isComments' => 1, 'readApi' => 1])]];
             case 'form' :
                 if(!in_array($type, ['base', 'tabs'], true)) return [];
                 return [['id' => $this->presetWidgetId('form'), 'component' => $type === 'tabs' ? 'block.tabs' : 'block.form', 'settings' => []]];
@@ -165,7 +166,7 @@ trait BuilderWebFragmentTrait
         $id = $request['widget'] !== '' ? $request['widget'] : ($widgets[0]['id'] ?? '');
         if(isset($byId[$id])) {
             $widget = $this->inheritListResource($byId[$id], $widgets);
-            if(in_array($widget['component'] ?? '', ['block.view', 'block.form', 'block.tabs'], true)) $widget = $this->setFragmentKey($widget, $request['key']);
+            if(in_array($widget['component'] ?? '', ['block.view', 'block.comments', 'block.form', 'block.tabs'], true)) $widget = $this->setFragmentKey($widget, $request['key']);
         }else{
             $widget = $this->getFragmentChild($id, $widgets, $request['key']);
             if($widget === null) $this->sendFragmentError(404, lang('Incorrect Access'));
@@ -324,6 +325,7 @@ trait BuilderWebFragmentTrait
         $title = $block['settings']['title'] ?? '';
         if(is_string($title) && $title !== '') return (string)lang(preg_replace('/^lang:/', '', $title));
         if($block['kind'] === 'view') return (string)lang('View Record');
+        if($block['kind'] === 'comments') return (string)lang('Comments');
         if($block['kind'] === 'form') return (string)lang($block['mode'] === 'update' ? 'Edit Record' : 'Add Record');
 
         foreach ($this->findPageMenus($this->fullMenuList, $block['method'], $block['state']['routeConfig']['properties']['baseMethod'], $block['class']) as $menu) {

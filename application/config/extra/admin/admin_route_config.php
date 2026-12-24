@@ -301,6 +301,8 @@ $config['route_config'] = [
                 'subtype' => 'article',
                 'properties' => [
                     'isComments' => true,
+                    // 상세를 열 때 조회수·읽음 기록 (api/ArticleRead)
+                    'readApi' => 'articleRead',
                 ],
             ],
         ],

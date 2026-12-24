@@ -255,7 +255,7 @@ class WidgetScreenTest extends ApiTestCase
             '/admin/companies' => ['list-filter' => ['FILTER_COLUMNS', 'component'], 'list-form' => ['FORM_DATA', 'FORM_REGEXP', 'FORM_STYLE', 'FORM_TYPE', 'component'], 'list-table' => array_merge($list, ['form'])],
             '/admin/articles/add' => ['add-form' => $form],
             '/admin/articles/edit/1' => ['edit-form' => $form],
-            '/admin/articles/view/1' => ['view-detail' => $view],
+            '/admin/articles/view/1' => ['view-detail' => array_merge(['READ_API_URI'], array_slice($view, 0, 2), ['VIEW_HTML'], array_slice($view, 2)), 'view-detail-comments' => ['COMMENT_API_URI', 'COMMENT_FIELD', 'component', 'owner']],
         ];
         $client = $this->systemAdmin();
         foreach ($screens as $path => $expected) {

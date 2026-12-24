@@ -24,8 +24,22 @@ class BuilderView {
 	init() {}
 
 	openPage() {
+		this.markRead();
 		this.load(this.context.KEY);
 		this.bindPage();
+	}
+
+	/** 열람 기록: 설정 READ_API_URI(properties.readApi)가 있으면 {식별자: 키} 를 PUT. 실패해도 화면은 그대로다 */
+	markRead() {
+		const key = this.context.KEY;
+		if(!this.config.READ_API_URI || !key) return;
+		executeAjax({
+			url: this.config.READ_API_URI,
+			method: 'put',
+			data: isObject(key) ? key : { [this.context.IDENTIFIER[0]]: key },
+			success: () => {},
+			error: () => {},
+		});
 	}
 
 	/** 데이터를 불러와 채운다. 채운 데이터를 돌려준다 (없으면 null) */
@@ -54,6 +68,8 @@ class BuilderView {
 
 			const value = data[column.field];
 			if(typeof plugins[column.field] === 'function') plugins[column.field](element, value, data, column, this);
+			// 게시글 본문처럼 저장 때 서버가 정화한 HTML (sanitize_rich_html)
+			else if(this.config.VIEW_HTML?.includes(column.field)) element.innerHTML = value || '';
 			else if(column.field === 'thumbnail') renderViewThumbnail(element, value);
 			else renderViewValue(element, column, value);
 		});

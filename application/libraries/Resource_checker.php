@@ -423,7 +423,11 @@ class Resource_checker
     protected function checkPropValue($value, array $prop, string $path, string $key): void
     {
         // 메서드 설정 안의 값(widgets)은 그 메서드의 category 에 따라 달라진다
-        if(($prop['ref'] ?? '') === 'method_entry') $this->context['method'] = is_array($value) ? $value : [];
+        if(($prop['ref'] ?? '') === 'method_entry') {
+            $this->context['method'] = is_array($value) ? $value : [];
+            $properties = $this->context['method']['properties'] ?? [];
+            if(is_array($properties) && !empty($properties['isComments'])) $this->checkCommentTarget($this->context['routeClass'], $properties['commentApi'] ?? '', $this->join($path, 'properties.commentApi'));
+        }
         $this->checkValue($value, $prop, $path);
     }
 

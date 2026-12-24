@@ -835,48 +835,48 @@ html[data-style="dark"] .form-type-side .input-group .form-floating > div:has(.s
 }
 
 /*********************************************
-    #comment-container
+    .comment-block
  *********************************************/
-#comment-container .target-comment-wrap {
+.comment-block .target-comment-wrap {
     display: none;
 }
-#comment-container .target-comment-wrap[data-loaded="true"] {
+.comment-block .target-comment-wrap[data-loaded="true"] {
     display: block;
     margin-bottom: 1rem;
 }
-#comment-container .target-comment-wrap[data-loaded="true"]>div {
+.comment-block .target-comment-wrap[data-loaded="true"]>div {
     background-color: #eee;
     padding: .5rem 1rem;
 }
-#comment-container #comment-list:not(:has(li)) {
+.comment-block .comment-list:not(:has(li)) {
     display: none;
 }
-#comment-container #comment-list li {
+.comment-block .comment-list li {
     padding: 1.5rem 1rem;
     border-radius: .5rem;
 }
-#comment-container #comment-list>li:not(:first-child) {
+.comment-block .comment-list>li:not(:first-child) {
     margin-top: .5rem;
     /*border-top: 1px solid #e5e6e8 !important;*/
 }
-#comment-container #comment-list .comment-info {
+.comment-block .comment-list .comment-info {
     flex: 1 1 auto !important;
     display: flex;
 }
-#comment-container .comment-reply-list {
+.comment-block .comment-reply-list {
     background-color: #eee;
 }
-#comment-container .comment-reply-list:has(li) {
+.comment-block .comment-reply-list:has(li) {
     padding: .5rem 2rem;
     margin: 1rem 0 0 2rem;
 }
-#comment-container .comment-reply-list li {
+.comment-block .comment-reply-list li {
     position: relative;
 }
-#comment-container .comment-reply-list li:not(:first-child) {
+.comment-block .comment-reply-list li:not(:first-child) {
     border-top: 1px dashed #cbcbcb;
 }
-#comment-container .comment-reply-list li i {
+.comment-block .comment-reply-list li i {
     position: absolute;
     top: 1rem;
     left: -2rem;
@@ -884,26 +884,26 @@ html[data-style="dark"] .form-type-side .input-group .form-floating > div:has(.s
     width: 20px;
 }
 @media (max-width: 576px) {
-    #comment-container #comment-list {
+    .comment-block .comment-list {
         padding: .5rem 1rem !important;
     }
-    #comment-container #comment-list li {
+    .comment-block .comment-list li {
         padding: .5rem 0 !important;
     }
-    #comment-container #comment-list .comment-info>div {
+    .comment-block .comment-list .comment-info>div {
         width: 100% !important;
         margin-right: 0 !important;
     }
-    #comment-container #comment-list .comment-info>div {
+    .comment-block .comment-list .comment-info>div {
         margin-bottom: .5rem;
     }
-    #comment-container #comment-list .comment-wrap {
+    .comment-block .comment-list .comment-wrap {
         flex-direction: column;
     }
-    #comment-container #comment-list .comment-info {
+    .comment-block .comment-list .comment-info {
         flex-direction: column;
     }
-    #comment-container #comment-list .comment-btns  {
+    .comment-block .comment-list .comment-btns  {
         justify-content: space-between !important;
     }
 }

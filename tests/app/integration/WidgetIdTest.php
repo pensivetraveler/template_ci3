@@ -7,7 +7,7 @@ require_once __DIR__.'/../support/ApiTestCase.php';
 class WidgetIdTest extends ApiTestCase
 {
     /** v3 까지 화면마다 하나로 고정돼 있던 id. 블록이 둘이면 겹치므로 남기지 않는다 */
-    private const OLD_ID = '/^(form(Record|Filter|Auth|BigCd|BigCfg)|offcanvas(Record|Label|BigCd|BigCfg|BigCfgLabel)|view-container|view(Modal|ModalLabel|Record)|loader|form_(side|page)-.*|filter-.*)$/';
+    private const OLD_ID = '/^(form(Record|Filter|Auth|BigCd|BigCfg)|offcanvas(Record|Label|BigCd|BigCfg|BigCfgLabel)|view-container|view(Modal|ModalLabel|Record)|loader|form_(side|page)-.*|filter-.*|formComment|comment-(container|list)|target-comment-.*)$/';
 
     /** @dataProvider screens */
     public function testScreenUsesWidgetIds(string $class, string $method, string $path, array $widgets, array $ids): void
@@ -47,6 +47,8 @@ class WidgetIdTest extends ApiTestCase
                 ['list-filter-form', 'list-filter-search_word', 'list-form-form', 'list-form-offcanvas', 'list-form-offcanvas-label', 'list-form-user_id']],
             '등록 폼' => ['articles', 'index', '/admin/articles/add', ['add-form'],
                 ['add-form-form', 'add-form-subject', 'add-form-thumbnail-dropzone-wrapper']],
+            '글 상세와 댓글' => ['articles', 'index', '/admin/articles/view/1', ['view-detail', 'view-detail-comments'],
+                ['view-detail-form', 'view-detail-subject', 'view-detail-content', 'view-detail-comments-form']],
             '시스템 설정(폼 둘)' => ['system', 'sysCfg', '/admin/system/sysCfg', ['big-cfg-form', 'sys-cfg-form'],
                 ['big-cfg-form-big_cfg', 'sys-cfg-form-big_cfg', 'big-cfg-form-offcanvas', 'sys-cfg-form-offcanvas']],
             '시스템 코드(폼 둘)' => ['system', 'sysCode', '/admin/system/sysCode', ['big-cd-form', 'list-form', 'list-table'],

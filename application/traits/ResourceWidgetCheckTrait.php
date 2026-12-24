@@ -32,7 +32,7 @@ trait ResourceWidgetCheckTrait
             $itemPath = "{$path}[{$index}]";
             $owner = preg_match('/^(.+)-([a-z]+)$/', $widget['id'], $m) ? ($components[$m[1]] ?? '') : '';
             if(is_string($owner) && in_array($m[2] ?? '', $this->components[$owner]['children'] ?? [], true)) {
-                $this->addIssue('error', "{$itemPath}.id", "widget id '{$widget['id']}' is taken by the {$m[2]} block of ".(in_array($owner, ['block.list', 'block.log-list'], true) ? 'list' : $owner)." '{$m[1]}'");
+                $this->addIssue('error', "{$itemPath}.id", "widget id '{$widget['id']}' is taken by the {$m[2]} block of ".(['block.list' => 'list', 'block.log-list' => 'list', 'block.view' => 'view'][$owner] ?? $owner)." '{$m[1]}'");
             }
             $this->checkWidgetSettings($widget, $components, $filterUsers, $itemPath);
         }
@@ -146,6 +146,28 @@ trait ResourceWidgetCheckTrait
         }
     }
 
+    /** 댓글 API 를 적지 않으면 게시글 댓글(comments)이라 식별자가 article_id 인 리소스만 된다 (BuilderWebFormTrait::getCommentTarget). 식별자를 알 수 없으면 넘어간다 */
+    protected function checkCommentTarget(string $class, $api, string $path): void
+    {
+        if(!is_string($api) || !in_array(strtolower($api), ['', 'comments'], true)) return;
+
+        $routes = $this->config['route_config'] ?? [];
+        $route = $routes[$class] ?? $routes[strtolower($class)] ?? [];
+        // 블록은 그 리소스 화면의 commentApi 를 물려받는다
+        foreach ($route['methods'] ?? [] as $method) if(!empty($method['properties']['commentApi'])) return;
+
+        $identifiers = $route['properties']['identifier'] ?? [];
+        if(!$identifiers) {
+            $form = $this->config['form_'.strtolower($class).'_config'] ?? [];
+            $identifiers = array_column(array_filter(is_array($form) ? $form : [], function ($item) {
+                return is_array($item) && ($item['subtype'] ?? '') === 'identifier';
+            }), 'field');
+        }
+        if($identifiers && array_values((array)$identifiers) !== ['article_id']) {
+            $this->addIssue('error', $path, "required - comments of '{$class}' need their own API (the comments API holds comments of article_id only)");
+        }
+    }
+
     /** 블록이 쓸 리소스·메서드·레코드가 있는지 */
     protected function checkWidgetResource(string $component, array $settings, bool $linkedFilter, string $path): void
     {
@@ -158,8 +180,11 @@ trait ResourceWidgetCheckTrait
             return;
         }
         $isForeign = $resource !== '' && strcasecmp($resource, $this->context['routeClass']) !== 0;
-        if($component === 'block.view' && ($settings['key'] ?? '') === '' && ($isForeign || in_array($category, ['list', 'blank'], true))) {
-            $this->addIssue('error', $this->join($path, 'key'), 'required - this screen has no record for block.view');
+        if(in_array($component, ['block.view', 'block.comments'], true) && ($settings['key'] ?? '') === '' && ($isForeign || in_array($category, ['list', 'blank'], true))) {
+            $this->addIssue('error', $this->join($path, 'key'), "required - this screen has no record for {$component}");
+        }
+        if($component === 'block.comments' || ($component === 'block.view' && !empty($settings['isComments']))) {
+            $this->checkCommentTarget($resource ?: $this->context['routeClass'], $settings['commentApi'] ?? '', $this->join($path, 'commentApi'));
         }
 
         $method = $settings['method'] ?? '';

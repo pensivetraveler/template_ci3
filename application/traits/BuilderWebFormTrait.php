@@ -23,19 +23,65 @@ trait BuilderWebFormTrait
     protected function addViewWidget(array $methodConfig): void
     {
         $viewId = $this->presetWidgetId('view');
-        $this->addWidgetVars($viewId, [
+        $vars = [
             'component' => 'block.view',
             'VIEW_COLUMNS' => $this->setViewColumns($viewId),
             'VIEW_TYPE' => $methodConfig['subtype'],
             // true 면 내가 만든 데이터일 때만 수정·삭제 버튼 표시 (게시판 등)
             'VIEW_CHECK_OWNER' => (bool)($methodConfig['properties']['checkOwner'] ?? false),
-        ]);
+        ];
+        // 게시글 틀의 본문: 저장 때 서버가 정화하는 칸만 HTML 로 보여 준다 (나머지는 글자로)
+        if($methodConfig['subtype'] === 'article') $vars['VIEW_HTML'] = $this->getRichTextFields();
+        $readApi = $methodConfig['properties']['readApi'] ?? '';
+        if(is_string($readApi) && $readApi !== '') $vars['READ_API_URI'] = $this->apiUri.$readApi;
+        $this->addWidgetVars($viewId, $vars);
+
+        if(!empty($methodConfig['properties']['isComments'])) $this->addCommentWidget($viewId);
+    }
+
+    /** 저장 때 서버가 HTML 을 정화하는 칸 (MY_Builder_API::sanitizeRichTextFields 와 같은 기준: form 설정의 subtype quill) */
+    protected function getRichTextFields(): array
+    {
+        return array_values(array_column(array_filter($this->setFormColumns($this->methodConfig['properties']['formConfig'] ?: null), function ($item) {
+            return ($item['subtype'] ?? '') === 'quill';
+        }), 'field'));
+    }
+
+    /**
+     * 댓글 블록(block.comments)의 설정. $owner 는 이 댓글을 품은 상세의 id (KEY 를 그 상세에서 읽는다), 혼자 놓였으면 null
+     */
+    protected function addCommentWidget(?string $owner = null): void
+    {
+        $target = $this->getCommentTarget();
+        if($target === null) {
+            log_message('error', "comments of '{$this->router->class}/{$this->router->method}' : needs one identifier, and properties.commentApi unless it is article_id");
+            return;
+        }
+
+        $this->addWidgetVars($this->presetWidgetId('comments'), [
+            'component' => 'block.comments',
+            'COMMENT_API_URI' => $this->apiUri.$target['api'],
+            'COMMENT_FIELD' => $target['field'],
+        ] + ($owner === null ? [] : ['owner' => $owner]));
+    }
+
+    /**
+     * 댓글 API 와 대상 레코드를 가리키는 필드(= 레코드의 식별자). 정할 수 없으면 null.
+     * 목록 API 는 모르는 조건을 버리고 전체를 주므로, 게시글 댓글(comments)을 다른 식별자로 부르지 않는다
+     */
+    protected function getCommentTarget(): ?array
+    {
+        $identifiers = array_values($this->setIdentifier());
+        $api = ($this->methodConfig['properties']['commentApi'] ?? '') ?: 'comments';
+        if(count($identifiers) !== 1 || !is_string($api) || !preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $api)) return null;
+        if(strcasecmp($api, 'comments') === 0 && $identifiers[0] !== 'article_id') return null;
+        return ['api' => $api, 'field' => $identifiers[0]];
     }
 
     /**
      * 설정만으로 그리는 상세 보기 화면인지: category view + type base.
      * type 이 dashboard·statistics 처럼 다르면 컨트롤러·전용 뷰가 그리는 화면이라 이 경로를 타지 않는다.
-     * subtype 은 화면 틀(view_{subtype}.php: base·grid·modal·article·comments)
+     * subtype 은 화면 틀(view_{subtype}.php: base·grid·modal·article)
      */
     protected function isDetailView(): bool
     {
@@ -65,23 +111,34 @@ trait BuilderWebFormTrait
         }));
         $data['buttons'] = $this->methodConfig['buttons']??[];
 
-        $data['isComments'] = $this->methodConfig['properties']['isComments'];
+        $data['isComments'] = $this->widgetVar($this->presetWidgetId('comments'), 'component') === 'block.comments';
 
-        // 입력 요소가 있을 때만 폼 자산을 붙임 (hidden·common 은 입력 요소가 아님). 댓글 입력 폼(app-page-comment.js)도 FormValidation 을 쓴다
-        if($data['isComments'] || count(array_filter($this->viewColumns, function($item) {
+        // 입력 요소가 있을 때만 폼 자산을 붙임 (hidden·common 은 입력 요소가 아님). 댓글 입력 폼은 prepareCommentData() 가 붙인다
+        if(count(array_filter($this->viewColumns, function($item) {
             return !in_array($item['type'], ['view', 'hidden', 'common'], true);
         }))) {
             $this->addFormScripts();
         }
 
-        if($data['isComments']) {
-            $this->addJS['tail'][] = [
-                base_url('public/assets/builder/js/app-page-comment.js')
-            ];
-        }
+        if($data['isComments']) $data = $this->prepareCommentData($data);
 
         // subPage 를 정하지 않으면 viewApp() 이 {flag}/{class}/view → … → builder/layout/view 순으로 찾는다 (전용 뷰 우선)
 
+        return $data;
+    }
+
+    /** 댓글 블록의 뷰 값 (layout/block_comments.php) */
+    protected function prepareCommentData(array $data): array
+    {
+        $data['commentWidgetId'] = $this->presetWidgetId('comments');
+        $data['commentField'] = $this->widgetVar($data['commentWidgetId'], 'COMMENT_FIELD');
+        if(!isset($data['commentTitle'])) $data['commentTitle'] = lang('Comments');
+
+        // 입력 폼이 FormValidation 을 쓴다
+        $this->addFormScripts();
+        $this->addJS['tail'][] = [
+            base_url('public/assets/builder/js/class/BuilderComments.js'),
+        ];
         return $data;
     }
 

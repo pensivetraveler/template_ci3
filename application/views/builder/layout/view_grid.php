@@ -109,3 +109,4 @@
         <?=form_close();?>
     </div>
 </div>
+<?php if($isComments) builder_view("{$platformName}/layout/block_comments"); ?>

@@ -87,7 +87,9 @@ return [
                         'viewConfig' => ['type' => 'mixed', 'accepts' => ['bool', 'string'], 'string_ref' => 'config_name', 'config_ref' => ['view', 'form']],
                         'tabsConfig' => ['type' => 'string', 'ref' => 'config_name', 'config_ref' => ['tabs']],
                         'checkOwner' => ['type' => 'bool'],
-                        'isComments' => ['type' => 'bool'],
+                        'isComments' => ['component_prop' => 'block.view.isComments'],
+                        'commentApi' => ['component_prop' => 'block.view.commentApi'],
+                        'readApi' => ['component_prop' => 'block.view.readApi'],
                         // type log (block.log-list)
                         'display' => ['component_prop' => 'block.log-list.display'],
                         'badge' => ['component_prop' => 'block.log-list.badge'],

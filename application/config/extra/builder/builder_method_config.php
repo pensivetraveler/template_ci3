@@ -207,7 +207,10 @@ $config['method_view_base_config'] = [
     'properties' => [
         'formConfig' => '',
         'formType' => '',
+        // block.view 의 props (components/block.view.php)
         'isComments' => false,
+        'commentApi' => '',
+        'readApi' => '',
     ],
 ];
 

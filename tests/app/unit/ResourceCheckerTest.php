@@ -315,6 +315,39 @@ class ResourceCheckerTest extends TestCase
         $this->assertStringContainsString('has no such block', $trigger(['source' => 'system/menuList/menu-list-form']));
     }
 
+    /** 댓글(block.comments)과 상세에 딸린 댓글 (빌더-172) */
+    public function testComments(): void
+    {
+        $check = function (array $widgets, string $category = 'blank', array $more = []): string {
+            $route = $this->base()['route_config'];
+            $route['posts'] = ['methods' => ['view' => ['category' => 'view', 'type' => 'base', 'subtype' => 'article', 'properties' => ['isComments' => true, 'readApi' => 'articleRead']]]];
+            $route['items']['methods']['board'] = ['category' => $category, 'widgets' => $widgets] + $more;
+            $form = [['field' => 'article_id', 'type' => 'hidden', 'subtype' => 'identifier']];
+            return implode("\n", $this->lines($this->check(['route_config' => $route, 'form_posts_config' => $form]), 'error'));
+        };
+        $block = function (array $settings, string $component = 'block.comments', string $id = 'cmt0001'): array {
+            return ['id' => $id, 'component' => $component, 'settings' => $settings];
+        };
+        $post = ['resource' => 'posts', 'key' => 3];
+        $this->assertSame('', $check([$block($post + ['title' => 'Talk']), $block($post + ['isComments' => true, 'readApi' => 'articleRead'], 'block.view', 'view001')]));
+        $this->assertSame('', $check([$block(['commentApi' => 'itemComments'])], 'view'));
+
+        $cases = [
+            '레코드 없음' => [$block(['resource' => 'posts']), 'settings.key: required - this screen has no record for block.comments'],
+            '모르는 키' => [$block($post + ['readApi' => 'x']), 'settings.readApi: unknown key'],
+            '주소' => [$block($post + ['commentApi' => '../users']), "structure value '../users' does not match"],
+            '열람 기록 주소' => [$block($post + ['readApi' => 'http://x'], 'block.view'), 'does not match'],
+            '게시글이 아닌 리소스' => [$block(['resource' => 'items', 'key' => 3]), "settings.commentApi: required - comments of 'items'"],
+            '게시글 댓글 API' => [$block(['resource' => 'items', 'key' => 3, 'commentApi' => 'Comments']), 'settings.commentApi: required'],
+            '상세의 댓글' => [$block(['resource' => 'items', 'key' => 3, 'isComments' => true], 'block.view'), 'settings.commentApi: required'],
+        ];
+        foreach ($cases as $name => [$widget, $message]) $this->assertStringContainsString($message, $check([$widget]), $name);
+        $this->assertStringContainsString("is taken by the comments block of view 'view001'", $check([$block($post, 'block.view', 'view001'), $block($post, 'block.comments', 'view001-comments')]));
+        // 메서드 설정에 적은 댓글도 같다
+        $this->assertStringContainsString('board.properties.commentApi: required', $check([], 'view', ['properties' => ['isComments' => true]]));
+        $this->assertSame('', $check([], 'view', ['properties' => ['isComments' => true, 'commentApi' => 'itemComments']]));
+    }
+
     /** 레코드 고르기 칸의 picker 는 그 칸에서만 받고, 있는 목록을 가리킨다 */
     public function testRecordPicker(): void
     {

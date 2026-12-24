@@ -20,11 +20,12 @@ trait BuilderWebBlockTrait
     protected array $blockKinds = [
         'block.list' => 'list', 'block.filter' => 'filter', 'block.form' => 'form', 'block.tabs' => 'form', 'block.view' => 'view',
         'block.modal-trigger' => 'trigger', 'block.log-list' => 'log', 'block.menu-list' => 'menu_list', 'block.menu-auth' => 'list',
+        'block.comments' => 'comments',
     ];
 
     /** settings 에서 메서드 설정 properties 로 넘기는 키 */
     protected array $blockPropertyKeys = [
-        'paging', 'limit', 'isCheckbox', 'isRowNumber', 'formExist', 'formConfig', 'formSubType', 'formStyle', 'viewConfig', 'tabsConfig', 'checkOwner',
+        'paging', 'limit', 'isCheckbox', 'isRowNumber', 'formExist', 'formConfig', 'formSubType', 'formStyle', 'viewConfig', 'tabsConfig', 'checkOwner', 'commentApi',
     ];
 
     /** 블록마다 따로 갖는 컨트롤러 값 (withBlock) */
@@ -115,7 +116,7 @@ trait BuilderWebBlockTrait
         // 레코드 키가 있으면 수정, 없으면 등록 (componentization-review.md 5-5). 자기 리소스는 화면이 연 레코드를 쓴다
         $key = $settings['key'] ?? '';
         $hasRecord = $key !== '' || ($own && $this->isRecordScreen());
-        if($kind === 'view' && !$hasRecord) return $this->skipBlock("widget '{$id}' (block.view) needs settings.key on this screen");
+        if(in_array($kind, ['view', 'comments'], true) && !$hasRecord) return $this->skipBlock("widget '{$id}' ({$component}) needs settings.key on this screen");
 
         if($screen !== null) $target = isset($route['methods'][$screen['method']]) ? [$screen['method'], $this->fillMethodConfigProperties($route['methods'][$screen['method']])] : null;
         else $target = $this->findBlockMethod($kind, $component, $settings, $route, $own, $hasRecord ? 'update' : 'create');
@@ -129,7 +130,7 @@ trait BuilderWebBlockTrait
         if($auth === null) return null;
         if(!($screen === null ? $this->isBlockAllowed($kind, $ownAuth, $hasRecord, $auth) : $this->canSeeScreen($class, $method, $route['properties']['baseMethod']))) return null;
 
-        return [
+        $block = [
             'id' => $id,
             'component' => $component,
             'kind' => $kind,
@@ -156,6 +157,16 @@ trait BuilderWebBlockTrait
             ],
             'identifier' => [],
         ];
+
+        if($kind === 'comments') {
+            $target = null;
+            $this->withBlock($block, function () use ($id, &$target) {
+                $this->setViewColumns($id);
+                $target = $this->getCommentTarget();
+            });
+            if($target === null) return $this->skipBlock("widget '{$id}' (block.comments) needs a resource with one identifier, and settings.commentApi unless it is article_id");
+        }
+        return $block;
     }
 
     /** 컴포넌트 정의 (components/{이름}.php). 없으면 빈 배열 */
@@ -207,7 +218,7 @@ trait BuilderWebBlockTrait
      */
     protected function findBlockMethod(string $kind, string $component, array $settings, array $route, bool $own, string $mode): ?array
     {
-        $category = in_array($kind, ['filter', 'log'], true) ? 'list' : $kind;
+        $category = ['filter' => 'list', 'log' => 'list', 'comments' => 'view'][$kind] ?? $kind;
         $listType = $kind === 'log' ? 'log' : 'table';
         $methods = $route['methods'];
         $fits = function (string $name, array $config) use ($category, $listType, $mode) {
@@ -281,8 +292,9 @@ trait BuilderWebBlockTrait
                 $config['type'] = 'base';
                 break;
             case 'block.view' :
-                // 댓글(view_comments)은 화면에 하나뿐인 id 를 쓴다 — 블록이 되는 것은 7단계
-                $config['properties']['isComments'] = false;
+                // 댓글과 열람 기록은 그 화면의 설정을 물려받지 않고 블록에 적은 것만 (모달 상세·대시보드에서 저절로 켜지지 않게)
+                $config['properties']['isComments'] = !empty($settings['isComments']);
+                $config['properties']['readApi'] = $settings['readApi'] ?? '';
                 break;
         }
         return $config;
@@ -332,12 +344,12 @@ trait BuilderWebBlockTrait
         return $this->isSystemAdmin || count($this->findPageMenus($this->menuList, $method, $baseMethod, $class)) > 0;
     }
 
-    /** 목록·로그·검색 폼·상세 read, 폼 create|update. 자기 리소스는 화면과 같은 기준(목록은 화면을 연 것으로 충분, 상세는 read|update) */
+    /** 목록·로그·검색 폼·상세·댓글 read, 폼 create|update. 자기 리소스는 화면과 같은 기준(목록은 화면을 연 것으로 충분, 상세·댓글은 read|update) */
     protected function isBlockAllowed(string $kind, bool $own, bool $hasRecord, string $auth): bool
     {
         if($kind === 'form') return is_auth_avaliable($hasRecord ? 'update' : 'create', $auth);
         if(!$own) return is_auth_avaliable('read', $auth);
-        return $kind !== 'view' || is_auth_avaliable('read', $auth) || is_auth_avaliable('update', $auth);
+        return !in_array($kind, ['view', 'comments'], true) || is_auth_avaliable('read', $auth) || is_auth_avaliable('update', $auth);
     }
 
     /* --------------------------------------------------------------- */
@@ -409,6 +421,10 @@ trait BuilderWebBlockTrait
                 break;
             case 'view' :
                 $this->addViewWidget($this->methodConfig);
+                break;
+            case 'comments' :
+                $this->setViewColumns($block['id']);
+                $this->addCommentWidget();
                 break;
         }
 
@@ -522,6 +538,10 @@ trait BuilderWebBlockTrait
             case 'view' :
                 $data = $this->prepareViewData($data);
                 $this->addJS['tail'][] = [base_url('public/assets/builder/js/app-page-view.js')];
+                break;
+            case 'comments' :
+                if($data['blockTitle'] !== '') $data['commentTitle'] = lang(preg_replace('/^lang:/', '', $data['blockTitle']));
+                $data = $this->prepareCommentData($data);
                 break;
         }
         $this->addDropzoneAssets();
