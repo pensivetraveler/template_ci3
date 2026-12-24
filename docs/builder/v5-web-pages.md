@@ -379,6 +379,18 @@ return [
       - 차감: `UPDATE tbl_product_variant SET stock_qty = IF(stock_yn = 'Y', stock_qty - n, stock_qty) WHERE variant_id = ? AND del_yn = 'N' AND (stock_yn = 'N' OR stock_qty >= n)`. 무제한은 행이 바뀌지 않아 `affected_rows` 가 0 이다. 먼저 `FOR UPDATE` 로 읽어 판정한다.
       - 잠그는 차례는 상품 → 옵션이고, 각각 번호가 작은 것부터(관리자 저장과 같게). 판매 상태도 잠근 뒤에 본다.
       - 상품명·옵션 이름·SKU·가격은 주문에 베껴 적는다. 나중에 상품이 바뀐다. 취소는 `stock_yn = 'Y'` 인 옵션에만 되돌린다.
+  - W18 (2026-12-25, 빌더-240): 상품 목록·분류·상세 `/shop`·`/shop/category/{분류}`·`/shop/product/{상품}`. 쓰는 법과 규칙은 [components.md](components.md) 7-20, 시험은 `ShopPageTest`·`ShopProductTest`. DB 는 바꾸지 않았다.
+    - 한 것: 새 블록은 없다. `block.repeat`·`block.record` 로 그리고, 가격·품절·옵션·여러 이미지만 `web/Shop` 이 `prepareBlockRepeat()`·`prepareBlockRecord()` 에서 더한다. 뷰에는 빈 자리만 더했다(`block_repeat` 의 `before`·`no_image`, `block_record` 의 `images`).
+    - 정한 것
+      - 판매 중인 상품이 없는 분류는 404. `tbl_category` 는 상품만 쓰는 표가 아니라, 다 열면 다른 분류의 이름이 화면과 사이트맵에 나온다. `public` 섹션에 `has` 를 더했다.
+      - 품절인 옵션의 값으로 "부터"를 만들지 않는다. 살 수 없는 값을 내세우게 된다.
+      - 표가 없으면 그 리소스만 닫는다(`Public_reader::getModelErrors` 의 `table`). 사이트맵·다른 화면·편집기의 자료 목록이 함께 실패하지 않게.
+      - 가격 칸은 `public.fields` 에 넣지 않았다. 편집기에서 이으면 `12000` 이 그대로 나오고 옵션의 차이도 빠진다.
+    - 속도(상품 1만, 옵션 1만): 목록에 쓰는 조회는 하나에 4ms 이하(마지막 쪽 포함). 상품마다 조회하지 않는다. `idx_product_status` 로 충분하다.
+    - W19 가 볼 것
+      - 자리는 `views/web/shop/offer.php` 의 `.web-shop-offer` 안이다. `<form>` 으로 감싸고, 표의 첫 칸에 라디오, 표 아래에 수량과 버튼을 넣는다. `$variants` 에 `variant_id` 와 `isSoldOut` 이 이미 있다(지금은 번호를 HTML 에 내지 않는다). 표를 바꾸면 `theme.css` 의 `nth-child(2)` 도 본다.
+      - 장바구니의 가격은 `Shop_product` 에 `variant_id` 여러 개로 읽는 함수를 더해 만든다. 상품이 보이는지는 `Public_reader` 로 먼저 본다. `Shop_product` 는 보지 않는다.
+    - W20 이 볼 것: 품절 판정은 `Shop_product::IS_OPEN` 한 곳이다. 화면을 보일 때의 값이므로 주문은 잠근 뒤 수량으로 다시 본다.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.
