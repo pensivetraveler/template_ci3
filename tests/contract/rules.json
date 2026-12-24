@@ -1,6 +1,6 @@
 {
   "about": "Rules of form fields on submitted text. The field under test is a, the other keys of data are fields of the same form without rules; a missing key was not sent. mode is create or update. ok: no error for a. value: a after the rules, when a rule changes it. A rule that is not here is not part of the contract.",
-  "not_covered": {"min":"known bug: the server does not check the range, only the browser does","max":"same as min","is_unique":"needs the database","required_if_empty_file":"needs the database and uploaded files","dropzone_required":"runs in the browser only"},
+  "not_covered": {"is_unique":"needs the database","required_if_empty_file":"needs the database and uploaded files","dropzone_required":"runs in the browser only"},
   "cases": [
     {"rule":"trim","name":"spaces, tabs and line breaks on both ends","rules":"trim","data":{"a":" \ta b\r\n"},"value":"a b","ok":true},
     {"rule":"trim","name":"other spaces stay","rules":"trim","data":{"a":"　a "},"value":"　a","ok":true},
@@ -52,6 +52,17 @@
     {"rule":"concat","name":"the fields joined","rules":"concat[b,c]","data":{"a":"xy","b":"x","c":"y"},"ok":true},
     {"rule":"concat","name":"a separator, written as an HTML entity","rules":"concat[b,c|&#95;]","data":{"a":"x_y","b":"x","c":"y"},"ok":true},
     {"rule":"concat","name":"not the fields joined","rules":"concat[b,c]","data":{"a":"x","b":"x","c":"y"},"ok":false},
-    {"rule":"concat","name":"a field is not sent","rules":"concat[b,c]","data":{"a":"x","b":"x"},"ok":false}
+    {"rule":"concat","name":"a field is not sent","rules":"concat[b,c]","data":{"a":"x","b":"x"},"ok":false},
+    {"rule":"min","name":"the lower end is included","rules":"trim|min[1]","data":{"a":"1"},"ok":true},
+    {"rule":"min","name":"a fraction is compared as a number","rules":"trim|min[1]","data":{"a":"2.5"},"ok":true},
+    {"rule":"min","name":"an empty value is not checked","rules":"trim|min[1]","data":{"a":""},"ok":true},
+    {"rule":"min","name":"below the lower end","rules":"trim|min[1]","data":{"a":"0.9"},"ok":false},
+    {"rule":"min","name":"not a number","rules":"trim|min[0]","data":{"a":"2x"},"ok":false},
+    {"rule":"max","name":"the upper end is included","rules":"trim|max[3]","data":{"a":"3"},"ok":true},
+    {"rule":"max","name":"above the upper end, compared as numbers","rules":"trim|max[3]","data":{"a":"10"},"ok":false},
+    {"rule":"max","name":"not a number","rules":"trim|max[3]","data":{"a":"abc"},"ok":false},
+    {"rule":"required_mod","name":"only spaces are empty after trim","rules":"trim|required_mod[create]","data":{"a":"   "},"ok":false},
+    {"rule":"password_matches","name":"only spaces are empty after trim","rules":"trim|password_matches[b]","data":{"a":"   ","b":"abcd1"},"ok":false},
+    {"rule":"concat","name":"only spaces are empty after trim","rules":"trim|concat[b,c]","data":{"a":"   ","b":"x","c":"y"},"ok":false}
   ]
 }

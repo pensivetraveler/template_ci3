@@ -323,11 +323,11 @@ php index.php module/cli contract_export > builder-contract.json
 | `check.json` | 236 (규칙 103) | `contract_export` 의 `components.builder` + `components[platform]` 에 항목의 `components` 를 더해 검사기를 만들고 `config` 를 본다. `resource` 가 있는 항목은 리소스 하나(`class`)를 본다. `expect` 가 비면 좋은 예다 |
 | `draft.json` | 좋은 것 3, 나쁜 것 34, 해시 5 | `good` 은 문제가 없고, `bad` 는 `errors` 의 자리를 꼭 알린다(더 있어도 된다). `hash` 는 화면의 `base_hash` |
 | `access.json` | 16 | `route` 의 `method` 화면이 방문자마다 열리는지. `anonymous` 는 비로그인, 나머지는 등급 코드 |
-| `rules.json` | 51 (규칙 16) | 칸 `a` 에 `rules` 를 건다. `data` 의 다른 키는 규칙이 없는 같은 폼의 칸이다. `value` 는 규칙이 바꾼 뒤의 값 |
+| `rules.json` | 62 (규칙 18) | 칸 `a` 에 `rules` 를 건다. `data` 의 다른 키는 규칙이 없는 같은 폼의 칸이다. `value` 는 규칙이 바꾼 뒤의 값 |
 
 - `rule` 은 규칙의 이름이다. 한 규칙에 예가 여럿이면 이름이 같다. 이름의 뜻은 [contract.md](contract.md).
 - `check.json` 의 `models` 는 있는 모델, `server_functions` 는 서버의 언어가 규칙 이름으로 부를 수 있는 함수다. 목록에 없는 규칙 이름이 이 함수나 `callback_…` 이면 warning, 아니면 error 다([resources.md](resources.md) 6-1).
-- `rules.json` 에 없는 규칙은 허용 목록에 있어도 계약이 아니다. 템플릿이 쓰지만 뺀 것은 `not_covered` 에 까닭과 함께 있다. `min`·`max` 는 서버가 범위를 검사하지 않는 버그가 있어 지금 동작을 계약으로 굳히지 않으려고 뺐다.
+- `rules.json` 에 없는 규칙은 허용 목록에 있어도 계약이 아니다. 템플릿이 쓰지만 뺀 것은 `not_covered` 에 까닭과 함께 있다.
 - 뷰 파일이 있는지는 보지 않는다. 뷰는 언어별 구현이다.
 - PHP 실행기: `unit/ContractTest`(check·access), `unit/PageDraftTest`(draft), `integration/ContractCliTest`(rules, 실제 `Form_validation`). 검사기의 `addIssue` 를 부르는 줄과 함께 쓰는 함수의 문구 가운데 자료가 한 번도 지나지 않은 것이 있으면 실패한다. **검사기에 규칙을 더하면 자료에도 더해야 통과한다.**
 
@@ -388,7 +388,7 @@ PMS 안의 설계는 하지 않는다. 템플릿이 주고받는 것만 적는�
 | D4 (끝, 빌더-272) | 내보내기의 빈틈: 이어진 설정 알림, 리소스 목록·관리자 메뉴 트리의 JSON, `resource_check` 의 JSON 출력 | – | M | `companies` 를 내보내면 `company` 를 알림. 메뉴 트리를 다시 읽은 값이 같음 | – |
 | D5 (끝, 빌더-265) | 문서 양식 셋(`docs/spec/` 견본)과 게시판 보기, [new-project.md](../new-project.md) 에 순서 | – | S | 양식만 보고 새 엔티티 하나의 문서를 채울 수 있음 | – |
 | D6 (끝, 빌더-265) | `doc_sync`: 표시 자리 네 종류를 채우고 견줌 | D5 | M | 설정의 칸을 바꾸면 종료 코드 1. 자리 밖의 글은 바이트까지 그대로 | – |
-| D7 (끝, 빌더-274) | 계약 문서 [contract.md](contract.md): schema 키 40개, 검사 규칙 103개와 초안·접근, 칸의 규칙 16개, API 모양의 뜻 | D1, D2 | M | D2 의 자료와 이름이 하나씩 맞음(`ContractTest` 가 이름과 수준을 견줌) | – |
+| D7 (끝, 빌더-274) | 계약 문서 [contract.md](contract.md): schema 키 40개, 검사 규칙 103개와 초안·접근, 칸의 규칙 18개, API 모양의 뜻 | D1, D2 | M | D2 의 자료와 이름이 하나씩 맞음(`ContractTest` 가 이름과 수준을 견줌) | – |
 | **결정이나 앞 일이 있어야 시작** | | | | | |
 | D8 | `resource_create`: 새 리소스의 JSON → 통합형 파일(+ 컨트롤러 뼈대). 표·모델은 만들지 않음 | D3, 7장 4 | M | 있는 이름·틀린 이름 거부, 처음에는 닫힌 접근, 중간 실패 뒤 파일 없음 | **예** |
 | D9 | 모델 정의 내보내기(표·식별자·칸 분류)와 언어 파일의 JSON | 7장 2 에서 B 이상 | M | `Model_*` 이 `schema.sql` 과 맞음 | – |

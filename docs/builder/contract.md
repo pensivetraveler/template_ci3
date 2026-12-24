@@ -336,7 +336,7 @@ password|email|passwd|token|secret|api_?key
 
 - **차례**: `trim` → `required` → 나머지는 적은 차례. `required|trim` 이라고 적어도 같다. 첫 실패에서 멈추고 칸마다 오류는 하나다.
 - **빈 값**: `''` 이거나 오지 않은 것. 아래에서 "빈 값도 본다"고 적은 규칙만 본다. 나머지는 통과다. `"0"` 은 빈 값이 아니다.
-- **주의**: 빈칸만 보낸 값은 `trim|required` 면 실패하지만, `trim|required_mod[…]`·`trim|password_matches[…]`·`trim|concat[…]` 은 지금 서버가 통과시키고 `''` 로 만든다. 자료에 예가 없으므로 계약으로 정하지 않았다.
+- **빈칸만 보낸 값**: `trim` 뒤에는 빈 값이다. `trim|required_mod[…]`·`trim|password_matches[…]`·`trim|concat[…]` 도 `trim|required` 처럼 뗀 값으로 본다.
 - **값**: `trim` 만 값을 바꾼다. 뒤의 규칙과 저장은 바뀐 값을 쓴다.
 - **mode**: 서버가 정한다. 고칠 행의 식별자가 있으면 `update`, 없으면 `create`.
 
@@ -348,6 +348,8 @@ password|email|passwd|token|secret|api_?key
 | `min_length` | 글자 수가 이 수 이상. 유니코드 문자로 센다. 바이트도 UTF-16 단위도 아니다 |
 | `max_length` | 글자 수가 이 수 이하 |
 | `exact_length` | 글자 수가 이 수 |
+| `min` | 숫자이고 `[…]` 이상. 소수도 숫자로 비교한다. `2x`·`1,000` 은 숫자가 아니다 |
+| `max` | 숫자이고 `[…]` 이하 |
 | `in_list` | 쉼표로 나눈 것 가운데 하나. 공백을 떼지 않고 대소문자를 가린다 |
 | `regex_match` | `[…]` 의 정규식. 앞뒤의 `/` 와 flag 까지 적혀 있다 |
 | `numeric` | `names.regexp.numeric` |
@@ -420,7 +422,7 @@ password|email|passwd|token|secret|api_?key
 
 - 틀린 칸이 모두 한 번에 온다. `POST` 의 `data` 에는 보낸 값이 다시 온다. `param` 은 칸, `type` 은 실패한 규칙의 이름(6장), `value` 는 보낸 값이다. 비밀번호 같은 칸의 `value` 는 `null` 이다. `location` 은 서버 코드의 자리이므로 기대지 않는다(`traits/BuilderApiValidationTrait.php:304`, `core/MY_Controller_API.php:445`).
 - 묶음의 칸은 `group[칸]`, 반복 묶음은 `group[0][칸]`. 묶음 이름을 쓰지 않는 반복 묶음은 `칸[0]`.
-- 선택지에 없는 값은 `type: "in_list"`(`traits/BuilderApiValidationTrait.php:33`). `PUT`·`PATCH` 는 이미 저장된 값이면 받는다.
+- 선택지에 없는 값은 `type: "in_list"`(`traits/BuilderApiValidationTrait.php:33`). 수정은 이미 저장된 값이면 받는다.
 - 본문의 `_mode`(`create`·`update`)가 서버가 정한 mode 와 다르면 `type: "mode_mismatch"`(`RequestConditionTest::testFormModeMustMatchServerDecision`). 보내지 않아도 된다.
 - 등록·수정의 차례: mode → 칸의 규칙(422) → 선택지(422) → 모델의 필수 칸(400) → 고유 칸(409). `PATCH` 는 앞의 셋만, 보낸 칸만 본다(`core/MY_Builder_API.php:508·617`).
 - 폼 설정에 없는 칸은 오류 없이 버린다(`RequestConditionTest::testColumnsOutsideFormAreNotSaved`).
