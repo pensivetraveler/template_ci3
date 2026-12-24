@@ -12,7 +12,7 @@ require_once __DIR__.'/Resource_exporter.php';
 class Resource_applier
 {
     /** 접근과 관계있는 설정 키. 바뀌면 plan 의 access 로 따로 알린다 (web 의 access 는 실제로 열리는 대상으로 견준다) */
-    private const ACCESS_KEYS = ['allowNoLogin', 'noIndex', 'allows', 'checkOwner', 'perform', 'mode', 'actions', 'layout', 'isAuth', 'isLogin', 'isSuper', 'isUse'];
+    private const ACCESS_KEYS = ['allowNoLogin', 'noIndex', 'allows', 'checkOwner', 'perform', 'mode', 'actions', 'layout', 'isAuth', 'isLogin', 'isSuper', 'isUse', 'user_cd'];
 
     private Resource_loader $loader;
     private Resource_converter $converter;
@@ -228,28 +228,37 @@ class Resource_applier
         $new = $resource['route'] ?? $old;
         foreach (is_array($new['methods'] ?? null) ? $new['methods'] : [] as $method => $config) {
             $isNew = !isset($old['methods'][$method]);
-            $before = $isNew ? 'no screen' : self::short(get_route_access($old, (string)$method));
-            $after = self::short(get_route_access($new, (string)$method));
-            if($isWeb && $before !== $after) $lines[] = self::pathName(['route', 'methods', $method]).": opens to {$before} -> {$after}";
+            $before = $isNew ? null : get_route_access($old, (string)$method);
+            $after = get_route_access($new, (string)$method);
+            if($isWeb && $before !== $after) $lines[] = self::pathName(['route', 'methods', $method]).': opens to '.self::accessLine($before, $after, 'no screen');
             elseif(!$isWeb && $isNew) $lines[] = self::pathName(['route', 'methods', $method]).': new screen';
         }
-        foreach (['route', 'nav', 'public', 'model'] as $key) {
-            if(!array_key_exists($key, $resource)) continue;
-            $before = $this->accessValues($current[$key] ?? null, [$key]);
-            $after = $this->accessValues($resource[$key], [$key]);
-            foreach ($before + $after as $name => $value) {
-                if(($before[$name] ?? 'none') !== ($after[$name] ?? 'none')) $lines[] = "{$name}: ".($before[$name] ?? 'none').' -> '.($after[$name] ?? 'none');
+        $written = self::flatten($current);
+        foreach (self::flatten($resource) as $setting => [$path, $value]) {
+            // 탭의 user_cd 는 보이는 칸과 저장할 수 있는 칸을 함께 정한다
+            if(!in_array(end($path), ['route', 'nav', 'public', 'model', 'tabs'], true)) continue;
+            $before = $this->accessValues($written[$setting][1] ?? null, $path);
+            $after = $this->accessValues($value, $path);
+            foreach ($before + $after as $name => $unused) {
+                if(($before[$name] ?? null) !== ($after[$name] ?? null)) $lines[] = "{$name}: ".self::accessLine($before[$name] ?? null, $after[$name] ?? null);
             }
         }
         return $lines;
     }
 
-    /** 접근과 관계있는 값: [위치 => 짧은 글]. 공개 데이터와 모델은 통째로 본다 */
+    /** 줄여 적은 글이 같아 보이면 자세한 것은 change 줄에 있다 */
+    private static function accessLine($before, $after, string $none = 'none'): string
+    {
+        [$old, $new] = [$before === null ? $none : self::short($before), $after === null ? $none : self::short($after)];
+        return $old === $new ? "changed, see the change lines below ({$new})" : "{$old} -> {$new}";
+    }
+
+    /** 접근과 관계있는 값: [위치 => 값]. 공개 데이터와 모델은 통째로 본다 */
     private function accessValues($value, array $path): array
     {
         $key = end($path);
         if(($path === ['public'] || $path === ['model']) && $value === null) return [];
-        if(count($path) > 1 && $path[0] === 'public' || $path === ['model'] || in_array($key, self::ACCESS_KEYS, true)) return [self::pathName($path) => self::short($value)];
+        if(count($path) > 1 && $path[0] === 'public' || $path === ['model'] || in_array($key, self::ACCESS_KEYS, true)) return [self::pathName($path) => $value];
         $found = [];
         foreach (is_array($value) && $key !== 'widgets' ? $value : [] as $name => $item) $found += $this->accessValues($item, array_merge($path, [$name]));
         return $found;

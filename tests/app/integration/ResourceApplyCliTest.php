@@ -278,6 +278,26 @@ PHP;
         $this->assertTrue(is_link(APPPATH.self::FILE));
     }
 
+    /** 접근 변화는 뒤쪽 값만 달라도, 탭의 등급 제한이어도 알린다 */
+    public function testAccessChangesAreNotMissed(): void
+    {
+        $grades = array_map(function ($n) { return sprintf('USR%03d', $n); }, range(0, 19));
+        self::writeDemo(self::FILE, "<?php\nreturn ".var_export([
+            'route' => ['methods' => ['index' => ['category' => 'form', 'type' => 'page', 'access' => $grades]]],
+            'form' => [['field' => 'subject', 'label' => 'a', 'tab' => 'private']],
+            'tabs' => ['private' => ['label' => '관리', 'user_cd' => ['USR000']]],
+            'methods' => ['index' => ['tabs' => ['private' => ['label' => '관리', 'user_cd' => ['USR000']]]]],
+        ], true).";\n");
+        $doc = self::export('web demoApply');
+        $doc['resource']['route']['methods']['index']['access'][19] = 'USR099';
+        $doc['resource']['tabs']['private']['user_cd'] = [];
+        unset($doc['resource']['methods']['index']['tabs']['private']['user_cd']);
+        [, $output] = self::apply('web demoApply', $doc);
+        $this->assertStringContainsString('!! ACCESS : route.methods.index: opens to changed', $output);
+        $this->assertStringContainsString('!! ACCESS : tabs.private.user_cd: ["USR000"] -> []', $output);
+        $this->assertStringContainsString('!! ACCESS : methods.index.tabs.private.user_cd: ["USR000"] -> none', $output);
+    }
+
     /** 리소스 전체: 바뀐 설정만 고치고, JSON 에 없는 설정은 남기고, 접근이 달라지면 눈에 띄게 알린다 */
     public function testResource(): void
     {
