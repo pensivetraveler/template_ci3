@@ -33,7 +33,13 @@ class Page_draft
      */
     public static function hash(array $method): string
     {
-        return hash('sha256', self::toJson(self::sortKeys(self::fromMethod($method))));
+        return self::hashValue(self::fromMethod($method));
+    }
+
+    /** 같은 규칙(정렬 → JSON → SHA-256)의 값 전체 해시. 리소스 전체를 내보낼 때 쓴다 */
+    public static function hashValue(array $value): string
+    {
+        return hash('sha256', self::toJson(self::sortKeys($value)));
     }
 
     private static function sortKeys(array $value): array

@@ -218,7 +218,7 @@ return [
 | W23 | 웹훅, 취소·환불, 승인 결과가 모호할 때 맞추기 | W22 | L | 같은 웹훅 두 번, 순서가 바뀐 웹훅, 위조 웹훅 | **예** |
 | **끝** | | | | | |
 | W24 | `resource_export`(JSON). 화면 하나의 JSON 포함([v6-visual-builder.md](v6-visual-builder.md) 3-5) | W4, W8 | M | 내보내고 다시 읽은 값이 같음(admin·web 모두) | – |
-| W25 | `resource_apply`: schema 검사 → 임시 파일 `php -l` → 바꾸기 → 실패하면 되돌림 | W24 | L | 나쁜 이름·경로·값 거부. 중간 실패 뒤 원래 파일. CLI 에서만 실행. [v6-visual-builder.md](v6-visual-builder.md) 3-5 의 조건 2~5 | **예** |
+| W25 (v6 에서 진행, 빌더-219) | `resource_apply`: schema 검사 → 임시 파일 `php -l` → 바꾸기 → 실패하면 되돌림 | W24 | L | 나쁜 이름·경로·값 거부. 중간 실패 뒤 원래 파일. CLI 에서만 실행. [v6-visual-builder.md](v6-visual-builder.md) 3-5 의 조건 2~5 | **예** |
 | W26 | 새 프로젝트 안내, 전체 감사, 태그 | 전부 | M | `docs/template-audit.md` 절차 | **예** |
 
 - **한 것**
@@ -320,6 +320,16 @@ return [
     - `lastmod` 는 넣지 않았다. 수정일 칸을 공개(`fields`)할지 프로젝트마다 다르다.
     - W14 가 볼 것: 게시글 상세를 `block.record` 로 만들면 사이트맵에 저절로 들어간다. 게시판의 접근 칸을 `Public_reader` 의 조건으로 넣어야 `getKeys()` 에도 붙는다(조건은 `getConditions()` 한 곳). 화면 함수에서 따로 거르면 닫힌 게시판의 글 주소가 사이트맵에 남는다. `/board/3` 처럼 주소의 값으로 거르는 목록은 나오지 않는다.
     - W18 이 볼 것: 판매 중지 상품을 404 로 할 것이면 `public.where` 에 적는다. 상품 번호를 `public.fields` 에 넣는다. 상품과 글을 합해 5만 개를 넘으면 설정 순서가 뒤인 리소스가 빠진다.
+  - W24 (2026-12-24, 빌더-214): `module/cli resource_export {flag} {class} [method]`. 쓰는 법과 JSON 모양, 해시 규칙은 [resources.md](resources.md) 10장, 시험은 `ResourceExportCliTest`·`ResourceExportTest`.
+    - 정한 것: 계산하는 값은 표시만 하고 넘기지 않고 **멈춘다**. 빠진 값을 모르고 다시 적용하면 그 설정이 지워지기 때문이다. 판정 범위는 파일 전체가 아니라 내보내는 값이다. 분할형은 파일 하나에 여러 리소스가 있어 파일로 막으면 관계없는 리소스까지 막힌다.
+    - 정한 것: 값이 적힌 파일은 JSON 에 넣지 않는다. 두 형식의 JSON 이 같아야 하고, 받은 JSON 의 경로를 믿고 파일을 쓰면 안 된다. 표준 오류에 보이고, 코드는 `Resource_exporter::findSettings()` 로 다시 찾는다.
+    - `libraries/Page_draft.php` 는 v6(빌더-213)에 먼저 생긴 파일의 해시 부분이다. **v5 를 v6 에 합치면 이 파일이 충돌한다**: v6 쪽을 남기고 `hashValue()` 를 더한 뒤 `hash()` 가 그것을 부르게 한다.
+    - W25 가 볼 것
+      - 자리: `Resource_exporter::findSettings()` 의 `file`·`code`·`range` 와 `Resource_converter::findValue()`(값의 토큰 범위). 계산하는 값 판정은 `findComputed()` 하나를 함께 쓴다. `range` 가 null 이거나 `findComputed()` 가 비지 않으면 거부한다. 적힌 값과 읽은 값을 견주는 것은 `requireWritten()`(private)에 있다.
+      - 화면 하나를 적용할 때 파일에 없던 `seo`·`sections`·`widgets` 가 빈 값으로 오면 적지 않는다. 해시도 없는 키와 빈 값을 같게 본다.
+      - 리소스 전체의 해시는 키 순서를 보지 않는다. 선택지(`options`) 순서만 바뀐 파일은 해시로 알 수 없다. 이것까지 막으려면 다시 내보낸 JSON 을 견준다.
+      - `resourceConfig` 로 가리키는 설정과 메뉴 트리는 JSON 에 없다. 없다고 지우지 않는다.
+    - V1·V3 이 볼 것: 화면 JSON 의 `screen` 은 초안 API 의 `screen` 과 모양이 같다. 다른 점은 id 없는 블록에 id 를 넣지 않는 것뿐이고, `base_hash` 는 같다.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.
