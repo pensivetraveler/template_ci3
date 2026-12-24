@@ -55,8 +55,25 @@ class Shop extends Common
             $block['record']['image'] = '';
             $block['record']['images'] = $this->load->view('web/shop/images', ['images' => $product['images'], 'productName' => $product['name']], true);
         }
-        if(isset($settings['bind']['title'])) $block['record']['actions'] = $this->load->view('web/shop/offer', $product, true);
+        if(isset($settings['bind']['title'])) {
+            $cart = $this->getCartForm($product);
+            if($cart !== null && $cart['login'] === '') $this->addJS['tail'][] = [base_url(PLATFORM_ASSET_JS_URI.'cart.js')];
+            $block['record']['actions'] = $this->load->view('web/shop/offer', $product + ['cart' => $cart], true);
+        }
         return $block;
+    }
+
+    /** 담기 폼 {action, url, login}. login 이 있으면 폼 대신 로그인으로 가는 링크만 보인다. 표가 없거나 살 수 있는 옵션이 없거나 로그인 화면이 없으면 null */
+    private function getCartForm(array $product): ?array
+    {
+        $this->load->library('member_cart', null, 'memberCart');
+        if(!Member_cart::isEnabled() || $product['offer'] === null || $product['offer']['isSoldOut']) return null;
+        if(!$this->isLoggedIn && !web_auth_enabled()) return null;
+        return [
+            'action' => $this->apiUri.'memberCart/add',
+            'url' => base_url('cart'),
+            'login' => $this->isLoggedIn ? '' : base_url('auth?return='.rawurlencode('/shop/product/'.$product['id'])),
+        ];
     }
 
     /** 상세의 여러 블록이 함께 쓰는 값. 바탕 클래스가 레코드를 찾은 뒤에만 부른다(없는 상품은 이미 404) */
@@ -84,6 +101,7 @@ class Shop extends Common
         if($description !== '') $this->setSeo(['description' => ' '.$description]);
 
         return $this->product = [
+            'id' => $id,
             'name' => (string)$row['product_name'],
             // 쓰지 않거나 지운 분류면 상품은 보이고 분류만 빠진다
             'category' => $row['category_id'] === null ? null : $this->publicReader->getRecord('categories', (string)$row['category_id']),

@@ -120,6 +120,12 @@ $config['api_method_config'] = [
         'edit'   => ['post' => ['key' => false, 'log' => false, 'limit' => 30, 'time' => 300, 'limit_always' => true, 'permission' => ['web' => 'member']]],
         'remove' => ['post' => ['key' => false, 'log' => false, 'limit' => 30, 'time' => 300, 'limit_always' => true, 'permission' => ['web' => 'member']]],
     ],
+    // 회원의 장바구니 (web/Cart, 상품 상세). 글이 아니라 버튼이므로 횟수를 넉넉히 둔다
+    'memberCart' => [
+        'add'    => ['post' => ['key' => false, 'log' => false, 'limit' => 60, 'time' => 300, 'limit_always' => true, 'permission' => ['web' => 'member']]],
+        'edit'   => ['post' => ['key' => false, 'log' => false, 'limit' => 120, 'time' => 300, 'limit_always' => true, 'permission' => ['web' => 'member']]],
+        'remove' => ['post' => ['key' => false, 'log' => false, 'limit' => 120, 'time' => 300, 'limit_always' => true, 'permission' => ['web' => 'member']]],
+    ],
     // 설치 API: 설치 전에는 로그인할 계정이 없어 auth none (전에는 세션 인증을 요구해 빈 DB 에서 설치할 수 없었음).
     // 설치가 끝나면(표와 USR000 이 있으면) Setup 생성자가 403, production 에서는 둘 다 403(2026-12-03 결정). 비밀번호를 받으므로 log 끔
     'setup' => [

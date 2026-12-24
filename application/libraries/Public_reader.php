@@ -123,17 +123,27 @@ class Public_reader
     /** 공개 행 하나 [칸 => 값]. 목록과 같은 조건으로 찾는다. 없는 행·닫힌 행·틀린 키·공개하지 않은 리소스는 모두 null */
     public function getRecord(string $resource, $key): ?array
     {
+        return $this->getRecords($resource, [$key])[0] ?? null;
+    }
+
+    /**
+     * 키를 아는 공개 행 여럿(장바구니). getRecord() 와 같은 조건이고 조회는 한 번이다. 보이지 않는 것은 빠지고 순서는 정해지지 않는다
+     * @param string[]|null $only fields 가운데 읽을 칸 (getList 와 같음)
+     */
+    public function getRecords(string $resource, array $keys, ?array $only = null): array
+    {
         $source = $this->getSource($resource);
-        if($source === null) return null;
+        if($source === null) return [];
         [$section, $model] = $source;
 
-        $key = self::parseKey($key, in_array($model->identifier, $model->intList, true));
-        if($key === null) return null;
+        $isInt = in_array($model->identifier, $model->intList, true);
+        $keys = array_values(array_filter(array_map(function ($key) use ($isInt): ?string { return self::parseKey($key, $isInt); }, $keys), 'is_string'));
+        if(!count($keys)) return [];
+        if($only !== null) $section['fields'] = array_values(array_intersect($section['fields'], $only));
 
         [$where, $binds] = $this->getConditions($section, $model);
-        $binds[] = $key;
-        $rows = $this->query("SELECT {$this->getSelect($section, $model)} FROM {$this->table($model)} WHERE {$where} AND {$this->column($model, $model->identifier)} = ? LIMIT 1", $binds);
-        return $this->toRows($rows, $section, $model)[0] ?? null;
+        $rows = $this->query("SELECT {$this->getSelect($section, $model)} FROM {$this->table($model)} WHERE {$where} AND {$this->column($model, $model->identifier)} IN (".implode(', ', array_fill(0, count($keys), '?')).')', array_merge($binds, $keys));
+        return $this->toRows($rows, $section, $model);
     }
 
     /**

@@ -843,9 +843,19 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 - **검색 엔진**: 설명은 상품 설명의 앞 150자. 상세에 JSON-LD(`Product`)를 넣는다. 실행하는 스크립트가 아니라 CSP 가 막지 않는다. `APP_URL` 이 비면 넣지 않는다. 통화는 KRW 로 적혀 있다.
 - 가격은 `web/Shop` 의 화면에서만 붙는다. 첫 화면 등에 `block.repeat` 로 상품을 놓으면 이름과 이미지만 나온다.
 
-**팔지 않는 프로젝트**: 상품 표가 없으면(`2026-12-25-product-tables.sql` 을 실행하지 않음) 세 주소가 404 이고 사이트맵에도 없다. 그대로 두어도 되지만 `resource_check web` 에 warning 이 하나 남는다. 없애려면 `config/extra/web/resources/` 의 `shop.php`·`products.php`·`categories.php`, `controllers/web/Shop.php`, `libraries/Shop_product.php`, `views/web/shop/`, `language/*/web/shop_lang.php` 를 지운다. 관리자 쪽은 [v5-web-pages.md](v5-web-pages.md) 의 W17.
+**장바구니** (`/cart`, 회원만): 로그인한 회원은 상세에서 옵션과 수량을 골라 담고, `/cart` 에서 보고 고치고 지운다. 비로그인 방문자에게는 상세에 로그인 링크가 나오고, 로그인하면 그 상품으로 돌아온다. 메뉴에는 넣지 않았다 → `links` 에 `['text' => '장바구니', 'url' => '/cart']` 를 더하면 회원에게만 보인다.
 
-시험은 `ShopPageTest`·`ShopProductTest`.
+- **저장하는 것**은 회원·옵션 번호·수량뿐이다(`tbl_cart_item`). 가격·이름·품절은 볼 때마다 상품에서 다시 읽는다. 재고를 줄이거나 예약하지 않는다.
+- **쓰기**는 `/api/memberCart/add`(`variant_id`·`quantity`), `edit/{줄}`(`quantity`), `remove/{줄}` 이고 모두 POST 다. 다른 값은 읽지 않는다. 회원은 세션에서 정한다. 응답은 줄 번호(`cart_item_id`)뿐이다.
+- 같은 옵션을 또 담으면 수량을 더한다. 수량은 1~99, 줄은 회원마다 100개까지(`Member_cart::MAX_QUANTITY`·`MAX_ITEMS`). 회원별 300초에 담기 60번, 나머지 120번씩.
+- 준비 중·판매 중지·지운 상품의 옵션, 지운 옵션, 남의 줄은 없는 번호와 같은 404 다. 품절이거나 재고가 합한 수량보다 적으면 담을 수 없다(422).
+- **살 수 없게 된 줄**은 까닭을 보이고 합계에서 뺀다. 지울 수는 있다. 팔지 않는 상품은 이름도 보이지 않는다(상세가 404 인 것과 같게). 재고는 "담은 수량보다 적다"만 알린다.
+- 탈퇴하면 그 회원의 장바구니를 지운다. 관리자가 계정을 지우거나 막은 때는 남는다.
+- **업그레이드**: `docs/migrations/2026-12-25-cart-item.sql` 을 실행한다. 상품 표도 있어야 하고 실행 순서는 상관없다. 실행하지 않으면 `/cart` 가 404 이고 상세에 담기가 나오지 않을 뿐 다른 화면은 그대로다. 장바구니를 쓰지 않는 프로젝트는 실행하지 않으면 된다. `views/web/shop/offer.php` 를 고쳐 쓰던 프로젝트는 폼 부분을 옮겨 적는다. 로그인 화면(`.env` 의 `WEB_AUTH_API`)을 켜야 방문자가 담을 수 있다.
+
+**팔지 않는 프로젝트**: 상품 표가 없으면(`2026-12-25-product-tables.sql` 을 실행하지 않음) 세 주소와 `/cart` 가 404 이고 사이트맵에도 없다. 그대로 두어도 되지만 `resource_check web` 에 warning 이 하나 남는다. 없애려면 `config/extra/web/resources/` 의 `shop.php`·`products.php`·`categories.php`·`cart.php`, `controllers/web/` 의 `Shop.php`·`Cart.php`, `controllers/api/MemberCart.php`, `libraries/` 의 `Shop_product.php`·`Member_cart.php`, `views/web/` 의 `shop/`·`cart/`, `web/js/cart.js`, `language/*/web/` 의 `shop_lang.php`·`cart_lang.php` 를 지운다. 관리자 쪽은 [v5-web-pages.md](v5-web-pages.md) 의 W17.
+
+시험은 `ShopPageTest`·`ShopProductTest`, 장바구니는 `MemberCartTest`·`tests/js/member-cart.test.js`.
 
 ## 8. 지금 상태
 

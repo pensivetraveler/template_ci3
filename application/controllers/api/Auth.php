@@ -544,6 +544,8 @@ class Auth extends Common
         $this->Model_User_Autologin->delData([
             'user_id' => $user->user_id,
         ]);
+        // 회원 행을 바꾼 다음이다. 담는 요청도 회원 행을 먼저 잠그므로(Member_cart::lockMember) 지운 뒤에 다시 담기지 않는다
+        if($this->db->table_exists('cart_item')) $this->db->delete('cart_item', ['user_id' => $user->user_id]);
         $this->failOnQueryError();
 
         $this->destroyUserData();
