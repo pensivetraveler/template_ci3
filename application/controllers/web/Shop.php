@@ -2,6 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once __DIR__.'/Common.php';
+require_once APPPATH.'libraries/Shop_product.php';
 
 /**
  * 상품: 목록 /shop, 분류 /shop/category/{분류}, 상세 /shop/product/{상품} (docs/builder/components.md 7-20).
@@ -16,7 +17,7 @@ class Shop extends Common
     /** 상품 표가 없는 프로젝트(docs/migrations 의 product-tables 를 실행하지 않음)에서는 모두 404 이고 사이트맵에도 없다 */
     public static function isEnabled(): bool
     {
-        return get_instance()->db->table_exists('product');
+        return Shop_product::hasTables();
     }
 
     /** 상품 카드에 가격과 품절을, 쪽을 넘기는 목록 위에 분류를 더한다 */

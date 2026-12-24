@@ -68,6 +68,8 @@ v3 프로젝트는 먼저 v4.0 까지 올린다. 새로 시작하는 프로젝�
 */5 * * * * cd /프로젝트/경로 && CI_ENV=production php index.php module/cli order_expire
 ```
 
+CLI 와 웹 PHP 의 `date.timezone` 이 같아야 한다. 다르면 그 차이만큼 일찍 또는 늦게 만료된다.
+
 ## 5. 올린 뒤 볼 것
 
 1. 관리자: 로그인, 게시판 목록과 저장, 첨부가 있는 글 저장.

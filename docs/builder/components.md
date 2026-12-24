@@ -863,6 +863,7 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 1. 상품과 장바구니의 migration 을 먼저, 그다음 `docs/migrations/2026-12-25-order-tables.sql` 을 실행한다.
 2. cron 에 만료를 넣는다. 넣지 않으면 결제하지 않은 주문이 재고를 계속 잡는다.
    `*/5 * * * * cd /프로젝트/경로 && CI_ENV=production php index.php module/cli order_expire`
+   **CLI 와 웹 PHP 의 `date.timezone` 이 같아야 한다.** 만료 시각은 웹이 적고 cron 이 견준다. 다르면 그 차이만큼 일찍 또는 늦게 만료된다(`php -i | grep date.timezone` 과 웹 쪽 php.ini 를 본다).
    하나라도 처리하지 못하면 종료 코드가 1 이고 까닭은 오류 로그에 남는다. 두 번 겹쳐 돌아도 된다.
 3. `.env` 에 `WEB_ORDER=TRUE` 를 적는다. 로그인 화면(`WEB_AUTH_API`)도 켜져 있어야 한다.
 
@@ -872,6 +873,8 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 | `ORDER_FREE_SHIPPING_OVER` | 조건 없음 | 상품 합계가 이 금액 이상이면 배송비 무료 |
 | `ORDER_EXPIRE_MINUTES` | 30 | 결제를 기다리는 시간(분). 이미 만든 주문은 만들 때의 시간을 따른다 |
 | `ORDER_PENDING_MAX` | 3 | 회원 한 명의 결제 대기 주문 수 |
+
+**알아 둘 한계**: 막는 것은 주문의 수뿐이다. 주문 하나의 수량(줄마다 99개, 100줄)이나 만료된 뒤 다시 주문하는 것은 막지 않으므로, 가입이 열려 있으면 회원이 결제하지 않고 재고를 오래 잡아 둘 수 있다. 재고가 적은 상품을 팔면 `ORDER_EXPIRE_MINUTES` 를 줄이고 관리자 주문 화면에서 살핀다.
 
 값은 숫자만 적는다. `3,000` 처럼 틀린 값이면 0원으로 넘기지 않고 주문이 실패한다(오류 로그에 이름이 남는다).
 

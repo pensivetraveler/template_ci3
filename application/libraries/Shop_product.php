@@ -20,6 +20,13 @@ class Shop_product
         $this->CI =& get_instance();
     }
 
+    /** 상품 표가 모두 있는 프로젝트인지 (docs/migrations 의 product-tables). 하나라도 없으면 상품·장바구니·주문을 모두 닫는다 */
+    public static function hasTables(): bool
+    {
+        $db = get_instance()->db;
+        return $db->table_exists('product') && $db->table_exists('product_variant') && $db->table_exists('product_image');
+    }
+
     /**
      * 상품마다 대표 가격. 상품이 몇이든 조회는 한 번이다.
      * 살 수 있는 옵션이 있으면 그 가운데서, 모두 품절이면 전체에서 고른다 — 살 수 없는 값을 "부터"로 보이지 않는다

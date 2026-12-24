@@ -1,6 +1,8 @@
 <?php
 defined('BASEPATH') OR exit('No direct script access allowed');
 
+require_once __DIR__.'/Shop_product.php';
+
 /**
  * 회원의 장바구니 (docs/builder/components.md 7-20). 화면(web/Cart·web/Shop)과 API(api/MemberCart)가 함께 쓴다.
  *  - 저장하는 것은 옵션 번호와 수량뿐이다. 가격·이름·품절은 볼 때마다 상품에서 다시 읽는다(findLines)
@@ -28,8 +30,7 @@ class Member_cart
     /** 상품과 장바구니 표가 모두 있는 프로젝트인지 (docs/migrations 의 product-tables, cart-item) */
     public static function isEnabled(): bool
     {
-        $db = get_instance()->db;
-        return $db->table_exists('product') && $db->table_exists('cart_item');
+        return Shop_product::hasTables() && get_instance()->db->table_exists('cart_item');
     }
 
     /**
