@@ -70,6 +70,7 @@ class PageImageTest extends TestCase
         $png = self::png();
         $png[45] = chr(ord($png[45]) ^ 1);
         $this->assertSame(['error' => 'broken'], Page_image::read($png, 'png'), '검사합이 틀림');
+        $this->assertSame(['error' => 'broken'], Page_image::read(str_replace(self::chunk('IEND', ''), self::chunk('IEND', '<script>'), self::png()), 'png'), '끝 조각에 다른 내용');
         // 크기를 두 번 적은 JPEG: 검사는 앞의 것, 브라우저는 뒤의 것을 볼 수 있다
         $jpeg = self::jpeg();
         $frame = substr($jpeg, strpos($jpeg, "\xFF\xC0"), 19);
@@ -87,6 +88,11 @@ class PageImageTest extends TestCase
         $this->assertSame(['error' => 'pixels'], Page_image::read($sized(1, 10001), 'png'));
         $this->assertSame(['error' => 'pixels'], Page_image::read($sized(8000, 7000), 'png'));
         $this->assertSame(8064, Page_image::read($sized(8064, 6048), 'png')['width'], '48MP 사진');
+        // 머리의 크기는 작고 한 장만 큰 GIF
+        foreach ([[0, 0, 10001, 1], [9999, 0, 8, 5], [0, 0, 8000, 7000]] as $frame) {
+            $gif = preg_replace('/,\x00{4}\x08\x00\x05\x00/', ','.pack('v4', ...$frame), self::gif(), 1, $count);
+            $this->assertSame([1, ['error' => 'broken']], [$count, Page_image::read($gif, 'gif')], implode(',', $frame));
+        }
     }
 
     public function testLimitsFollowTheUploadConfig(): void

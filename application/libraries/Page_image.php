@@ -123,7 +123,7 @@ class Page_image
             if(($name === 'IHDR') !== ($at === 8)) return null;
             if(in_array($name, $kept, true)) $clean .= substr($bytes, $at, $length + 12);
             $seen[$name] = true;
-            if($name === 'IEND') return isset($seen['IDAT']) ? $clean : null;
+            if($name === 'IEND') return isset($seen['IDAT']) && $length === 0 ? $clean : null;
             $at += $length + 12;
         }
         return null;
@@ -144,6 +144,9 @@ class Page_image
             if($bytes[$at] === ';') return $images ? $clean.';' : null;
             if($bytes[$at] === ',') {
                 if($at + 11 > $end) return null;
+                // 머리의 크기만 작게 적고 큰 장을 넣을 수 있다
+                [, $left, $top, $width, $height] = unpack('v4', $bytes, $at + 1);
+                if(max($left + $width, $top + $height) > self::MAX_SIDE || $width * $height > self::MAX_PIXELS) return null;
                 $images++;
                 $at += 11 + $tableSize(ord($bytes[$at + 9]));
             }elseif($bytes[$at] === '!') {
