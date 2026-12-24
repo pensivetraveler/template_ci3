@@ -195,6 +195,11 @@ class Common extends MY_Builder_WEB
         // 플랫폼 이름('Web')만 있는 경로 표시는 내지 않는다. 화면 제목은 seo 로 정한다
         if(count($this->titleList) < 2) $this->titleList = [];
 
+        // 구역은 배경이 화면 끝까지 간다. 그려진 구역이 없으면(보일 블록이 없음) 가운데 폭 그대로
+        if($this->hasWidgets() && !isset($data['isFullWidth'])) {
+            $data['isFullWidth'] = count(array_filter(array_column($data['sections'] ?? [], 'id'), 'strlen')) > 0;
+        }
+
         $seo = $this->methodConfig['seo'] ?? [];
         $data['meta'] = get_page_meta(array_merge(is_array($seo) ? $seo : [], $this->seo), $this->getSiteName(), get_site_url(), $this->canonicalPath, $this->access === 'public');
 

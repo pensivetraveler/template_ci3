@@ -4,6 +4,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  * 사용자 페이지 head. 라우터에서 난 404(views/web/errors/html/error_404.php)도 쓰므로 $this 에 기대는 것은 $hasScripts 안에만 둔다.
  * 확대 금지·우클릭 막기·외부 글꼴은 넣지 않는다. 값은 get_page_meta() 가 만든다
  */
+require_once APPPATH.'helpers/csp_helper.php';
+require_once APPPATH.'helpers/builder/builder_theme_helper.php';
 $assets = base_url('public/assets/');
 $hasBuilderScripts = $hasBuilderScripts ?? false;
 $hasScripts = $hasBuilderScripts || !empty($addJS['head']) || !empty($addJS['tail']);
@@ -29,7 +31,6 @@ $hasScripts = $hasBuilderScripts || !empty($addJS['head']) || !empty($addJS['tai
 
 	<link rel="stylesheet" href="<?=$assets?>builder/vendor/css/rtl/core.css">
 	<link rel="stylesheet" href="<?=$assets?>builder/vendor/css/rtl/theme-default.css">
-<?php /* 스타일 토큰 자리 (v5-web-pages.md 2-2, W5): 테마 뒤, 블록·프로젝트 CSS(web/css/style.css) 앞 */ ?>
 <?php if($hasBuilderScripts): ?>
 	<link rel="stylesheet" href="<?=$assets?>builder/vendor/fonts/remixicon/remixicon.css">
 	<link rel="stylesheet" href="<?=$assets?>builder/vendor/libs/perfect-scrollbar/perfect-scrollbar.css">
@@ -40,6 +41,9 @@ $hasScripts = $hasBuilderScripts || !empty($addJS['head']) || !empty($addJS['tai
 	<link rel="stylesheet" href="<?=$assets?>builder/vendor/libs/spinkit/spinkit.css">
 	<link rel="stylesheet" href="<?=$assets?>builder/css/custom.css">
 <?php endif; ?>
+<?php /* 스타일 토큰: 테마 뒤, 프로젝트 CSS(web/css/style.css) 앞. 글자는 get_theme_css() 가 확인한 것뿐이다 */ ?>
+	<style<?=csp_nonce_attr()?>><?=get_theme_css(get_site_theme())?></style>
+	<link rel="stylesheet" href="<?=$assets?>web/css/theme.css">
 <?php if(!empty($addCSS)) add_stylesheet($addCSS); ?>
 <?php if($hasScripts): ?>
 	<script<?=csp_nonce_attr()?>>

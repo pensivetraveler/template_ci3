@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/../support/DemoResource.php';
+require_once APPPATH.'helpers/builder/builder_theme_helper.php';
 
 /**
  * 사용자 페이지의 바깥 틀: 제목·검색 정보, 익명에게 나가는 값, 404 (빌더-192, docs/builder/v5-web-pages.md 2-6)
@@ -160,6 +161,36 @@ class WebPageTest extends ApiTestCase
             }
         }
         $this->assertSame([], $missing);
+    }
+
+    /** 스타일 토큰(빌더-196): 화면과 라우터의 404 에 한 번, 토큰 설정이 틀려도 검사한 값만 나간다 */
+    public function testThemeStyle(): void
+    {
+        $file = APPPATH.'config/extra/web/web_theme_config.php';
+        $original = file_get_contents($file);
+        try {
+            file_put_contents($file, "<?php\n\$config['web_theme_config'] = ['color' => ['primary' => '#0a5', 'dark' => '#fff;}body{display:none'], 'font' => ['family' => '</style><script>x</script>']];\n");
+            foreach (['/webpage' => 200, '/webpage/blocks' => 200, '/no-such-page' => 404, '/webpage/none' => 404] as $path => $status) {
+                $page = self::open($path);
+                $this->assertSame($status, $page->status, $path);
+                $this->assertSame(1, preg_match_all('~<style nonce="[^"]+">(:root\{.*?)</style>~s', $page->body, $m), $path);
+                $this->assertStringContainsString('--b-color-primary:#00aa55;', $m[1][0], $path);
+                $this->assertStringContainsString('--bs-primary-rgb:0, 170, 85;', $m[1][0], $path);
+                $this->assertStringContainsString('--b-color-dark:'.THEME_TOKENS['color']['dark'].';', $m[1][0], $path);
+                $this->assertStringNotContainsString('display:none', $m[1][0], $path);
+                $this->assertStringNotContainsString('<script>x', $page->body, $path);
+                // 테마 → 토큰 → theme.css 순서
+                $order = array_map(function ($word) use ($page) { return strpos($page->body, $word); }, ['theme-default.css', '<style nonce', 'web/css/theme.css']);
+                $sorted = $order;
+                sort($sorted);
+                $this->assertSame($sorted, $order, $path);
+            }
+            unlink($file);
+            $this->assertStringContainsString('--b-color-primary:'.THEME_TOKENS['color']['primary'].';', self::open('/no-such-page')->body, '설정 파일이 없으면 기본값');
+        } finally {
+            file_put_contents($file, $original);
+        }
+        $this->assertStringNotContainsString('--b-color', self::open('/admin/auth/login')->body);
     }
 
     public function testNotFound(): void

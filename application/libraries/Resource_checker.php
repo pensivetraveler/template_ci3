@@ -3,6 +3,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 require_once __DIR__.'/Resource_loader.php';
 require_once APPPATH.'traits/ResourceWidgetCheckTrait.php';
+require_once APPPATH.'helpers/builder/builder_theme_helper.php';
 
 /**
  * 빌더 설정 schema 검사 (v4 2단계, 빌더-131, docs/builder/resources.md 6장).
@@ -110,6 +111,7 @@ class Resource_checker
             $kind = $this->entityKind($name);
             if($kind !== '') $this->checkConfig($name, $value, self::ENTITY_SCHEMAS[$kind]);
         }
+        $this->checkTheme();
 
         return $this->issues;
     }
@@ -131,7 +133,17 @@ class Resource_checker
             $kind = $this->entityKind($name);
             if($kind !== '' && isset($config[$name])) $this->checkConfig($name, $config[$name], self::ENTITY_SCHEMAS[$kind]);
         }
+        $this->checkTheme();
         return $this->issues;
+    }
+
+    /** 스타일 토큰 {flag}_theme_config. 화면이 그릴 때 쓰는 것과 같은 검사다 (components.md 7-14) */
+    protected function checkTheme(): void
+    {
+        $name = "{$this->flag}_theme_config";
+        if(!isset($this->config[$name])) return;
+        $this->context = ['config' => $name];
+        foreach (get_theme_issues($this->config[$name]) as $issue) $this->addIssue($issue['level'], $issue['path'], $issue['message']);
     }
 
     /**
@@ -399,6 +411,9 @@ class Resource_checker
         if(!empty($schema['route_ref']) && $value !== '') {
             $routes = $this->config['route_config'] ?? [];
             if(!isset($routes[$value]) && !isset($routes[strtolower($value)])) $this->addIssue('error', $path, "class '{$value}' has no route_config entry");
+        }
+        if(isset($schema['token_ref']) && $value !== '' && !is_theme_token($schema['token_ref'], $value)) {
+            $this->addIssue('error', $path, "'{$value}' is not a {$schema['token_ref']} token: ".implode(', ', array_keys(THEME_TOKENS[$schema['token_ref']] ?? [])));
         }
         if(!empty($schema['component_ref']) && $value !== '' && !isset($this->components[$value])) {
             $this->addIssue('error', $path, "component '{$value}' is not registered");

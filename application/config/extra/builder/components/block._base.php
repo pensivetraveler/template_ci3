@@ -17,5 +17,9 @@ return [
         'config' => ['type' => 'string', 'ref' => 'config_name', 'description' => 'Entity config name used before {class} (resourceConfig).'],
         'api' => ['type' => 'string', 'pattern' => '^[A-Za-z][A-Za-z0-9_/]*$', 'structure' => true, 'description' => 'API path when it differs from the class name.'],
     ],
+    'definitions' => [
+        // 스타일 토큰 이름 (components.md 7-14). 색이 아닌 묶음은 쓰는 prop 이 token_ref 를 font·space·radius 로 바꾼다. 색 코드·길이는 받지 않는다
+        'token' => ['type' => 'string', 'token_ref' => 'color'],
+    ],
     'save' => [],
 ];

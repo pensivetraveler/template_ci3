@@ -46,6 +46,7 @@ class SectionBlockTest extends ApiTestCase
                         ['id' => 'members', 'background' => 'dark'],
                         ['id' => 'low', 'hide' => ['lg']],
                     ]),
+                    'empty' => $screen([$widget('e1', 'list', ['resource' => 'sectiondemo', 'method' => 'closed'])], [['id' => 'only']]),
                     'closed' => ['category' => 'list', 'type' => 'table', 'subtype' => 'datatable', 'access' => 'member'],
                     'prepared' => $screen([$widget('p1', 'demo-list', ['count' => 2]), $widget('p2', 'demo-list', ['count' => 0]), $widget('p3', 'demo-list')]),
                     // 쓸 수 없는 블록과 뷰 이름을 바꾸려는 설정
@@ -119,6 +120,19 @@ class SectionBlockTest extends ApiTestCase
 
         [$member] = self::makeUser('USR010');
         $this->assertSame(['top', 'members', 'low'], array_keys($this->layout($this->login($member)->request('GET', '/sectiondemo/page')->body)));
+    }
+
+    /** 구역을 그린 화면만 전체 폭 틀이다 (빌더-196) */
+    public function testSectionScreenIsFullWidth(): void
+    {
+        $guest = new ApiClient();
+        $this->assertStringContainsString('<main id="content" class="builder-full-width">', $guest->request('GET', '/sectiondemo/page')->body);
+        $this->assertStringContainsString('<main id="content" class="container-xxl py-6">', $guest->request('GET', '/sectiondemo/prepared')->body);
+        // 구역이 있어도 보일 블록이 없으면 안내 문구가 가운데 폭에 나온다
+        $empty = $guest->request('GET', '/sectiondemo/empty')->body;
+        $this->assertStringContainsString('data-widgets-empty', $empty);
+        $this->assertStringContainsString('class="container-xxl py-6"', $empty);
+        $this->assertStringNotContainsString('data-section', $empty);
     }
 
     public function testSectionsDoNotChangeFragmentFilterAndData(): void

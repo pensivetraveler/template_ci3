@@ -4,11 +4,13 @@
  * sections 를 적지 않은 화면은 구역 요소 없이 한 줄(row)이다. 구역 클래스의 모양은 플랫폼 CSS 가 정한다
  */
 ?>
+<?php if(count($titleList)): ?>
 <div class="row g-6 mb-6">
 	<nav aria-label="breadcrumb">
 		<ol class="breadcrumb breadcrumb-custom-icon"><?=get_breadcrumbs($titleList)?></ol>
 	</nav>
 </div>
+<?php endif; ?>
 <?php foreach ($sections as $section): ?>
 <?php if($section['id'] !== ''): ?>
 <section class="<?=$section['class']?>" data-section="<?=$section['id']?>">

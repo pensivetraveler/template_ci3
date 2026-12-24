@@ -104,7 +104,7 @@ return [
 | 블록이 쓰는 방법 | props 에는 **토큰 이름만** 적는다(schema `ref: token`). 색 코드·임의 CSS·`style` 문자열은 받지 않는다 |
 | 검사 | 토큰 값은 색·길이·글꼴 이름 형식만 통과. `;`·`{`·`<`·`url(` 이 있으면 error |
 
-Bootstrap 버튼처럼 색이 CSS 변수로 나오지 않는 부분이 이 테마에 얼마나 있는지는 [미확인]. W5 에서 먼저 재고, 많으면 web 용 버튼 CSS 를 따로 둔다.
+색이 CSS 변수로 나오지 않는 부분은 이 테마에 많다 [확인, W5]: primary 계열 색을 값으로 적은 규칙이 `core.css` 41개·`theme-default.css` 207개이고, `theme-default.css` 에는 `--bs-primary` 를 읽는 규칙이 없다. 버튼·링크·`bg-primary`·쪽 번호가 모두 값이다. 그래서 공개 화면에 쓰는 것만 web 용 `public/assets/web/css/theme.css` 에서 다시 적는다. 쓰는 법은 [components.md](components.md) 7-14.
 
 ### 2-3. 블록 (처음 만드는 것)
 
@@ -250,6 +250,16 @@ Bootstrap 버튼처럼 색이 CSS 변수로 나오지 않는 부분이 이 테�
     - W5 가 볼 것: 구역은 `builder-section-width-*`·`-background-*`·`-space-*` 클래스만 있고 CSS 가 없다. 이름을 더하면 `SECTION_OPTIONS` 와 schema 를 함께 고친다. 바깥 틀에 폭을 정하는 `container` 가 없으면 `row` 의 음수 여백 때문에 가로로 넘치므로 `width` 의 CSS 가 좌우 여백도 맡는다.
     - W6 이 볼 것: `static` 블록의 `settings` 는 그릴 때 schema 로 다시 보지 않는다. 주소·HTML 정화는 뷰나 준비 함수가 한다.
     - W7 이 볼 것: `layout/widgets.php` 는 web 에서도 맨 위에 경로 표시(breadcrumb)를 그린다. 첫 화면·소개 화면에서 뺄지 정한다.
+  - W5 (2026-12-24, 빌더-196): 토큰 설정 `web_theme_config.php`, 검사와 CSS 변수 `helpers/builder/builder_theme_helper.php`, 모양 `public/assets/web/css/theme.css`. 쓰는 법은 [components.md](components.md) 7-14, 시험은 `ThemeTest`·`WebPageTest::testThemeStyle`·`SectionBlockTest`.
+    - 정한 것(2-2 를 좁힌 것): 색은 `#rgb`·`#rrggbb` 만 받는다(글자색·대비를 계산하려고). `{base, lg}` 는 길이만. 토큰 이름은 정해진 목록이다(오타를 찾고, 블록이 고를 이름이 화면마다 같게).
+    - 기본 primary 는 관리자 테마의 `#666cff` 가 아니라 `#5055d8` 이다. 테마 색은 흰 배경에서 대비가 4.07 이라 WCAG AA(4.5)에 못 미친다. 공개 화면의 바탕도 회색(`#f7f7f9`)에서 흰색으로 바꿨다(`muted` 구역과 구별되게).
+    - 구역의 배경은 늘 화면 끝까지 가고 `width` 는 안의 내용 폭만 정한다: `base` 는 가운데 폭 화면과 같은 1440px, `narrow` 는 내용 720px, `full` 은 제한 없음. 구역 안의 `row` 는 음수 여백을 쓰지 않아 `gutter` 가 0 이어도 넘치지 않는다.
+    - 구역이 그려진 화면은 `web/Common::afterViewApp()` 이 `isFullWidth` 를 켠다. 화면이 스스로 정한 값이 이긴다.
+    - 경로 표시가 비면(화면 제목을 더하지 않은 web 화면) `layout/widgets.php` 가 빈 줄을 그리지 않는다. 관리자 화면은 늘 이름이 있어 그대로다.
+    - 다시 적지 않은 테마 색: select2·flatpickr·달력·quill 같은 화면 스크립트의 부품, 툴팁, 물결 효과. 공개 화면에 쓰게 되면 `theme.css` 에 더한다. `secondary`·`success`·`danger` 등도 토큰이 아니다.
+    - W6 이 볼 것: 버튼의 모양은 `btn-primary`(채움)·`btn-outline-primary`(외곽)·`btn-label-primary`(연함) 클래스가 토큰을 따른다. `btn-label-primary` 는 `primary-soft` 구역에서 배경과 같은 색이라 글자만 보인다. `ref: token` 은 덮어쓰기 층이 받지 않는다(`isOverridable()` 은 `ref` 가 있는 prop 을 막는다).
+    - W7 이 볼 것: 메뉴·바닥글을 `<main>` 밖에 두면 구역의 규칙이 닿지 않는다. `builder-section` 클래스와 `row` 를 쓰면 같은 폭·여백·색 뒤집기를 얻는다.
+    - v6 이 볼 것: 고객사 값은 `get_site_theme()` 이 돌려주는 배열에 같은 키로 덮어 `get_theme_css()` 로 보낸다. 라우터에서 난 404 는 컨트롤러 없이 그려지므로 그 화면에서도 DB 값을 쓰려면 파일 캐시 같은 길이 필요하다. 편집 화면의 저장 검사는 `get_theme_issues()` 를 쓴다.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.

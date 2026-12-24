@@ -88,7 +88,7 @@ v4 컴포넌트화([componentization-review.md](componentization-review.md) 방�
 | `string_ref` | 문자열도 받는 값(`{callback, params}` 또는 함수 이름)에서 문자열일 때 쓸 정의 |
 | `required`·`not_empty` | 키가 꼭 있어야 함 / 비면 안 됨(route `methods`) |
 | `generated` | `true` = 자동 생성 키. 설정에 쓰면 경고 |
-| 참조 검사 | `same_config`(같은 설정의 칸 이름), `config_ref`(`{kind}_{값}_config` 가 있어야 함), `method_ref`(route methods), `route_ref`(route_config 키), `route_method_ref`(메뉴 method), `component_ref`(등록된 컴포넌트), `max_depth`(메뉴 깊이) |
+| 참조 검사 | `same_config`(같은 설정의 칸 이름), `config_ref`(`{kind}_{값}_config` 가 있어야 함), `method_ref`(route methods), `route_ref`(route_config 키), `route_method_ref`(메뉴 method), `component_ref`(등록된 컴포넌트), `token_ref`(그 묶음의 스타일 토큰 이름, 7-14), `max_depth`(메뉴 깊이) |
 | `overridable` | `true` = 덮어쓰기 층이 바꿀 수 있는 블록 prop([resources.md](resources.md) 8장). 적지 않으면 막힌다. 표시 방식만 바꾸는 단순 값에만 적고, 권한·데이터 출처를 바꾸는 값(구조 값, `ref`·`*_ref`, `checkOwner`·`key` 등)에는 적지 않는다 |
 | `legacy` | `enum` 밖의 예전 값 → 새 값. 검사기는 경고, 로더가 바꿔 넣음 |
 
@@ -528,7 +528,7 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 | `space` | `base`·`none`·`sm`·`lg` |
 | `hide` | 아래와 같음 |
 
-이름은 `builder-section-width-full` 같은 클래스로만 나간다. **색·여백·폭의 실제 값은 아직 없다**(W5 의 토큰이 붙인다). 색 코드·길이·`style` 은 받지 않는다. 이름을 더할 때는 `SECTION_OPTIONS`(`builder_widget_helper.php`)와 `schemas/route.php` 의 `section` 을 함께 고친다(시험이 견준다).
+이름은 `builder-section-width-full` 같은 클래스로만 나간다. 실제 색·여백·폭은 web 에서 `public/assets/web/css/theme.css` 가 토큰(7-14)으로 정한다. 관리자 화면에는 모양이 없다. 색 코드·길이·`style` 은 받지 않는다. 이름을 더할 때는 `SECTION_OPTIONS`(`builder_widget_helper.php`), `schemas/route.php` 의 `section`, `theme.css` 를 함께 고친다(시험이 견준다).
 
 | 폭 이름 | 구간 |
 |---|---|
@@ -570,6 +570,34 @@ return [
 **어떤 뷰를 그리는지는 정의만 정한다.** 화면 설정의 `component` 는 읽어 둔 정의의 이름과 같아야 하고, 뷰 이름은 그 정의의 `render.view`(`block_` 로 시작하는 영소문자·숫자·`_`)다. 뷰 파일 이름의 일부가 되는 `settings.subtype`·`formSubType` 은 정의의 enum(없으면 영소문자·숫자·`_`·`-`)이 아니면 그 블록을 그리지 않는다.
 
 **`platforms`** 밖에서 쓰면 검사기 error 이고, 화면은 그 블록을 빼고, fragment 는 403, `widgetData` 는 404 다. `widgets` 없이 그 블록으로 그리는 화면(`type: log` 목록, `excel`, 메뉴·시스템 관리)도 404 다. 관리자에게도 같다. 템플릿에서 `['admin']` 인 것은 `block.menu-list`·`menu-auth`·`system-config`·`system-code`·`log-list`·`excel-import` 다. 이 검사는 화면을 막는 것이고, 로그·엑셀 API 자체는 전처럼 각자의 권한으로 막는다.
+
+### 7-14. 스타일 토큰 (web)
+
+사용자 페이지의 색·글꼴·여백·둥글기는 `config/extra/web/web_theme_config.php` 한 곳에서 바꾼다.
+
+| 묶음 | 이름 | 받는 값 |
+|---|---|---|
+| `color` | `primary`·`primary-soft`·`background`·`muted`·`dark`·`heading`·`text`·`border` | `#rgb`·`#rrggbb` |
+| `font` | `family` | 글꼴 이름을 쉼표로 |
+| | `base`·`h1`·`h2`·`h3` | 길이(0 제외) |
+| `space` | `gutter`(화면 좌우), `sm`·`base`·`lg`(구역 `space`) | 길이 |
+| `radius` | `base`(카드)·`button` | 길이 |
+
+- 길이는 `0` 또는 `px`·`rem` 이고, `['base' => …, 'lg' => …]` 로 992px 부터 다른 값을 줄 수 있다(`base` 필수). 색과 글꼴 이름은 폭마다 나누지 않는다.
+- 화면에는 head 의 `<style>` 한 곳에 `--b-{묶음}-{이름}` 과 이어진 Bootstrap 변수(`--bs-primary` 등)로 나간다. 그 변수를 쓰는 모양은 `public/assets/web/css/theme.css`, 프로젝트가 더하는 CSS 는 그 뒤의 `web/css/style.css` 다.
+- **검사는 그릴 때가 마지막이다.** `get_theme_css()`(`builder_theme_helper.php`)는 형식에 맞는 값만 다시 만들어 적고, 틀리거나 없는 값은 기본값(`THEME_TOKENS`)으로 낸다. 설정 검사기·개발 화면 경고는 같은 함수로 error 를 알린다. 값이 다른 곳에서 와도 이 함수에 넘기면 된다.
+- 버튼 글자색(`--b-color-on-primary`)·`dark` 위의 글자색·마우스를 올린 색은 계산한다. 어떤 색을 골라도 대비 4.5 를 넘는다. `text`·`heading`·`primary`(링크 글자)가 밝은 배경 셋 위에서 4.5 보다 낮으면 검사기가 warning 을 낸다.
+- 이름을 더하려면 `THEME_TOKENS` 에 넣고 `theme.css` 에서 쓴다.
+
+**블록 props 는 토큰 이름만 받는다.** `ref: token` 은 `color` 의 이름이고, 다른 묶음은 `token_ref` 를 함께 적는다.
+
+```php
+'props' => ['background' => ['ref' => 'token'], 'gap' => ['ref' => 'token', 'token_ref' => 'space']],
+```
+
+`static` 블록의 값은 그릴 때 schema 로 보지 않으므로 뷰가 `is_theme_token('color', $value)` 로 다시 보고 `builder-…-{이름}` 같은 클래스로 낸다. `style` 속성에 넣지 않는다.
+
+진한 구역(`primary`·`dark`) 안에서는 `theme.css` 가 글자·링크·버튼 색을 뒤집고, 그 안의 `.card` 는 원래 색으로 되돌린다. 새 블록의 CSS 는 `--b-color-primary` 대신 자리에 따라 바뀌는 `--b-accent`(링크·강조)·`--b-button-*` 와 `--bs-body-color`·`--bs-heading-color` 를 쓴다.
 
 ## 8. 지금 상태
 
