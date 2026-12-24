@@ -224,7 +224,7 @@ $(function () {                                      // 마운트 뒤에 돈다.
 | 항목 키 | 뜻 |
 |---|---|
 | `id` | 화면 안에서 하나뿐인 이름. 새로 적을 때는 영소문자·숫자 7자. 없으면 로더가 위치 id(`list-1`)를 붙이고 검사기가 경고한다 — 순서를 바꾸면 id 도 바뀌므로 적어 두는 것이 좋다 |
-| `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view` |
+| `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view`·`block.modal-trigger`(7-3) |
 | `colspan` | 1~12, 기본 12 (`col-md-*`) |
 | `settings` | 컴포넌트의 props. 아래 공통 + `components/block.{이름}.php` |
 
@@ -239,9 +239,76 @@ $(function () {                                      // 마운트 뒤에 돈다.
 - **틀린 설정**(겹치는 id, 모르는 블록, 리소스 없음)은 그 블록만 빼고 error 로그를 남긴다. `resource_check` 가 미리 잡는다([resources.md](resources.md) 6장).
 - **화면 값**: 블록 설정의 `CONTEXT` 에 자기 `API_URI`·`API_PARAMS`·`IDENTIFIER`·`KEY`·`PAGE_*_URI`·`CURRENT_URI` 가 있다. 자기 리소스 블록은 `IDENTIFIER`·`PAGE_*_URI` 만 갖고 나머지는 `common` 의 지금 값을 읽는다. 셀을 그리는 화면별 함수에서는 `getListColumnContext(column)`.
 - 다른 리소스의 블록에는 그 리소스 화면에만 싣는 스크립트(`renderColumn{Field}`·`appPlugins` 훅 등)가 없다. 필요하면 이 화면의 컨트롤러에서 `addJS` 로 싣는다.
-- 아직 없는 것: 댓글이 있는 상세(블록에서는 댓글을 뺀다), 모달·조각 안의 블록(6단계), 통계·차트(8단계), 화면 레코드 값을 조건으로 넘기는 하위 목록.
+- 아직 없는 것: 댓글이 있는 상세(블록에서는 댓글을 뺀다), 통계·차트(8단계), 화면 레코드의 키가 아닌 값을 조건으로 넘기는 하위 목록(레코드 값은 브라우저가 API 로 받아 서버가 화면을 그릴 때 모른다).
 
 첫 사용처는 관리자 대시보드(`admin_route_config.php` 의 `dashboard`)다.
+
+### 7-2. 블록 하나만 그리기 (fragment 와 틀)
+
+`BuilderWebFragmentTrait` 가 화면의 블록 하나를 따로 그려 JSON 으로 준다. 모달 안 블록(7-3)이 쓰고, v6 시각 빌더의 미리보기도 이 응답을 쓴다 — 블록 하나를 단독으로 그리는 길은 여기 하나다.
+
+```
+GET /{플랫폼}/{class}/fragment/{method}[/{widget id}]?layout=&mode=&key=&m=
+→ {main, title, html, widgets: {id: 설정}, assets: [주소]}       실패 {msg} + 400·401·403·404·503
+```
+
+| 값 | 뜻 |
+|---|---|
+| `{method}/{widget id}` | 서버 설정에 있는 화면과 블록. id 를 빼면 첫 블록. `widgets` 가 없는 화면은 고정 id(`list-table`·`list-filter`·`list-form`·`list-view`·`{메서드}-form`·`view-detail`), 목록에 딸린 옆 폼·상세는 `{id}-side`·`{id}-modal` |
+| `layout` | 틀. `fragment`(기본, 틀 없음)·`modal`·`offcanvas`. 메서드 설정 `layout.allowed` 에 없으면 403 |
+| `mode` | 목록의 동작. `pick`(고르기만)·`browse`(상세 보기만)·`manage`(등록·수정·삭제까지). 틀이 있으면 기본 `browse`, 없으면 화면에 놓은 그대로 |
+| `key` | 수정·상세의 레코드. 복합키는 `key[필드]=값`. 화면 주소의 키와 같은 글자만 |
+| `m` | id 접미 번호. `m=2` 면 모든 id 가 `{id}--m2` — 같은 블록을 여러 번 띄워도 겹치지 않는다 |
+
+- **권한은 화면과 같은 코드**로 본다: 로그인·토큰(`checkLoggedIn`) → 메뉴 표시·화면 mode(`setupPlatformPage`) → 블록 리소스(`resolveBlock`). 하나라도 막히면 HTML 도 설정도 없이 `{msg}` 만 준다. 화면을 돌려보내는 자리는 `denyScreen()` 이 화면이면 이동, fragment 면 오류로 답한다 — 플랫폼 컨트롤러에서 접근을 막을 때도 `redirect()` 대신 이것을 쓴다.
+- 요청으로 고르는 것은 위 값뿐이다. 컴포넌트·설정·뷰 이름은 받지 않는다.
+- **컨트롤러가 그 화면의 함수를 직접 만들었으면 404** 다(`Articles::view()` 처럼 함수 안에서 하는 검사·준비를 지나지 않으므로). 그 함수가 하는 일이 블록에 필요 없으면 컨트롤러에 `protected array $fragmentMethods = ['view'];` 로 허용한다. 생성자에서 하는 검사는 fragment 에서도 돈다.
+- `fragment` 는 메서드 이름으로 쓰지 않는다. 컨트롤러에 `fragment()` 가 있으면 그쪽이 이긴다.
+- 틀 뷰는 `layout/frame_modal.php`·`frame_offcanvas.php` 이고 목록의 옆 폼·모달 상세도 같은 것을 쓴다. 틀 안의 폼·상세에는 화면을 옮기는 버튼(목록·삭제 등)을 그리지 않는다.
+- 블록의 `CONTEXT` 에는 화면 값이 모두 들어 있어 여는 화면의 `common` 을 읽지 않는다.
+
+브라우저 쪽은 `class/BuilderFragment.js` 다. `load(source, {layout, mode, key, number})` → `insert(부모, 응답)` → `mount(요소)` → `remove(요소)`. HTML 은 `<template>` 으로 넣고 `<script>` 를 지운다. 자원은 이 사이트의 `public/assets/` 아래 `.js`·`.css` 만, 아직 없는 것만 싣는다. **화면별 스크립트**(`public/assets/{플랫폼}/js/{class}_*.js` 의 `renderColumn{Field}` 등)는 응답에 없으므로 여는 화면의 컨트롤러가 `addJS` 로 싣는다. 반대로 여는 화면의 전역 훅은 띄운 블록에도 걸린다.
+
+### 7-3. 모달로 띄우기 (`BuilderModal`, `block.modal-trigger`)
+
+```js
+const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick', text: 'company_name' });
+// pick: {id, text} (id 는 그 목록의 첫 식별자), 고르지 않고 닫으면 null
+// browse·manage·폼·상세: {changed: true|false}     열지 못하면(권한·한도·오류) 알림 뒤 null
+```
+
+- `source` 는 `{class}/{method}` 또는 `{class}/{method}/{widget id}`. 모달 안에 놓을 것을 새로 정의하지 않고 이미 있는 화면의 블록을 가리킨다. 그 밖의 옵션: `params.filter`(목록 조회에 늘 붙는 조건), `key`, `layout: 'offcanvas'`.
+- **쌓기**: 틀 안 목록의 등록·수정·상세는 모달을 하나 더 쌓고(응답의 `STACK`), 저장하면 닫히면서 아래 목록을 새로 그린다. 깊이 한도는 `platform_config.modalMaxDepth`(기본 3). 아래 것을 닫으면 위의 것도 닫힌다.
+- **정리**: 닫으면 `BuilderWidgets.unmount()` 가 인스턴스의 `destroy()` 를 부르고 설정·요소를 지운다. 요소 밖에 이벤트나 요소를 두는 블록 클래스를 새로 만들면 `destroy()` 도 만든다.
+- 겹치는 순서는 문서 순서다(모달·알림창의 z-index 가 같다). 띄운 창에 z-index 를 따로 주면 알림창이 뒤로 숨는다.
+- `params.filter` 는 **권한 경계가 아니다**. 볼 수 있는 행은 API 가 정하고, 모르는 필드는 API 가 뺀다.
+- 외부 주소는 `openPopupModal`(iframe), 화면에 늘 있는 작은 모달은 미리 그린 모달을 그대로 쓴다.
+
+화면에 버튼으로 놓을 때:
+
+```php
+['id' => 'b2n8x4q', 'component' => 'block.modal-trigger', 'colspan' => 3, 'settings' => [
+    'label' => 'lang:Select', 'source' => 'articles/list', 'mode' => 'manage',
+    'params' => ['filter' => ['board_id' => '{key}']],   // 고정값, 또는 {key} = 화면이 연 레코드의 키
+    'reload' => 'r4m8t2q',                                // 바뀐 것이 있으면 새로 그릴 목록
+]],
+```
+
+- 그 화면을 열 권한이 없으면 버튼을 그리지 않는다. `{key}` 를 채울 수 없는 화면이거나 모르는 `{…}` 이면 조건 없이 전체를 보여 주지 않도록 역시 그리지 않고 error 로그를 남긴다.
+- 닫히면 버튼에서 `modalClosed` 이벤트가 난다(`e.detail` 은 `open()` 의 결과).
+
+### 7-4. 레코드 고르기 칸 (`field.record-picker`)
+
+```php
+['field' => 'company_id', 'label' => 'lang:company.company_name', 'rules' => 'trim|required', 'type' => 'text', 'subtype' => 'record-picker',
+ 'picker' => ['source' => 'companies/list', 'model' => 'Model_Company', 'text' => 'company_name', 'where' => ['company_type' => 'A']]],
+```
+
+- 저장되는 값은 고른 행의 식별자뿐이다. 글자(`text`)는 보여 주기만 하고, 수정 화면에서는 `source` 의 API 에서 단건을 읽는다(볼 수 없거나 지운 행이면 식별자가 보인다).
+- **저장 때 서버가 다시 본다**: `picker.model` 에 그 식별자의 행이 `where` 까지 맞게 있어야 한다. 아니면 422 `in_list`([form.md](form.md) 6-3). 이미 저장된 값은 통과한다. `model` 이 없으면 어떤 값도 받지 않는다.
+- `where` 는 목록의 조건으로도 쓰여 브라우저에 보인다. 비밀 값을 적지 않는다.
+- 고를 목록을 열 권한이 없으면 고르기 버튼이 없다. 값은 그대로 보인다.
+- 기본 그룹의 칸 하나, 값 하나만 된다. 그룹(리피터)·검색 폼·여러 개 고르기는 아직 없다. 목록·상세 화면에서 이 칸은 식별자로 보이므로 글자가 필요하면 API 가 이름을 함께 준다.
 
 ## 8. 지금 상태
 
@@ -291,3 +358,9 @@ $(function () {                                      // 마운트 뒤에 돈다.
 - 고친 옛 문제: 옆 폼 드롭존이 닫아도 고른 파일을 남기던 것, `getFormData()` 가 다른 폼의 드롭존까지 읽던 것(`tests/js/field-dropzone.test.js`).
 - 폼이 보낸 mode 와 서버의 등록·수정 판단이 다르면 422([form.md](form.md) 9-2).
 - 시험: `WidgetIdTest`(화면별 widget·겹치는 id·옛 id), `WidgetVarsTest`(id 형식), `RequestConditionTest::testFormModeMustMatchServerDecision`. 칸 고정 파일은 id 와 id 를 가리키는 속성만 바뀌었다.
+
+6단계(빌더-161) — 틀·fragment(7-2), 모달 쌓기(7-3), 레코드 고르기(7-4):
+
+- 목록의 옆 폼·모달 상세를 틀 뷰로 옮겼고 화면 HTML 은 전과 같다. 메서드 설정 `layout.allowed` 를 읽기 시작했다(`default` 는 아직 읽지 않음).
+- 칸 컴포넌트가 처음으로 자기 props(`picker`)를 더했다. 검사기는 그 칸에서만 받는다.
+- 시험: `FragmentTest`(권한 거부·고정된 값만·id 접미), `RecordPickerTest`(저장·엑셀 검증), `ResourceCheckerTest`, `tests/js/modal-stack.test.js`(허용 경로·깊이·정리).

@@ -183,6 +183,7 @@ PHP 클래스는 공통으로 `form-control dt-{field} form-input_{category} for
 | `number` | `unit` | 페이지: 아이콘 + input + `form_attributes.unit` 텍스트(`get_form_input_by_type()`), 사이드: `get_side_form_input_adds()` | - | inputs | | |
 | `tel` | `cleave-hp` | class `cleave cleave-hp`, placeholder `010-1234-5678` | Cleave phone KR | inputs | | |
 | `tel` | `cleave-fulldate` | class `cleave cleave-fulldate`, `YYYY-MM-DD` | Cleave date Y-m-d | inputs | | |
+| `text` | `record-picker` | 숨은 입력(값) + 읽기 전용 글자 칸 `{id}-text` + 고르기·지우기 버튼. 설정 `picker` 필수([components.md](components.md) 7-4) | `BuilderModal` 로 고를 목록을 띄움 | 등록표 `apply` | 등록표 `reset` | 숨은 입력 |
 | `date` | `flatpickr` | class `flatpickr flatpickr-date`, `<input type=date>` | `setFlatpickr()` (Y-m-d). 값이 바뀌면 add·edit·list 모두 `form-input_date-flatpickr` 클래스로 다시 검증한다 | inputs | | FV `date` validator 자동 추가 |
 | `date` | `cleave-year`/`cleave-month`/`cleave-date` | class `cleave cleave-*`, placeholder `YYYY`/`MM`/`DD` | Cleave | inputs | | |
 | `time` | `flatpickr` | class `flatpickr flatpickr-time` | flatpickr time (h:i K) | inputs | | |
@@ -347,6 +348,7 @@ JS 가 직접 읽는 attributes:
 
 등록·수정·부분 수정(POST·PUT·PATCH)은 form 규칙 검사 뒤에 선택형 필드 값이 선택지에 있는지 확인한다. 없으면 422(`type: in_list`, "{label}은 선택할 수 있는 값이 아닙니다."). 엑셀 가져오기도 같은 기준(`getValidatableOptionValues()`).
 
+- 레코드 고르기 칸(`text.record-picker`)은 선택지 대신 `picker.model` 에 그 식별자의 행이 있는지 본다(`isPickable()`, [components.md](components.md) 7-4).
 - 대상: `type`이 `select`·`radio`·`checkbox`이고, 요청에 값이 있고, 기본 그룹(`group`이 없거나 `base`)인 필드. 빈 값은 `required` 규칙이 맡는다. 다중 값은 배열이나 `seperator` 문자열을 하나씩 본다.
 - 제외(서버가 선택지를 알 수 없거나 믿을 수 없음): `option_attributes`가 비었거나 `option_type`이 `''`·`none`·`blank`·`api`·`script`, 옵션 설정이 없어 더미(Option 1/2)가 되는 `field`·`static`, 선택지가 빈 필드.
 - `option_attributes.validate => false`: 그 필드는 검사하지 않는다(직접 입력도 받는 select 등).

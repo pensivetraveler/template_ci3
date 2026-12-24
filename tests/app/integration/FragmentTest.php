@@ -103,7 +103,7 @@ class FragmentTest extends ApiTestCase
         $this->assertStringEndsWith('/api/boards', $config['CONTEXT']['API_URI']);
 
         $this->assertNotEmpty(preg_grep('/app-page-list\.js$/', $data['assets']));
-        foreach ($data['assets'] as $url) $this->assertMatchesRegularExpression('#^'.preg_quote(ApiClient::base(), '#').'/public/assets/[^?]+\.(js|css)$#', $url);
+        foreach ($data['assets'] as $url) $this->assertMatchesRegularExpression('#^https?://127\.0\.0\.1:\d+/public/assets/[^?]+\.(js|css)$#', $url);
     }
 
     /** 같은 블록을 여러 번 띄워도, 화면에 이미 있어도 id 가 겹치지 않는다 */

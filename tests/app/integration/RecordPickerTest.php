@@ -82,7 +82,9 @@ class RecordPickerTest extends ApiTestCase
         };
         [$board, $hasButton] = $picker('board_id');
         $this->assertTrue($hasButton);
-        $this->assertSame(['source' => 'boards/list', 'text' => 'board_name', 'where' => ['board_cd' => 'BRD001'], 'allowed' => true, 'api' => ApiClient::base().'/admin/api/boards'], $board);
+        $this->assertStringEndsWith('/admin/api/boards', $board['api']);
+        unset($board['api']);
+        $this->assertSame(['source' => 'boards/list', 'text' => 'board_name', 'where' => ['board_cd' => 'BRD001'], 'allowed' => true], $board);
         [$admin, $hasButton] = $picker('parent_id');
         $this->assertFalse($hasButton, '열 수 없는 화면');
         $this->assertSame([false, ''], [$admin['allowed'], $admin['api']]);

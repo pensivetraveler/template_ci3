@@ -84,6 +84,7 @@ builder 기반 플랫폼(현재 `admin`)에서 페이지 하나는 **route 항�
 | `noLoginRedirect` | string | `'auth'` | 비로그인·잘못된 접근 시 이동 경로(`{baseUri}/auth`). `MY_Builder_WEB::checkLoggedIn()`, `index()`, `Auth::findId()`/`findPassword()`에서 사용. JS `NO_LOGIN_REDIRECT`(`app-page-common.js`) |
 | `navDefaultParams` | assoc | `['layout' => 'side-menu']` | 모든 메뉴 항목의 `params`에 `array_merge`한다(`BuilderCommonTrait::fillMenuConf()`). **플랫폼 값이 항목 값을 덮어쓴다.** href 쿼리스트링과 활성 메뉴 판정에 쓰인다 |
 | `notAllowAccess` | list | `['common']` | 이 목록의 클래스로 직접 접근하면 로그인 여부에 따라 `loggedInRedirect`/`noLoginRedirect`로 보낸다(`MY_Builder_WEB::setupPlatformRedirect()`). **주의** — `common`은 그 전에 `setRouteConfig()`가 return하고 `checkLoggedIn()`이 "Incorrect Access"로 보내므로 실효 없음 |
+| `modalMaxDepth` | int | `3` | 다른 화면의 블록을 띄운 모달을 겹쳐 열 수 있는 단 수(`BuilderModal`, [components.md](components.md) 7-3). JS `MODAL_MAX_DEPTH` |
 | `*_config_loaded` 플래그 | bool | `true` | **미구현** — 읽는 코드 없음 |
 
 `baseUri`는 `flag === routes['default_platform']`이면 `''`, 아니면 `flag`이다(`MY_Builder_WEB::__construct()`).
@@ -264,7 +265,7 @@ admin에서 실제로 쓰는 조합: `list/table/datatable`(administrators 등),
 | `properties.isComments` | bool | `false` | view 페이지에서 `app-page-comment.js`와 댓글 뷰 로드(`prepareViewData()`) |
 | `properties.perform` | string | – | 컨트롤러에 해당 PHP 메서드가 **없을 때** 대신 실행할 메서드명(`_remap()`) |
 | `properties.redirectUri` | string | – | 컨트롤러에 해당 메서드가 없을 때 `perform` 뒤 `base_url(redirectUri)`로 이동(`_remap()`) |
-| `layout` | assoc | `{default:'base', allowed:[…]}` | **미구현** — 읽는 코드 없음 |
+| `layout` | assoc | `{default:'base', allowed:[base, page, modal, offcanvas, fragment]}` | `allowed`: 이 화면의 블록을 fragment 주소로 줄 때 쓸 수 있는 틀([components.md](components.md) 7-2). 빼면 그 틀은 403. `default` 는 **미구현** — 읽는 코드 없음 |
 | `widgets` | list | `[]` | 적으면 기본 구성 대신 여러 블록을 칸 배치로 그린다. 항목 `{id, component, colspan, settings}` — [components.md](components.md) 7-1. 컨트롤러에 PHP 메서드가 없어도 그려진다 |
 
 ### category별 처리 (JS 변수 / 뷰 / asset)
