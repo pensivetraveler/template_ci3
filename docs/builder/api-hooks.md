@@ -366,6 +366,7 @@ remove($key, $data, $bool=true)
 | `GET {api}/isMyData/{key}` | `created_id`가 세션 사용자인지 확인 |
 | `GET {api}/getMethodList?class=` | admin flag에서만. route config의 메서드 목록 |
 | `GET {api}/prepareExports?exportType=csv\|xlsx`, `GET {api}/downloadExports?filename=` | 내보내기 → [list-filter.md](list-filter.md) |
+| `GET {api}/widgetData?source=&start=&end=` | 달력·차트 블록의 데이터. 권한 자리 `read`, 목록과 같은 행 조건 → [components.md](components.md) 7-10 |
 | `POST {api}/validateExcel`, `POST {api}/uploadExcel` | 엑셀 가져오기 → [view-excel.md](view-excel.md) |
 | `PATCH {api}/deleteFile/{id}?type=` (body `file_id`) | 그 행의 파일 칸에 있는 파일만 `delFileData()`로 파일 행과 스토리지 삭제. 별도 표 첨부는 엔티티의 `deleteOtherFile()`. 데이터 범위·`$checkOwner` 검사 대상 |
 | `PATCH {api}/reorder/{id}?type=` (body `file_ids`) | 첨부 순서. 저장은 엔티티의 `reorderFiles()`(예: Articles). 데이터 범위·`$checkOwner` 검사 대상 |
@@ -377,7 +378,7 @@ remove($key, $data, $bool=true)
 > - `beforeList()`에서 parent **이후**에 넣은 where는 `recordsTotal/recordsFiltered` count에 반영되지 않는다(`orderBy`는 상관없음).
 > - `beforeResponse()`를 오버라이드하고 parent를 부르지 않으면 사용자 로그가 남지 않는다(`MenuList`).
 > - 저장·검증·삭제 모두 `getModelPipeline()` 순서를 따른다(삭제는 역순).
-> - API 인증은 세션 로그인 여부뿐이다. `flag`(URL 첫 세그먼트) 검사나 메뉴 권한은 API에서 확인하지 않으므로 민감한 엔드포인트는 hook에서 `session->userdata('user_cd')` 등을 직접 확인한다.
+> - API 인증은 세션 로그인 여부뿐이다. 메뉴 권한은 `checkApiPermission()` 이 따로 본다(`BuilderApiPermissionTrait`, `permissionFlags` 의 플랫폼, 기본 `admin`). 그 밖의 플랫폼이나 메뉴 권한으로 가를 수 없는 민감한 엔드포인트는 hook에서 `session->userdata('user_cd')` 등을 직접 확인한다.
 > - 존재하지 않는 hook 이름(예: `afterAddData`)은 호출되지 않는다. 이름과 시그니처를 이 표와 맞춘다.
 
 ---

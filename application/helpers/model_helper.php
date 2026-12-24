@@ -235,6 +235,19 @@ if (!function_exists('join_once')) {
     }
 }
 
+/** 지금까지 쌓인 SELECT·ORDER BY 만 비운다 (조인·조건은 남김, MY_Model::getAggregateList) */
+if (!function_exists('qb_reset_select')) {
+    function qb_reset_select(CI_DB_query_builder $db): void
+    {
+        $ref = new ReflectionClass($db);
+        foreach (['qb_select', 'qb_no_escape', 'qb_orderby'] as $name) {
+            $prop = $ref->getProperty($name);
+            $prop->setAccessible(true);
+            $prop->setValue($db, []);
+        }
+    }
+}
+
 /** JOIN 중복 제거 (디버깅/응급처치용) */
 if (!function_exists('qb_dedupe_joins')) {
     function qb_dedupe_joins(CI_DB_query_builder $db): void

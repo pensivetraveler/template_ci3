@@ -188,6 +188,8 @@ trait BuilderWebFragmentTrait
                 if($isMain) return null;
                 continue;
             }
+            // 데이터 API 는 설정에 적은 id 로 블록을 찾는다
+            if(isset($block['source']) && $request['suffix'] !== '') $block['source'] = substr($block['source'], 0, -strlen($request['suffix']));
             // 전용 관리 화면의 블록은 동작이 하나다
             if($request['mode'] !== '' && $block['kind'] === 'list' && empty($block['screen'])) $block = $this->setFragmentListMode($block, $request['mode'], $id);
             // 틀 안에서는 화면을 옮기는 버튼을 두지 않는다. 저장·닫기는 BuilderModal 이 맡는다
@@ -224,14 +226,14 @@ trait BuilderWebFragmentTrait
     }
 
     /**
-     * 목록에 딸린 블록: 옆 폼({id}-side, 고정 id 는 list-form)과 상세({id}-modal, list-view).
+     * 목록에 딸린 블록: 옆 폼({id}-side, 고정 id 는 list-form)과 상세({id}-modal, list-view). 달력은 상세만.
      * 모달 안 목록은 이것을 모달로 하나 더 쌓는다 (componentization-review.md 5-4 틀 안의 틀)
      */
     protected function getFragmentChild(string $id, array $widgets, $key): ?array
     {
         foreach ($widgets as $widget) {
-            if(($widget['component'] ?? '') !== 'block.list') continue;
-            foreach (['side', 'modal'] as $role) {
+            $roles = ['block.list' => ['side', 'modal'], 'block.calendar' => ['modal']][$widget['component'] ?? ''] ?? [];
+            foreach ($roles as $role) {
                 if($this->getChildWidgetId((string)($widget['id'] ?? ''), $role) !== $id) continue;
 
                 // 그 목록을 볼 수 있어야 한다

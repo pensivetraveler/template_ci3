@@ -1,6 +1,8 @@
 <?php
 defined('BASEPATH') OR exit('No direct script access allowed');
 
+require_once APPPATH.'helpers/builder/builder_widget_helper.php';
+
 /**
  * 메서드 설정의 widgets: 여러 블록을 칸 배치로 그린다 (MY_Builder_WEB, docs/builder/components.md 7장)
  *
@@ -22,6 +24,7 @@ trait BuilderWebBlockTrait
         'block.modal-trigger' => 'trigger', 'block.log-list' => 'log', 'block.menu-list' => 'menu_list', 'block.menu-auth' => 'list',
         'block.comments' => 'comments', 'block.excel-import' => 'excel',
         'block.system-config' => 'system_config', 'block.system-code' => 'system_code',
+        'block.calendar' => 'calendar', 'block.chart' => 'chart',
     ];
 
     /** settings 에서 메서드 설정 properties 로 넘기는 키 */
@@ -97,6 +100,10 @@ trait BuilderWebBlockTrait
         $kind = is_string($component) ? ($this->blockKinds[$component] ?? '') : '';
         if($kind === '') return $this->skipBlock("widget '{$id}' has no renderable component");
         if($kind === 'trigger') return $this->resolveTrigger($widget, $settings);
+        if(in_array($kind, ['calendar', 'chart'], true)) {
+            $errors = get_widget_data_errors($component, $settings);
+            if(count($errors)) return $this->skipBlock("widget '{$id}' settings.".key($errors).': '.reset($errors));
+        }
 
         // 전용 관리 화면의 블록은 화면이 정해져 있다. 설정이 리소스·메서드를 바꿀 수 없다
         $definition = $this->getBlockDefinition($component);
@@ -160,6 +167,13 @@ trait BuilderWebBlockTrait
             'identifier' => [],
         ];
 
+        if(in_array($kind, ['calendar', 'chart'], true)) {
+            // 데이터 API 가 이 이름으로 settings 를 다시 읽는다
+            $block['source'] = "{$this->router->class}/{$this->blockScreenMethod()}/{$id}";
+            // 상세는 이 화면의 fragment 가 준다. 줄 수 없는 화면이면 누를 수 없게 한다
+            $block['detail'] = $kind === 'calendar' && $this->hasListChild($block, 'modal')
+                && in_array('modal', $this->methodConfig['layout']['allowed'] ?? [], true) && $this->isFragmentMethod($this->blockScreenMethod());
+        }
         if($kind === 'comments') {
             $target = null;
             $this->withBlock($block, function () use ($id, &$target) {
@@ -227,7 +241,7 @@ trait BuilderWebBlockTrait
      */
     protected function findBlockMethod(string $kind, string $component, array $settings, array $route, bool $own, string $mode): ?array
     {
-        $category = ['filter' => 'list', 'log' => 'list', 'comments' => 'view'][$kind] ?? $kind;
+        $category = ['filter' => 'list', 'log' => 'list', 'calendar' => 'list', 'chart' => 'list', 'comments' => 'view'][$kind] ?? $kind;
         $listType = $kind === 'log' ? 'log' : 'table';
         $methods = $route['methods'];
         $fits = function (string $name, array $config) use ($category, $listType, $mode) {
@@ -365,12 +379,12 @@ trait BuilderWebBlockTrait
         return $this->isSystemAdmin || count($this->findPageMenus($this->menuList, $method, $baseMethod, $class)) > 0;
     }
 
-    /** 목록·로그·검색 폼·상세·댓글 read, 폼 create|update, 엑셀 가져오기 import. 자기 리소스는 화면과 같은 기준(목록은 화면을 연 것으로 충분, 상세·댓글은 read|update) */
+    /** 목록·로그·검색 폼·상세·댓글 read, 폼 create|update, 엑셀 가져오기 import. 달력·차트는 데이터 API 와 같이 늘 read. 그 밖의 자기 리소스는 화면과 같은 기준(목록은 화면을 연 것으로 충분, 상세·댓글은 read|update) */
     protected function isBlockAllowed(string $kind, bool $own, bool $hasRecord, string $auth): bool
     {
         if($kind === 'excel') return is_auth_avaliable('import', $auth);
         if($kind === 'form') return is_auth_avaliable($hasRecord ? 'update' : 'create', $auth);
-        if(!$own) return is_auth_avaliable('read', $auth);
+        if(!$own || in_array($kind, ['calendar', 'chart'], true)) return is_auth_avaliable('read', $auth);
         return !in_array($kind, ['view', 'comments'], true) || is_auth_avaliable('read', $auth) || is_auth_avaliable('update', $auth);
     }
 
@@ -453,6 +467,10 @@ trait BuilderWebBlockTrait
             case 'excel' :
                 $this->addExcelWidget();
                 break;
+            case 'calendar' :
+            case 'chart' :
+                $this->addDataWidget($block);
+                break;
             case 'comments' :
                 $this->setViewColumns($block['id']);
                 $this->addCommentWidget();
@@ -462,6 +480,37 @@ trait BuilderWebBlockTrait
         // 화면 키를 바꾸지 않도록 addJsVars 를 쓰지 않는다
         $this->jsVars['IDENTIFIER'] = array_values($this->setIdentifier());
         $this->addWidgetVars($block['id'], ['CONTEXT' => $this->getBlockContext($block)]);
+    }
+
+    /** 달력·차트의 설정. 칸 이름과 집계 방식은 내려 주지 않는다 — 데이터 API 가 SOURCE 로 서버 설정을 다시 읽는다 */
+    protected function addDataWidget(array $block): void
+    {
+        $settings = $block['settings'];
+        $vars = [
+            'component' => $block['component'],
+            'DATA_URI' => $this->apiUri.(($settings['api'] ?? '') ?: $block['class']).'/widgetData',
+            'SOURCE' => $block['source'],
+        ];
+        if($block['kind'] === 'calendar') {
+            $vars['CALENDAR_VIEW'] = $settings['view'] ?? 'month';
+            if($block['detail']) $vars['STACK'] = ['view' => $block['source'].'-modal'];
+        }else{
+            $vars += ['CHART_TYPE' => $settings['type'], 'CHART_AGGREGATE' => $settings['aggregate'] ?? 'count', 'CHART_UNIT' => $settings['unit'] ?? ''];
+        }
+        $this->addWidgetVars($block['id'], $vars);
+    }
+
+    protected function addDataWidgetScripts(string $kind): void
+    {
+        $libs = base_url('public/assets/builder/vendor/libs/');
+        $class = base_url('public/assets/builder/js/class/');
+        if($kind === 'calendar') {
+            $this->addCSS[] = [$libs.'fullcalendar/fullcalendar.css'];
+            $this->addJS['tail'][] = [$libs.'fullcalendar/fullcalendar.js', $class.'BuilderCalendar.js'];
+        }else{
+            $this->addCSS[] = [$libs.'apex-charts/apex-charts.css'];
+            $this->addJS['tail'][] = [$libs.'apex-charts/apexcharts.js', $class.'BuilderChart.js'];
+        }
     }
 
     /** 옆 폼을 쓰지 않는 목록(settings.formExist false, 또는 등록·수정 권한 없음): 등록·수정 화면이 있으면 그리로 가고, 없으면 그 버튼을 뺀다 */
@@ -578,6 +627,11 @@ trait BuilderWebBlockTrait
                 break;
             case 'excel' :
                 $data = $this->prepareExcelData($data);
+                break;
+            case 'calendar' :
+            case 'chart' :
+                $data['dataWidgetId'] = $block['id'];
+                $this->addDataWidgetScripts($block['kind']);
                 break;
             case 'comments' :
                 if($data['blockTitle'] !== '') $data['commentTitle'] = lang(preg_replace('/^lang:/', '', $data['blockTitle']));

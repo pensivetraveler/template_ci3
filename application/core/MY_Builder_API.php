@@ -13,6 +13,7 @@ require_once APPPATH . 'traits/BuilderApiFileTrait.php';
 require_once APPPATH . 'traits/BuilderApiDuplicateTrait.php';
 require_once APPPATH . 'traits/BuilderApiPermissionTrait.php';
 require_once APPPATH . 'traits/BuilderApiDataScopeTrait.php';
+require_once APPPATH . 'traits/BuilderApiWidgetTrait.php';
 
 class MY_Builder_API extends MY_Controller_API
 {
@@ -28,6 +29,7 @@ class MY_Builder_API extends MY_Controller_API
     use BuilderApiDuplicateTrait;
     use BuilderApiPermissionTrait;
     use BuilderApiDataScopeTrait;
+    use BuilderApiWidgetTrait;
 
     public string $flag = '';
     public string $routeTitle = '';

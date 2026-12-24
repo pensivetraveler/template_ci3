@@ -1,6 +1,8 @@
 <?php
 defined('BASEPATH') OR exit('No direct script access allowed');
 
+require_once APPPATH.'helpers/builder/builder_widget_helper.php';
+
 /**
  * 메서드 설정 widgets 의 검사 (Resource_checker, docs/builder/components.md 7장).
  * 항목 하나하나의 모양은 schemas/route.php 의 widget 이 보고, 여기서는 컴포넌트 props 와 블록끼리의 관계를 본다.
@@ -32,7 +34,7 @@ trait ResourceWidgetCheckTrait
             $itemPath = "{$path}[{$index}]";
             $owner = preg_match('/^(.+)-([a-z]+)$/', $widget['id'], $m) ? ($components[$m[1]] ?? '') : '';
             if(is_string($owner) && in_array($m[2] ?? '', $this->components[$owner]['children'] ?? [], true)) {
-                $this->addIssue('error', "{$itemPath}.id", "widget id '{$widget['id']}' is taken by the {$m[2]} block of ".(['block.list' => 'list', 'block.log-list' => 'list', 'block.view' => 'view'][$owner] ?? $owner)." '{$m[1]}'");
+                $this->addIssue('error', "{$itemPath}.id", "widget id '{$widget['id']}' is taken by the {$m[2]} block of ".(['block.list' => 'list', 'block.log-list' => 'list', 'block.view' => 'view', 'block.calendar' => 'calendar'][$owner] ?? $owner)." '{$m[1]}'");
             }
             $this->checkWidgetSettings($widget, $components, $filterUsers, $itemPath);
         }
@@ -60,6 +62,7 @@ trait ResourceWidgetCheckTrait
             return;
         }
         $this->checkWidgetResource($component, $settings, isset($filterUsers[$widget['id']]), "{$path}.settings");
+        if(in_array($component, ['block.calendar', 'block.chart'], true)) $this->checkDataWidget($component, $settings, "{$path}.settings");
 
         $filter = $settings['filter'] ?? '';
         if(is_string($filter) && $filter !== '') {
@@ -71,6 +74,38 @@ trait ResourceWidgetCheckTrait
         }
         if($component === 'block.filter' && !isset($filterUsers[$widget['id']])) {
             $this->addIssue('warning', $path, "no block.list points to this filter (settings.filter)");
+        }
+    }
+
+    /** 달력·차트: 키끼리의 관계와 보일 수 없는 칸은 error(화면·API 도 거절한다), 그 리소스 설정에서 못 찾은 칸은 warning */
+    protected function checkDataWidget(string $component, array $settings, string $path): void
+    {
+        $reported = array_column($this->issues, 'path');
+        foreach (get_widget_data_errors($component, $settings) as $name => $message) {
+            if(!in_array($this->join($path, $name), $reported, true)) $this->addIssue('error', $this->join($path, $name), $message);
+        }
+
+        $class = ($settings['resource'] ?? '') ?: $this->context['routeClass'];
+        $routes = $this->config['route_config'] ?? [];
+        $route = is_string($class) ? ($routes[$class] ?? $routes[strtolower($class)] ?? null) : null;
+        if(!is_array($route)) return;
+
+        // 서버 설정의 이름 규칙: 클래스 이름 또는 resourceConfig·settings.config. 등록·수정 일시와 식별자는 설정에 없을 수 있다
+        $names = array_merge([strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $class)), $settings['config'] ?? ''], array_column($route['methods'] ?? [], 'resourceConfig'));
+        $fields = [];
+        foreach (array_unique(array_filter($names, 'is_string')) as $name) {
+            foreach (['form', 'list', 'view'] as $kind) {
+                $items = $this->config["{$kind}_{$name}_config"] ?? [];
+                if(is_array($items)) $fields = array_merge($fields, array_column(array_filter($items, 'is_array'), 'field'));
+            }
+        }
+        if(!$fields) return;
+        $fields = array_merge($fields, ['created_dt', 'updated_dt', 'created_id', 'updated_id', 'use_yn'], (array)($route['properties']['identifier'] ?? []));
+        foreach ($component === 'block.calendar' ? ['start', 'end', 'title_field', 'color'] : ['group', 'field'] as $name) {
+            $value = $settings[$name] ?? '';
+            if(is_string($value) && $value !== '' && !in_array($value, $fields, true)) {
+                $this->addIssue('warning', $this->join($path, $name), "field '{$value}' is not in the form, list or view config of '{$class}' - the data API refuses it unless it is a column of the resource");
+            }
         }
     }
 
@@ -125,7 +160,7 @@ trait ResourceWidgetCheckTrait
             $id = $m[3] ?? array_key_first($ids);
             $component = $ids[$id] ?? null;
             // 목록에 딸린 옆 폼·상세
-            if($component === null && preg_match('/^(.+)-(side|modal)$/', $id, $child) && ($ids[$child[1]] ?? '') === 'block.list') $component = $child[2] === 'side' ? 'block.form' : 'block.view';
+            if($component === null && preg_match('/^(.+)-(side|modal)$/', $id, $child) && in_array($child[2], ['block.list' => ['side', 'modal'], 'block.calendar' => ['modal']][$ids[$child[1]] ?? ''] ?? [], true)) $component = $child[2] === 'side' ? 'block.form' : 'block.view';
         }elseif($screens) {
             // 전용 관리 화면은 그 블록 하나
             $component = in_array($m[3] ?? '', ['', reset($screens)['id']], true) ? key($screens) : null;

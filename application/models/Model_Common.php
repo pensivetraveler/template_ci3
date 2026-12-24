@@ -444,7 +444,7 @@ class Model_Common extends MY_Model
     {
         foreach ($data as $key => $val) {
             if($key === 'select') continue;
-            if(!in_array($key, ['where','whereIn','whereNot','like','orLike','limit','orderBy','groupBy','filter','join'])) continue;
+            if(!in_array($key, ['where','whereIn','whereNot','like','orLike','limit','orderBy','groupBy','filter','join','period'])) continue;
             if(!$list && in_array($key, ['limit','orderBy','groupBy'])) continue;
 
             if(in_array($key, ['limit'])) {
@@ -462,6 +462,27 @@ class Model_Common extends MY_Model
         }
         if(!array_key_exists('where', $data)) $this->where($table, []);
         if($list && !array_key_exists('orderBy', $data)) $this->orderBy($table, []);
+    }
+
+    /**
+     * 기간 [from, to) 과 겹치는 행: ['start' => 칸, 'end' => 칸 또는 '', 'from' => 'Y-m-d', 'to' => 'Y-m-d'].
+     * 종료가 비었거나 시작보다 앞이면 시작만 본다. 날짜 칸의 종료일은 그날을 포함한다. 서버 코드만 넣는다(요청에서 만들지 않음).
+     * 두 칸의 값은 period_start·period_end 로 더 준다 — 조인한 표의 같은 이름 칸(created_dt 등)이 행의 값을 덮을 수 있다
+     */
+    public function period($table, $data)
+    {
+        $start = $this->getColumnName($table, $data['start']);
+        $this->db->select("$start AS period_start");
+        $this->db->where("$start <", $data['to']);
+        if(($data['end'] ?? '') === '') {
+            $this->db->where("$start >=", $data['from']);
+            return;
+        }
+        $end = $this->getColumnName($table, $data['end']);
+        $this->db->select("$end AS period_end");
+        $start = $this->db->protect_identifiers($start);
+        $end = $this->db->protect_identifiers($end);
+        $this->db->where("IF($end IS NULL OR $end < $start, $start, $end) >= ".$this->db->escape($data['from']), null, false);
     }
 
     public function setFilter($table, $filter)

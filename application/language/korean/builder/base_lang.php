@@ -137,3 +137,20 @@ $lang['Open In New Window'] = '새 창으로 열기';
 $lang['File Not Found'] = '파일을 찾을 수 없습니다.';
 $lang['Too many windows are open'] = '겹쳐 열 수 있는 창의 수를 넘었습니다.';
 $lang['Clear'] = '지우기';
+
+/**
+ * Calendar, Chart
+ */
+$lang['Today'] = '오늘';
+$lang['Month'] = '월';
+$lang['No data to display'] = '표시할 데이터가 없습니다';
+$lang['Too many items to display'] = '일정이 많아 일부만 표시합니다';
+$lang['Others'] = '그 밖';
+$lang['Count'] = '건수';
+$lang['Sum'] = '합계';
+$lang['Average'] = '평균';
+$lang['Item'] = '항목';
+$lang['Calendar'] = '달력';
+$lang['Chart'] = '차트';
+$lang['All day'] = '종일';
+$lang['more'] = '개 더 보기';

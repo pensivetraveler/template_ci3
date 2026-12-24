@@ -137,3 +137,20 @@ $lang['Open In New Window'] = 'Open In New Window';
 $lang['File Not Found'] = 'File Not Found.';
 $lang['Too many windows are open'] = 'Too many windows are open.';
 $lang['Clear'] = 'Clear';
+
+/**
+ * Calendar, Chart
+ */
+$lang['Today'] = 'Today';
+$lang['Month'] = 'Month';
+$lang['No data to display'] = 'No data to display';
+$lang['Too many items to display'] = 'Only some of the entries are shown';
+$lang['Others'] = 'Others';
+$lang['Count'] = 'Count';
+$lang['Sum'] = 'Sum';
+$lang['Average'] = 'Average';
+$lang['Item'] = 'Item';
+$lang['Calendar'] = 'Calendar';
+$lang['Chart'] = 'Chart';
+$lang['All day'] = 'All day';
+$lang['more'] = 'more';

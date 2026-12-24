@@ -18,6 +18,7 @@ trait BuilderApiPermissionTrait
         'prepareExports' => 'export', 'downloadExports' => 'export',
         'validateExcel' => 'import', 'uploadExcel' => 'import', 'deleteExcelFile' => 'import',
         'duplicate' => 'create',
+        'widgetData' => 'read',
     ];
 
     /**

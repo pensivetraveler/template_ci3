@@ -185,6 +185,7 @@ BuilderFieldTypes.register('field.rating', {
 | 메뉴 관리 | `menu-list` (옆 폼은 `menu-list-form`) | `block.menu-list` · `BuilderMenuList` | `form`(옆 폼 widget id) |
 | 시스템 설정 | `sys-cfg` (폼은 `sys-cfg-form`·`big-cfg-form`) | `block.system-config` · `BuilderSystemConfig` | `form`·`big`(폼 widget id), `DISABLED_OPTIONS` — 7-8 |
 | 시스템 코드 | `sys-code` (목록·폼은 `list-table`·`list-form`·`big-cd-form`) | `block.system-code` · `BuilderSystemCode` | `list`·`big`(widget id) — 7-8 |
+| 달력·차트 | 없음(`widgets` 로만 놓는다) | `block.calendar` · `BuilderCalendar`, `block.chart` · `BuilderChart` | `DATA_URI`·`SOURCE`, `CALENDAR_VIEW`·`STACK`, `CHART_*` — 7-10 |
 
 메뉴 권한 화면의 표는 `list-table` 그대로이고 component 만 `block.menu-auth` 다(7-6).
 
@@ -235,7 +236,7 @@ $(function () {                                      // 마운트 뒤에 돈다.
 | 항목 키 | 뜻 |
 |---|---|
 | `id` | 화면 안에서 하나뿐인 이름. 새로 적을 때는 영소문자·숫자 7자. 없으면 로더가 위치 id(`list-1`)를 붙이고 검사기가 경고한다 — 순서를 바꾸면 id 도 바뀌므로 적어 두는 것이 좋다 |
-| `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view`·`block.modal-trigger`(7-3)·`block.log-list`(7-5)·`block.menu-list`·`block.menu-auth`(7-6)·`block.comments`(7-7)·`block.system-config`·`block.system-code`(7-8)·`block.excel-import`(7-9) |
+| `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view`·`block.modal-trigger`(7-3)·`block.log-list`(7-5)·`block.menu-list`·`block.menu-auth`(7-6)·`block.comments`(7-7)·`block.system-config`·`block.system-code`(7-8)·`block.calendar`·`block.chart`(7-10)·`block.excel-import`(7-9) |
 | `colspan` | 1~12, 기본 12 (`col-md-*`) |
 | `settings` | 컴포넌트의 props. 아래 공통 + `components/block.{이름}.php` |
 
@@ -246,11 +247,11 @@ $(function () {                                      // 마운트 뒤에 돈다.
 - **목록**: `limit` 은 한 쪽의 행 수이고, `paging: false` 와 같이 쓰면 앞의 그만큼만 보여 준다. 옆 폼·모달 상세는 목록에 딸려 `{id}-side`·`{id}-modal` 이 된다(이 이름은 다른 블록에 쓰지 않는다).
 - **검색 폼**: 목록의 `filter` 에 검색 폼의 id 를 적어 잇는다. 하나는 한 목록에만 잇는다. 검색 폼에 `resource` 를 적지 않으면 그 목록의 리소스를 쓴다.
 - **폼**: 레코드가 있으면 수정, 없으면 등록이다. 자기 리소스 폼은 화면이 연 레코드, 다른 리소스 폼은 `key` 의 레코드. `block.view` 도 같고, 레코드가 없으면 그리지 않는다. 저장 뒤에는 그 리소스의 목록 화면으로 가고, `actions.list: false` 면 화면에 남는다.
-- **권한**: 다른 리소스의 블록은 그 메뉴의 권한을 서버가 따로 본다 — 목록·검색 폼·상세 `read`, 폼 `create`/`update`, 엑셀 가져오기 `import`. 없으면 HTML 도 `common.WIDGETS` 도 만들지 않는다. 기준(시스템 관리자, `isSuper`, 숨긴 메뉴, 메뉴 없는 리소스는 관리자만)은 API 권한 검사와 같고, API 는 요청마다 다시 본다. 한 가지가 다르다: API 는 목록 조회에 메뉴 표시만 보지만 다른 화면에 놓은 목록 블록은 `read` 가 있어야 보인다. 같은 class 의 다른 화면을 가리키는 메뉴만 있으면(이 화면도 기준 화면도 아님) 어느 메뉴의 권한인지 정할 수 없어 시스템 관리자에게만 그린다.
+- **권한**: 다른 리소스의 블록은 그 메뉴의 권한을 서버가 따로 본다 — 목록·검색 폼·상세·달력·차트 `read`, 폼 `create`/`update`, 엑셀 가져오기 `import`. 없으면 HTML 도 `common.WIDGETS` 도 만들지 않는다. 기준(시스템 관리자, `isSuper`, 숨긴 메뉴, 메뉴 없는 리소스는 관리자만)은 API 권한 검사와 같고, API 는 요청마다 다시 본다. 한 가지가 다르다: API 는 목록 조회에 메뉴 표시만 보지만 다른 화면에 놓은 목록 블록은 `read` 가 있어야 보인다. 같은 class 의 다른 화면을 가리키는 메뉴만 있으면(이 화면도 기준 화면도 아님) 어느 메뉴의 권한인지 정할 수 없어 시스템 관리자에게만 그린다.
 - **틀린 설정**(겹치는 id, 모르는 블록, 리소스 없음)은 그 블록만 빼고 error 로그를 남긴다. `resource_check` 가 미리 잡는다([resources.md](resources.md) 6장).
 - **화면 값**: 블록 설정의 `CONTEXT` 에 자기 `API_URI`·`API_PARAMS`·`IDENTIFIER`·`KEY`·`PAGE_*_URI`·`CURRENT_URI` 가 있다. 자기 리소스 블록은 `IDENTIFIER`·`PAGE_*_URI` 만 갖고 나머지는 `common` 의 지금 값을 읽는다. 셀을 그리는 화면별 함수에서는 `getListColumnContext(column)`.
 - 다른 리소스의 블록에는 그 리소스 화면에만 싣는 스크립트(`renderColumn{Field}`·`appPlugins` 훅 등)가 없다. 필요하면 이 화면의 컨트롤러에서 `addJS` 로 싣는다.
-- 아직 없는 것: 통계·차트(8단계), 화면 레코드의 키가 아닌 값을 조건으로 넘기는 하위 목록(레코드 값은 브라우저가 API 로 받아 서버가 화면을 그릴 때 모른다).
+- 아직 없는 것: 통계 숫자 카드와 대시보드 배치(8단계), 화면 레코드의 키가 아닌 값을 조건으로 넘기는 하위 목록(레코드 값은 브라우저가 API 로 받아 서버가 화면을 그릴 때 모른다).
 
 첫 사용처는 관리자 대시보드(`admin_route_config.php` 의 `dashboard`)다.
 
@@ -423,6 +424,48 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 - 칸 수정은 `jquery.tabledit` 대신 블록이 직접 한다(누르면 입력 칸, Enter·Tab 확정, Esc·바깥 누르기 되돌리기 — 전과 같음). 그 라이브러리는 칸의 글자를 HTML 로 다시 넣고, 확정할 때마다 표 내용을 지금 화면 주소로 POST 하고, 문서에 건 이벤트를 지울 수 없었다. 파일은 남아 있다.
 - 요소는 `data-excel="…"` 로 찾는다. 옛 id(`#inline-editable`·`#excelFile`·`#excelFormSubmit` 등), 전역 `excelHeaders`·`resetExcelFile()`·`validateData()` 등은 없다 → `BuilderWidgets.get('excel-import')`. 스타일은 `[data-method="excel"]` 대신 `.builder-excel-import` 에 건다.
 
+### 7-10. 달력·차트 (`block.calendar`, `block.chart`)
+
+```php
+['id' => 'k8d3m1z', 'component' => 'block.calendar', 'settings' => [
+    'resource' => 'articles', 'start' => 'created_dt', 'title_field' => 'subject',
+    'color' => 'open_yn', 'colors' => ['N' => 'secondary'],
+]],
+['id' => 'q4w7c2h', 'component' => 'block.chart', 'colspan' => 6, 'settings' => [
+    'resource' => 'articles', 'title' => 'lang:Recent Articles', 'type' => 'line', 'group' => 'created_dt', 'unit' => 'day', 'period' => 14,
+]],
+```
+
+공통 settings(7-1)에 더해:
+
+| 달력 | 뜻 |
+|---|---|
+| `start` (필수) | 시작 칸. 메인 표의 date·datetime·timestamp |
+| `end` | 종료 칸. 날짜 칸이면 그날까지 포함. 비었거나 시작보다 앞인 행은 시작만 |
+| `title_field` (필수) | 일정에 보일 칸. 목록 API 응답의 값(`transformView` 를 거친 것)이라 계산한 칸도 된다. `title` 은 카드 제목이다 |
+| `color`, `colors` | 색을 정할 칸과 `[값 => 색]`. 색은 `primary`·`secondary`·`success`·`info`·`warning`·`danger`, 없는 값은 `primary` |
+| `view` | 처음 보일 모양 `month`(기본)·`list` |
+| `viewConfig` | 누르면 띄울 모달 상세의 설정. 비우면 그 목록 화면의 것 |
+
+| 차트 | 뜻 |
+|---|---|
+| `type` (필수) | `line`(날짜만)·`bar`(날짜면 세로, 아니면 가로)·`donut`(전체에서 차지하는 몫) |
+| `group` (필수) | 묶을 칸. 메인 표의 칸 |
+| `unit`, `period` | `day`·`month` 면 날짜 칸을 그 단위로 묶어 오늘까지 최근 `period` 개(기본 30일·12달, 최대 92·36). 행이 없는 날도 0 으로 나온다 |
+| `limit` | `unit` 이 없을 때 큰 것부터 몇 묶음(기본 10, 도넛 7, 최대 30·도넛 8). `count`·`sum` 은 나머지를 "그 밖"으로 더한다 |
+| `aggregate`, `field` | `count`(기본)·`sum`·`avg` 와 그 숫자 칸. 도넛에는 `avg` 를 쓸 수 없다 |
+
+- **데이터 API** 는 가리키는 리소스 API 의 `GET {api}/widgetData?source={class}/{method}/{widget id}` 하나다(`BuilderApiWidgetTrait`). 브라우저는 블록 이름과 달력의 기간(`start`·`end`, 최대 62일)만 보내고, 칸·집계 방식·행 수는 API 가 **서버 설정에서 다시 읽는다**. 다른 이름의 값이 있으면 400, 설정에 없는 블록이나 다른 리소스의 블록이면 404. 컨트롤러가 실행 중에 `widgets` 를 바꾼 블록은 찾지 못한다.
+- **어떤 행인가**: 목록 API 와 같은 조건이다 — 데이터 범위(`getDataScope`) → `beforeList` → 데이터 범위, 삭제·미사용 행 제외는 모델의 `where()`. 집계도 같은 조건의 행만 센다(`MY_Model::getAggregateList()` 가 모델의 `getList()` 를 그대로 지나 조인·조건을 함께 쓴다).
+  - `getDataScope()` 의 기본은 제한 없음이고, 메뉴 권한의 `scope_cd` 는 템플릿 코드가 읽지 않는다. 범위를 `getDataScope()`·`beforeList()` 로 구현한 프로젝트에서만 목록과 함께 달력·차트도 좁아진다.
+  - 행마다 가리는 일(`transformView` 의 마스킹)은 **차트의 묶음 이름에는 걸리지 않는다**. 가려 보이는 칸을 `group` 에 쓰지 않는다. 달력의 제목·색에는 걸린다.
+  - `list`·`executeList`·`afterList` 를 다시 만든 엔티티(메뉴 권한 등)는 목록의 행이 모델 조회와 달라 400 이다. 같은 행을 준다고 확인했으면 API 컨트롤러에 `protected bool $allowWidgetData = true;`.
+- **권한**: 두 블록은 자기 리소스에서도 그 메뉴의 `read` 가 있어야 하고, API 도 `read` 를 본다(목록 GET 은 메뉴 표시만 봄). 없으면 HTML 도 설정도 없고 API 는 403. 목록을 끈 리소스(`disabledEndpoints` 의 `index_get`)는 404.
+- **쓸 수 없는 칸**: 비밀번호·API 키 등(`deniedRequestFields`·`hiddenResponseFields`·`hiddenListFields`, form 의 `type password`)과 메인 표에 없는 칸, 종류가 안 맞는 칸(합계인데 글자 칸 등)은 400 과 error 로그. 이름과 키끼리의 관계는 `get_widget_data_errors()` 하나를 검사기·화면·API 가 함께 쓰고, 표가 있어야 아는 것(칸의 유무·종류)은 API 만 본다 — 검사기는 그 리소스의 form·list·view 설정에 없는 칸을 warning 으로 알린다.
+- **달력의 상세**는 `{id}-modal` 이고 7-2 의 fragment 를 `BuilderModal` 로 띄운다. 상세를 줄 수 없으면(상세 설정 없음, `layout.allowed` 에 `modal` 없음, 컨트롤러가 화면 함수를 직접 만듦) 일정을 누를 수 없다. 등록·끌어 옮기기는 없다. 한 번에 500건까지 보이고 넘치면 알린다(`$calendarLimit`).
+- **응답**: `data[0]` 이 달력 `{events: [{key, title, color, start, end, allDay}], truncated}`, 차트 `{points: [{label, value}], others, truncated}`. 이름은 글자 그대로다. ApexCharts 는 범례와 풍선 도움말을 HTML 로 넣으므로 `BuilderChart` 가 그 두 곳에서 이스케이프한다 — 차트 옵션을 더할 때도 지킨다.
+- 라이브러리(`vendor/libs` 의 fullcalendar 6.1.11, apex-charts 3.28.3)는 블록이 있는 화면에서만 읽는다. 다시 부르기는 `BuilderWidgets.get(id).reload()`.
+
 ## 8. 지금 상태
 
 1단계(빌더-122)에서 옮긴 것:
@@ -485,3 +528,4 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 - 글 상세와 댓글(빌더-172, 7-7): `app-page-comment.js` → `block.comments`(`BuilderComments`), `app-page-article.js` 의 조회수 기록 → `block.view` 의 `readApi`, `articles_view_onload.js` 의 본문 표시 → `VIEW_HTML`. `Articles::view()` 는 할 일이 없어져 지웠고, 그래서 글 상세도 fragment 로 띄울 수 있다. 화면 HTML 은 댓글 요소의 id 가 widget id·`data-comment` 로 바뀐 것 말고 같다. 시험: `CommentBlockTest`(권한·fragment·다른 리소스), `WidgetIdTest`, `ResourceCheckerTest`, `tests/js/comments.test.js`(이스케이프·정리).
 - (빌더-170) 시스템 설정·시스템 코드(7-8). 화면 HTML 은 블록 요소의 `data-widget`·클래스, 탭·환경값 칸의 id, 시스템 설정 버튼의 `data-config-action` 만 바뀌었다. `common.CFG_DISABLED_OPTIONS` 는 블록 설정 `DISABLED_OPTIONS` 로 옮겼다. 시험: `SystemBlockTest`(권한 거부·가려 보이는 값·다른 화면·fragment), `ResourceCheckerTest::testScreenBlocks`, `tests/js/system-blocks.test.js`.
 - 엑셀 가져오기(빌더-173, 7-9): `app-page-excel.js` → `block.excel-import`(`BuilderExcelImport`). 화면 HTML 은 id 가 `data-excel` 로 바뀐 것과 설정이 `common.WIDGETS` 로 옮겨진 것 말고 같다. 고친 옛 문제: 파일의 글자가 미리보기에서 HTML 로 실행되던 것, 칸을 고칠 때마다 표 내용을 화면 주소로 POST 하던 것, 파일을 다시 고를 때마다 문서 이벤트가 쌓이던 것. 시험: `ExcelBlockTest`(권한·fragment·API), `ResourceCheckerTest::testExcelImport`, `tests/js/excel-import.test.js`(이스케이프·칸 수정·정리).
+- (빌더-171) 달력·차트(7-10). 새 블록이고 쓰는 화면은 아직 없다(대시보드 배치는 8단계). 테마 예제 `app-calendar.js`·`app-calendar-events.js` 와 방문자 차트 `app-charts.js` 는 부르는 화면이 없고, 새 블록은 이 파일들을 쓰지 않는다(지우지 않음). 시험: `DataWidgetTest`(권한 거부·데이터 범위·삭제 행·고정된 값만), `ResourceCheckerTest::testCalendarAndChart`, `tests/js/data-widgets.test.js`(이스케이프·정리).

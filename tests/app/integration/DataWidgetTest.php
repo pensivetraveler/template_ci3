@@ -1,0 +1,316 @@
+<?php
+require_once __DIR__.'/../support/ApiTestCase.php';
+require_once __DIR__.'/../support/DemoResource.php';
+
+/**
+ * 달력·차트 블록 block.calendar·block.chart 와 그 데이터 API widgetData (빌더-171, docs/builder/components.md 7-10):
+ * 목록에서 볼 수 없는 행은 일정에도 집계에도 들어가지 않고, 요청으로는 설정에 있는 블록만 고를 수 있다
+ */
+class DataWidgetTest extends ApiTestCase
+{
+    use DemoResource;
+
+    /** 화면(databoard)과 데이터 범위가 있는 리소스(scopeitem), 목록을 다시 만든 리소스(madeitem) */
+    private const SCREEN = 'databoard';
+    private const ITEM = 'scopeitem';
+    private const MADE = 'madeitem';
+    /** 범위 안·밖 게시판 */
+    private const IN = 7101;
+    private const OUT = 7102;
+
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        $widget = function (string $id, string $kind, array $settings): array {
+            return ['id' => $id, 'component' => "block.$kind", 'settings' => $settings];
+        };
+        $calendar = ['resource' => self::ITEM, 'start' => 'created_dt', 'end' => 'updated_dt', 'title_field' => 'subject'];
+        $chart = ['resource' => self::ITEM, 'type' => 'bar'];
+        $list = ['category' => 'list', 'type' => 'table', 'subtype' => 'datatable'];
+        $form = [
+            ['field' => 'article_id', 'label' => 'ID', 'type' => 'hidden', 'subtype' => 'identifier', 'form' => true, 'list' => false],
+            ['field' => 'subject', 'label' => 'Subject', 'form' => true, 'list' => true],
+            ['field' => 'open_yn', 'label' => 'Open', 'type' => 'select', 'form' => true, 'list' => true, 'option_attributes' => ['option_type' => 'static', 'option_data' => ['Y' => '공개<b>', 'N' => '비공개']]],
+            ['field' => 'link', 'label' => 'Pin', 'type' => 'password', 'form' => true, 'list' => false],
+        ];
+        self::makeDemo(self::SCREEN, ['route' => [
+            'category' => 'page', 'type' => 'page', 'subtype' => 'base',
+            'properties' => ['baseMethod' => 'board', 'noIdentifier' => true],
+            'methods' => ['board' => ['category' => 'blank', 'widgets' => [
+                $widget('cal', 'calendar', $calendar + ['title' => 'lang:<b>Cal', 'color' => 'open_yn', 'colors' => ['N' => 'danger']]),
+                $widget('open', 'chart', $chart + ['group' => 'open_yn']),
+                $widget('sum', 'chart', $chart + ['group' => 'parent_id', 'aggregate' => 'sum', 'field' => 'view_count', 'limit' => 1]),
+                $widget('avg', 'chart', $chart + ['group' => 'open_yn', 'aggregate' => 'avg', 'field' => 'view_count']),
+                $widget('day', 'chart', ['type' => 'line'] + $chart + ['group' => 'created_dt', 'unit' => 'day', 'period' => 3]),
+                $widget('month', 'chart', $chart + ['group' => 'created_dt', 'unit' => 'month', 'period' => 2]),
+                $widget('list', 'list', ['resource' => 'articles']),
+                // 설정이 틀린 것
+                $widget('bad-sum', 'chart', $chart + ['group' => 'open_yn', 'aggregate' => 'sum', 'field' => 'subject']),
+                $widget('bad-col', 'chart', $chart + ['group' => 'nothing']),
+                $widget('bad-pin', 'chart', $chart + ['group' => 'link']),
+                $widget('bad-date', 'calendar', ['start' => 'subject'] + $calendar),
+                $widget('bad-api', 'chart', $chart + ['group' => 'password']),
+                $widget('made', 'chart', ['resource' => self::MADE] + $chart + ['group' => 'open_yn']),
+            ]]],
+        ]]);
+        foreach ([self::ITEM, self::MADE] as $class) {
+            self::makeDemo($class, [
+                'route' => [
+                    'category' => 'page', 'type' => 'page', 'subtype' => 'base', 'properties' => ['baseMethod' => 'list'],
+                    'methods' => ['list' => $list + ['properties' => ['viewConfig' => $class]], 'own' => ['category' => 'blank', 'widgets' => []]],
+                ],
+                // API 의 권한 검사는 nav 설정의 메뉴를 본다
+                'nav' => ['title' => 'Demo', 'icon' => 'ri-code-box-line', 'class' => $class],
+                'form' => $form,
+            ]);
+            self::writeDemo('controllers/api/'.ucfirst($class).'.php', '<?php
+require_once __DIR__."/Common.php";
+class '.ucfirst($class).' extends Common
+{
+    function __construct()
+    {
+        parent::__construct();
+        $this->validateModel("Model_Article", "Model");
+        $this->setProperties($this->Model);
+    }
+    protected function getDataScope(): array { return $this->session->userdata("is_sys_admin") ? [] : ["board_id" => ['.self::IN.']]; }
+    protected function beforeList($data): array
+    {
+        $data = parent::beforeList($data);
+        $data["whereNot"] = ["subject" => "숨김"];
+        $data["join"][] = ["table" => "user", "select" => "*", "matches" => ["user_id" => "created_id"]];
+        return $data;
+    }
+    protected function transformView($data): object { $data->subject = "[".$data->subject."]"; return parent::transformView($data); }
+'.($class === self::MADE ? '    protected function executeList($data, $model = null): array { return parent::executeList($data, $model); }' : '').'
+}
+');
+        }
+
+        $rows = [
+            // 게시판, 제목, 삭제, 공개, 부모, 조회수, 시작, 종료
+            [self::IN, '<img src=x>', 'N', 'Y', 1, 10, '2001-02-10 09:00:00', '2001-02-10 10:30:00'],
+            [self::IN, '걸침', 'N', 'N', 1, 20, '2001-01-20 00:00:00', '2001-02-02 00:00:00'],
+            [self::IN, '종료 없음', 'N', 'Y', 2, 5, '2001-02-28 23:59:59', null],
+            [self::IN, '거꾸로', 'N', 'Y', 2, 5, '2001-02-11 00:00:00', '2001-02-01 00:00:00'],
+            [self::IN, '기간 밖', 'N', 'Y', 2, 5, '2001-03-01 00:00:00', null],
+            [self::IN, '기간 앞', 'N', 'Y', 2, 5, '2001-01-01 00:00:00', '2001-01-31 23:00:00'],
+            // 목록에 나오지 않는 것
+            [self::IN, '삭제', 'Y', 'N', 9, 1000, '2001-02-10 00:00:00', null],
+            [self::IN, '숨김', 'N', 'N', 9, 1000, '2001-02-10 00:00:00', null],
+            [self::OUT, '범위 밖', 'N', 'N', 9, 1000, '2001-02-10 00:00:00', null],
+        ];
+        foreach ($rows as $row) self::addArticle($row);
+        foreach ([[self::IN, 'N'], [self::IN, 'N'], [self::IN, 'Y'], [self::OUT, 'N']] as [$board, $deleted]) {
+            self::addArticle([$board, '오늘', $deleted, 'Y', 2, 0, date('Y-m-d').' 12:00:00', null]);
+        }
+    }
+
+    private static function addArticle(array $row): void
+    {
+        $values = array_map(function ($value) { return $value === null ? 'NULL' : "'".TestDb::esc((string)$value)."'"; }, $row);
+        TestDb::exec('INSERT INTO tbl_article (board_id, subject, del_yn, open_yn, parent_id, view_count, created_dt, updated_dt, created_id) VALUES ('.implode(',', $values).', 1)');
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        self::removeDemo();
+        TestDb::exec('DELETE FROM tbl_article WHERE board_id IN ('.self::IN.','.self::OUT.')');
+        parent::tearDownAfterClass();
+    }
+
+    /** 화면과 $class 의 권한이 $auth 인 사용자. null 이면 $class 메뉴의 권한 행이 없다 */
+    private function client(?string $auth = '010000'): ApiClient
+    {
+        foreach ([self::SCREEN, self::ITEM, self::MADE] as $class) {
+            if (!self::menuExists($class)) $this->addMenu($class);
+            if ($class === self::SCREEN || $auth !== null) self::grant('USR002', $class, $class === self::SCREEN ? '010000' : $auth);
+            else TestDb::exec("DELETE FROM tbl_menu_auth WHERE grade_cd = 'USR002' AND menu_id = ".self::menuId($class));
+        }
+        [$id] = self::makeUser('USR002');
+        return $this->login($id);
+    }
+
+    /** addDemoMenu 는 되돌릴 캐시를 매번 새로 기억한다 → 처음 것을 남긴다 */
+    private function addMenu(string $class): void
+    {
+        $cache = self::$demoMenuCache;
+        self::addDemoMenu($class);
+        self::$demoMenuCache = $cache ?? self::$demoMenuCache;
+    }
+
+    private function get(ApiClient $client, string $widget, array $query = [], string $api = self::ITEM): ApiResponse
+    {
+        return $client->request('GET', "/admin/api/$api/widgetData?".http_build_query(['source' => self::SCREEN."/board/$widget"] + $query));
+    }
+
+    private function data(ApiClient $client, string $widget, array $query = []): array
+    {
+        $response = $this->get($client, $widget, $query);
+        $this->assertSame(200, $response->status, $widget.' '.substr($response->body, 0, 500));
+        return $response->json['data'][0];
+    }
+
+    private function points(array $data): array
+    {
+        return array_column($data['points'], 'value', 'label');
+    }
+
+    private const FEBRUARY = ['start' => '2001-02-01', 'end' => '2001-03-01'];
+
+    public function testCalendarShowsOnlyRowsOfTheListInTheVisiblePeriod(): void
+    {
+        $data = $this->data($this->client(), 'cal', self::FEBRUARY);
+        $this->assertFalse($data['truncated']);
+        // 목록과 같은 가공([…])을 거친 제목, 시작 순서
+        $this->assertSame(['[걸침]', '[<img src=x>]', '[거꾸로]', '[종료 없음]'], array_column($data['events'], 'title'));
+        $this->assertSame(['danger', 'primary', 'primary', 'primary'], array_column($data['events'], 'color'));
+        // 조인한 회원 표의 같은 이름 칸(created_dt·updated_dt)이 아니라 이 리소스의 값
+        $this->assertSame(['2001-01-20T00:00:00', '2001-02-10T09:00:00', '2001-02-11T00:00:00', '2001-02-28T23:59:59'], array_column($data['events'], 'start'));
+        $this->assertSame(['2001-02-02T00:00:00', '2001-02-10T10:30:00', null, null], array_column($data['events'], 'end'));
+        $this->assertSame(['key', 'title', 'color', 'start', 'end', 'allDay'], array_keys($data['events'][0]), '설정한 칸만 나간다');
+        $this->assertSame((int)TestDb::value("SELECT article_id FROM tbl_article WHERE subject = '걸침' AND board_id = ".self::IN), (int)$data['events'][0]['key']);
+    }
+
+    public function testChartCountsOnlyRowsOfTheList(): void
+    {
+        $client = $this->client();
+        // 선택지 이름은 글자 그대로 (화면이 이스케이프). 오늘 2건은 공개
+        $this->assertSame(['공개<b>' => 7, '비공개' => 1], $this->points($this->data($client, 'open')));
+
+        // 큰 것 하나와 나머지: 삭제·숨김·범위 밖의 1000 은 어디에도 없다
+        $data = $this->data($client, 'sum');
+        $this->assertSame([[['label' => '1', 'value' => 30]], 20, true], [$data['points'], $data['others'], $data['truncated']]);
+        $this->assertEqualsWithDelta(30 / 7, $this->points($this->data($client, 'avg'))['공개<b>'], 0.01);
+
+        $days = $this->points($this->data($client, 'day'));
+        $this->assertSame([date('Y-m-d', strtotime('-2 day')) => 0, date('Y-m-d', strtotime('-1 day')) => 0, date('Y-m-d') => 2], $days);
+        $months = $this->points($this->data($client, 'month'));
+        $this->assertSame([date('Y-m', strtotime('first day of last month')) => 0, date('Y-m') => 2], $months);
+    }
+
+    /** 차트는 화면을 열 때마다 불리므로 사용자 로그를 남기지 않고, 레코드를 보이는 달력은 목록처럼 남긴다 */
+    public function testOnlyCalendarWritesUserLog(): void
+    {
+        $client = $this->client();
+        $count = function (): int { return (int)TestDb::value('SELECT COUNT(*) FROM tbl_user_logs'); };
+        $before = $count();
+        $this->data($client, 'open');
+        $this->assertSame($before, $count(), '차트');
+        $this->data($client, 'cal', self::FEBRUARY);
+        $this->assertSame($before + 1, $count(), '달력');
+    }
+
+    /** 범위가 없는 시스템 관리자에게는 범위 밖도 보인다 (삭제·숨김은 여전히 없다) */
+    public function testSystemAdminSeesOtherBoards(): void
+    {
+        $titles = array_column($this->data($this->systemAdmin(), 'cal', self::FEBRUARY)['events'], 'title');
+        $this->assertContains('[범위 밖]', $titles);
+        $this->assertNotContains('[삭제]', $titles);
+        $this->assertNotContains('[숨김]', $titles);
+    }
+
+    public function testApiNeedsReadPermission(): void
+    {
+        // 등록·수정만 있거나(메뉴는 보임) 권한 행이 없다
+        foreach (['101000' => 'read', '000000' => 'read', '' => 'menu'] as $auth => $reason) {
+            $client = $this->client($auth === '' ? null : (string)$auth);
+            foreach (['cal' => self::FEBRUARY, 'open' => []] as $widget => $query) {
+                $response = $this->get($client, $widget, $query);
+                $this->assertSame(403, $response->status, "$auth $widget");
+                $this->assertStringNotContainsString('공개', $response->body);
+                $this->assertSame($reason, $response->reason());
+            }
+        }
+        $this->assertSame(401, $this->get(new ApiClient(), 'open')->status);
+    }
+
+    public function testRequestCannotChooseWhatToRead(): void
+    {
+        $client = $this->client();
+        foreach ([['group' => 'subject'], ['field' => 'view_count'], ['filters' => ['where' => ['open_yn' => 'N']]], ['format' => 'datatable'], ['limit' => 1], ['_mode' => 'option'], ['orderField' => 'subject'], ['board_id' => self::OUT]] as $extra) {
+            $this->assertSame(400, $this->get($client, 'open', $extra)->status, json_encode($extra));
+        }
+        foreach (['list', 'nothing', 'cal-modal', 'open--m1', 'open/x', "open'"] as $widget) $this->assertSame(404, $this->get($client, $widget)->status, $widget);
+        // 설정의 리소스와 다른 API 로는 부를 수 없다
+        foreach (['articles', self::MADE, self::SCREEN] as $api) $this->assertContains($this->get($this->systemAdmin(), 'open', [], $api)->status, [404], $api);
+        $this->assertSame(404, $client->request('GET', '/admin/api/'.self::ITEM.'/widgetData')->status);
+        $this->assertSame(404, $client->request('GET', '/admin/api/'.self::ITEM.'/widgetData?source[]=a')->status);
+        $this->assertSame(405, $client->request('POST', '/admin/api/'.self::ITEM.'/widgetData', ['source' => 'x'])->status);
+
+        foreach ([[], ['start' => '2001-02-01'], ['start' => '2001-02-30', 'end' => '2001-03-01'], ['start' => "2001-02-01' OR 1", 'end' => '2001-03-01'], ['start' => '2001-03-01', 'end' => '2001-02-01'], ['start' => '2001-01-01', 'end' => '2002-01-01'], ['start' => ['2001-02-01'], 'end' => '2001-03-01']] as $query) {
+            $this->assertSame(400, $this->get($client, 'cal', $query)->status, json_encode($query));
+        }
+    }
+
+    public function testWrongSettingsAreRefused(): void
+    {
+        $client = $this->client();
+        foreach (['bad-sum' => 'type varchar', 'bad-col' => 'is not a column', 'bad-pin' => 'cannot be shown', 'bad-date' => 'type varchar', 'bad-api' => 'cannot be shown'] as $widget => $message) {
+            $response = $this->get($client, $widget, $widget === 'bad-date' ? self::FEBRUARY : []);
+            $this->assertSame(400, $response->status, $widget);
+            $this->assertStringContainsString($message, $response->body, $widget);
+        }
+        $response = $this->get($client, 'made', [], self::MADE);
+        $this->assertSame(400, $response->status);
+        $this->assertStringContainsString('overrides executeList', $response->body);
+    }
+
+    /** 화면의 [본문(프로파일러 제외), common.WIDGETS] */
+    private function open(ApiClient $client): array
+    {
+        $response = $client->request('GET', '/admin/'.self::SCREEN.'/board');
+        $this->assertSame(200, $response->status, substr($response->body, 0, 300));
+        $body = (string)preg_replace('/<div id="codeigniter_profiler".*/s', '', $response->body);
+        preg_match_all('/common\.WIDGETS = (.*?);(?=common\.|\s*<\/script>)/s', $body, $m);
+        return [$body, json_decode((string)end($m[1]), true) ?? []];
+    }
+
+    public function testScreen(): void
+    {
+        [$body, $widgets] = $this->open($this->client());
+        foreach (['cal', 'open', 'sum', 'day'] as $id) $this->assertStringContainsString('data-widget="'.$id.'"', $body);
+        $this->assertStringContainsString('&lt;b&gt;Cal', $body);
+        $this->assertSame(1, substr_count($body, 'js/class/BuilderChart.js'));
+        $this->assertSame(1, substr_count($body, 'fullcalendar/fullcalendar.js'));
+        // 화면이 거절할 수 있는 틀린 설정은 그리지 않는다
+        $this->assertArrayNotHasKey('bad-api', $widgets);
+
+        $this->assertStringEndsWith('/admin/api/'.self::ITEM.'/widgetData', $widgets['cal']['DATA_URI']);
+        $this->assertSame([self::SCREEN.'/board/cal', 'month', ['view' => self::SCREEN.'/board/cal-modal']], [$widgets['cal']['SOURCE'], $widgets['cal']['CALENDAR_VIEW'], $widgets['cal']['STACK']]);
+        $this->assertSame(['bar', 'sum', ''], [$widgets['sum']['CHART_TYPE'], $widgets['sum']['CHART_AGGREGATE'], $widgets['sum']['CHART_UNIT']]);
+        $this->assertStringNotContainsString('view_count', json_encode($widgets['sum']));
+
+        // 읽을 수 없으면 HTML 도 설정도 없다
+        foreach (['101000', null] as $auth) {
+            $client = $this->client($auth);
+            [$body, $widgets] = $this->open($client);
+            $this->assertDoesNotMatchRegularExpression('/data-(chart|calendar)=/', $body);
+            $this->assertSame([], array_intersect(array_keys($widgets), ['cal', 'open', 'sum']));
+            foreach (['cal', 'open', 'cal-modal?key=1'] as $path) {
+                $response = $client->request('GET', '/admin/'.self::SCREEN."/fragment/board/$path");
+                $this->assertContains($response->status, $path === 'cal-modal?key=1' ? [404] : [403], $path);
+                $this->assertSame(['msg'], array_keys($response->json));
+            }
+        }
+    }
+
+    /** 틀에 띄워 id 에 번호가 붙어도 데이터는 설정의 id 로 찾고, 일정의 상세는 기존 상세 블록이다 */
+    public function testFragmentAndDetail(): void
+    {
+        $client = $this->client();
+        $json = $client->request('GET', '/admin/'.self::SCREEN.'/fragment/board/cal?layout=modal&m=3')->json;
+        $this->assertSame('cal--m3', $json['main']);
+        $this->assertSame([self::SCREEN.'/board/cal', self::SCREEN.'/board/cal-modal'], [$json['widgets']['cal--m3']['SOURCE'], $json['widgets']['cal--m3']['STACK']['view']]);
+        $this->assertStringContainsString('BuilderCalendar.js', implode(' ', $json['assets']));
+
+        $path = '/admin/'.self::SCREEN.'/fragment/board/cal-modal?layout=modal';
+        $this->assertSame(400, $client->request('GET', $path)->status, '키 없음');
+        $response = $client->request('GET', "$path&key=5&m=4");
+        $this->assertSame(200, $response->status, $response->body);
+        $widget = $response->json['widgets']['cal-modal--m4'];
+        $this->assertSame(['block.view', '5'], [$widget['component'], $widget['CONTEXT']['KEY']]);
+        $this->assertStringEndsWith('/api/'.self::ITEM, $widget['CONTEXT']['API_URI']);
+        $this->assertSame(404, $client->request('GET', '/admin/'.self::SCREEN.'/fragment/board/cal-side?key=1')->status);
+    }
+}

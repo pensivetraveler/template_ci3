@@ -134,8 +134,54 @@ class MY_Model extends CI_Model
         }
     }
 
+    /** getAggregateList() 가 getList() 의 마지막 조회를 집계로 바꾸는 동안만 값이 있다 */
+    private ?array $aggregate = null;
+
+    /**
+     * getList() 와 같은 행(모델이 getList 에서 더하는 조인·기본 조건 포함)을 묶어 센다. 결과 [{agg_name, agg_result}, …]
+     * $spec: aggregate(count·sum·avg), field(sum·avg 의 칸), group(묶을 칸, '' 이면 전체 하나), unit('' ·day·month), limit(0 이면 모두).
+     * 칸은 메인 표의 것이고 서버 설정에서 온 이름이어야 한다. 날짜 묶음은 날짜순, 아니면 값이 큰 순서
+     */
+    public function getAggregateList(array $spec, array $dto = []): array
+    {
+        foreach ([$spec['field'], $spec['group']] as $name) {
+            if($name !== '' && !in_array($name, $this->getRequestColumnList(), true)) throw new InvalidArgumentException("getAggregateList : unknown column '{$name}'");
+        }
+
+        $this->aggregate = $spec;
+        try {
+            $list = $this->getList([], array_diff_key($dto, array_flip(['select', 'limit', 'orderBy'])));
+            if($this->aggregate !== null) throw new LogicException(static::class.'::getList() does not use getListPDO()');
+            return $list;
+        } finally {
+            $this->aggregate = null;
+        }
+    }
+
+    private function getAggregatePDO(string $table): array
+    {
+        $spec = $this->aggregate;
+        $this->aggregate = null;
+
+        $function = ['count' => 'COUNT(*)', 'sum' => 'SUM(agg_value)', 'avg' => 'AVG(agg_value)'][$spec['aggregate']];
+        $name = ['' => 'agg_group', 'day' => "DATE_FORMAT(agg_group, '%Y-%m-%d')", 'month' => "DATE_FORMAT(agg_group, '%Y-%m')"][$spec['unit']];
+
+        // 조인이 더한 select 는 이름이 겹칠 수 있어 비우고 쓸 칸만 고른다
+        qb_reset_select($this->db);
+        $this->db->select($spec['group'] === '' ? "'' AS agg_group" : "$table.{$spec['group']} AS agg_group", $spec['group'] !== '');
+        if($spec['field'] !== '') $this->db->select("$table.{$spec['field']} AS agg_value");
+        $rows = $this->db->get_compiled_select($table);
+
+        $sql = "SELECT {$name} AS agg_name, {$function} AS agg_result FROM ({$rows}) AS agg_rows GROUP BY agg_name";
+        $sql .= $spec['unit'] === '' ? ' ORDER BY agg_result DESC, agg_name ASC' : ' ORDER BY agg_name ASC';
+        if($spec['limit'] > 0) $sql .= ' LIMIT '.(int)$spec['limit'];
+        return $this->db->query($sql)->result();
+    }
+
     public function getListPDO($table, $select = [], $where = [])
     {
+        if($this->aggregate !== null) return $this->getAggregatePDO($table);
+
         $this->db->where($where);
         if(count($select) > 0) $this->select($table, $select);
 

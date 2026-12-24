@@ -250,6 +250,65 @@ class ResourceCheckerTest extends TestCase
         $this->assertStringContainsString('source: required key is missing', implode("\n", $this->lines($this->checkWidgets([['id' => 'x', 'component' => 'block.modal-trigger', 'settings' => ['label' => 'a']]]), 'error')));
     }
 
+    /** 달력·차트: 칸과 집계 방식은 정해진 모양만, 보일 수 없는 칸은 거절 (화면·데이터 API 와 같은 규칙) */
+    public function testCalendarAndChart(): void
+    {
+        $calendar = ['component' => 'block.calendar', 'start' => 'created_dt', 'title_field' => 'name'];
+        $chart = ['component' => 'block.chart', 'type' => 'bar', 'group' => 'name'];
+        $check = function (array $settings, string $level = 'error'): string {
+            $component = $settings['component'];
+            unset($settings['component']);
+            return implode("\n", $this->lines($this->checkWidgets([['id' => 'data001', 'component' => $component, 'settings' => $settings + ['resource' => 'items']]]), $level));
+        };
+        foreach ([
+            $calendar, $calendar + ['end' => 'updated_dt', 'color' => 'name', 'colors' => ['a' => 'danger'], 'view' => 'list', 'title' => 'lang:x', 'viewConfig' => 'items'], $calendar + ['color' => 'name', 'colors' => ['info', 'danger']],
+            $chart, $chart + ['aggregate' => 'sum', 'field' => 'item_id', 'limit' => 30], ['type' => 'line', 'unit' => 'day', 'period' => 92, 'group' => 'created_dt'] + $chart, ['type' => 'donut', 'limit' => 8] + $chart,
+        ] as $settings) {
+            if(isset($settings['viewConfig'])) unset($settings['viewConfig']);
+            $this->assertSame(['', ''], [$check($settings), $check($settings, 'warning')], json_encode($settings));
+        }
+
+        $cases = [
+            [['component' => 'block.calendar'], ['start: required key is missing', 'title_field: required key is missing']],
+            [['start' => 'NOW()'] + $calendar, ['settings.start']],
+            [['title_field' => 'password'] + $calendar, ["title_field: field 'password' cannot be shown"]],
+            [['title_field' => 'user.name'] + $calendar, ['settings.title_field']],
+            [$calendar + ['colors' => ['a' => 'red" onclick="x']], ['settings.colors.a']],
+            [$calendar + ['api' => 'items/list'], ['settings.api: must be one API name']],
+            [['component' => 'block.chart'], ['type: required key is missing', 'group: required key is missing']],
+            [['type' => 'pie'] + $chart, ["'pie' is not one of"]],
+            [$chart + ['aggregate' => 'max'], ["'max' is not one of"]],
+            [$chart + ['aggregate' => 'sum'], ['settings.field: required for sum']],
+            [$chart + ['field' => 'item_id'], ['count does not use a field']],
+            [$chart + ['aggregate' => 'sum', 'field' => 'item_id) FROM x --'], ['settings.field']],
+            [['group' => 'user_api_key'] + $chart, ["'user_api_key' cannot be shown"]],
+            [['type' => 'line'] + $chart, ['line needs a date unit']],
+            [['type' => 'donut', 'unit' => 'day'] + $chart, ['settings.unit: donut']],
+            [['type' => 'donut', 'aggregate' => 'avg', 'field' => 'item_id'] + $chart, ['settings.aggregate: averages']],
+            [['type' => 'donut', 'limit' => 9] + $chart, ['must be 1..8']],
+            [$chart + ['unit' => 'month', 'period' => 37], ['must be 1..36']],
+            [$chart + ['unit' => 'day', 'limit' => 5], ['only without unit']],
+            [$chart + ['where' => ['1' => '1']], ['settings.where: unknown key']],
+        ];
+        foreach ($cases as [$settings, $messages]) {
+            $errors = $check($settings);
+            foreach ($messages as $message) $this->assertStringContainsString($message, $errors, json_encode($settings));
+        }
+        // 같은 문제를 두 번 알리지 않는다
+        $this->assertSame(1, substr_count($check(['component' => 'block.chart']), 'settings.type'));
+        $this->assertStringContainsString("field 'nothing' is not in the form, list or view config", $check(['group' => 'nothing'] + $chart, 'warning'));
+
+        // 달력에 딸린 상세의 이름, 그것을 가리키는 주소
+        $items = ['id' => 'cal0001', 'component' => 'block.calendar', 'settings' => ['resource' => 'items', 'start' => 'created_dt', 'title_field' => 'name']];
+        $open = function (string $id): array { return ['id' => 'btn0001', 'component' => 'block.modal-trigger', 'settings' => ['label' => 'a', 'source' => "items/board/$id"]]; };
+        $this->assertSame([], $this->checkWidgets([$items, $open('cal0001-modal')], 'blank'));
+        $this->assertStringContainsString('has no such block', implode("\n", $this->lines($this->checkWidgets([$items, $open('cal0001-side')]), 'error')));
+        $this->assertStringContainsString("is taken by the modal block of calendar 'cal0001'", implode("\n", $this->lines($this->checkWidgets([$items, ['id' => 'cal0001-modal'] + $items]), 'error')));
+
+        $definition = include APPPATH.'config/extra/builder/components/block.calendar.php';
+        $this->assertSame(WIDGET_CALENDAR_COLORS, $definition['definitions']['calendar_color']['enum']);
+    }
+
     /** 로그 목록은 로그 메서드만 가리키고, 읽을 곳을 설정으로 적을 수 없다 */
     public function testLogList(): void
     {
