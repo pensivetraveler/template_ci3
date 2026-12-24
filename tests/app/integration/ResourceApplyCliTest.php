@@ -333,6 +333,58 @@ PHP;
         ] as $message => $over) $this->assertRefused($message, ['resource' => array_replace($doc['resource'], $over)] + $doc);
     }
 
+    /** 받은 JSON 의 함수·규칙 이름은 허용 목록에 있는 것만 적는다 (빌더-264, resources.md 6-1장). 목록은 JSON 으로 바꿀 수 없고 프로젝트 파일에 적는다 */
+    public function testCallablesOutsideTheListAreRefused(): void
+    {
+        $option = function (string $type, string $method, array $params = []): array { return ['option_type' => $type, 'option_data' => ['model' => 'Model_Article', 'method' => $method, 'params' => $params], 'render' => ['id' => 'article_id', 'text' => 'subject']]; };
+        self::writeDemo(self::FILE, "<?php\nreturn ".var_export([
+            'route' => ['methods' => ['index' => ['category' => 'form', 'type' => 'page', 'access' => ['USR000']]]],
+            'form' => [['field' => 'subject', 'label' => 'a', 'rules' => 'trim|required', 'option_attributes' => $option('custom', 'get_lang_options', ['a', ['Y']])]],
+        ], true).";\n");
+        $doc = self::export('web demoApply');
+        $with = function (array $over) use ($doc): array { return array_replace_recursive($doc, ['resource' => $over]); };
+        foreach ([
+            "'phpversion' is not in the allowed functions" => $with(['form' => [['option_attributes' => ['option_data' => ['method' => 'phpversion']]]]]),
+            "'PhpVersion' is not in the allowed rules" => $with(['form' => [['rules' => 'trim|PhpVersion']]]),
+            "'phpversion' is not in the allowed rules" => $with(['form' => [['rules' => 'trim|phpversion']]]),
+            "'requird' is not in the allowed rules" => $with(['form' => [['rules' => 'trim|requird']]]),
+            "'callback_logging' is not in the allowed rules" => $with(['form' => [['rules' => 'callback_logging[a]']]]),
+            "'set_rules' is not in the allowed rules" => $with(['form' => [['rules' => 'set_rules']]]),
+            "invalid rule '\\phpversion'" => $with(['form' => [['rules' => '\\phpversion']]]),
+            "invalid rule 'do_nothing[?phpversion[x]'" => $with(['form' => [['rules' => "do_nothing[\nphpversion[x]"]]]),
+            "'truncate' is not in the allowed model_methods" => $with(['form' => [['option_attributes' => $option('model', 'truncate')]]]),
+            "'delFileData' is not in the allowed controller_methods" => $with(['form' => [['option_attributes' => $option('method', 'delFileData')]]]),
+            "perform: 'delFileData' is not in the allowed controller_methods" => $with(['route' => ['methods' => ['index' => ['properties' => ['perform' => 'delFileData']]]]]),
+            "form_demo_apply_index_config [0].rules: 'phpversion'" => $with(['methods' => ['index' => ['form' => [['field' => 'subject', 'rules' => 'phpversion']]]]]),
+            'custom_callables: unknown key' => $with(['custom_callables' => ['functions' => ['phpversion']]]),
+        ] as $message => $wrong) {
+            $this->assertRefused($message, $wrong, 'web demoApply');
+            $this->assertRefused($message, $wrong);
+        }
+
+        // 개발자가 적어 둔 이름은 resource_check 를 실패시키지 않지만, JSON 이 그 인자를 바꾸는 것도 막는다
+        file_put_contents(APPPATH.self::FILE, strtr(self::code(), ["'get_lang_options'" => "'get_demo_options'"]));
+        $check = self::cli('resource_check web')[1];
+        $this->assertMatchesRegularExpression("/^warning form_demo_apply_config .*'get_demo_options' is not in the allowed functions/m", $check);
+        $this->assertDoesNotMatchRegularExpression('/^error .*demo_?apply/mi', $check);
+        $doc = self::export('web demoApply');
+        $doc['resource']['form'][0]['option_attributes']['option_data']['params'] = ['b', ['N']];
+        $this->assertRefused("'get_demo_options' is not in the allowed functions", $doc);
+        // 화면 하나의 JSON 은 폼을 바꿀 수 없으므로 그 이름에 막히지 않는다
+        $screen = self::export('web demoApply index');
+        $screen['screen']['seo'] = ['title' => '바뀜'];
+        [$code, $output] = self::apply('web demoApply', $screen);
+        $this->assertSame(0, $code, $output);
+
+        // 프로젝트의 목록에 적으면 받는다
+        $file = APPPATH.'config/extra/custom_callables.php';
+        $this->backup[$file] = file_get_contents($file);
+        file_put_contents($file, str_replace("'functions' => []", "'functions' => ['get_demo_options']", $this->backup[$file]));
+        [$code, $output] = self::apply('web demoApply apply', $doc);
+        $this->assertSame(0, $code, $output);
+        $this->assertSame(['b', ['N']], (include APPPATH.self::FILE)['form'][0]['option_attributes']['option_data']['params']);
+    }
+
     /** 분할형: 여러 파일을 고치고, 없던 설정은 종류별 파일 끝에 적는다(파일이 없으면 만든다). 다른 리소스와 주석은 그대로다 */
     public function testSplitResource(): void
     {

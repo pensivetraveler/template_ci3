@@ -14,10 +14,11 @@ require_once APPPATH.'helpers/builder/builder_site_helper.php';
  * 설정 schema(config/extra/builder/schemas/*.php)로 본다:
  *   - 모르는 키, 타입, enum (예전 mode 값 add·edit 는 경고 — 로더가 create·update 로 바꿔 넣는다)
  *   - 구조 값(경로·함수·뷰·태그 이름이 되는 값)의 허용 목록·패턴 (componentization-review.md 6장)
+ *   - 서버가 부르는 이름(검사 규칙, 선택지의 함수·모델 메서드, perform)이 허용 목록에 있는지 (CALLABLES, resources.md 6-1장)
  *   - 없는 설정·필드 참조 (formConfig 가 가리키는 form 설정, show_if_field, 탭 이름, 메뉴의 route·method)
  *   - 블록 정의의 controls (편집기의 입력): 가리키는 prop 이 있는지, 견본 값이 맞는지
  *   - 화면 블록 widgets (ResourceWidgetCheckTrait): 겹치는 id, 블록 settings, 리소스·검색 폼 연결. id 가 없으면 경고 — 로더가 위치 id 를 붙인다. PHP 설정 파일은 고쳐 쓰지 않는다
- * 결과는 [['level' => error|warning, 'config' => 설정 키, 'path' => 위치, 'message' => …], …].
+ * 결과는 [['level' => error|warning, 'config' => 설정 키, 'path' => 위치, 'message' => …], …]. 허용 목록에 없는 이름에는 'unlisted' => true 가 더 있다.
  *
  * CI 에 기대지 않는 클래스다(단위 시험이 설정 배열만 넣어 부른다). CLI 는 module/cli resource_check,
  * 개발 환경 화면 경고는 MY_Builder_WEB::viewApp() 이 부른다.
@@ -31,6 +32,28 @@ class Resource_checker
         'form' => 'form', 'list' => 'list', 'filter' => 'filter', 'view' => 'view', 'tabs' => 'tabs', 'excel' => 'excel', 'public' => 'public',
     ];
 
+    /** 설정 값으로 서버가 부르는 이름의 허용 목록. 프로젝트는 config/extra/custom_callables.php 에 더한다 (docs/builder/resources.md 6-1장) */
+    public const CALLABLES = [
+        'rules' => [
+            // CI Form_validation. is_array 는 배열 값을 통째로 검사하게 한다
+            'required', 'regex_match', 'matches', 'differs', 'is_unique', 'min_length', 'max_length', 'exact_length', 'valid_url', 'valid_email', 'valid_emails',
+            'valid_ip', 'valid_mac', 'alpha', 'alpha_numeric', 'alpha_numeric_spaces', 'alpha_dash', 'numeric', 'integer', 'decimal', 'greater_than', 'greater_than_equal_to',
+            'less_than', 'less_than_equal_to', 'in_list', 'is_natural', 'is_natural_no_zero', 'valid_base64', 'prep_url', 'strip_image_tags', 'encode_php_tags', 'is_array',
+            // MY_Form_validation (config 'regexp' 의 이름은 checkRules 가 더한다)
+            'strong_password', 'required_if', 'check_conditions', 'edit_unique', 'required_mod', 'required_if_value', 'required_if_empty_data', 'required_if_empty_file',
+            'is_numeric', 'valid_youtube', 'max_files', 'do_nothing', 'password_matches', 'alpha_uppercase', 'concat',
+            // PHP 함수. min·max 의 뜻은 화면 JS 에 있다
+            'trim', 'min', 'max',
+            // 화면 JS 에만 있는 규칙(파일 칸). 서버에서는 값이 비어 있어 실행되지 않는다
+            'dropzone_required', 'required_if_article_file_empty',
+        ],
+        'functions' => ['get_lang_options'],
+        'model_methods' => ['getList', 'getBigCfgList', 'getBigCodeList', 'getParentList'],
+        'controller_methods' => ['getClassList', 'logoutUser'],
+    ];
+
+    /** @var array CALLABLES 에 프로젝트의 이름을 더한 것 */
+    protected array $callables = [];
     /** @var array 컴포넌트 정의 [이름 => 정의] */
     protected array $components = [];
     /** @var array 설정 schema [이름 => 정의] */
@@ -51,9 +74,13 @@ class Resource_checker
     /**
      * @param array|null $components null 이면 config/extra/builder/components/*.php (+ $platform 폴더)
      * @param array|null $schemas    null 이면 config/extra/builder/schemas/*.php
+     * @param array|null $callables  프로젝트가 더하는 이름. null 이면 config/extra/custom_callables.php
      */
-    public function __construct(?array $components = null, ?array $schemas = null, string $platform = '')
+    public function __construct(?array $components = null, ?array $schemas = null, string $platform = '', ?array $callables = null)
     {
+        $file = APPPATH.'config/extra/custom_callables.php';
+        $this->callables = array_merge_recursive(self::CALLABLES, $callables ?? (is_file($file) ? include $file : []));
+
         // 이름이 틀린 정의 파일은 화면(get_builder_components)도 쓰지 않는다
         $this->components = $components ?? array_filter(self::readDefinitionFiles(self::componentDirs($platform)), function ($definition, $name) {
             return preg_match('/^(field|block)\.[a-z0-9_][a-z0-9_-]*$/D', $name) && ($definition['name'] ?? null) === $name;
@@ -510,6 +537,7 @@ class Resource_checker
             $this->addIssue('error', $path, (!empty($schema['structure']) ? 'structure value' : 'value')." '{$value}' does not match {$schema['pattern']}");
         }
 
+        if(isset($schema['callable']) && $value !== '') $this->checkCallable($value, $schema['callable'], $path);
         if(!empty($schema['same_config']) && $value !== '' && !isset($this->context['fields'][$value])) {
             $this->addIssue('error', $path, "field '{$value}' is not in this config");
         }
@@ -582,6 +610,13 @@ class Resource_checker
             if(is_array($route) && !array_key_exists($value['method'], $route['methods'] ?? [])) {
                 $this->addIssue('error', $this->join($path, 'method'), "method '{$value['method']}' is not in route_config[{$value['class']}].methods");
             }
+        }
+
+        // 선택지: method 를 서버가 부르는 종류만. api 의 method 는 HTTP 메서드, script 는 화면 JS 함수다
+        if(isset($props['option_type'], $props['option_data']) && is_string($value['option_type'] ?? null)) {
+            $kind = ['method' => 'controller_methods', 'model' => 'model_methods', 'custom' => 'functions'][$value['option_type']] ?? '';
+            $method = $value['option_data']['method'] ?? '';
+            if($kind !== '' && is_string($method) && $method !== '') $this->checkCallable($method, $kind, $this->join($path, 'option_data.method'));
         }
 
         // tabs 레이아웃: 칸의 tab 은 탭 정의에 있어야 한다 (없으면 화면은 error 로그 후 첫 탭에 넣음)
@@ -684,16 +719,33 @@ class Resource_checker
         if(!in_array($item['group'] ?? 'base', ['', 'base'], true)) $this->addIssue('error', "{$path}.group", 'record-picker is not supported in a group');
     }
 
-    /** 칸 rules: 규칙 이름 모양, required_mod[...] 의 mode, matches·password_matches 의 필드 */
+    /** 허용 목록에 있는 함수·메서드 이름인지. PHP 처럼 대소문자를 가리지 않는다. 개발자가 적은 것은 동작하므로 warning 이고, resource_apply 는 거부한다 */
+    protected function checkCallable(string $name, string $kind, string $path): void
+    {
+        if(in_array(strtolower($name), array_map('strtolower', $this->callables[$kind]), true)) return;
+        $this->addIssue('warning', $path, "'{$name}' is not in the allowed {$kind} - see config/extra/custom_callables.php", ['unlisted' => true]);
+    }
+
+    /** 허용 목록에 있는 검사 규칙인지. CI 는 모르는 규칙과 같은 이름의 PHP 함수를 요청 값으로 부른다. 부를 것이 없는 이름(오타)은 채운 값을 늘 거부하므로 error */
+    protected function checkRuleName(string $name, string $path): void
+    {
+        if(in_array($name, $this->callables['rules'], true)) return;
+        if(isset($this->config['regexp'][$name]) && !function_exists($name)) return;
+        $runs = strpos($name, 'callback_') === 0 || function_exists($name) || (class_exists('MY_Form_validation', false) && method_exists('MY_Form_validation', $name));
+        $this->addIssue($runs ? 'warning' : 'error', $path, "'{$name}' is not in the allowed rules - see config/extra/custom_callables.php", ['unlisted' => true]);
+    }
+
+    /** 칸 rules: 허용 목록의 규칙 이름, required_mod[...] 의 mode, matches·password_matches 의 필드 */
     protected function checkRules(string $rules, string $path): void
     {
         if($rules === '') return;
-        foreach (preg_split('/\|(?![^\[]*\])/', $rules) as $rule) {
-            if($rule === '') continue;
-            if(!preg_match('/^([a-z_][a-z0-9_]*)(?:\[(.*)\])?$/s', $rule, $m)) {
+        foreach (preg_split('/\|(?![^\[]*\])/', $rules) ?: [''] as $rule) {
+            // 줄바꿈은 받지 않는다. CI 의 정규식은 줄마다 찾으므로 do_nothing[(줄바꿈)phpversion[x] 를 phpversion 으로 읽는다
+            if(!preg_match('/^([A-Za-z_][A-Za-z0-9_]*)(?:\[(.*)\])?$/D', $rule, $m)) {
                 $this->addIssue('error', $path, "invalid rule '{$rule}'");
                 continue;
             }
+            $this->checkRuleName($m[1], $path);
             $param = $m[2] ?? '';
             if($m[1] === 'required_mod') {
                 foreach (explode('|', $param) as $mode) $this->checkValue($mode, ['ref' => 'mode'], "{$path}:required_mod");
@@ -718,9 +770,9 @@ class Resource_checker
         return $path === '' ? $key : "{$path}.{$key}";
     }
 
-    protected function addIssue(string $level, string $path, string $message): void
+    protected function addIssue(string $level, string $path, string $message, array $extra = []): void
     {
-        $this->issues[] = ['level' => $level, 'config' => $this->context['config'] ?? '', 'path' => $path, 'message' => $message];
+        $this->issues[] = ['level' => $level, 'config' => $this->context['config'] ?? '', 'path' => $path, 'message' => $message] + $extra;
     }
 
     /** 사람이 읽는 한 줄 */

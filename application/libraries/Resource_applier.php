@@ -428,7 +428,11 @@ class Resource_applier
     /* 결과 검사                                                         */
     /* --------------------------------------------------------------- */
 
-    /** 적용한 뒤의 설정 전체를 검사기로 본다. 이 리소스에 error 가 있거나 다른 설정에 새 error 가 생기면 예외 */
+    /**
+     * 적용한 뒤의 설정 전체를 검사기로 본다. 이 리소스에 error 가 있거나 다른 설정에 새 error 가 생기면 예외.
+     * 허용 목록에 없는 함수·규칙 이름은 warning 이어도 error 와 같다. 이름이 그대로여도 인자가 바뀔 수 있어 파일에 있던 것도 거부한다.
+     * 화면 하나의 JSON 은 이름과 인자를 바꿀 수 없으므로 새로 생긴 것만 본다
+     */
     private function checkResult(array $doc, array $wanted, array $settings, array &$plan, array $original): void
     {
         [$flag, $class] = [$doc['platform'], $doc['class']];
@@ -460,8 +464,9 @@ class Resource_applier
         foreach ($run($config, $replace) as $issue) {
             $line = Resource_checker::format($issue);
             $isOwn = in_array($issue['config'], $names, true) || ($issue['config'] === 'route_config' && preg_match('/^'.$class.'(?:[.\[]|$)/D', $issue['path']));
-            if($issue['level'] === 'error' && ($isOwn || !in_array($line, $known, true))) $errors[] = self::printable($line);
-            elseif($issue['level'] !== 'error' && !in_array($line, $known, true)) $plan['warnings'][] = self::printable($line);
+            $isNew = !in_array($line, $known, true);
+            if($issue['level'] === 'error' ? $isOwn || $isNew : !empty($issue['unlisted']) && ($isNew || $isOwn && isset($doc['resource']))) $errors[] = self::printable($line);
+            elseif($issue['level'] !== 'error' && $isNew) $plan['warnings'][] = self::printable($line);
         }
         self::stopOn('the result has errors, nothing was written', $errors);
     }

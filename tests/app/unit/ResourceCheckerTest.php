@@ -163,6 +163,94 @@ class ResourceCheckerTest extends TestCase
         $this->assertSame([], $this->check($this->form(['attributes' => ['data-x' => '1', 'aria-label' => 'n', 'autocomplete' => 'off']])));
     }
 
+    /** 서버가 부르는 이름은 허용 목록에 있는 것뿐이다 (빌더-264, resources.md 6-1장). 규칙마다 수준과 unlisted 표시 */
+    public function testRuleNames(): void
+    {
+        $this->assertSame([], $this->check($this->form(['rules' => 'trim|required|in_list[a,b]|regex_match[/^[A-Z][A-Z0-9_]*$/]|concat[name,name|&#95;]|min[1]|max[3]|dropzone_required|do_nothing'])));
+
+        // 없는 이름은 칸에 채운 값을 늘 거부한다. 모양이 틀린 이름은 부르는 길이 없거나(::) PHP 함수가 된다(\)
+        foreach (['trim|requird', 'trim|isset', 'trim||required', 'trim|', '|trim', ' trim', 'trim ', "trim\n", '\phpversion', 'DateTime::createFromFormat', 'trim[1]x', "do_nothing[\nphpversion[x]"] as $rules) {
+            $this->assertNotSame([], $this->lines($this->check($this->form(['rules' => $rules])), 'error'), json_encode($rules));
+        }
+        // 부를 것이 있는 이름은 개발자가 적었을 수 있으므로 warning 이고, resource_apply 가 거부하게 표시한다
+        foreach (['trim|phpversion', 'phpversion[1]', 'trim|PhpVersion', 'system[x]', 'callback_checkName', 'callback_phpversion[a]', 'callback_trim'] as $rules) {
+            $issues = $this->check($this->form(['rules' => $rules]));
+            $this->assertSame([['warning', true]], array_map(function ($issue) { return [$issue['level'], $issue['unlisted'] ?? false]; }, $issues), $rules);
+        }
+        // 배열로 적은 규칙과 닫힘 함수는 설정에 적을 수 없다
+        foreach ([['trim', 'phpversion'], [['a', 'phpversion']], function () { return true; }] as $rules) $this->assertIssue($this->check($this->form(['rules' => $rules])), 'error', '[0].rules: expected string');
+
+        // 검색 폼과 상세 화면의 칸도 같다
+        $this->assertIssue($this->check(['filter_items_config' => ['filters' => [['field' => 'name', 'rules' => 'phpversion']]]]), 'warning', "'phpversion' is not in the allowed rules");
+        $this->assertIssue($this->check(['view_items_config' => [['field' => 'name', 'rules' => 'phpversion']]]), 'warning', "'phpversion' is not in the allowed rules");
+
+        // 정규식 규칙(regexp_config.php)은 적지 않아도 된다. 이름이 PHP 함수와 같으면 그 함수도 불린다
+        $regexp = ['regexp' => ['valid_code' => ['exp' => 'x', 'flags' => ''], 'phpversion' => ['exp' => 'x', 'flags' => '']]];
+        $this->assertSame([], $this->check($regexp + $this->form(['rules' => 'trim|valid_code'])));
+        $this->assertCount(1, $this->check($regexp + $this->form(['rules' => 'phpversion'])));
+    }
+
+    /** 목록의 규칙은 검사 클래스에 있는 메서드이거나 까닭을 아는 이름이고, 규칙이 아닌 공개 메서드는 없다 */
+    public function testListedRulesExist(): void
+    {
+        require_once BASEPATH.'libraries/Form_validation.php';
+        require_once APPPATH.'libraries/MY_Form_validation.php';
+        $missing = array_filter(Resource_checker::CALLABLES['rules'], function ($name) { return !method_exists('MY_Form_validation', $name); });
+        $this->assertSame(['is_array', 'trim', 'min', 'max', 'dropzone_required', 'required_if_article_file_empty'], array_values($missing));
+        foreach (['run', 'set_rules', 'set_data', 'set_message', 'reset_validation', 'addMethod', 'error_array', 'get_error_msg', 'set_value', '__call', '__construct'] as $name) {
+            $this->assertTrue(method_exists('MY_Form_validation', $name), $name);
+            $issues = $this->check($this->form(['rules' => 'trim|'.$name]));
+            $this->assertSame([true], array_column($issues, 'unlisted'), $name);
+        }
+        // 새로 더한 규칙을 목록에 빠뜨리지 않게 견준다
+        $other = ['addMethod', '__call', '__construct', 'build_error_msg', 'error_array', 'get_error_msg', 'error', 'error_string'];
+        $own = array_filter((new ReflectionClass('MY_Form_validation'))->getMethods(ReflectionMethod::IS_PUBLIC), function ($method) { return $method->class === 'MY_Form_validation'; });
+        $this->assertSame([], array_values(array_diff(array_column($own, 'name'), $other, Resource_checker::CALLABLES['rules'])));
+    }
+
+    /** 선택지의 함수·모델 메서드·컨트롤러 메서드와 perform */
+    public function testCallableNames(): void
+    {
+        $option = function (string $type, $method): array { return ['option_type' => $type, 'option_data' => ['model' => 'Model_Item', 'method' => $method, 'params' => []], 'render' => ['id' => 'a', 'text' => 'b']]; };
+        foreach ([['custom', 'get_lang_options'], ['custom', 'Get_Lang_Options'], ['model', 'getList'], ['model', 'getlist'], ['method', 'getClassList'], ['api', 'post'], ['script', 'anyScreenFunction'], ['yn', 'phpversion']] as [$type, $method]) {
+            $this->assertSame([], $this->check($this->form(['option_attributes' => $option($type, $method)])), "{$type} {$method}");
+        }
+        foreach ([['custom', 'phpversion'], ['custom', 'PhpVersion'], ['custom', 'getList'], ['model', 'truncate'], ['model', 'deleteAllTables'], ['model', 'get_lang_options'], ['method', 'delFileData'], ['method', 'getList']] as [$type, $method]) {
+            $places = [
+                'form_items_config' => $this->form(['option_attributes' => $option($type, $method)]),
+                'form_items_config [0].list_attributes' => $this->form(['list_attributes' => ['option_attributes' => $option($type, $method)]]),
+                'list_items_config' => ['list_items_config' => [['field' => 'name', 'option_attributes' => $option($type, $method)]]],
+                'filter_items_config' => ['filter_items_config' => ['filters' => [['field' => 'name', 'option_attributes' => $option($type, $method)]]]],
+                'view_items_config' => ['view_items_config' => [['field' => 'name', 'option_attributes' => $option($type, $method)]]],
+            ];
+            foreach ($places as $place => $over) {
+                $issues = $this->check($over);
+                $this->assertSame([['warning', true]], array_map(function ($issue) { return [$issue['level'], $issue['unlisted'] ?? false]; }, $issues), "{$place} {$type} {$method}");
+                $this->assertStringContainsString('option_data.method', $issues[0]['path']);
+            }
+        }
+        foreach (['\phpversion', 'DateTime::createFromFormat', ' phpversion', "get_lang_options\n", ['DateTime', 'createFromFormat']] as $method) {
+            $this->assertNotSame([], $this->lines($this->check($this->form(['option_attributes' => $option('custom', $method)])), 'error'), json_encode($method));
+        }
+        $this->assertIssue($this->check($this->form(['option_attributes' => $option('Custom', 'phpversion')])), 'error', 'option_type');
+
+        $route = $this->base()['route_config'];
+        $route['items']['methods']['run'] = ['category' => 'action', 'properties' => ['perform' => 'logoutUser']];
+        $this->assertSame([], $this->check(['route_config' => $route]));
+        $route['items']['methods']['run']['properties']['perform'] = 'delFileData';
+        $this->assertIssue($this->check(['route_config' => $route]), 'warning', "run.properties.perform: 'delFileData' is not in the allowed controller_methods");
+    }
+
+    /** 프로젝트가 더하는 자리. 템플릿의 파일은 비어 있고, 설정 값(config)에 같은 이름을 적어도 읽지 않는다 */
+    public function testProjectNames(): void
+    {
+        $this->assertSame(['rules' => [], 'functions' => [], 'model_methods' => [], 'controller_methods' => []], include APPPATH.'config/extra/custom_callables.php');
+        $config = array_merge($this->base(), ['form_items_config' => [['field' => 'name', 'rules' => 'trim|callback_checkName|zip_code', 'option_attributes' => ['option_type' => 'custom', 'option_data' => ['method' => 'get_shop_options', 'params' => []]]]]]);
+        $this->assertCount(3, $this->check($config + ['custom_callables' => ['rules' => ['zip_code']], 'callables' => ['rules' => ['zip_code']]]));
+        $checker = new Resource_checker(null, null, 'admin', ['rules' => ['callback_checkName', 'zip_code'], 'functions' => ['get_shop_options']]);
+        $this->assertSame([], $checker->checkPlatform($config, 'admin'));
+    }
+
     public function testMissingConfigAndFieldReferences(): void
     {
         $route = $this->base()['route_config'];

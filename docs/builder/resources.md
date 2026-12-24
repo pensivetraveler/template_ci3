@@ -124,6 +124,7 @@ php index.php module/cli resource_check admin
 |---|---|---|
 | `route_config`(route·methods), `{flag}_nav_menu`, `form_*`·`list_*`·`filter_*`·`view_*`·`tabs_*`·`excel_*`·`public_*_config` 의 **모르는 키·타입·enum** | 칸은 컴포넌트 schema `components/field._base.php`, 나머지는 `config/extra/builder/schemas/{route,nav,form,list,filter,view,tabs,excel,public}.php` | error |
 | **구조 값** — 뷰·경로 이름(type·subtype·group 뷰·list_type), 함수 이름(`render.callback`·`onclick.kind`·`onchange`·`change_after.callback`·option `method`·`script`·`perform`·버튼 `action`), 태그 이름(`help_block.tag`), HTML 속성 이름(`on*` 이벤트 속성은 거부) | schema 의 `pattern`·`enum` (`structure: true`) | error |
+| **서버가 부르는 이름** — 칸의 `rules`, 선택지의 `method`(`option_type` 이 `custom`·`model`·`method`), `perform` | 허용 목록 (6-1) | 부를 것이 없는 규칙 이름(오타)은 error, 나머지는 warning. `resource_apply` 는 모두 거부 |
 | 없는 설정·필드 참조 — `formConfig`·`filterConfig`·`viewConfig`·`tabsConfig`·`resourceConfig` 가 가리키는 설정, `baseMethod`, `show_if_field`·`matches[x]`, 칸의 `tab`(탭 정의가 있을 때), 메뉴의 `class`·`method` | 같은 플랫폼 설정 | error (`allows` 에 없는 메서드는 warning) |
 | 예전 칸 mode `add`·`edit` (`required_mod[…]`·`view_mod`) | `field._base` `definitions.mode.legacy` | warning — 로더가 `create`·`update` 로 바꿔 넣으므로 동작은 같다 |
 | 메서드의 `access`(web): 모르는 값·빈 목록 / 관리자 설정에 적음 | schema, `ACCESS_PLATFORMS` | error |
@@ -145,6 +146,50 @@ php index.php module/cli resource_check admin
 - **개발 환경 화면 경고**: `ENVIRONMENT=development` 이면 화면마다 그 화면이 읽는 route·엔티티 설정을 검사해 내용 위에 알림으로 보여 준다(`MY_Builder_WEB::checkScreenConfig()`, 뷰 `layout/config_issues.php`, 20개까지). 운영·시험 환경에서는 검사하지 않는다. 화면은 고친 뒤의 값을 보므로 예전 mode 경고는 이 명령에서만 나온다.
 - 검사기는 `libraries/Resource_checker.php`(CI 에 기대지 않음 — 단위 시험 `ResourceCheckerTest`가 설정 배열만 넣어 부름). 쓰이지 않는 빌더 키(문서의 "미구현")도 schema 에 **알려진 키**로 적혀 있다 — 지우지 않는 확장 지점이다. 새 키를 코드에 더하면 schema 에도 더한다(아니면 이 명령이 "unknown key").
 - 템플릿 자체 설정은 통과해야 한다(통합 시험 `ResourceCheckCliTest`).
+
+### 6-1. 서버가 부르는 이름의 허용 목록
+
+설정에는 서버가 그대로 부르는 이름이 있다. 바깥에서 만든 JSON 이 아무 함수나 부르지 못하게, 쓸 수 있는 이름을 정해 둔다(빌더-264).
+
+| 자리 | 부르는 곳 | 목록 | 템플릿의 이름 |
+|---|---|---|---|
+| 칸의 `rules` | CI `Form_validation::_execute()`. 모르는 규칙과 같은 이름의 PHP 함수가 있으면 **요청 값을 넣어** 부른다. `callback_x` 는 컨트롤러의 `x()` | `rules` | CI·`MY_Form_validation` 의 규칙, `trim`·`min`·`max`, 화면 JS 에만 있는 파일 칸 규칙 둘 |
+| `option_type: custom` 의 `option_data.method`·`params` | `getOptions()` 의 `call_user_func_array` | `functions` | `get_lang_options` |
+| `option_type: model` 의 `method`·`params` | `getOptions()`. 모델의 메서드 | `model_methods` | `getList`·`getBigCfgList`·`getBigCodeList`·`getParentList` |
+| `option_type: method` 의 `method`·`params` | `getOptions()`. 컨트롤러의 메서드(`protected` 도) | `controller_methods` | `getClassList` |
+| 메서드 설정의 `properties.perform` | `MY_Builder_WEB::_remap()` | `controller_methods` | `logoutUser` |
+
+- 템플릿의 이름은 `Resource_checker::CALLABLES` 에 있다. `config/extra/regexp_config.php` 에 더한 정규식 규칙은 따로 적지 않아도 된다(PHP 함수와 이름이 같으면 안 된다).
+- 함수·메서드 이름은 PHP 처럼 대소문자를 가리지 않는다. 규칙 이름은 가린다. `\이름`, `클래스::메서드`, 배열, 닫힘 함수, 줄바꿈이 든 규칙은 모양 검사에서 error 다.
+- 화면에서 부르는 JS 함수 이름(`render.callback`·`onclick.kind`·버튼 `action`, `option_type: script` 등)은 이 목록이 아니라 이름의 모양만 본다.
+
+**이름 더하기**: `config/extra/custom_callables.php` 에 적는다. 이 파일은 검사기가 직접 읽는다. JSON 으로는 바꿀 수 없다.
+
+```php
+return [
+    'rules' => ['zip_code', 'callback_checkName'],
+    'functions' => ['get_shop_options'],
+    'model_methods' => [],
+    'controller_methods' => [],
+];
+```
+
+적은 이름은 바깥에서 만든 JSON 도 **인자를 정해** 부를 수 있다. 파일·명령·메일·저장을 하는 함수는 적지 않는다.
+
+**수준**
+- `resource_check`: 개발자가 적은 이름은 지금도 동작하므로 warning 이다. 부를 것이 없는 규칙 이름(`requird`, 빈 이름, `isset`)은 칸에 값을 채우면 늘 거부되므로 error 다. 화면 JS 에만 있는 규칙을 프로젝트가 더했다면 `rules` 에 적어야 error 가 없어진다.
+- `resource_apply`·`page_apply`: 목록에 없으면 거부하고 파일을 쓰지 않는다. 리소스 전체의 JSON 은 파일에 있던 이름도 거부한다. 이름이 그대로여도 `params` 가 바뀔 수 있기 때문이다. 화면 하나의 JSON 은 `rules`·`option_data` 를 바꿀 수 없으므로 파일에 있던 warning 에는 막히지 않는다.
+- 화면과 API 가 실행될 때는 막지 않는다. 설정은 파일에서만 오고, 요청·초안(12장)·덮어쓰기 층(8장)의 값은 이 자리에 닿지 않는다.
+
+**파생 프로젝트를 올릴 때**: 두 플랫폼을 검사해 `is not in the allowed` 줄을 본다. 맞는 이름이면 위 파일에 더하고, 오타면 고친다.
+
+```bash
+php index.php module/cli resource_check admin | grep 'is not in the allowed'
+```
+
+```bash
+php index.php module/cli resource_check web | grep 'is not in the allowed'
+```
 
 ## 7. 형식 변환 명령
 
@@ -322,6 +367,7 @@ php index.php module/cli resource_apply web home apply < home.json
 - `base_hash` 가 없거나 파일의 지금 해시와 다르다. 파일과 JSON 의 다른 곳을 보인다(내보낸 뒤 파일에서 바뀐 것과 JSON 에서 고친 것이 함께 나온다). 다시 내보내 고친다.
 - 바꿀 곳에 계산하는 값이 있거나, 한 번만 적힌 배열이 아니거나, 다른 코드가 바꾼 값이다(10장과 같은 판정).
 - 적용한 결과를 `resource_check` 의 schema 검사로 보아 이 리소스에 error 가 있거나 다른 설정에 새 error 가 생긴다. 전부터 있던 다른 리소스의 error 는 막지 않는다. DB 의 칸은 보지 않으므로 적용한 뒤 `resource_check` 를 돌린다.
+- 검사 규칙이나 서버가 부르는 함수·메서드 이름이 허용 목록에 없다(6-1).
 - 심볼릭 링크 너머의 파일, 쓸 수 없는 파일, 소유자·권한을 지킬 수 없는 파일.
 
 **같은 JSON 을 다시 적용하면** 파일이 이미 그 값이므로 `nothing to change`(종료 코드 0). 그 뒤 파일이 바뀌었으면 해시가 달라 멈춘다. id 없는 새 블록이 든 JSON 도 다시 적용하면 멈춘다(처음에 준 id 가 JSON 에 없다).
