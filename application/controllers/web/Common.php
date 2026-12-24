@@ -17,6 +17,12 @@ class Common extends MY_Builder_WEB
     /** @var string|array 지금 화면을 누가 여는지 (get_route_access) */
     protected $access = [];
 
+    /** 화면 컨트롤러가 정한 제목·검색 정보 (setSeo). 메서드 설정의 seo 위에 덮는다 */
+    private array $seo = [];
+
+    /** 이 화면의 대표 경로 (getCanonicalPath) */
+    private string $canonicalPath = '/';
+
     function __construct()
     {
         $this->flag = 'web';
@@ -26,6 +32,7 @@ class Common extends MY_Builder_WEB
 
         $this->defaultController = 'home';
         $this->baseViewPath = 'web/layout/index';
+        $this->load->helper('builder/builder_page');
         // 사용자 페이지의 API 는 /api/* 다
         $this->apiUri = base_url($this->apiFlag.'/');
         $this->addJsVars(['API_BASE_URI' => $this->apiUri]);
@@ -42,6 +49,13 @@ class Common extends MY_Builder_WEB
         if($isOpen && $this->session->userdata('token') && !$this->isSessionTokenCurrent()) $this->destroyUserData();
     }
 
+    /** 칸 이름은 관리자 화면·API 와 같은 것(admin/form)을 쓴다. language/{언어}/web/ 에 적은 묶음('company' 등)은 묶음째로 이긴다 */
+    protected function loadConfigs($builderConfigs = []): void
+    {
+        $this->lang->load('admin/form', $this->config->item('language'));
+        parent::loadConfigs($builderConfigs);
+    }
+
     public function _remap($method, $params = [])
     {
         if($this->router->class === 'common') {
@@ -55,6 +69,7 @@ class Common extends MY_Builder_WEB
         if($this->fragment === null) {
             $method = $this->findScreenFunction($method);
             if($method === '') $this->denyUnknownScreen();
+            $this->canonicalPath = $this->getCanonicalPath($method, $params);
         }
 
         parent::_remap($method, $params);
@@ -127,6 +142,91 @@ class Common extends MY_Builder_WEB
             if($message !== '') set_status_header($status);
         }
         parent::denyScreen($message, $url, $status);
+    }
+
+    /* 제목·검색 정보와 바깥 틀 (views/web/layout/index.php) */
+
+    /** 화면 함수에서 제목·설명·이미지·noindex 를 정한다(레코드 제목 등). 적은 키만 설정의 seo 를 덮는다 */
+    protected function setSeo(array $seo): void
+    {
+        $this->seo = array_merge($this->seo, $seo);
+    }
+
+    /**
+     * 같은 화면을 여는 여러 주소(/home, /home/index, ?utm=…, 뒤에 붙인 아무 값) 가운데 검색 엔진에 알릴 하나.
+     * 뒤의 값은 화면 함수가 받는 것만 넣는다
+     */
+    protected function getCanonicalPath(string $method, array $params): string
+    {
+        $class = $this->resourceLoader->routeKey($this->router->class);
+        $properties = $this->routeConfig['properties'];
+        $count = method_exists($this, $method) ? (new ReflectionMethod($this, $method))->getNumberOfParameters() : 0;
+        $params = array_map('rawurlencode', array_slice(array_map('strval', $params), 0, $count));
+
+        $name = $this->blockScreenMethod();
+        // 기준 메서드는 클래스 주소로 연다. noIndex 화면은 클래스 주소가 기준 메서드로 옮겨진다
+        $isBase = $name === $properties['baseMethod'] && !$properties['noIndex'] && ($name === 'index' || !count($params));
+        return '/'.implode('/', array_merge([$class], $isBase ? [] : [$name], $params));
+    }
+
+    protected function getSiteName(): string
+    {
+        $isKorean = $this->config->item('language') === 'korean';
+        return (string)(($isKorean ? APP_NAME_KR : APP_NAME) ?: (APP_NAME ?: APP_NAME_KR));
+    }
+
+    /**
+     * 빌더의 화면 스크립트(jQuery·Bootstrap·BuilderWidgets …)가 필요한 화면인지. 필요 없으면 CSS 만 붙는다.
+     * 블록은 정의(components/block.*.php)의 js 로 안다. widgets 없이 목록·폼 화면을 쓰면 준비한 설정(WIDGETS)이 있다
+     */
+    protected function needsBuilderScripts(): bool
+    {
+        if(!$this->hasWidgets()) return !empty($this->jsVars['WIDGETS']);
+        foreach ($this->blocks as $block) {
+            if(!empty($this->getBlockDefinition($block['component'])['js'])) return true;
+        }
+        return false;
+    }
+
+    protected function afterViewApp($data = []): array
+    {
+        $data = parent::afterViewApp($data);
+
+        // 플랫폼 이름('Web')만 있는 경로 표시는 내지 않는다. 화면 제목은 seo 로 정한다
+        if(count($this->titleList) < 2) $this->titleList = [];
+
+        $seo = $this->methodConfig['seo'] ?? [];
+        $data['meta'] = get_page_meta(array_merge(is_array($seo) ? $seo : [], $this->seo), $this->getSiteName(), get_site_url(), $this->canonicalPath, $this->access === 'public');
+
+        $data['hasBuilderScripts'] = $this->needsBuilderScripts();
+        if(!$data['hasBuilderScripts']) {
+            // viewWidgets() 가 늘 붙이는 블록 시작 스크립트. jQuery·BuilderWidgets 가 없으면 오류가 난다
+            $script = base_url('public/assets/builder/js/app-page-widgets.js');
+            $this->addJS['tail'] = array_values(array_diff(unravel_list($this->addJS['tail']), [$script]));
+        }
+
+        $this->phptojs->put($this->getPageVars());
+        return $data;
+    }
+
+    /**
+     * 화면 스크립트의 common 변수. 훅(MY_Hooks::setPHPVars)이 넣은 값은 언어 파일 전체와 관리자 도구 주소까지 있어 여기 적은 것으로 바꾼다.
+     * 로그인하지 않은 사람에게도 나가므로 화면이 addJsVars() 로 더하는 값도 공개해도 되는 것이어야 한다
+     */
+    private function getPageVars(): array
+    {
+        $vars = array_diff_key($this->jsVars, ['MODULE_URI' => true]);
+        return array_merge([
+            'HOST_URI' => base_url(),
+            // 첫 플랫폼의 주소에는 플랫폼 이름이 없다 (/web/home 은 404)
+            'BASE_URI' => base_url($this->baseUri),
+            'CURRENT_URI' => $this->href,
+            'HOOK_PHPTOJS_VAR_ISLOGIN' => $this->isLoggedIn,
+            // 본인 세션의 API 토큰. 비로그인은 빈 값
+            'HOOK_PHPTOJS_VAR_TOKEN' => $this->isLoggedIn ? ltrim(($this->config->item('token_prefix') ?: '').' '.$this->session->userdata('token')) : '',
+            'LOCALE' => get_page_locale($this->lang->language, $vars['WIDGETS'] ?? []),
+            'ERRORS' => [],
+        ], $vars);
     }
 
     /* 메뉴 권한 대신 access */

@@ -45,6 +45,9 @@ class MY_Exceptions extends CI_Exceptions
             if(defined('BUILDER_FLAGNAME') && (config_item('life_cycle') || strlen(get_path()) > 0)) {
                 $this->config->config['error_occurs'] = true;
                 $this->config->config['error_views_path'] = get_error_views_path();
+            }elseif($status_code === 404 && is_dir(VIEWPATH.get_path().'/errors/html')) {
+                // 라우터에서 난 404 는 컨트롤러·빌더 상수가 아직 없다. 자기 오류 화면이 있는 플랫폼(web)만 그것을 쓴다
+                $this->config->config['error_views_path'] = VIEWPATH.get_path().'/errors/';
             }
             // 메시지에 요청 값·SQL 이 섞일 수 있어 글자로 출력한다
             return parent::show_error(html_escape($heading), html_escape($message), $template, $status_code);

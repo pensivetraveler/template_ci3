@@ -19,7 +19,8 @@ class ApiClient
      */
     public function request(string $method, string $path, array $data = [], array $env = [], array $extraHeaders = []): ApiResponse
     {
-        $headers = array_merge(['X-Requested-With: XMLHttpRequest'], $extraHeaders);
+        // 같은 헤더를 두 번 보내면 앞의 것만 남는다 → 주소창으로 연 것처럼 보내려면 'X-Requested-With: none'
+        $headers = preg_grep('#^X-Requested-With:#i', $extraHeaders) ? $extraHeaders : array_merge(['X-Requested-With: XMLHttpRequest'], $extraHeaders);
         if ($this->token) $headers[] = 'Authorization: '.$this->token;
         if ($this->cookies) $headers[] = 'Cookie: '.implode('; ', array_map(function ($k, $v) { return "$k=$v"; }, array_keys($this->cookies), $this->cookies));
         if ($env) $headers[] = 'X-Test-Env: '.base64_encode(json_encode($env));

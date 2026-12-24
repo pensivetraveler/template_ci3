@@ -51,7 +51,9 @@ window.onerror = function(event, source, lineno, colno, error) {
 
 window.onload = function(){
 	setTimeout(function() {
-		showErrorModal(document.getElementById('errorModal'), window[appName].ERRORS);
+		// 오류 창이 없는 화면(사용자 페이지)에서는 브라우저 콘솔에만 남는다
+		const modal = document.getElementById('errorModal');
+		if(modal) showErrorModal(modal, window[appName].ERRORS);
 	}, 500)
 };
 

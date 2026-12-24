@@ -174,7 +174,7 @@ Bootstrap 버튼처럼 색이 CSS 변수로 나오지 않는 부분이 이 테�
 | 본문 | 공개 화면은 서버 HTML 에 내용이 있어야 한다. 스크립트는 보조로만 |
 | 메서드 `seo` | `title`·`description`·`image`·`noindex`. 상세 화면은 `bind` 로 레코드 칸에 연결. 이름이 같은 기존 `properties.seo`(불, 읽는 코드 없음)는 건드리지 않는다 |
 | 자동 처리 | canonical·OG 는 `seo` 값으로 만든다. `member`·`guest` 화면과 검색 결과는 `noindex` |
-| 주소의 기준 | canonical·사이트맵은 설정에 적은 사이트 주소로 만든다. `base_url` 이 비어 있으면 요청의 Host 를 따를 수 있다(`config/config.php:26`) |
+| 주소의 기준 | canonical·사이트맵은 설정에 적은 사이트 주소(`.env` 의 `APP_URL`)로 만든다. `base_url` 이 비어 있으면 요청의 Host 를 따를 수 있다(`config/config.php:26`). `APP_URL` 이 비었거나 주소 모양이 아니면 canonical·`og:url` 을 내지 않는다 |
 | 상태 코드 | 없는 레코드·닫힌 글은 404. 메인으로 돌려보내지 않는다 |
 | 사이트맵·robots | `public` 이고 `noindex` 가 아닌 화면 + `Public_reader` 의 행. `robots.txt` 는 지금 없다 |
 
@@ -232,6 +232,17 @@ Bootstrap 버튼처럼 색이 CSS 변수로 나오지 않는 부분이 이 테�
     - W8 이 볼 것: `permission.web: 'member'` 의 판단은 `is_route_access_allowed('member', …)` 를 그대로 쓸 수 있다. 화면의 `access` 는 `/api/*` 를 열지 않는다.
     - W11 이 볼 것: 회원 화면을 거부할 때 돌아올 주소는 아직 넘기지 않는다.
     - 주소: `app`·`adm`·`admin`·`module`·`api` 로 **시작하는** 이름(`/apply`, `/application` 등)은 web 주소 규칙(`custom_routes.php` 의 `except_routes`)에서 빠지고 `MY_Router` 가 따로 찾는다. 화면은 열리지만 `/apply/12` 의 12 가 메서드 이름으로 읽혀 404 다. 이런 이름의 화면에 번호 주소가 필요하면 규칙을 먼저 고친다.
+  - W3 (2026-12-24, 빌더-192): 바깥 틀은 `views/web/layout/index.php`·`includes/head.php`·`tail.php`, 값은 `web/Common::afterViewApp()` 과 `helpers/builder/builder_page_helper.php` 가 만든다. 시험은 `WebPageTest`·`PageMetaTest`·`ResourceCheckerTest::testScreenAccess`.
+    - 제목은 `{seo.title} - {사이트 이름}`(한국어면 `APP_NAME_KR`, 아니면 `APP_NAME`). 화면 함수에서 `setSeo(['title' => …])` 로 덮는다. **`bind` 는 schema 에 아직 없다**(적으면 모르는 키 error) — W9 가 더하고 `setSeo()` 로 넣는다.
+    - canonical 은 화면마다 하나다: `/home`·`/home/index`·`/home/index/아무거나`·`?utm=…` 은 모두 `/home`. 화면 함수가 받는 값만 뒤에 붙고 쿼리는 버린다. `getCanonicalPath()` 로 바꿀 수 있다. noindex 화면에는 canonical 이 없고, `member`·`guest` 화면은 `seo.noindex: false` 를 적어도 noindex 이며 설명·OG 를 내지 않는다.
+    - 화면 스크립트(jQuery·Bootstrap·BuilderWidgets …)는 그것이 필요한 블록이 있을 때만 붙는다(`needsBuilderScripts()`: 블록 정의의 `js`). 없으면 스크립트 0개다.
+    - `common` 변수는 훅이 넣은 값(언어 파일 전체, `MODULE_URI`)을 버리고 `getPageVars()` 가 적은 것만 낸다. 문구는 스크립트가 찾는 것(`PAGE_SCRIPT_LOCALE`)과 이 화면 블록 설정이 쓰는 칸 이름만. 스크립트에 새 문구를 넣고 목록에 빠뜨리면 `testScriptLocaleIsComplete` 가 실패한다. **화면이 `addJsVars()` 로 더하는 값은 익명에게 나간다.**
+    - 칸 이름은 관리자와 같은 `language/{언어}/admin/form_lang.php` 를 먼저 읽고 `language/{언어}/web/` 이 묶음째 덮는다. 경로 표시 이름은 `web/nav_lang.php` 에 적는다.
+    - 404 는 `views/web/errors/html/`. 라우터에서 난 것(컨트롤러 없음)도 `MY_Exceptions::show_error` 가 이 폴더를 찾아 쓴다. 폴더가 없는 플랫폼(admin·module)과 API 는 전과 같다. 이 화면은 컨트롤러 없이 그려지므로 `$this`·DB 에 기대지 않는다. 500 의 자세한 내용은 개발 환경에서만 보인다.
+    - 설정 경고(`configIssues`)는 web 에도 보이게 했다: 관리자와 같은 이유로 고칠 사람이 바로 본다. 넘기는 쪽과 그리는 쪽(틀·뷰)이 모두 `ENVIRONMENT === 'development'` 를 본다. **공개 서버를 development 로 띄우면 보인다.**
+    - `app-page-*` 가 쓰는 `errorModal` 은 web 에 없다. 스크립트 오류는 콘솔에만 남는다(`builder-common.js`).
+    - W5 가 볼 것: 토큰 `<style>` 자리는 `web/includes/head.php` 의 테마 CSS 뒤, `web/css/style.css` 앞이다. 404 화면도 같은 head 를 쓰므로 토큰은 `$this` 없이 읽을 수 있어야 한다.
+    - W4·W7 이 볼 것: 틀은 본문을 `container-xxl` 에 넣는다. 구역이 폭을 정하는 화면은 `viewApp(['isFullWidth' => true])` 로 끈다. 메뉴·바닥글은 `layout/index.php` 의 `<main>` 앞뒤가 자리다. 모바일 메뉴에 Bootstrap JS 가 필요하면 스크립트 없는 화면에서도 붙도록 따로 넣는다.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.

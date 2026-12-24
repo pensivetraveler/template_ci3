@@ -473,11 +473,12 @@ class Resource_checker
         $this->checkValue($value, $prop, $path);
     }
 
-    /** 화면을 누가 여는지 (값의 모양은 schema 가 본다). 읽는 플랫폼은 get_route_access() 로 적지 않은 화면을 회원에게만 연다 */
+    /** 사용자 페이지만 읽는 키: access(화면을 누가 여는지)·seo (값의 모양은 schema 가 본다). 읽는 플랫폼은 get_route_access() 로 적지 않은 화면을 회원에게만 연다 */
     protected function checkAccess(array $method, string $path): void
     {
         if(!in_array($this->flag, self::ACCESS_PLATFORMS, true)) {
             if(array_key_exists('access', $method)) $this->addIssue('error', $path, "access is not read on '{$this->flag}' - menu permissions decide who opens the screen");
+            if(array_key_exists('seo', $method)) $this->addIssue('error', preg_replace('/access$/', 'seo', $path), "seo is not read on '{$this->flag}'");
             return;
         }
         if(!array_key_exists('access', $method)) {

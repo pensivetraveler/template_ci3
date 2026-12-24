@@ -95,6 +95,20 @@ class ResourceCheckerTest extends TestCase
         $this->assertIssue($check('web', ['access' => ['member of']]), 'error', "{$path}[0]: value 'member of' does not match");
         $this->assertIssue($check('web', ['access' => true]), 'error', "{$path}: expected string|list");
         $this->assertIssue($check('admin', ['access' => ['USR000']]), 'error', "{$path}: access is not read on 'admin'");
+
+        // 제목·검색 정보도 web 만 읽는다
+        $seo = str_replace('.access', '.seo', $path);
+        $open = ['access' => 'public'];
+        foreach ([['title' => '소개', 'description' => 'lang:home.intro', 'image' => 'public/a.png', 'noindex' => true], ['image' => 'https://a.test/a.png?v=1'], []] as $value) {
+            $this->assertSame([], $check('web', $open + ['seo' => $value]));
+        }
+        foreach (['javascript:alert(1)', '//evil.test/a.png', 'https://a.test/"x'] as $image) {
+            $this->assertIssue($check('web', $open + ['seo' => ['image' => $image]]), 'error', "{$seo}.image: value");
+        }
+        $this->assertIssue($check('web', $open + ['seo' => ['titel' => 'x']]), 'error', "{$seo}.titel: unknown key");
+        $this->assertIssue($check('web', $open + ['seo' => ['noindex' => 'Y']]), 'error', "{$seo}.noindex: expected bool");
+        $this->assertIssue($check('web', $open + ['seo' => true]), 'error', "{$seo}: expected object");
+        $this->assertIssue($check('admin', ['seo' => ['title' => 'x']]), 'error', "{$seo}: seo is not read on 'admin'");
     }
 
     public function testUnknownKeyAndType(): void

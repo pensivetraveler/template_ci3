@@ -120,6 +120,7 @@ php index.php module/cli resource_check admin
 | 없는 설정·필드 참조 — `formConfig`·`filterConfig`·`viewConfig`·`tabsConfig`·`resourceConfig` 가 가리키는 설정, `baseMethod`, `show_if_field`·`matches[x]`, 칸의 `tab`(탭 정의가 있을 때), 메뉴의 `class`·`method` | 같은 플랫폼 설정 | error (`allows` 에 없는 메서드는 warning) |
 | 예전 칸 mode `add`·`edit` (`required_mod[…]`·`view_mod`) | `field._base` `definitions.mode.legacy` | warning — 로더가 `create`·`update` 로 바꿔 넣으므로 동작은 같다 |
 | 메서드의 `access`(web): 모르는 값·빈 목록 / 관리자 설정에 적음 | schema, `ACCESS_PLATFORMS` | error |
+| 메서드의 `seo`(web): 모르는 키, 이미지 주소 형식 / 관리자 설정에 적음 | 같음 | error |
 | web 메서드에 `access` 없음(회원만 열 수 있음), 예전 `allowNoLogin` 으로 열림 | 같음 | warning |
 | 자동 생성 키(`id`·`name`·`view`·`options`, `form_attributes.form_field`·`group_*`)를 설정에 씀 | schema `generated` | warning |
 | 화면 블록(메서드 `widgets`): 겹치는 id, id 모양, 등록 안 된 컴포넌트, `colspan`, 모르는 `settings`, 없는 리소스·메서드, 빈 화면인데 `resource` 없음, 레코드 없는 상세, 목록과 검색 폼의 연결. 모달 버튼(`block.modal-trigger`)·레코드 고르기 칸(`picker`)이 가리키는 화면·블록이 없거나 고를 수 없는 블록일 때, 로그 목록(`block.log-list`)이 `type: log` 가 아닌 메서드를 가리킬 때, 댓글(`block.comments`·`isComments`)이 `article_id` 가 아닌 리소스인데 `commentApi` 가 없을 때, 달력·차트·통계 카드(`block.calendar`·`block.chart`·`block.stat`)의 키 관계가 틀리거나 보일 수 없는 칸(비밀번호 등)을 가리킬 때, 엑셀 가져오기(`block.excel-import`)가 엑셀 메서드가 없는 리소스나 엑셀이 아닌 메서드를 가리킬 때 | 컴포넌트 props, 같은 화면의 다른 블록 ([components.md](components.md) 7-1) | error |

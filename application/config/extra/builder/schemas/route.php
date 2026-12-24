@@ -53,6 +53,17 @@ return [
                 'mode' => ['type' => 'string', 'enum' => ['', 'read', 'create', 'update', 'delete', 'export', 'import', 'authenticate', 'process']],
                 // web 플랫폼만: 누가 여는지 (v5-web-pages.md 2-4). 등급은 목록으로 적는다. 플랫폼·빠진 값은 Resource_checker::checkAccess
                 'access' => ['type' => 'mixed', 'accepts' => ['string', 'list'], 'enum' => ['public', 'guest', 'member'], 'items' => 'user_code', 'description' => 'web only: public | guest | member | list of user_cd.'],
+                // web 플랫폼만: 제목·검색 정보 (v5-web-pages.md 2-6). properties.seo(미구현 불 값)와 다른 키다
+                'seo' => [
+                    'type' => 'object',
+                    'description' => 'web only: page title, description, share image (site path or http(s) URL), noindex.',
+                    'props' => [
+                        'title' => ['type' => 'lang'],
+                        'description' => ['type' => 'lang'],
+                        'image' => ['type' => 'string', 'pattern' => '^(https?://[A-Za-z0-9._:/?#@!$&()*+,;=%-]+|/?[A-Za-z0-9_.%-][A-Za-z0-9_./%-]*)$'],
+                        'noindex' => ['type' => 'bool'],
+                    ],
+                ],
                 'resourceConfig' => ['type' => 'string', 'ref' => 'config_name', 'config_ref' => ['form', 'list', 'view', 'excel', 'filter', 'tabs']],
                 'layout' => [
                     'type' => 'object',
