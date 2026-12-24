@@ -383,6 +383,40 @@ class Cli extends Common
     }
 
     /* --------------------------------------------------------------- */
+    /* 새 사용자 페이지                                                   */
+    /*   php index.php module/cli page_create web services 서비스        */
+    /* --------------------------------------------------------------- */
+
+    /**
+     * 시각 빌더로 고칠 빈 페이지의 설정 파일과 컨트롤러를 만든다 (docs/builder/resources.md 13장). 이미 있는 파일은 바꾸지 않는다.
+     * 인자는 주소의 글자 검사를 지나지 못하는 제목 때문에 URI 에 없다(core/MY_URI.php). 못 하면 종료 코드 1 이고 아무 파일도 남지 않는다.
+     */
+    public function page_create()
+    {
+        if(ENVIRONMENT === 'production') $this->cliFail('pages cannot be created in production - create it in development and deploy');
+        $arguments = array_slice($_SERVER['argv'], 3);
+        if(count($arguments) !== 3) $this->cliFail('usage: php index.php module/cli page_create web {name} {title} - put quotes around a title with spaces');
+        [$flag, $class, $title] = $arguments;
+        if($flag !== 'web') $this->cliFail('pages can be created only in web');
+
+        $this->loadBuilderPlatform($flag);
+        $this->load->helper('builder/builder_api');
+        $this->load->library('resource_converter', null, 'resourceConverter');
+        require_once APPPATH.'libraries/Page_creator.php';
+        try {
+            $files = (new Page_creator($this->resourceLoader, $this->resourceConverter, $this->config, $this->router->routes))->plan($class, $title);
+            (new Resource_applier($this->resourceLoader, $this->resourceConverter, $this->config))->write($files);
+        } catch (RuntimeException $e) {
+            $this->cliFail($e->getMessage());
+        }
+        echo "page_create {$flag} {$class}".PHP_EOL;
+        foreach (array_keys($files) as $file) echo '  create : '.str_replace(APPPATH, 'application/', $file).PHP_EOL;
+        echo "  note   : 지금은 시스템 관리자(USR000)만 열 수 있다. 공개하려면 config/extra/web/resources/{$class}.php 의 'access' 를 'public' 으로 바꾼다".PHP_EOL;
+        echo "  note   : 메뉴에는 넣지 않았다. 편집기의 \"사이트 모양\"이나 web_nav_config.php 에서 /{$class} 링크를 더한다".PHP_EOL;
+        echo "done - next: /admin/pageEditor?class={$class}&method=index, git status".PHP_EOL;
+    }
+
+    /* --------------------------------------------------------------- */
     /* 리소스 형식 변환                                                  */
     /*   php index.php module/cli resource_to_merged admin projects       */
     /*   php index.php module/cli resource_to_merged admin projects apply */

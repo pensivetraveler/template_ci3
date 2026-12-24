@@ -112,11 +112,16 @@ class PageEditor extends Common
             'method' => $method,
             'api' => base_url('api/pageDrafts'),
             'sample' => $this->getPreviewSample($this->screens[$this->screen]),
-            // 첫 저장 전에는 파일 화면을 띄운다. 편집자가 방문자와 다르게 보는 화면(비로그인 전용 등)은 띄우지 않는다
-            'isPublic' => ($this->screens[$this->screen]['access'] ?? null) === 'public',
+            'isPublic' => $this->isShownWithoutDraft($this->screens[$this->screen]),
             'blocks' => $this->getBlockDefinitions(),
             'fields' => $this->getScreenFields(),
         ], [], ['screenTitle' => $this->getScreenTitle($this->screen), 'screenPath' => $this->getScreenPath($this->screen)]);
+    }
+
+    /** 첫 저장 전에 파일 화면을 띄울지. 편집자가 방문자와 다르게 보는 화면(비로그인 전용 등)은 띄우지 않는다. 시스템 관리자만 여는 화면(page_create 가 만든 것)의 방문자는 편집자다 */
+    private function isShownWithoutDraft(array $config): bool
+    {
+        return in_array($config['access'] ?? null, ['public', ['USR000']], true);
     }
 
     /**

@@ -38,7 +38,7 @@ trait PageEditorSiteTrait
     {
         return array_map(function (string $screen): array {
             [$class, $method] = explode('/', $screen);
-            return ['class' => $class, 'method' => $method, 'isPublic' => ($this->screens[$screen]['access'] ?? null) === 'public', 'title' => $this->getScreenTitle($screen).' ('.$this->getScreenPath($screen).')'];
+            return ['class' => $class, 'method' => $method, 'isPublic' => $this->isShownWithoutDraft($this->screens[$screen]), 'title' => $this->getScreenTitle($screen).' ('.$this->getScreenPath($screen).')'];
         }, $this->findPreviewScreens());
     }
 
