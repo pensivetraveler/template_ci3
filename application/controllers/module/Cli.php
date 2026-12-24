@@ -299,6 +299,20 @@ class Cli extends Common
         echo $json.PHP_EOL;
     }
 
+    /** 다른 언어 구현이 읽는 정의·이름 목록을 JSON 하나로 표준 출력에 낸다. 그 밖의 글은 표준 오류로 (docs/builder/v7-docs-and-languages.md 3-2) */
+    public function contract_export()
+    {
+        ob_start(function (string $text) { fwrite(STDERR, $text); return ''; });
+        require_once APPPATH.'libraries/Builder_contract.php';
+        try {
+            $json = Builder_contract::toJson(Builder_contract::export());
+        } catch (RuntimeException | JsonException $e) {
+            $this->cliFail($e->getMessage());
+        }
+        ob_end_flush();
+        echo $json.PHP_EOL;
+    }
+
     protected function requireResourceName(string $flag, string $class): void
     {
         if(!preg_match('/^[a-z]+$/D', $flag) || !is_dir(APPPATH."controllers/{$flag}") || !is_dir(APPPATH."config/extra/{$flag}")) $this->cliFail("no such platform: {$flag}");

@@ -81,10 +81,7 @@ class Resource_checker
         $file = APPPATH.'config/extra/custom_callables.php';
         $this->callables = array_merge_recursive(self::CALLABLES, $callables ?? (is_file($file) ? include $file : []));
 
-        // 이름이 틀린 정의 파일은 화면(get_builder_components)도 쓰지 않는다
-        $this->components = $components ?? array_filter(self::readDefinitionFiles(self::componentDirs($platform)), function ($definition, $name) {
-            return preg_match('/^(field|block)\.[a-z0-9_][a-z0-9_-]*$/D', $name) && ($definition['name'] ?? null) === $name;
-        }, ARRAY_FILTER_USE_BOTH);
+        $this->components = $components ?? self::readComponents(self::componentDirs($platform));
         $this->schemas = $schemas ?? self::readDefinitionFiles([APPPATH.'config/extra/builder/schemas/']);
 
         foreach (array_merge(array_values($this->components), array_values($this->schemas)) as $definition) {
@@ -97,6 +94,14 @@ class Resource_checker
         $dirs = [APPPATH.'config/extra/builder/components/'];
         if(preg_match('/^[a-z0-9_]+$/', $platform) && $platform !== 'builder') $dirs[] = APPPATH."config/extra/{$platform}/components/";
         return $dirs;
+    }
+
+    /** 컴포넌트 정의. 이름이 틀린 정의 파일은 화면(get_builder_components)도 쓰지 않는다 */
+    public static function readComponents(array $dirs): array
+    {
+        return array_filter(self::readDefinitionFiles($dirs), function ($definition, $name) {
+            return preg_match('/^(field|block)\.[a-z0-9_][a-z0-9_-]*$/D', $name) && ($definition['name'] ?? null) === $name;
+        }, ARRAY_FILTER_USE_BOTH);
     }
 
     /** 정의 파일 읽기: 파일 이름 = 키 (컴포넌트는 name 과 같음, schema 는 schema.{파일 이름}) */
