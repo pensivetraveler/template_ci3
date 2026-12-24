@@ -77,6 +77,24 @@ class PageDraftApiTest extends ApiTestCase
         return self::ABOUT."&draft_id={$draft['draft_id']}&row_version={$draft['row_version']}";
     }
 
+    /** 로그인한 뒤 등급이 내려가거나 삭제·탈퇴된 관리자의 열린 세션 */
+    public function testRevokedAdministratorIsDenied(): void
+    {
+        $this->needsOpenEditor();
+        [$id, $userId] = self::makeUser('USR000');
+        $admin = $this->login($id);
+        $draft = $this->saved($admin);
+        foreach (["user_cd = 'USR010'", "del_yn = 'Y'", "withdraw_yn = 'Y'"] as $change) {
+            TestDb::exec("UPDATE tbl_user SET $change WHERE user_id = $userId");
+            $this->assertSame(404, self::call($admin, 'GET')->status, $change);
+            $this->assertSame(404, self::call($admin, 'PUT', self::ABOUT, self::body($draft))->status, $change);
+            $this->assertSame(404, self::call($admin, 'DELETE', self::target($draft))->status, $change);
+            TestDb::exec("UPDATE tbl_user SET user_cd = 'USR000', del_yn = 'N', withdraw_yn = 'N' WHERE user_id = $userId");
+            $this->assertSame(200, self::call($admin, 'GET')->status, $change);
+        }
+        $this->assertSame(1, self::draftCount());
+    }
+
     public function testOpenSaveDiscard(): void
     {
         $this->needsOpenEditor();

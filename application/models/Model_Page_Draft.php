@@ -35,7 +35,8 @@ class Model_Page_Draft extends Model_Common
     public function insertDraft(array $screen, string $doc, string $baseHash, int $userId): bool
     {
         $sql = $this->db->insert_string($this->table, $screen + ['doc' => $doc, 'base_hash' => $baseHash, 'row_version' => 1, 'created_dt' => date('Y-m-d H:i:s'), 'created_id' => $userId]);
-        return $this->db->query(preg_replace('/^INSERT /', 'INSERT IGNORE ', $sql)) && $this->db->affected_rows() === 1;
+        // 이미 있으면 아무것도 바꾸지 않는다(affected_rows 0). INSERT IGNORE 는 다른 오류까지 숨긴다
+        return $this->db->query($sql.' ON DUPLICATE KEY UPDATE `draft_id` = `draft_id`') && $this->db->affected_rows() === 1;
     }
 
     public function updateDraft(array $screen, int $draftId, int $rowVersion, string $doc, int $userId): bool

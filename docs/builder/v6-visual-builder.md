@@ -378,7 +378,7 @@ CREATE TABLE `tbl_page_publish` (
 |---|---|
 | `tbl_page_draft` | 3-4 의 모양. `docs/schema/schema.sql`, `docs/migrations/2026-12-24-page-draft.sql` |
 | `page_editor_mode()` (`common_helper.php`) | `.env` 의 `PAGE_EDITOR` 가 `file` 이고 운영이 아니면 `'file'`, 나머지는 모두 `''`. `publish` 는 V9 까지 닫힘 |
-| `canEditPage($platform, $class, $method)` (`BuilderCommonTrait`) | 화면과 API 가 함께 쓴다. `file` 에서는 `web` 만, 지금 토큰인 세션의 `USR000` 만 |
+| `canEditPage($platform, $class, $method)` (`BuilderCommonTrait`) | 화면과 API 가 함께 쓴다. `file` 에서는 `web` 만, 지금 토큰인 세션의 `USR000` 만. 등급·삭제·탈퇴는 DB 에서 다시 본다 |
 | `libraries/Page_draft.php` | 초안의 거절·정리·검사·해시·JSON. DB 와 권한은 모른다 |
 | `controllers/api/PageDrafts.php`, `Model_Page_Draft` | 아래 API |
 | `tests/app/fixtures/page_draft/examples.json` | 좋은 JSON·나쁜 JSON(알려야 할 칸)·해시 예제. v7 의 다른 언어 구현도 쓴다 |
