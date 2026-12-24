@@ -114,6 +114,35 @@ $config['route_config'] = [
             ],
         ],
     ],
+    // 가입 승인: 승인을 기다리는 회원 목록. 메뉴 없이 머리글 알림으로 들어오고, 등급은 컨트롤러와 API 가 본다
+    'userApprovals' => [
+        'category' => 'page',
+        'type' => 'page',
+        'subtype' => 'base',
+        'properties' => [
+            'baseMethod' => 'list',
+        ],
+        'methods' => [
+            'list' => [
+                'category' => 'list',
+                'type' => 'table',
+                'subtype' => 'datatable',
+                'buttons' => [
+                    'add' => false,
+                    'excel' => false,
+                ],
+                'actions' => [
+                    'view' => false,
+                    'edit' => false,
+                    'delete' => false,
+                    'excel' => false,
+                ],
+                'properties' => [
+                    'formExist' => false,
+                ],
+            ],
+        ],
+    ],
     'partners' => [
         'category' => 'page',
         'type' => 'page',

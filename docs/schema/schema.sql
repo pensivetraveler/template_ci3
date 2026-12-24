@@ -27,6 +27,7 @@ CREATE TABLE `tbl_user` (
   `addr3` varchar(300) DEFAULT NULL COMMENT '주소3',
   `withdraw_yn` enum('Y','N') DEFAULT 'N' COMMENT '탈퇴여부',
   `withdraw_dt` date DEFAULT NULL COMMENT '탈퇴일시 (Y-m-d)',
+  `approve_yn` enum('Y','N') NOT NULL DEFAULT 'Y' COMMENT '가입 승인여부 (환경값 SYS_USER_APPROVE_YN 이 Y 일 때 N 이면 로그인 불가)',
   `memo` text DEFAULT NULL COMMENT '비고',
   `del_yn` enum('Y','N') NOT NULL DEFAULT 'N' COMMENT '삭제여부',
   `created_dt` datetime NOT NULL DEFAULT current_timestamp() COMMENT '생성일시',

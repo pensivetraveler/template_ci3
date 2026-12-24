@@ -87,6 +87,7 @@ $lang['status_code'][FILE_UNSUPPORTED_FORMAT] = 'Unsupported file format.';
 $lang['status_code'][FORBIDDEN_ACCESS] = 'Forbidden Access.';
 $lang['status_code'][NO_PERMISSION] = 'You have no permissions.';
 $lang['status_code'][WITHDRWAN_USER] = 'Withdrawn User Account.';
+$lang['status_code'][USER_NOT_APPROVED] = 'This account is waiting for approval. You can log in once an administrator approves it.';
 $lang['status_code'][PAGE_NOT_EXIST] = 'Page does not exist.';
 $lang['status_code'][DATA_NOT_EXIST] = 'Data does not exist.';
 $lang['status_code'][USER_NOT_EXIST] = 'No matching account exists.';

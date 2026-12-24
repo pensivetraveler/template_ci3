@@ -27,4 +27,5 @@ INSERT INTO `tbl_sys_cfg` (`cmb_cfg`, `big_cfg`, `sml_cfg`, `cfg_name`, `cfg_typ
 ('SYS_USER_LOG_KEEP_DAYS', 'SYS_USER', 'LOG_KEEP_DAYS', '로그 보관 기간(일)', 'text', NULL, '', '사용자 로그와 요청 로그에 함께 적용합니다. 기간이 지난 로그는 요청을 처리할 때 1,000건씩 나누어 지웁니다. 지운 로그는 되살릴 수 없습니다. 비우거나 0이면 지우지 않습니다. 법적 보관 의무가 있으면 그 기간 이상으로 정하세요.', NOW(), 0),
 ('SYS_USER_PASSWORD_FIND_MODE', 'SYS_USER', 'PASSWORD_FIND_MODE', '비밀번호 찾기 방식', 'dropdown', '|정하지 않음\nshow|비밀번호 표시\nreset|재설정', '', '비밀번호 표시는 일부를 가려 보여 주며 복호화할 수 있는 저장 방식에서만 고를 수 있습니다. 재설정은 메일 설정이 있으면 링크를 메일로 보냅니다. 메일 설정이 없으면 비밀번호 표시로 대신하고, 회원 표에 아이디 말고 고유 칸(이메일 등)이 없으면 비밀번호 찾기를 닫습니다. 정하지 않으면 비밀번호 표시 또는 문의 안내입니다.', NOW(), 0),
 ('SYS_USER_SIGNUP_EMAIL_YN', 'SYS_USER', 'SIGNUP_EMAIL_YN', '가입 필드: 이메일 사용', 'dropdown', 'Y|사용\nN|사용 안 함', 'Y', '사용 안 함이면 비밀번호 찾기를 쓸 수 없고, 아이디 찾기는 이름과 전화번호로 확인합니다.', NOW(), 0),
-('SYS_USER_SIGNUP_TEL_YN', 'SYS_USER', 'SIGNUP_TEL_YN', '가입 필드: 전화번호 사용', 'dropdown', 'Y|사용\nN|사용 안 함', 'Y', '사용 안 함이면 아이디 찾기를 쓸 수 없습니다.', NOW(), 0);
+('SYS_USER_SIGNUP_TEL_YN', 'SYS_USER', 'SIGNUP_TEL_YN', '가입 필드: 전화번호 사용', 'dropdown', 'Y|사용\nN|사용 안 함', 'Y', '사용 안 함이면 아이디 찾기를 쓸 수 없습니다.', NOW(), 0),
+('SYS_USER_APPROVE_YN', 'SYS_USER', 'APPROVE_YN', '가입 승인 사용', 'dropdown', 'N|사용 안 함\nY|사용', 'N', '사용이면 새로 가입한 회원은 시스템 관리자나 관리자가 승인해야 로그인할 수 있습니다. 이미 있던 회원과 관리자가 만든 계정은 승인된 것으로 봅니다. 사용 안 함으로 바꾸면 승인 대기 회원도 로그인할 수 있습니다.', NOW(), 0);

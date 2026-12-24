@@ -106,6 +106,7 @@ class SysCfg extends Common
                 break;
             case 'SYS_USER_SIGNUP_EMAIL_YN' :
             case 'SYS_USER_SIGNUP_TEL_YN' :
+            case 'SYS_USER_APPROVE_YN' :
                 if(!in_array($value, ['Y', 'N'], true)) $this->cfgError('cfg_val', $value, 'Y 또는 N 으로 입력하세요.');
                 break;
             case 'SYS_USER_PASSWORD_FIND_MODE' :

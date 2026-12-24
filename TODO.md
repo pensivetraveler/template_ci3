@@ -119,7 +119,7 @@
 - [ ] `Model_Child` 수정 경로는 쓰는 엔티티가 없어 미시험
 - [x] (2026-11-01: 화면을 가리키는 메뉴가 따로 있으면 그 메뉴를 볼 수 있어야 함 `findPageMenus`) 같은 class 메뉴를 하나만 볼 수 있어도 옆 메뉴 화면이 열림 (`logs/userAccess`로 `logs/errors`, `system/menuAuth`로 `system/sysCfg`·`sysCode`·`menuList`). `setCurrentMenu`가 route 안의 method면 다른 메뉴를 대신 인정
 - [x] (2026-11-01: `setCurrentMenu`가 `$commonMethods`도 현재 메뉴로 인정, USR001 실제 파일 다운로드 확인) 시스템 관리자가 아니면 `{화면}/downloader/{file_id}`가 파일 대신 대시보드로 이동
-- [ ] `tbl_user.approve_yn`: 가입 때 N 으로 넣지만 로그인이 확인하지 않음. 승인 절차가 필요한 프로젝트가 생기면 넣을 것
+- [x] (2026-12-24 빌더-107, v4: 환경값 `SYS_USER_APPROVE_YN`, 승인 화면 `/admin/userApprovals` — docs/builder/api-hooks.md) `tbl_user.approve_yn`: 가입 때 N 으로 넣지만 로그인이 확인하지 않음. 승인 절차가 필요한 프로젝트가 생기면 넣을 것
     - 2026-11-01 확인: `docs/schema/schema.sql`의 tbl_user 에 approve_yn 컬럼이 없음 (코드에서 넣어도 저장 안 되는 것으로 보임)
     - 사용자 구상(2026-11-01, 당장 반영 아님): tbl_sys_cfg 에 사용자 관련 대구분을 두고 APPROVE_YN 을 소구분으로 넣어, 켜져 있으면 가입 때 USR000·USR001 에게 승인을 요청. 사용자 관련 환경설정값을 같은 방식으로 모음
 - [x] (2026-11-01: api/Auth 가 admin/form 언어 파일을 읽음) 가입 검증 오류 문구에 라벨 대신 `user.password` 같은 언어 키가 그대로 나옴 (2026-11-01 관찰, `/api/auth/signup`)

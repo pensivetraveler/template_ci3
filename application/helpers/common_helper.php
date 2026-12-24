@@ -362,6 +362,40 @@ if ( ! function_exists('signup_field_enabled'))
     }
 }
 
+if ( ! function_exists('signup_approval_enabled'))
+{
+    /**
+     * 가입 승인 사용 여부 (환경값 SYS_USER_APPROVE_YN). 설정이 없거나 비었으면 사용하지 않음
+     */
+    function signup_approval_enabled(): bool
+    {
+        return user_cfg('APPROVE_YN', 'N') === 'Y';
+    }
+}
+
+if ( ! function_exists('is_approval_pending'))
+{
+    /**
+     * 승인 전이라 로그인할 수 없는 회원인지. 비밀번호 로그인·자동 로그인·열린 세션이 모두 이 함수로 본다.
+     * 승인을 쓰지 않으면 approve_yn 과 관계없이 false
+     */
+    function is_approval_pending($user): bool
+    {
+        return is_object($user) && ($user->approve_yn ?? 'Y') === 'N' && signup_approval_enabled();
+    }
+}
+
+if ( ! function_exists('can_approve_signup'))
+{
+    /**
+     * 가입을 승인할 수 있는 회원 등급: 시스템 관리자(USR000)·관리자(USR001). 메뉴 권한과 관계없다
+     */
+    function can_approve_signup($userCd): bool
+    {
+        return in_array($userCd, ['USR000', 'USR001'], true);
+    }
+}
+
 if ( ! function_exists('find_id_enabled'))
 {
     function find_id_enabled(): bool

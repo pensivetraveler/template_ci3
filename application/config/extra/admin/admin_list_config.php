@@ -27,6 +27,42 @@ $config['list_administrators_config'] = [
     ],
 ];
 
+$config['list_user_approvals_config'] = [
+    [
+        'field' => 'user_id',
+        'type' => 'hidden',
+        'subtype' => 'identifier',
+    ],
+    [
+        'field' => 'id',
+        'label' => 'lang:user.id',
+    ],
+    [
+        'field' => 'name',
+        'label' => 'lang:user.name',
+    ],
+    [
+        'field' => 'email',
+        'label' => 'lang:user.email',
+    ],
+    [
+        'field' => 'tel',
+        'label' => 'lang:user.tel',
+    ],
+    [
+        'field' => 'created_dt',
+        'label' => 'lang:user.created_dt',
+    ],
+    [
+        'field' => 'approve_yn',
+        'label' => 'lang:user.approve_yn',
+        'type' => 'button',
+        'text' => 'Approve',
+        'orderable' => false,
+        'onclick' => ['kind' => 'approveSignup'],
+    ],
+];
+
 $config['list_partners_config'] = [
     [
         'field' => 'partner_id',

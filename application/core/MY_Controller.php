@@ -651,7 +651,7 @@ class MY_Controller extends CI_Controller
     }
 
     /**
-     * 세션 토큰 상태: none(세션에 없음) | replaced(다른 곳 로그인으로 바뀜) | expired(token_lifetime() 지남) | current
+     * 세션 토큰 상태: none(세션에 없음) | replaced(다른 곳 로그인으로 바뀜) | expired(token_lifetime() 지남) | unapproved(가입 승인 전) | current
      */
     protected function getSessionTokenState(): string
     {
@@ -662,6 +662,9 @@ class MY_Controller extends CI_Controller
         $row = $this->Model_User_Token->getDataWhere(['token', 'created_dt'], ['user_id' => $userId]);
         if(!is_object($row) || (string)$row->token !== (string)$token) return 'replaced';
         if(is_token_expired($row->created_dt ?? null)) return 'expired';
+
+        // 로그인한 뒤에 승인을 켰거나 approve_yn 이 N 으로 바뀐 회원의 열린 세션도 막는다. 승인을 쓰지 않으면 회원을 읽지 않는다
+        if(signup_approval_enabled() && is_approval_pending($this->Model_User->getDataWhere([], ['user_id' => $userId]))) return 'unapproved';
 
         return 'current';
     }
@@ -687,7 +690,7 @@ class MY_Controller extends CI_Controller
 
     /**
      * 자동 로그인 쿠키로 로그인 (config/extra/autologin_config.php).
-     * 키·만료·IP·회원 상태(user_limit_conditions, 삭제 회원)가 맞으면 startUserSession, 아니면 키 행과 쿠키를 지운다.
+     * 키·만료·IP·회원 상태(user_limit_conditions, 삭제 회원, 가입 승인)가 맞으면 startUserSession, 아니면 키 행과 쿠키를 지운다.
      * 예전에는 hook(MY_Hooks::checkPermission)이 세션에 user_id 만 넣어, 화면이 token 이 없다고 보고
      * 세션과 쿠키를 지웠다 → 자동 로그인이 한 번도 되지 않았음
      */
@@ -724,6 +727,7 @@ class MY_Controller extends CI_Controller
             foreach ($limits as $field => $value) {
                 if($valid && property_exists($userData, $field) && $userData->{$field} === $value) $valid = false;
             }
+            if($valid && is_approval_pending($userData)) $valid = false;
         }
 
         if(!$valid) {

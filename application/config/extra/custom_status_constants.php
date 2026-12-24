@@ -26,6 +26,7 @@ const UPLOAD_DATA_NOT_EXIST = 4221;
 const FORBIDDEN_ACCESS = 4030;
 const NO_PERMISSION = 4031;
 const WITHDRWAN_USER = 4032;
+const USER_NOT_APPROVED = 4033; // 로그인: 가입 승인 전 (비밀번호가 맞은 뒤에만)
 const PAGE_NOT_EXIST = 4040;
 const DATA_NOT_EXIST = 4041;
 const USER_NOT_EXIST = 4042;

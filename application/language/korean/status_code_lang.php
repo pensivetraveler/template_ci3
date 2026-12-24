@@ -24,6 +24,7 @@ $lang['status_code'][FILE_UNSUPPORTED_FORMAT] = '허용되지 않는 파일 포�
 $lang['status_code'][FORBIDDEN_ACCESS] = '접근 금지.';
 $lang['status_code'][NO_PERMISSION] = '권한이 없습니다.';
 $lang['status_code'][WITHDRWAN_USER] = '탈퇴한 계정입니다.';
+$lang['status_code'][USER_NOT_APPROVED] = '가입 승인을 기다리는 계정입니다. 관리자가 승인하면 로그인할 수 있습니다.';
 $lang['status_code'][PAGE_NOT_EXIST] = '페이지가 존재하지 않습니다.';
 $lang['status_code'][DATA_NOT_EXIST] = '데이터가 존재하지 않습니다.';
 $lang['status_code'][USER_NOT_EXIST] = '일치하는 계정이 존재하지 않습니다.';

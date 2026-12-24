@@ -11,6 +11,7 @@ $lang['nav']['Table'] = 'Table';
 
 $lang['nav']['Administrators'] = 'Administrators';
 $lang['nav']['Administrators Management'] = 'Administrators Management';
+$lang['nav']['Signup Approvals'] = 'Signup Approvals';
 
 $lang['nav']['Partners'] = 'Partners';
 $lang['nav']['Partners Management'] = 'Partners Management';

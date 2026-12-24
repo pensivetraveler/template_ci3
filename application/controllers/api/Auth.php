@@ -118,6 +118,7 @@ class Auth extends Common
             $this->response(['code' => LOGIN_FAILED, 'data' => []]);
 
         if($userData->withdraw_yn === 'Y') $this->response(['code' => WITHDRWAN_USER]);
+        if(is_approval_pending($userData)) $this->response(['code' => USER_NOT_APPROVED]);
 
         // 해시 모드인데 암호화 값으로 남은 계정은 로그인할 때 해시로 바꿔 저장 (일괄 전환 없이 차례로 옮겨짐)
         if(password_needs_upgrade($userData->password)) {
@@ -224,9 +225,11 @@ class Auth extends Common
 
         // user_id 는 AUTO_INCREMENT 라 기본값을 넣지 않는다
         // 등급도 모델 필수값이라 검증 전에 넣는다
+        // 승인을 쓰지 않을 때 가입한 회원은 Y — 나중에 승인을 켜도 막히지 않는다
+        $approveYn = signup_approval_enabled() ? 'N' : 'Y';
         $this->defaultList = [
             USER_CD_COLUMN_NAME => $userCd,
-            'approve_yn' => 'N',
+            'approve_yn' => $approveYn,
             'withdraw_yn' => 'N',
             'del_yn' => 'N',
         ];
@@ -235,13 +238,16 @@ class Auth extends Common
         // (예전 코드는 정의되지 않은 Model_Child 를 사용해 회원가입이 동작하지 않았다)
         list(, $dto) = $this->beforePost(0);
         $dto[USER_CD_COLUMN_NAME] = $userCd; // 등급은 요청 값을 쓰지 않는다
+        $dto['approve_yn'] = $approveYn; // 승인 여부도
         $this->executeAdd($dto, false);
 
         $this->loggingUserlog();
 
         $this->response([
             'code' => DATA_CREATED,
-            'data' => $this->idData,
+            'data' => $approveYn === 'N'
+                ? $this->idData + ['notice' => '가입 신청을 받았습니다. 관리자가 승인하면 로그인할 수 있습니다.']
+                : $this->idData,
         ], RestController::HTTP_CREATED);
     }
 

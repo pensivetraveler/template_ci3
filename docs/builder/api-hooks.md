@@ -765,6 +765,11 @@ $config['api_method_config'] = [
 - 이름에 `password`가 들어간 필드와 `token`·`secret`·`api_key`·`authorization`은 요청 로그(`tbl_rest_logs`)와 오류 응답에서 가린다 (`is_sensitive_field()`). 다른 민감 필드가 있으면 이 함수에 추가한다.
 - `/api/auth/*`는 `.env WEB_AUTH_API`를 켠 프로젝트만 받고, 끄면 404다 (`permission.web`). `/admin/api/auth/*`와 가입은 이 값과 관계없다.
 - 회원가입은 `.env SIGNUP_USER_CD`가 있을 때만 `/api/auth/signup`으로 받고, 등급은 요청 값 대신 이 값으로 저장한다. 받는 값은 `form_signup_config`의 아이디·비밀번호·이름·이메일·전화번호이고, 템플릿에 가입 화면은 없다. 비어 있으면 404, `/admin/api/auth/signup`은 항상 404. 관리자 등급(`USR000`~`USR002`)을 넣지 않는다.
+- 가입 승인은 환경값 `SYS_USER_APPROVE_YN`(기본 `N`)으로 켠다. 켜면 가입한 회원은 `tbl_user.approve_yn`이 `N`으로 저장되고(요청 값은 쓰지 않음), 승인 전에는 로그인할 수 없다.
+  - 막는 곳: 비밀번호 로그인(비밀번호가 맞은 뒤에만 `USER_NOT_APPROVED` 4033, HTTP 403), 자동 로그인 쿠키(키 행과 쿠키를 지움), 열린 세션·토큰(API 401, 화면은 안내 뒤 로그인 화면으로). 모두 `is_approval_pending()` 하나로 본다. 로그인 경로를 새로 만들면 이 함수를 부른다.
+  - 승인: 관리자 화면 머리글의 가입 승인 아이콘(대기 수 표시) → `/admin/userApprovals`, API 는 `PATCH /admin/api/userApprovals/approve/{user_id}`. 메뉴 권한이 아니라 등급(`can_approve_signup()`: `USR000`·`USR001`)으로 열어 메뉴를 넣지 않아도 된다.
+  - 승인을 쓰지 않을 때 가입한 회원, 이미 있던 회원, 관리자가 만든 계정은 `Y`라 나중에 켜도 막히지 않는다. 끄면 대기 중이던 회원도 로그인할 수 있고, 다시 켜면 다시 막힌다.
+  - 메일은 보내지 않는다. 가입은 로그인 없이 부르는 API 라 가입마다 메일을 보내면 관리자에게 메일을 쏟아붓는 통로가 되고, 메일 서버 응답을 기다리는 동안 가입도 늦어진다.
 - 메뉴와 API 설정은 URL 대소문자와 관계없이 찾는다 (`/admin/api/SysCfg`도 같은 검사).
 
 | 순서 | 조건 | 결과 |

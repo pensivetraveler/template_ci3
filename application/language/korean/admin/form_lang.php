@@ -39,6 +39,8 @@ $lang['user'] = [
     'withdraw_dt' => '탈퇴일자',
     'user_cd' => '사용자 구분',
     'user_api_key' => '사용자 API Key',
+    'approve_yn' => '가입 승인',
+    'created_dt' => '가입일',
 ];
 
 $lang['board'] = [

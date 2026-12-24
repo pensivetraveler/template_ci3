@@ -53,6 +53,24 @@
 			</li>
 			<!--/ Error -->
 
+			<?php if(isset($approvalPendingCount)): ?>
+			<!-- Signup Approval -->
+			<li class="nav-item">
+				<a
+						class="nav-link btn btn-text-secondary rounded-pill btn-icon"
+						id="nav-user-approvals"
+						href="<?=base_url("/{$this->flag}/userApprovals")?>"
+						title="<?=html_escape(lang('Signup Approval Pending'))?> <?=$approvalPendingCount?>"
+						aria-label="<?=html_escape(lang('Signup Approval Pending'))?> <?=$approvalPendingCount?>">
+					<i class="ri-user-add-line ri-22px"></i>
+					<?php if($approvalPendingCount > 0): ?>
+					<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"><?=$approvalPendingCount > 99 ? '99+' : $approvalPendingCount?></span>
+					<?php endif; ?>
+				</a>
+			</li>
+			<!--/ Signup Approval -->
+			<?php endif; ?>
+
 			<!-- Notification -->
 			<!--li class="nav-item dropdown-notifications navbar-dropdown dropdown me-4 me-xl-1">
 				<a

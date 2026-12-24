@@ -11,6 +11,7 @@ $lang['nav']['Table'] = '테이블';
 
 $lang['nav']['Administrators'] = '관리자';
 $lang['nav']['Administrators Management'] = '관리자 관리';
+$lang['nav']['Signup Approvals'] = '가입 승인';
 
 $lang['nav']['Partners'] = '파트너';
 $lang['nav']['Partners Management'] = '파트너 관리';

@@ -39,6 +39,8 @@ $lang['user'] = [
     'withdraw_dt' => 'Withdraw Date',
     'user_cd' => 'User Kind',
     'user_api_key' => 'User API Key',
+    'approve_yn' => 'Approval',
+    'created_dt' => 'Signed Up',
 ];
 
 $lang['board'] = [
