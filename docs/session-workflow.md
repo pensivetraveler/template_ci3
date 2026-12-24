@@ -19,7 +19,8 @@ template_ci3 개발은 **상위 세션 "안녕 빌더 프로젝트"**가 통합�
 v4 브랜치가 있다(2026-12-04, v3.1 태그에서, [template-audit.md](template-audit.md) 1-1). 상위 세션은 이슈마다 대상 브랜치를 정해 하위 세션에 알린다.
 - **v3**: 결함·보안 수정. 파생 프로젝트가 받는다.
 - **v4**: 컴포넌트화 개발([builder/componentization-review.md](builder/componentization-review.md) 7-1).
-- 작업 트리는 `scripts/worktree-setup.sh 빌더-N v4` 처럼 대상 브랜치를 둘째 인자로 준다(없으면 v3).
+- **v5**(2026-12-24, v4.0 태그 뒤 v4 에서): 사용자 페이지 개발([builder/v5-web-pages.md](builder/v5-web-pages.md)). v4 는 이때부터 수정만 받는다.
+- 작업 트리는 `scripts/worktree-setup.sh 빌더-N v5` 처럼 대상 브랜치를 둘째 인자로 준다(없으면 v3).
 - 상위 세션의 v4 합치기·v3 → v4 merge 는 4장 "v4 통합".
 
 ## 2. 이슈 이름
@@ -29,7 +30,7 @@ v4 브랜치가 있다(2026-12-04, v3.1 태그에서, [template-audit.md](templa
 
 ## 3. 하위 세션 절차
 
-1. **작업 트리 만들기**: 원래 체크아웃에서 `scripts/worktree-setup.sh 빌더-N [v3|v4]`을 실행한다(대상 브랜치는 상위 세션이 정한다, 기본 v3).
+1. **작업 트리 만들기**: 원래 체크아웃에서 `scripts/worktree-setup.sh 빌더-N [v3|v4|v5]`을 실행한다(대상 브랜치는 상위 세션이 정한다, 기본 v3).
    - 대상 브랜치 최신에서 브랜치를 만들고 의존 파일을 잇는다.
    - 이미 만든 작업 트리 안에서는 인자 없이 실행한다.
    - 그 뒤 모든 명령은 작업 트리 안에서 한다.
@@ -70,6 +71,7 @@ stash 는 작업 트리끼리 같이 쓰므로 맨 `git stash`/`git stash pop`�
 1. **v4 이슈 합치기**: 검토(`git log v4..issue/빌더-N`), 기준 맞추기(`git -C .claude/worktrees/빌더-N rebase v4`), v4 작업 트리 `.claude/worktrees/v4` 에서 `git merge --ff-only issue/빌더-N`(그 작업 트리가 v4 를 체크아웃하고 있어 `git fetch . issue/빌더-N:v4` 는 거부된다), 하위 세션 작업 트리에서 `npm run lint`·`scripts/test.sh all`(합친 커밋과 같다), `git push origin v4`.
 2. **v3 → v4 merge**: v3 에 수정을 합치고 push 한 뒤 v4 에도 가져간다. 충돌이 날 수 있으므로 상위 세션 전용 작업 트리 `.claude/worktrees/v4`(브랜치 v4, 없으면 `git worktree add .claude/worktrees/v4 v4` 뒤 `scripts/worktree-setup.sh`)에서 `git merge v3` → lint·시험 → `git push origin v4`. 한 방향만(v4 → v3 merge 금지).
 3. **감사 단계**: v4 는 태그 `v4.N`([template-audit.md](template-audit.md) 1-1).
+4. **v5**: 같은 방식으로 작업 트리 `.claude/worktrees/v5` 에서 합친다. 수정은 v3 → v4 → v5 순서로 merge 해 가져간다(거꾸로는 금지). 태그는 `v5.N`.
 
 ## 5. 작업 트리와 시험 서버
 
