@@ -40,6 +40,7 @@ return [
             ],
         ],
         'link' => ['type' => 'string', 'pattern' => '^(?:/[A-Za-z0-9_-]+)+$', 'structure' => true, 'description' => 'With resource: screen of one record, /class/method. The key is added to it.'],
+        'filter' => ['ref' => 'public_field', 'description' => 'With resource: only rows whose column has the value in the address (/board/3). Columns of public.fields only. A wrong value is 404.'],
         'limit' => ['type' => 'int', 'min' => 1, 'max' => 100, 'description' => 'With resource: rows per page. Never more than public.limit.'],
         'paging' => ['type' => 'bool', 'default' => false, 'description' => 'With resource: page links, and a search form when public.search is set. One list of a screen.'],
         'card' => ['type' => 'string', 'enum' => ['card', 'plain'], 'default' => 'card', 'overridable' => true, 'description' => 'plain: no background and border.'],

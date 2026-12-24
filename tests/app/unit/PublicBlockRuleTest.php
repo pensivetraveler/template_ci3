@@ -28,6 +28,7 @@ class PublicBlockRuleTest extends TestCase
     public function testGoodSettings(): void
     {
         $this->assertSame([], $this->check([['block.repeat', self::LIST], ['block.repeat', ['paging' => false] + self::LIST]]));
+        $this->assertSame([], $this->check([['block.record', ['back' => ['link' => '/items', 'key' => 'article_id']] + self::RECORD], ['block.repeat', ['filter' => 'article_id'] + self::LIST]]));
         $this->assertSame([], $this->check([['block.record', self::RECORD], ['block.record', ['level' => 'h2'] + self::RECORD]], ['seo' => ['title' => 'a', 'bind' => ['title' => 'subject']]]));
     }
 
@@ -48,6 +49,11 @@ class PublicBlockRuleTest extends TestCase
             ['widgets[0].settings.bind.text.format: value ', [['block.record', ['bind' => ['text' => ['field' => 'content', 'format' => 'raw']]] + self::RECORD]]],
             ['widgets[0].component: block.record needs a screen of category', [['block.record', self::RECORD]], ['category' => 'view']],
             ["seo.bind.title: 'created_id' is not in the public fields", [['block.record', self::RECORD]], ['seo' => ['bind' => ['title' => 'created_id']]]],
+            ["widgets[0].settings.filter: 'board_id' is not in the public fields", [['block.repeat', ['filter' => 'board_id'] + self::LIST]]],
+            ['widgets[0].settings.filter: only with resource', [['block.repeat', ['items' => [['title' => 'a']], 'filter' => 'article_id']]]],
+            ["widgets[0].settings.files: the public section of 'items' has no files", [['block.record', ['files' => '/items/item'] + self::RECORD]]],
+            ["widgets[0].settings.back.key: 'board_id' is not in the public fields", [['block.record', ['back' => ['link' => '/items', 'key' => 'board_id']] + self::RECORD]]],
+            ["widgets[0].settings.back.link: '/nothing' is not a screen", [['block.record', ['back' => ['link' => '/nothing', 'key' => 'article_id']] + self::RECORD]]],
             ['seo.bind: read only on a screen with a block.record', [['block.repeat', self::LIST]], ['seo' => ['bind' => ['title' => 'subject']]]],
         ] as $case) {
             $issues = $this->check($case[1], $case[2] ?? []);

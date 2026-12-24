@@ -224,6 +224,12 @@ class Cli extends Common
                 foreach (array_merge($section['fields'], array_keys($section['where'] ?? [])) as $field) {
                     if(!count($errors) && !in_array($field, $columns, true)) $errors[$field] = "'{$field}' is not in the table of {$section['model']}";
                 }
+                // 마이그레이션을 실행하지 않은 DB 에서는 화면이 500 이 된다
+                $access = $section['access'] ?? null;
+                if($access !== null && !count($errors)) {
+                    $owner = $access['model'] ?? $section['model'];
+                    if(!in_array($access['column'], $this->db->list_fields($this->{$owner}->table) ?: [], true)) $errors['access.column'] = "'{$access['column']}' is not in the table of {$owner} - run docs/migrations";
+                }
             } catch (Throwable $e) {
                 $issues[] = ['level' => 'warning', 'config' => $name, 'path' => '', 'message' => 'column check skipped: '.$e->getMessage()];
                 continue;

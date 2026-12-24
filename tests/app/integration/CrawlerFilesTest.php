@@ -39,13 +39,15 @@ class CrawlerFilesTest extends ApiTestCase
             'hidden' => $page(['seo' => ['noindex' => true]]),
             'hiddenitem' => $page(['seo' => ['noindex' => true]], [$record('mapdemo')]),
             'memberitem' => $page(['access' => 'member'], [$record('mapdemo')]),
+            // 주소의 값으로 거르기만 하는 목록: 값이 없으면 404
+            'filtered' => $page([], [['id' => 'l', 'component' => 'block.repeat', 'settings' => ['resource' => 'mapdemo', 'bind' => ['title' => 'subject'], 'filter' => 'article_id']]]),
             // 함수도 widgets 도 없는 화면, 다른 곳으로 옮기는 화면, 값이 있어야 하는 화면
             'missing' => ['category' => 'blank', 'access' => 'public'],
             'moved' => ['category' => 'blank', 'access' => 'public', 'properties' => ['redirectUri' => 'home']],
             'downloader' => ['category' => 'blank', 'access' => 'public'],
             'view' => $page(['category' => 'view']),
             // 어느 키로 열어도 404
-            'closed' => $page([], [$record('articles')]),
+            'closed' => $page([], [$record('companies')]),
             'badbind' => $page([], [$record('mapdemo', ['title' => 'content'])]),
             'mixed' => $page([], [$record('mapdemo'), $record('mapcode', ['title' => 'cd_name'], 'p')]),
             'nokey' => $page([], [$record('mapnokey')]),
@@ -129,7 +131,7 @@ class CrawlerFilesTest extends ApiTestCase
             $this->assertStringContainsString('<link rel="canonical" href="'.self::ENV['APP_URL'].$path.'">', $page->body, $path);
         }
         // 뺀 것 가운데 404·이동이라서 뺀 것은 정말 그렇다
-        foreach (['mapdemo/item', 'mapdemo/missing', 'mapdemo/moved', 'mapdemo/downloader', 'mapdemo/view', 'mapdemo/optional', 'mapoff', 'mapplanned', 'mapdemo/closed/'.self::$ids['open'], 'mapdemo/badbind/'.self::$ids['open'], 'mapdemo/item/'.self::$ids['closed'], 'mapdemo/item/'.self::$ids['deleted'], 'mapdemo/code/MAPoff'] as $path) {
+        foreach (['mapdemo/item', 'mapdemo/missing', 'mapdemo/moved', 'mapdemo/downloader', 'mapdemo/view', 'mapdemo/optional', 'mapdemo/filtered', 'mapoff', 'mapplanned', 'mapdemo/closed/'.self::$ids['open'], 'mapdemo/badbind/'.self::$ids['open'], 'mapdemo/item/'.self::$ids['closed'], 'mapdemo/item/'.self::$ids['deleted'], 'mapdemo/code/MAPoff'] as $path) {
             $this->assertNotSame(200, self::open("/$path")->status, $path);
         }
     }

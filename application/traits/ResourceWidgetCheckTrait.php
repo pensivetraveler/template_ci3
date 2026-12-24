@@ -119,7 +119,7 @@ trait ResourceWidgetCheckTrait
         if($component === 'block.repeat') {
             if($resource === '') {
                 if(!array_key_exists('items', $settings)) $this->addIssue('error', $this->join($path, 'items'), 'required key is missing (items or resource)');
-                foreach (['bind', 'link', 'limit', 'paging'] as $name) {
+                foreach (['bind', 'link', 'filter', 'limit', 'paging'] as $name) {
                     if(array_key_exists($name, $settings)) $this->addIssue('error', $this->join($path, $name), 'only with resource');
                 }
                 return;
@@ -136,12 +136,18 @@ trait ResourceWidgetCheckTrait
         if($fields === null) $this->addIssue('error', $this->join($path, 'resource'), "'{$resource}' has no public section - its rows are not public");
         elseif(array_key_exists('bind', $settings)) $this->checkBind($settings['bind'], $fields, $this->join($path, 'bind'));
 
-        $link = $settings['link'] ?? '';
-        if($link === '' || get_record_path($link, '1') === '') return;
-        if(!isset($settings['bind']['key'])) $this->addIssue('error', $this->join($path, 'bind.key'), 'required with link - the identifier of the row');
-        $routes = $this->config['route_config'] ?? [];
-        $screen = find_site_screen("{$link}/1", $routes);
-        if($screen === null || !isset($routes[$screen[0]]['methods'][$screen[1]])) $this->addIssue('error', $this->join($path, 'link'), "'{$link}' is not a screen of this site");
+        // 주소의 값으로 거르는 칸, 목록으로 돌아가는 링크의 칸도 공개 칸만
+        foreach (['filter' => $settings['filter'] ?? null, 'back.key' => $settings['back']['key'] ?? null] as $name => $field) {
+            if($fields !== null && is_string($field) && !in_array($field, $fields, true)) $this->addIssue('error', $this->join($path, $name), "'{$field}' is not in the public fields of the resource");
+        }
+        if($component === 'block.repeat' && ($settings['link'] ?? '') !== '' && !isset($settings['bind']['key'])) $this->addIssue('error', $this->join($path, 'bind.key'), 'required with link - the identifier of the row');
+        if(($settings['files'] ?? '') !== '' && $fields !== null && empty($this->publicSection($resource)['files'])) $this->addIssue('error', $this->join($path, 'files'), "the public section of '{$resource}' has no files");
+        foreach (['link' => $settings['link'] ?? '', 'files' => $settings['files'] ?? '', 'back.link' => $settings['back']['link'] ?? ''] as $name => $link) {
+            if($link === '' || get_record_path($link, '1') === '') continue;
+            $routes = $this->config['route_config'] ?? [];
+            $screen = find_site_screen("{$link}/1", $routes);
+            if($screen === null || !isset($routes[$screen[0]]['methods'][$screen[1]])) $this->addIssue('error', $this->join($path, $name), "'{$link}' is not a screen of this site");
+        }
     }
 
     /** 화면(BuilderWebPublicBlockTrait)과 같은 규칙. 모양이 틀린 것은 schema 가 알렸다 */
@@ -157,9 +163,15 @@ trait ResourceWidgetCheckTrait
     /** 리소스의 public 섹션에 적은 칸. 섹션이 없으면 null */
     protected function publicFields(string $resource): ?array
     {
-        $section = $this->config['public_'.strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $resource)).'_config'] ?? null;
-        if(!is_array($section)) return null;
+        $section = $this->publicSection($resource);
+        if($section === null) return null;
         return is_array($section['fields'] ?? null) ? $section['fields'] : [];
+    }
+
+    private function publicSection(string $resource): ?array
+    {
+        $section = $this->config['public_'.strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $resource)).'_config'] ?? null;
+        return is_array($section) ? $section : null;
     }
 
     /** seo.bind: 화면의 block.record 가 여는 리소스의 공개 칸 */

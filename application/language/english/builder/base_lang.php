@@ -174,3 +174,5 @@ $lang['No matching results'] = 'No matching results.';
 $lang['Page navigation'] = 'Pages';
 $lang['Previous page'] = 'Previous';
 $lang['Next page'] = 'Next';
+$lang['Attachments'] = 'Attachments';
+$lang['Back to list'] = 'Back to list';

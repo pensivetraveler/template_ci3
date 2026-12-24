@@ -63,6 +63,16 @@ if ( ! function_exists('form_options_by_field'))
     }
 }
 
+if ( ! function_exists('get_lang_options'))
+{
+    /** 이름이 언어 파일에 있는 선택지 [값 => lang("{$prefix}_{값}")] (option_type 'custom') */
+    function get_lang_options(string $prefix, array $values): array
+    {
+        $options = [];
+        foreach ($values as $value) $options[$value] = lang("{$prefix}_{$value}");
+        return $options;
+    }
+}
 
 if ( ! function_exists('get_field_option_data'))
 {

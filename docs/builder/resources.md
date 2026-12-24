@@ -189,13 +189,15 @@ v6 의 "개발자 화면은 파일(git), 고객사가 고친 것은 DB 에 따�
 
 ## 9. 공개 데이터 (`public`, web 만)
 
-로그인하지 않은 방문자에게 보여 줄 행과 칸. **적은 것만 나가고, 섹션이 없으면 그 리소스는 공개되지 않는다.** 분할형은 `config/extra/web/web_public_config.php` 의 `$config['public_{이름}_config']`.
+사용자 페이지에 보여 줄 행과 칸. **적은 것만 나가고, 섹션이 없으면 그 리소스는 공개되지 않는다.** 분할형은 `config/extra/web/web_public_config.php` 의 `$config['public_{이름}_config']`.
 
 ```php
 // config/extra/web/resources/articles.php
 'public' => [
     'model'  => 'Model_Article',
     'where'  => ['open_yn' => 'Y', 'board_id' => [3, 5]],   // 요청으로 바꿀 수 없다. 목록은 IN
+    'access' => ['model' => 'Model_Board', 'key' => 'board_id', 'column' => 'read_access'],   // 없어도 된다. 아래
+    'files'  => ['model' => 'Model_Article_Attachment', 'key' => 'article_id'],               // 없어도 된다. 아래
     'fields' => ['article_id', 'subject', 'thumbnail', 'created_dt'],
     'sort'   => ['created_dt' => 'desc', 'title' => ['subject' => 'asc']],   // 첫 줄이 기본. 요청은 이름만 고른다(?sort=title)
     'search' => ['subject'],
@@ -214,6 +216,9 @@ $keys = $this->publicReader->getKeys('articles', 100);                          
 
 - 요청에서 읽는 것은 `page`·`search`·`sort` 뿐이다. 틀린 값은 1쪽·검색 없음·기본 정렬로 읽는다. 셋째 인자로 줄 수를 줄일 수 있고 `limit` 을 넘지 못한다.
 - `del_yn`·`use_yn` 이 있는 모델은 삭제·미사용 행이 늘 빠진다. 그 밖의 조건은 모두 `where` 에 적는다. **모델의 조회 함수·조인·훅은 쓰지 않으므로 거기서 더하던 조건도 붙지 않는다.**
+- **`access`**: 그 칸의 값이 `public` 인 행은 누구나, `member` 인 행은 로그인한 회원만 읽는다. 그 밖의 값(`none`, 빈 값)은 닫힌 것이다. `model`·`key` 를 적으면 다른 표의 칸을 본다(글 → 게시판). 그 행이 없거나 지워졌어도 닫힌다. 회원 행은 `setMember(true)` 를 부른 때만 나온다: 화면은 `web/Common` 이 부르고 사이트맵은 부르지 않는다. PHP 에서 직접 부르는 코드는 스스로 불러야 한다.
+- **`files`**: 행에 달린 파일의 연결 표(`key` 는 행의 번호, `file_id` 는 파일). `getFiles(리소스, 키)` 는 번호와 이름만, `getFile(리소스, 키, 파일)` 은 그 행이 지금 공개이고 그 파일이 거기 달려 있을 때만 저장 위치를 준다(서버가 읽는 데만 쓴다).
+- 조건은 `getConditions()` 한 곳이 만들고 목록·검색·쪽 수·상세·파일·사이트맵이 함께 쓴다. 화면 함수에서 따로 거르지 않는다.
 - `search`·`sort` 는 `fields` 의 칸만 쓴다. 보이지 않는 칸을 검색하게 두면 결과가 있고 없음으로 그 값을 한 글자씩 알아낼 수 있다.
 - 모델 `fileList` 의 칸은 파일 번호 대신 주소로 나간다. 비공개 파일은 `''`.
 - 값은 이스케이프·정화하지 않은 원문이다.

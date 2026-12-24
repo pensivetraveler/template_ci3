@@ -5,7 +5,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  * 공개 데이터를 서버에서 그리는 블록: block.repeat 의 resource 와 block.record (controllers/web/Common.php, docs/builder/components.md 7-17)
  *
  * - 행과 칸은 Public_reader 만 고른다(public 섹션). 여기서 조건을 더하거나 풀지 않는다
- * - 요청에서 읽는 것은 목록의 page·search·sort 와 레코드의 키뿐이다. 링크에는 Public_reader 가 돌려준 값만 옮긴다
+ * - 요청에서 읽는 것은 목록의 page·search·sort 와 주소의 키(레코드, 목록의 filter)뿐이다. 링크에는 Public_reader 가 돌려준 값만 옮긴다
  */
 trait BuilderWebPublicBlockTrait
 {
@@ -27,7 +27,15 @@ trait BuilderWebPublicBlockTrait
             $this->pagingBlock = $id;
             foreach (['page', 'search', 'sort'] as $name) $request[$name] = $this->input->get($name);
         }
-        $list = $this->publicReader->getList($settings['resource'], $request, is_int($settings['limit'] ?? null) ? $settings['limit'] : null);
+        // 주소의 값으로 거르는 목록(/board/3). 틀린 값은 없는 화면이다
+        $filter = [];
+        $field = $settings['filter'] ?? '';
+        if($field !== '') {
+            if(!is_string($field) || !in_array($field, $section['fields'], true)) return $this->skipBlock("widget '{$id}' settings.filter is not in the public fields");
+            $filter = [$field => $this->publicReader->parseFilter($settings['resource'], $field, $this->getAddressKey())];
+            if($filter[$field] === null) $this->denyUnknownScreen();
+        }
+        $list = $this->publicReader->getList($settings['resource'], $request, is_int($settings['limit'] ?? null) ? $settings['limit'] : null, $filter, array_map('get_bind_field', array_values($settings['bind'])));
         if($list === null) return $this->skipBlock("widget '{$id}' : resource '{$settings['resource']}' is not public");
         // 끝을 넘은 쪽은 없는 화면이다. 첫 쪽은 비어 있어도 화면이 있다
         if($list['page'] > max(1, $list['pages'])) $this->denyUnknownScreen();
@@ -55,8 +63,7 @@ trait BuilderWebPublicBlockTrait
     /** 정의의 prepare: 주소의 키로 찾은 레코드 하나. 없는 행·닫힌 행·틀린 키·공개하지 않은 리소스·틀린 bind 는 모두 같은 404 */
     protected function prepareBlockRecord(array $settings, string $id): array
     {
-        // 화면 주소의 마지막 값(/products/item/12, /products/12). CI 는 주소의 값을 풀지 않고 준다
-        $key = $this->fragment === null ? rawurldecode((string)$this->uri->rsegment(3, '')) : $this->input->get('key');
+        $key = $this->getAddressKey();
         $row = $this->getBoundSection($settings, $id) === null ? null : $this->publicReader->getRecord($settings['resource'], $key);
         if($row === null) $this->denyUnknownScreen();
 
@@ -68,14 +75,71 @@ trait BuilderWebPublicBlockTrait
         $isHtml = is_array($bind['text'] ?? null) && ($bind['text']['format'] ?? '') === 'html';
         $record['html'] = $isHtml ? sanitize_rich_html($record['text']) : '';
         if($isHtml) $record['text'] = '';
+
+        $record['files'] = [];
+        if(($settings['files'] ?? '') !== '') {
+            $path = get_record_path($settings['files'], $key);
+            foreach ($path === '' ? [] : $this->publicReader->getFiles($settings['resource'], $key) ?? [] as $file) {
+                $record['files'][] = ['name' => $file['name'], 'url' => "{$path}/{$file['file_id']}"];
+            }
+        }
+        $back = is_array($settings['back'] ?? null) ? $settings['back'] : [];
+        $record['back'] = get_record_path($back['link'] ?? '', get_bind_value($row, $back['key'] ?? ''));
         return ['record' => $record];
     }
 
-    /** block.record 의 키는 화면 주소의 키처럼 Public_reader 가 본다(한글 키도 열리고, 틀린 키는 404). 다른 블록은 바탕 클래스의 규칙 */
+    /** 화면 주소의 마지막 값(/products/item/12, /products/12). CI 는 주소의 값을 풀지 않고 준다. fragment 는 ?key= */
+    private function getAddressKey()
+    {
+        return $this->fragment === null ? rawurldecode((string)$this->uri->rsegment(3, '')) : $this->input->get('key');
+    }
+
+    /** 주소의 키를 쓰는 블록은 화면처럼 Public_reader 가 키를 본다(한글 키도 열리고, 틀린 키는 404). 다른 블록은 바탕 클래스의 규칙 */
     protected function isFragmentKey($key): bool
     {
-        $components = array_column($this->getScreenWidgets(), 'component', 'id');
-        return ($components[(string)$this->uri->rsegment(4, '')] ?? '') === 'block.record' || parent::isFragmentKey($key);
+        $widgets = array_column($this->getScreenWidgets(), null, 'id');
+        return is_address_key_block($widgets[(string)$this->uri->rsegment(4, '')] ?? null) || parent::isFragmentKey($key);
+    }
+
+    /**
+     * 공개 레코드에 달린 파일을 내려보내고 끝낸다. 화면 컨트롤러가 자기 함수에서 부른다(controllers/web/Board.php).
+     * 없는·닫힌 레코드, 그 레코드에 달리지 않은 파일, 저장소에 없는 파일은 모두 같은 404. 형식은 늘 octet-stream 이라 브라우저에서 열리지 않는다(nosniff 는 pre_system 훅이 붙인다)
+     */
+    protected function sendRecordFile(string $resource, $key, $fileId): void
+    {
+        $this->loadPublicReader();
+        $file = $this->publicReader->getFile($resource, is_string($key) ? rawurldecode($key) : $key, $fileId);
+        $content = $file === null ? null : $this->readStoredFile($file['path']);
+        if($content === null) $this->denyUnknownScreen();
+
+        while (ob_get_level() > 0) ob_end_clean();
+        $ascii = preg_replace('/[^\x20-\x7E]|[%"\\\\]/', '_', $file['name']);
+        header('Content-Type: application/octet-stream');
+        header("Content-Disposition: attachment; filename=\"{$ascii}\"; filename*=UTF-8''".rawurlencode($file['name']));
+        header('Content-Length: '.strlen($content));
+        header('X-Robots-Tag: noindex');
+        // 회원에게만 여는 파일이 공용 캐시에 남지 않게. 공개 게시판도 닫으면 바로 닫혀야 하므로 같다
+        header('Cache-Control: private, no-store');
+        exit($content);
+    }
+
+    private function readStoredFile(string $path): ?string
+    {
+        $this->load->library('storage');
+        try {
+            $content = $this->storage->read($this->storage->keyFromUri($path));
+        } catch (InvalidArgumentException $e) {
+            $content = null;
+        }
+        if($content === null) log_message('error', "public file is not in the storage: {$path}");
+        return $content;
+    }
+
+    /** 회원에게 여는 행은 지금 로그인한 사람에게만. 세션은 checkLoggedIn 이 이미 확인했다(등급 변경·탈퇴·다른 곳 로그인) */
+    private function loadPublicReader(): void
+    {
+        $this->load->library('public_reader', null, 'publicReader');
+        $this->publicReader->setMember(is_route_access_allowed('member', $this->getUserCd()));
     }
 
     /** 블록이 가리키는 public 섹션. 섹션이 없거나 bind 가 fields 밖의 칸을 가리키면 null (로그) */
@@ -87,7 +151,7 @@ trait BuilderWebPublicBlockTrait
 
         $errors = get_bind_errors($settings['bind'] ?? null, $section['fields']);
         if(count($errors)) return $this->skipBlock("widget '{$id}' settings.bind.".key($errors).': '.reset($errors));
-        $this->load->library('public_reader', null, 'publicReader');
+        $this->loadPublicReader();
         return $section;
     }
 

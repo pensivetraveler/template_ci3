@@ -22,6 +22,23 @@ return [
                 'values' => ['type' => 'mixed', 'accepts' => ['string', 'int', 'list'], 'items' => 'public_value'],
                 'description' => 'Fixed conditions. A request cannot change or drop them. Deleted and unused rows are always left out.',
             ],
+            'access' => [
+                'type' => 'object',
+                'props' => [
+                    'column' => ['ref' => 'public_field', 'required' => true],
+                    'model' => ['type' => 'string', 'pattern' => '^Model_[A-Za-z0-9_]+$', 'structure' => true],
+                    'key' => ['ref' => 'public_field'],
+                ],
+                'description' => "Column that says who may read the row: 'public' anyone, 'member' logged-in members, any other value nobody. With model and key the column is in the row of that model whose identifier is in key (an article and its board).",
+            ],
+            'files' => [
+                'type' => 'object',
+                'props' => [
+                    'model' => ['type' => 'string', 'pattern' => '^Model_[A-Za-z0-9_]+$', 'structure' => true, 'required' => true],
+                    'key' => ['ref' => 'public_field', 'required' => true],
+                ],
+                'description' => 'Table that ties files to the row: key holds the identifier of the row, file_id the file. Files are served only through the row.',
+            ],
             'fields' => ['type' => 'list', 'items' => 'public_field', 'required' => true, 'description' => 'The only columns selected.'],
             'sort' => [
                 'type' => 'object', 'key_ref' => 'public_field',

@@ -127,6 +127,7 @@ a:focus-visible, .btn:focus-visible { outline: 2px solid var(--b-accent); outlin
 .builder-text, .builder-repeat { word-break: keep-all; overflow-wrap: anywhere; }
 .builder-text.text-center :is(ul, ol), .builder-text.text-end :is(ul, ol) { padding-left: 0; list-style-position: inside; }
 .builder-text > :last-child { margin-bottom: 0; }
+.builder-files, .builder-back { clear: both; margin-top: 2rem; }
 .builder-text img { max-width: 100%; height: auto; }
 .builder-text pre { overflow-x: auto; }
 .builder-image .ratio > img, .builder-repeat .ratio > img { object-fit: cover; }

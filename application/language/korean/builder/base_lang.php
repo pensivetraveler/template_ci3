@@ -174,3 +174,5 @@ $lang['No matching results'] = '검색 결과가 없습니다.';
 $lang['Page navigation'] = '쪽 이동';
 $lang['Previous page'] = '이전';
 $lang['Next page'] = '다음';
+$lang['Attachments'] = '첨부파일';
+$lang['Back to list'] = '목록으로';

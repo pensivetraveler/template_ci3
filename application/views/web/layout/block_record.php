@@ -1,9 +1,10 @@
 <?php
 /**
- * 공개 레코드 하나(block.record). $record {title, text, image, alt, html}: 글자는 이스케이프 전, 주소는 검사 전이고 html 만 정화한 것이다
+ * 공개 레코드 하나(block.record). $record {title, text, image, alt, html, files, back}: 글자는 이스케이프 전, 주소는 검사 전이고 html 만 정화한 것이다
  */
 $level = get_block_option('block.record', 'level', $settings);
 $image = get_block_url($record['image'], 'image');
+$filesLevel = 'h'.((int)substr($level, 1) + 1);
 ?>
 <div class="builder-text" data-widget="<?=$blockId?>">
 <?php if($record['title'] !== ''): ?>
@@ -17,4 +18,17 @@ $image = get_block_url($record['image'], 'image');
 <?php endif; ?>
 <?=$record['html']?>
 
+<?php if(count($record['files'])): ?>
+	<section class="builder-files" aria-labelledby="<?=$blockId?>-files">
+		<<?=$filesLevel?> class="h6" id="<?=$blockId?>-files"><?=html_escape(lang('Attachments'))?></<?=$filesLevel?>>
+		<ul>
+<?php foreach ($record['files'] as $file): ?>
+			<li><a href="<?=html_escape(base_url($file['url']))?>" rel="nofollow"><?=html_escape($file['name'])?></a></li>
+<?php endforeach; ?>
+		</ul>
+	</section>
+<?php endif; ?>
+<?php if($record['back'] !== ''): ?>
+	<p class="builder-back"><a href="<?=html_escape(base_url($record['back']))?>"><?=html_escape(lang('Back to list'))?></a></p>
+<?php endif; ?>
 </div>
