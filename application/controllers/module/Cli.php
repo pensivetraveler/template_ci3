@@ -271,30 +271,38 @@ class Cli extends Common
     /*   php index.php module/cli resource_export web home               */
     /*   php index.php module/cli resource_export web home index         */
     /*   php index.php module/cli resource_export web _site              */
+    /*   php index.php module/cli resource_export admin _list            */
+    /*   php index.php module/cli resource_export admin _menu            */
     /* --------------------------------------------------------------- */
 
     /**
-     * 리소스 설정 전체, 메서드를 주면 그 화면의 {seo, sections, widgets}, class 가 _site 면 토큰과 위 메뉴·바닥글을 JSON 으로 표준 출력에 낸다 (docs/builder/resources.md 10장).
+     * 리소스 설정 전체, 메서드를 주면 그 화면의 {seo, sections, widgets}, class 가 _site 면 토큰과 위 메뉴·바닥글, _list 면 플랫폼의 리소스·화면·설정 이름, _menu 면 메뉴를 JSON 으로 표준 출력에 낸다 (docs/builder/resources.md 10장).
      * 그 밖의 글(값이 적힌 파일, 오류, PHP 경고)은 표준 오류로 낸다. 내보내지 못하면 표준 출력은 비고 종료 코드 1.
      */
     public function resource_export($flag = '', $class = '', $method = '')
     {
         ob_start(function (string $text) { fwrite(STDERR, $text); return ''; });
         if($class === '') $this->cliFail('usage: php index.php module/cli resource_export {flag} {class} [method]');
-        $this->requireResourceName($flag, $class);
+        // 밑줄로 시작하는 이름은 리소스와 겹치지 않는다
+        if(in_array($class, ['_list', '_menu'], true) && $method === '') $this->requirePlatform($flag);
+        else $this->requireResourceName($flag, $class);
 
-        $this->loadBuilderPlatform($flag, false);
+        $this->loadBuilderPlatform($flag, $class === '_list');
         $this->load->library('resource_converter', null, 'resourceConverter');
         require_once APPPATH.'libraries/Resource_exporter.php';
+        require_once APPPATH.'libraries/Resource_catalog.php';
         $exporter = new Resource_exporter($this->resourceLoader, $this->resourceConverter, $this->config->config);
+        $catalog = new Resource_catalog($this->resourceLoader, $this->config);
         try {
-            if($class === Site_draft::NAME && $method === '') $doc = $exporter->exportSite($flag);
+            if($class === '_list') $doc = $catalog->exportList($flag);
+            elseif($class === '_menu') $doc = $exporter->exportMenu($flag);
+            elseif($class === Site_draft::NAME && $method === '') $doc = $exporter->exportSite($flag);
             else $doc = $method === '' ? $exporter->exportResource($flag, $class) : $exporter->exportScreen($flag, $class, $method);
             $json = $exporter->toJson($doc);
         } catch (RuntimeException | JsonException $e) {
             $this->cliFail($e->getMessage());
         }
-        foreach ($exporter->notes as $note) echo $note.PHP_EOL;
+        foreach (array_merge($exporter->notes, $catalog->describeLinks($doc['class'] ?? '', $exporter->methods)) as $note) echo $note.PHP_EOL;
         ob_end_flush();
         echo $json.PHP_EOL;
     }
@@ -315,10 +323,15 @@ class Cli extends Common
 
     protected function requireResourceName(string $flag, string $class): void
     {
-        if(!preg_match('/^[a-z]+$/D', $flag) || !is_dir(APPPATH."controllers/{$flag}") || !is_dir(APPPATH."config/extra/{$flag}")) $this->cliFail("no such platform: {$flag}");
+        $this->requirePlatform($flag);
         require_once APPPATH.'libraries/Site_draft.php';
         if([$flag, $class] === [Site_draft::PLACE['platform'], Site_draft::NAME]) return;
         if(!preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $class)) $this->cliFail("invalid class name: {$class}");
+    }
+
+    protected function requirePlatform(string $flag): void
+    {
+        if(!preg_match('/^[a-z]+$/D', $flag) || !is_dir(APPPATH."controllers/{$flag}") || !is_dir(APPPATH."config/extra/{$flag}")) $this->cliFail("no such platform: {$flag}");
     }
 
     /* --------------------------------------------------------------- */

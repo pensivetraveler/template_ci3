@@ -15,6 +15,8 @@ class Resource_exporter
 
     /** 내보낸 뒤 알릴 것: 값이 적힌 파일과 줄, 내보내지 않은 설정 */
     public array $notes = [];
+    /** 마지막으로 내보낸 화면들의 메서드 설정 (Resource_catalog::describeLinks) */
+    public array $methods = [];
 
     private Resource_loader $loader;
     private Resource_converter $converter;
@@ -52,6 +54,7 @@ class Resource_exporter
             foreach ($resource['methods'] as $method => $kinds) if(is_array($kinds)) $resource['methods'][$method] = $sort($kinds, Resource_loader::METHOD_KINDS);
         }
 
+        $this->methods = $resource['route']['methods'] ?? [];
         return ['format' => self::FORMAT, 'platform' => $flag, 'class' => $this->loader->routeKey($class) ?: $class, 'base_hash' => Page_draft::hashValue($resource), 'resource' => $resource];
     }
 
@@ -72,6 +75,7 @@ class Resource_exporter
         }
         $this->requireWritten($parts);
 
+        $this->methods = [$method => $config];
         return ['format' => self::FORMAT, 'platform' => $flag, 'class' => $this->loader->routeKey($class) ?: $class, 'method' => $method, 'base_hash' => Page_draft::hash($config), 'screen' => $screen];
     }
 
@@ -89,6 +93,37 @@ class Resource_exporter
             foreach ($part['problems'] as $problem) $this->notes[] = "not exported: {$problem}";
         }
         return ['format' => self::FORMAT, 'platform' => $flag, 'base_hash' => Page_draft::hashValue($site), 'site' => $site];
+    }
+
+    /**
+     * 메뉴: {format, platform, config, menu}. menu 는 파일에 적힌 값 그대로다. 사용자 페이지는 링크 목록(web_nav_config), 나머지는 메뉴 트리({플랫폼}_nav_menu)다.
+     * 트리에는 tree 가 더 있다: 통합형의 nav 를 넣은, 화면이 읽는 트리
+     */
+    public function exportMenu(string $flag): array
+    {
+        $isSite = $flag === Site_draft::PLACE['platform'];
+        $name = $isSite ? "{$flag}_nav_config" : "{$flag}_nav_menu";
+        $menu = $this->config[$name] ?? null;
+        $setting = is_array($menu) ? $this->findSplitSetting($flag, [$name], [$name], $menu) : null;
+        if($setting === null) throw new RuntimeException("no menu in this platform: {$name}");
+        $doc = ['format' => self::FORMAT, 'platform' => $flag, 'config' => $name, 'menu' => $menu];
+        $settings = [$setting];
+        if(!$isSite) {
+            $doc['tree'] = $menu;
+            foreach (glob(APPPATH."config/extra/{$flag}/resources/[!.]*.php") ?: [] as $file) {
+                $class = basename($file, '.php');
+                if(!isset($this->loader->readMergedFile($file)['nav'])) continue;
+                foreach ($this->findSettings($flag, $class) as $nav) {
+                    if($nav['path'] !== ['nav']) continue;
+                    $doc['tree'] = $this->loader->injectNavItem($doc['tree'], $class, $nav['value']);
+                    $settings[] = ['path' => [$class, 'nav']] + $nav;
+                }
+            }
+        }
+        // 리소스의 다른 설정에 대한 알림은 메뉴와 상관없다
+        $this->notes = [];
+        $this->requireWritten($settings);
+        return $doc;
     }
 
     /** 사이트 공통 모양의 설정(Site_draft::KEYS)과 적힌 자리. problems 가 있으면 값으로 적힌 것이 아니라 고칠 수 없다 */
@@ -113,6 +148,7 @@ class Resource_exporter
         $output = $doc;
         if(isset($output['screen'])) $output['screen'] = Page_draft::keepObjects($output['screen']);
         if(isset($output['site'])) $output['site'] = Site_draft::keepObjects($output['site']);
+        if(($output['config'] ?? '') === 'web_nav_config') $output['menu'] = Site_draft::keepObjects(['nav' => $output['menu']])['nav'];
         $json = json_encode($output, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
         if(json_decode($json, true) !== $doc) throw new RuntimeException('the value changes when it is written as JSON');
         return $json;

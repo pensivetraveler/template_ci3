@@ -19,7 +19,8 @@ class ResourceExportCliTest extends TestCase
     {
         self::removeDemo();
         foreach ($this->backup as $file => $content) file_put_contents($file, $content);
-        foreach (array_diff(glob(APPPATH.'config/extra/web/*.php'), array_keys($this->backup)) as $file) if($this->backup) unlink($file);
+        $isWebChanged = count(preg_grep('~/extra/web/~', array_keys($this->backup))) > 0;
+        foreach (array_diff(glob(APPPATH.'config/extra/web/*.php'), array_keys($this->backup)) as $file) if($isWebChanged) unlink($file);
         $this->backup = [];
     }
 
@@ -172,7 +173,7 @@ PHP);
 
     public function testWrongNamesFail(): void
     {
-        foreach (['', 'web', 'web nope', 'web home nope', 'nope home', 'builder home', 'web ho-me'] as $arguments) {
+        foreach (['', 'web', 'web nope', 'web home nope', 'nope home', 'builder home', 'web ho-me', 'nope _list', 'api _menu', 'web _list index', 'web _other'] as $arguments) {
             [$code, $output, $errors] = self::cli('resource_export '.$arguments);
             $this->assertSame([1, ''], [$code, $output], $arguments);
             $this->assertStringContainsString('ERROR: ', $errors);
@@ -187,5 +188,96 @@ PHP);
         $this->assertSame(0, $code, $errors);
         $this->assertSame(['model' => 'Model_Article'], json_decode($output, true)['resource'] ?? null);
         $this->assertStringContainsString('demo-noise', $errors);
+    }
+
+    /** 다른 이름의 설정을 쓰는 화면은 그 이름을 표준 오류로 알린다. JSON 의 모양은 그대로다 (빌더-272) */
+    public function testLinkedNamesAreAnnounced(): void
+    {
+        $linked = function (string $arguments): array {
+            [$code, , $errors] = self::cli('resource_export '.$arguments);
+            $this->assertSame(0, $code, $errors);
+            return array_values(preg_grep('/^linked: /', explode("\n", $errors)));
+        };
+        $company = ['linked: company (list_company_config, form_company_config) - used by list, not in this JSON'];
+        $this->assertSame($company, $linked('admin companies'));
+        $this->assertSame($company, $linked('admin companies list'));
+        $this->assertSame(['form', 'list'], array_keys($this->export('admin company')['resource']), '알린 이름으로 내보낼 수 있다');
+        $this->assertSame([], $linked('admin myinfo'), '자기 이름을 적은 것은 알리지 않는다');
+        // 적지 않아도 기본값이 가리키는 이름
+        $this->assertContains('linked: login (form_login_config) - used by login, not in this JSON', $linked('admin auth'));
+
+        self::writeDemo('config/extra/admin/resources/demoLinked.php', "<?php\nreturn ".var_export(['route' => ['methods' => [
+            'index' => ['category' => 'blank', 'widgets' => [
+                ['component' => 'block.list', 'settings' => ['resource' => 'articles', 'formConfig' => 'company', 'viewConfig' => true]],
+                ['component' => 'block.form', 'settings' => ['config' => 'boards']],
+                ['component' => 'block.modal-trigger', 'settings' => ['source' => 'orders/view']],
+            ]],
+            'steps' => ['category' => 'form', 'type' => 'tabs', 'resourceConfig' => 'demo_linked', 'properties' => ['tabsConfig' => 'nowhere']],
+        ]]], true).";\n");
+        $this->assertSame([
+            'linked: company (form_company_config) - used by index, not in this JSON',
+            'linked: boards (form_boards_config) - used by index, not in this JSON',
+            'linked: articles - used by index, not in this JSON',
+            'linked: orders - used by index, not in this JSON',
+            'linked: nowhere - used by steps, not in this JSON',
+        ], $linked('admin demoLinked'));
+    }
+
+    /** _list: 모든 리소스와 화면, 화면이 쓰는 설정의 이름 (빌더-272) */
+    public function testListHasEveryResourceAndItsConfigNames(): void
+    {
+        foreach (['admin', 'web'] as $flag) {
+            $config = self::splitConfig($flag);
+            $screens = array_map(function (array $route): array { return array_keys($route['methods']); }, $config['route_config']);
+            foreach (glob(APPPATH."config/extra/{$flag}/resources/*.php") as $file) $screens[basename($file, '.php')] = array_keys((include $file)['route']['methods'] ?? []);
+
+            $doc = $this->export("{$flag} _list");
+            $this->assertSame(['format', 'platform', 'resources'], array_keys($doc));
+            $list = array_column($doc['resources'], null, 'class');
+            $this->assertCount(count($list), $doc['resources']);
+            $this->assertEquals($screens, array_map(function (array $resource): array { return array_column($resource['screens'], 'method'); }, $list));
+            $lists[$flag] = $list;
+        }
+        $this->assertSame(['class' => 'companies', 'source' => 'split', 'configs' => [], 'screens' => [
+            ['method' => 'list', 'category' => 'list', 'configs' => ['list_company_config', 'form_company_config'], 'resources' => []],
+        ]], $lists['admin']['companies']);
+        $this->assertSame(['list_orders_config', 'filter_orders_config'], $lists['admin']['orders']['screens'][0]['configs'], '통합형');
+        $this->assertSame(['boards', 'articles'], $lists['web']['board']['screens'][0]['resources'], '블록이 가리키는 리소스');
+        $this->assertSame(['class' => 'articles', 'source' => 'merged', 'configs' => ['public_articles_config'], 'screens' => []], $lists['web']['articles'], '화면 없는 리소스');
+    }
+
+    /** _menu: 다시 읽은 값이 설정 파일의 값과 글자·순서까지 같다. tree 에는 통합형의 메뉴가 제자리에 들어 있다 (빌더-272) */
+    public function testMenuReadsBackTheSame(): void
+    {
+        $doc = $this->export('admin _menu');
+        $this->assertSame(['format', 'platform', 'config', 'menu', 'tree'], array_keys($doc));
+        $this->assertSame('admin_nav_menu', $doc['config']);
+        $this->assertSame(self::splitConfig('admin')['admin_nav_menu'], $doc['menu']);
+        $merged = ['products', 'orders'];
+        $this->assertSame($doc['menu'], array_values(array_filter($doc['tree'], function (array $item) use ($merged): bool { return !in_array($item['class'] ?? '', $merged, true); })));
+        $this->assertSame([4 => 'products', 6 => 'orders'], array_intersect(array_map(function (array $item): string { return $item['class'] ?? ''; }, $doc['tree']), $merged));
+
+        $doc = $this->export('web _menu');
+        $this->assertSame(['web_nav_config', self::splitConfig('web')['web_nav_config']], [$doc['config'], $doc['menu']]);
+
+        // 빈 배열은 [], 숫자·true 는 그대로
+        $path = APPPATH.'config/extra/admin/admin_nav_config.php';
+        $this->backup[$path] = file_get_contents($path);
+        $menu = [['title' => '가/나', 'params' => [], 'subMenu' => [], 'isAuth' => false, 'attr' => ['className' => []]]];
+        file_put_contents($path, "<?php\n\$config['admin_nav_menu'] = ".var_export($menu, true).";\n");
+        [$code, $output, $errors] = self::cli('resource_export admin _menu');
+        $this->assertSame(0, $code, $errors);
+        $this->assertSame($menu, json_decode($output, true)['menu']);
+        $this->assertStringContainsString('"params": []', $output);
+
+        // 계산하는 값은 메뉴에 있든 통합형의 nav 에 있든 내지 않는다
+        self::writeDemo('config/extra/admin/resources/demoNav.php', "<?php\nreturn ['nav' => ['title' => getenv('DEMO_EXPORT_SECRET')]];\n");
+        $computed = self::cli('resource_export admin _menu', ['DEMO_EXPORT_SECRET' => 'hidden-value-1']);
+        file_put_contents($path, "<?php\n\$config['admin_nav_menu'] = [['title' => getenv('DEMO_EXPORT_SECRET')]];\n");
+        foreach ([$computed, self::cli('resource_export admin _menu', ['DEMO_EXPORT_SECRET' => 'hidden-value-1'])] as [$code, $output, $errors]) {
+            $this->assertSame([1, ''], [$code, $output]);
+            $this->assertStringContainsString('has a computed value: getenv', $errors);
+            $this->assertStringNotContainsString('hidden-value-1', $errors);
+        }
     }
 }
