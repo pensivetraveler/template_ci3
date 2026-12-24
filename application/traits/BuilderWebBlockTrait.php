@@ -229,6 +229,19 @@ trait BuilderWebBlockTrait
         return $block;
     }
 
+    /** block.repeat 의 prepare: 설정에 적은 항목. 공개 리소스의 행은 web 만 그린다 (BuilderWebPublicBlockTrait) */
+    protected function prepareBlockRepeat(array $settings, string $id): ?array
+    {
+        if(($settings['resource'] ?? '') !== '') return $this->skipBlock("widget '{$id}' : public data is drawn on web only");
+        $items = [];
+        foreach (is_array($settings['items'] ?? null) ? array_filter($settings['items'], 'is_array') : [] as $item) {
+            // 'lang:' 은 설정에 적은 글자에서만 번역한다. 뷰는 받은 글자를 그대로 이스케이프한다
+            foreach (['title', 'text', 'alt'] as $name) $item[$name] = get_block_text($item[$name] ?? '');
+            $items[] = $item;
+        }
+        return ['items' => $items];
+    }
+
     /** 자기 리소스를 고르지 않는 블록의 바탕: 화면의 값을 그대로 쓴다 */
     protected function makeScreenBlock(string $id, string $component, string $kind, array $settings): array
     {

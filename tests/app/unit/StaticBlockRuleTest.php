@@ -63,7 +63,8 @@ class StaticBlockRuleTest extends TestCase
             ['items[1].alt: required with image', 'block.repeat', ['items' => [$item, array_diff_key($item, ['alt' => 1])]]],
             ["items[0].url: '//evil.example' is not allowed", 'block.repeat', ['items' => [['url' => '//evil.example'] + $item]]],
             ['items[0].title: required key', 'block.repeat', ['items' => [['text' => 'a']]]],
-            ['resource: unknown key', 'block.repeat', ['items' => [], 'resource' => 'articles']],
+            ['resource: use items or resource, not both', 'block.repeat', ['items' => [], 'resource' => 'articles']],
+            ['limit: only with resource', 'block.repeat', ['items' => [], 'limit' => 3]],
         ] as [$message, $component, $settings]) {
             $issues = $this->check($component, $settings);
             $this->assertCount(1, $issues, $message);

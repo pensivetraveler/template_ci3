@@ -62,6 +62,10 @@ return [
                         'description' => ['type' => 'lang'],
                         'image' => ['type' => 'string', 'pattern' => '^(https?://[A-Za-z0-9._:/?#@!$&()*+,;=%-]+|/?[A-Za-z0-9_.%-][A-Za-z0-9_./%-]*)$'],
                         'noindex' => ['type' => 'bool'],
+                        'bind' => [
+                            'type' => 'object', 'description' => 'Screen with a block.record: public columns of its record that replace the values above.',
+                            'props' => ['title' => ['ref' => 'public_field'], 'description' => ['ref' => 'public_field'], 'image' => ['ref' => 'public_field']],
+                        ],
                     ],
                 ],
                 'resourceConfig' => ['type' => 'string', 'ref' => 'config_name', 'config_ref' => ['form', 'list', 'view', 'excel', 'filter', 'tabs']],

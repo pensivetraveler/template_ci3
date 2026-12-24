@@ -228,3 +228,55 @@ function get_block_link_attributes(string $url, $isNewTab): string
 {
     return ' href="'.html_escape($url).'"'.($isNewTab === true ? ' target="_blank" rel="noopener"' : '');
 }
+
+/*
+ * 공개 데이터 블록(block.repeat 의 resource, block.record)이 레코드의 칸을 자리에 잇는 것 (docs/builder/components.md 7-17)
+ */
+
+/** bind 의 값 하나가 가리키는 칸 이름: '칸' 또는 ['field' => '칸', 'format' => 'html']. 모양이 틀리면 '' */
+function get_bind_field($bind): string
+{
+    if(is_array($bind)) $bind = $bind['field'] ?? '';
+    return is_string($bind) ? $bind : '';
+}
+
+/** bind 가 공개 칸(public 섹션의 fields)만 가리키는지 [자리 => 문제]. 맞으면 []. 설정 검사기와 화면이 함께 쓴다 */
+function get_bind_errors($bind, array $fields): array
+{
+    if(!is_array($bind) || !count($bind)) return ['' => 'must be {slot: column}'];
+    $errors = [];
+    foreach ($bind as $slot => $value) {
+        $field = get_bind_field($value);
+        if(!in_array($field, $fields, true)) $errors[$slot] = "'{$field}' is not in the public fields of the resource";
+    }
+    return $errors;
+}
+
+/** 공개 행에서 bind 의 값이 가리키는 칸의 글자(이스케이프 전). 행에 없는 칸이면 '' */
+function get_bind_value(array $row, $bind): string
+{
+    $value = $row[get_bind_field($bind)] ?? '';
+    return is_scalar($value) ? (string)$value : '';
+}
+
+/** 레코드 하나를 여는 사이트 안 경로: '/class/method' + 인코딩한 키. 주소 한 마디로 보낼 수 없는 키(/ 나 \ 가 있거나 . ..)면 '' */
+function get_record_path($link, string $key): string
+{
+    if(!is_string($link) || !preg_match('~^(?:/[A-Za-z0-9_-]+)+$~D', $link)) return '';
+    return preg_match('~^\.{0,2}$|[/\\\\]~D', $key) ? '' : $link.'/'.rawurlencode($key);
+}
+
+/** 쪽 번호 줄에 보일 것: 처음·지금의 앞뒤·끝. 건너뛴 자리는 0 */
+function get_page_numbers(int $page, int $pages): array
+{
+    $numbers = [];
+    foreach (array_unique([1, $page - 1, $page, $page + 1, $pages]) as $number) {
+        if($number < 1 || $number > $pages) continue;
+        $last = count($numbers) ? end($numbers) : 0;
+        // 한 쪽만 건너뛰면 점 대신 그 번호
+        if($number === $last + 2) $numbers[] = $number - 1;
+        elseif($number > $last + 2) $numbers[] = 0;
+        $numbers[] = $number;
+    }
+    return $numbers;
+}

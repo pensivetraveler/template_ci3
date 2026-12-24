@@ -166,3 +166,11 @@ $lang['All Articles'] = '전체 게시글';
 $lang['Companies'] = '업체';
 $lang['Administrators'] = '관리자';
 $lang['Articles by Date'] = '날짜별 게시글';
+
+/**
+ * Public list (block.repeat)
+ */
+$lang['No matching results'] = '검색 결과가 없습니다.';
+$lang['Page navigation'] = '쪽 이동';
+$lang['Previous page'] = '이전';
+$lang['Next page'] = '다음';

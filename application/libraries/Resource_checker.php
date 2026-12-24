@@ -535,6 +535,7 @@ class Resource_checker
             $this->context['method'] = is_array($value) ? $value : [];
             $this->context['methodName'] = $key;
             $this->checkAccess($this->context['method'], $this->join($path, 'access'));
+            $this->checkSeoBind($this->context['method'], $this->join($path, 'seo.bind'));
             $this->checkSections($this->context['method'], $path);
             $this->checkScreenPlatform($this->context['method'], $key, $path);
             $properties = $this->context['method']['properties'] ?? [];

@@ -86,6 +86,96 @@ trait ResourceWidgetCheckTrait
             }
             $this->checkWidgetSettings($widget, $components, $filterUsers, $itemPath);
         }
+        $this->checkPublicBlocks($filled, $path);
+    }
+
+    /** 공개 데이터 블록끼리: page·search 를 받는 목록은 하나, 주소의 키로 여는 리소스도 하나다 */
+    protected function checkPublicBlocks(array $widgets, string $path): void
+    {
+        $hasPaging = false;
+        $resource = null;
+        foreach ($widgets as $index => $widget) {
+            $component = is_array($widget) ? ($widget['component'] ?? '') : '';
+            $settings = is_array($widget) ? ($widget['settings'] ?? []) : [];
+            if(!is_array($settings)) continue;
+            if($component === 'block.repeat' && ($settings['paging'] ?? false) === true) {
+                if($hasPaging) $this->addIssue('error', "{$path}[{$index}].settings.paging", 'only one list of a screen can have pages and search - this one shows its first rows');
+                $hasPaging = true;
+            }
+            if($component !== 'block.record' || !is_string($settings['resource'] ?? null)) continue;
+            if($resource === null && ($this->context['method']['category'] ?? '') !== 'blank') {
+                $this->addIssue('error', "{$path}[{$index}].component", "block.record needs a screen of category 'blank' - other categories answer a wrong key with 400, not 404");
+            }
+            $resource = $resource ?? $settings['resource'];
+            if($settings['resource'] !== $resource) $this->addIssue('error', "{$path}[{$index}].settings.resource", "the key in the address belongs to '{$resource}' - one screen opens one record");
+        }
+    }
+
+    /** 공개 데이터를 그리는 블록의 settings: 공개한 리소스인지, bind 가 공개 칸인지, 상세 화면이 있는지 */
+    protected function checkPublicBlock(string $component, array $settings, string $path): void
+    {
+        if(!in_array($component, ['block.repeat', 'block.record'], true)) return;
+        $resource = $settings['resource'] ?? '';
+        if($component === 'block.repeat') {
+            if($resource === '') {
+                if(!array_key_exists('items', $settings)) $this->addIssue('error', $this->join($path, 'items'), 'required key is missing (items or resource)');
+                foreach (['bind', 'link', 'limit', 'paging'] as $name) {
+                    if(array_key_exists($name, $settings)) $this->addIssue('error', $this->join($path, $name), 'only with resource');
+                }
+                return;
+            }
+            if(array_key_exists('items', $settings)) {
+                $this->addIssue('error', $this->join($path, 'resource'), 'use items or resource, not both - the block is not drawn');
+                return;
+            }
+            if(!array_key_exists('bind', $settings)) $this->addIssue('error', $this->join($path, 'bind'), 'required with resource');
+        }
+        if(!is_string($resource) || $resource === '') return;
+
+        $fields = $this->publicFields($resource);
+        if($fields === null) $this->addIssue('error', $this->join($path, 'resource'), "'{$resource}' has no public section - its rows are not public");
+        elseif(array_key_exists('bind', $settings)) $this->checkBind($settings['bind'], $fields, $this->join($path, 'bind'));
+
+        $link = $settings['link'] ?? '';
+        if($link === '' || get_record_path($link, '1') === '') return;
+        if(!isset($settings['bind']['key'])) $this->addIssue('error', $this->join($path, 'bind.key'), 'required with link - the identifier of the row');
+        $routes = $this->config['route_config'] ?? [];
+        $screen = find_site_screen("{$link}/1", $routes);
+        if($screen === null || !isset($routes[$screen[0]]['methods'][$screen[1]])) $this->addIssue('error', $this->join($path, 'link'), "'{$link}' is not a screen of this site");
+    }
+
+    /** 화면(BuilderWebPublicBlockTrait)과 같은 규칙. 모양이 틀린 것은 schema 가 알렸다 */
+    protected function checkBind($bind, array $fields, string $path): void
+    {
+        $reported = array_column($this->issues, 'path');
+        foreach (get_bind_errors($bind, $fields) as $slot => $message) {
+            $slotPath = $slot === '' ? $path : $this->join($path, (string)$slot);
+            if(!count(preg_grep('~^'.preg_quote($slotPath, '~').'(\.|$)~', $reported))) $this->addIssue('error', $slotPath, $message);
+        }
+    }
+
+    /** 리소스의 public 섹션에 적은 칸. 섹션이 없으면 null */
+    protected function publicFields(string $resource): ?array
+    {
+        $section = $this->config['public_'.strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $resource)).'_config'] ?? null;
+        if(!is_array($section)) return null;
+        return is_array($section['fields'] ?? null) ? $section['fields'] : [];
+    }
+
+    /** seo.bind: 화면의 block.record 가 여는 리소스의 공개 칸 */
+    protected function checkSeoBind(array $method, string $path): void
+    {
+        $bind = $method['seo']['bind'] ?? null;
+        if(!is_array($bind)) return;
+        foreach (is_array($method['widgets'] ?? null) ? $method['widgets'] : [] as $widget) {
+            if(!is_array($widget) || ($widget['component'] ?? '') !== 'block.record') continue;
+            $resource = $widget['settings']['resource'] ?? '';
+            // 공개하지 않은 리소스는 그 블록에서 알린다
+            $fields = is_string($resource) ? $this->publicFields($resource) : null;
+            if($fields !== null) $this->checkBind($bind, $fields, $path);
+            return;
+        }
+        $this->addIssue('error', $path, 'read only on a screen with a block.record');
     }
 
     protected function checkWidgetSettings(array $widget, array $components, array $filterUsers, string $path): void
@@ -107,6 +197,7 @@ trait ResourceWidgetCheckTrait
         // 고르는 리소스가 없다
         if($this->components[$component]['kind'] === 'static') {
             $this->checkImageAlt($component, $settings, "{$path}.settings");
+            $this->checkPublicBlock($component, $settings, "{$path}.settings");
             return;
         }
         if($component === 'block.modal-trigger') {

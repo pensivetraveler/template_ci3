@@ -113,8 +113,8 @@ return [
 | `block.text` | 글(제목 포함). 저장된 설정도 그릴 때 `sanitize_rich_html` 을 거친다 | `html`, `align` |
 | `block.image` | 이미지. `alt` 필수, 크기를 적어 밀림 방지 | `src`, `alt`, `ratio`, `link` |
 | `block.button` | 링크 버튼 | `text`, `url`, `style`(토큰) |
-| `block.repeat` | 카드 반복. 직접 적은 항목 또는 공개 리소스의 행 | `items` 또는 `resource`, `limit`, `paging`, `card`(정해진 카드 모양), `bind` |
-| `block.record` | 공개 레코드 하나를 서버에서 그림 | `resource`, `bind`, `layout` |
+| `block.repeat` | 카드 반복. 직접 적은 항목 또는 공개 리소스의 행 | `items` 또는 `resource`, `limit`, `paging`, `card`(정해진 카드 모양), `bind`, `link` |
+| `block.record` | 공개 레코드 하나를 서버에서 그림 | `resource`, `bind`, `level` |
 | `block.site-menu` | 상단 메뉴. `web_nav_config` 를 읽는다(DB 메뉴 아님) | `logo`, `align` |
 | `block.footer` | 바닥글 | `html`, `links` |
 
@@ -296,6 +296,14 @@ return [
     - W12 가 볼 것: 찾기·재설정은 `web_route_config` 에 항목만 있고 컨트롤러에 함수가 없어 404 다. `controllers/web/Auth.php` 에 함수를 더하고 `views/web/auth/fields.php`·`message.php`·`auth.js` 를 다시 쓴다(칸이 있는 오류·한도·완료 안내가 이미 된다). Origin 검사·IP 한도·CAPTCHA 자리는 찾기에도 걸려 있고, 재설정(`resetPassword`)에는 CAPTCHA 자리가 없다. 찾기 API 는 계정이 없으면 없다고 답한다(기존 동작). 공개 화면에 열 때 그대로 둘지 정한다. `web_form_config` 의 찾기·재설정 폼은 `autocomplete` 를 아직 고치지 않았다.
     - W13 이 볼 것: 로그인한 회원의 화면은 `access: 'member'` 만 적으면 로그인 뒤 돌아오기까지 된다. 탈퇴 뒤에는 `/auth/logout` 처럼 세션을 끝낸다. 컨트롤러 파일 이름은 `Myinfo.php` 다.
     - W15·W20 이 볼 것: 회원이 쓰는 엔드포인트(auth `none` 아님)의 `limit` 은 토큰이 있으면 건너뛴다. `limit_always` 는 토큰별이라 다시 로그인하면 새로 센다. 회원별 한도가 필요하면 회원 번호로 세는 길을 만든다.
+  - W9 (2026-12-24, 빌더-203): `block.repeat` 의 `resource`·`bind`·`link`·`limit`·`paging`, `block.record`, `seo.bind`. 쓰는 법은 [components.md](components.md) 7-17, 시험은 `PublicBlockTest`·`PublicBlockRuleTest`.
+    - 조회는 `traits/BuilderWebPublicBlockTrait.php`(web/Common 만 쓴다)가 `Public_reader` 를 부르는 것뿐이고, `Public_reader` 는 바꾸지 않았다. 행을 `items` 와 같은 모양으로 만들어 같은 뷰로 그린다. `lang:` 번역은 뷰에서 준비 함수로 옮겼다: 설정에 적은 글자만 번역하고 레코드의 글은 번역하지 않는다.
+    - 2-3 과 다른 것: `block.record` 의 `layout` 은 만들지 않았다. 같은 레코드의 블록을 여러 칸에 나눠 놓으면 된다. 상세 링크는 `link` + `bind.key` 다.
+    - 정한 것: 쪽·검색을 받는 목록은 한 화면에 하나(주소가 2-5 의 `?page=2` 그대로다). 끝을 넘은 쪽은 404. 2쪽부터 canonical 은 자기 쪽, 검색 결과와 기본이 아닌 정렬은 noindex.
+    - `getCanonicalPath()`: `block.record` 가 있는 화면은 함수가 키를 받지 않아도 키가 들어간다. 주소의 인코딩된 값을 두 번 인코딩하던 것을 고쳤다. 기준 메서드 `index` 의 글자 키는 `/class/index/글자` 다(`/class/글자` 는 메서드 이름으로 읽혀 404).
+    - W10 이 볼 것: 사이트맵에 넣을 상세 주소는 `block.record` 가 있는 화면 + 그 리소스의 `Public_reader` 행 + `get_record_path('/class/method', 키)`. 키 칸은 `block.record` 에 적혀 있지 않으므로 그 화면을 가리키는 목록의 `bind.key` 에서 찾거나 모델의 식별자를 쓴다(`fields` 에 있어야 한다). 목록의 2쪽부터는 넣지 않아도 된다. 뒤에 값이 없는 상세 화면(`/notices/item`)은 404 이므로 빼야 한다.
+    - W14 가 볼 것: 게시판처럼 주소의 값으로 목록을 거르는 것(`/board/3`)은 없다. `public.where` 는 고정값이다. 날짜 표시 형식과 이전·다음 글도 없다. 상세에 첨부·댓글을 붙이는 블록은 같은 404 규칙을 쓰도록 레코드를 먼저 찾는다.
+    - W18 이 볼 것: 가격·날짜는 저장된 글자 그대로 나온다(`12000`, `2026-01-01 00:00:00`). 상품 화면에는 표시 형식이 필요하다. 카드의 자리는 `title`·`text`·`image` 뿐이라 가격 자리도 정해야 한다. 원가 같은 칸은 `public.fields` 에 적지 않으면 `bind` 로도 나가지 않는다.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.

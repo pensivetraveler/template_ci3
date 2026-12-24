@@ -201,7 +201,7 @@ v6 의 "개발자 화면은 파일(git), 고객사가 고친 것은 DB 에 따�
 ],
 ```
 
-읽는 길은 `Public_reader` 하나다. 화면(PHP)에서 부르고, 이것을 여는 JSON API 는 없다.
+읽는 길은 `Public_reader` 하나다. 이것을 여는 JSON API 는 없다. 화면에 보이는 것은 블록으로 한다([components.md](components.md) 7-17). PHP 에서 직접 부를 때는 이렇게 쓴다.
 
 ```php
 $this->load->library('public_reader', null, 'publicReader');

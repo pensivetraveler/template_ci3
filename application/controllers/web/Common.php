@@ -1,6 +1,8 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+require_once APPPATH.'traits/BuilderWebPublicBlockTrait.php';
+
 /**
  * 사용자 페이지(web) 바탕 클래스 (docs/builder/v5-web-pages.md 2-4)
  *  - 화면을 여는 기준은 메뉴 권한이 아니라 route 메서드의 access 다. tbl_menu 와 메뉴 캐시는 읽지도 만들지도 않는다(관리자 메뉴와 같은 자리를 쓴다)
@@ -8,6 +10,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
  */
 class Common extends MY_Builder_WEB
 {
+    use BuilderWebPublicBlockTrait;
+
     /** 컨트롤러가 다시 만들지 않아도 methods 에 적으면 열리는 빌더의 화면 함수 */
     private const BUILDER_SCREENS = ['blank', 'list', 'view', 'add', 'edit'];
 
@@ -178,11 +182,14 @@ class Common extends MY_Builder_WEB
         $class = $this->resourceLoader->routeKey($this->router->class);
         $properties = $this->routeConfig['properties'];
         $count = method_exists($this, $method) ? (new ReflectionMethod($this, $method))->getNumberOfParameters() : 0;
-        $params = array_map('rawurlencode', array_slice(array_map('strval', $params), 0, $count));
+        // 레코드를 그리는 화면은 함수가 받지 않아도 키마다 다른 화면이다
+        if($this->hasWidgets() && in_array('block.record', array_column($this->methodConfig['widgets'], 'component'), true)) $count = max(1, $count);
+        // CI 는 주소의 값을 풀지 않고 준다
+        $params = array_map(function ($value) { return rawurlencode(rawurldecode((string)$value)); }, array_slice($params, 0, $count));
 
         $name = $this->blockScreenMethod();
-        // 기준 메서드는 클래스 주소로 연다. noIndex 화면은 클래스 주소가 기준 메서드로 옮겨진다
-        $isBase = $name === $properties['baseMethod'] && !$properties['noIndex'] && ($name === 'index' || !count($params));
+        // 기준 메서드는 클래스 주소로 연다(값이 있으면 숫자일 때만, /class/글자 는 메서드 이름으로 읽힌다). noIndex 화면은 클래스 주소가 기준 메서드로 옮겨진다
+        $isBase = $name === $properties['baseMethod'] && !$properties['noIndex'] && (!count($params) || ($name === 'index' && ctype_digit($params[0])));
         return '/'.implode('/', array_merge([$class], $isBase ? [] : [$name], $params));
     }
 

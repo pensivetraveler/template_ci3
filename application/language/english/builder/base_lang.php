@@ -166,3 +166,11 @@ $lang['All Articles'] = 'All Articles';
 $lang['Companies'] = 'Companies';
 $lang['Administrators'] = 'Administrators';
 $lang['Articles by Date'] = 'Articles by Date';
+
+/**
+ * Public list (block.repeat)
+ */
+$lang['No matching results'] = 'No matching results.';
+$lang['Page navigation'] = 'Pages';
+$lang['Previous page'] = 'Previous';
+$lang['Next page'] = 'Next';

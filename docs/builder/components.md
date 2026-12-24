@@ -621,7 +621,7 @@ return [
 | `block.text` | `title`(글자), `level` `h2`·`h1`·`h3`, `html`, `align` `start`·`center`·`end` |
 | `block.image` | **`src`**, **`alt`**, `ratio` 없음·`1x1`·`4x3`·`16x9`·`21x9`, `width`+`height`(파일의 px), `link`, `new_tab` |
 | `block.button` | **`text`**, **`url`**, `style` `primary`·`outline-primary`·`label-primary`, `align`, `new_tab` |
-| `block.repeat` | **`items`** `[{`**`title`**`, text, image, alt, url, new_tab}]`, `columns` `3`·`1`·`2`·`4`, `card` `card`·`plain`, `level` `h3`·`h2`, `ratio` `16x9`·`1x1`·`4x3` |
+| `block.repeat` | `items` 또는 `resource`(공개 데이터, 7-17) 중 하나. `items` `[{`**`title`**`, text, image, alt, url, new_tab}]`, `columns` `3`·`1`·`2`·`4`, `card` `card`·`plain`, `level` `h3`·`h2`, `ratio` `16x9`·`1x1`·`4x3` |
 
 - 글자 props 는 모두 이스케이프한다. `lang:` 접두를 받는다. HTML 은 `block.text` 의 `html` 만 받고, 그릴 때마다 `sanitize_rich_html()`(에디터 저장 때와 같은 허용 목록)을 거친다. 그 안의 `tel:` 링크는 지워지므로 `block.button` 을 쓴다. 글 안의 링크·이미지 주소는 아래 규칙이 아니라 그 허용 목록을 따른다: `javascript:` 등은 지워지고, `//호스트` 와 PNG·JPEG·GIF 의 `data:` 는 남는다. 에디터의 정렬 클래스(`ql-align-*`)는 사용자 페이지에 모양이 없다 → `align`.
 - **주소**(`src`·`link`·`url`·`image`)는 `is_block_url()` 이 본다: `http(s)://`, `/` 로 시작하는 사이트 안 경로, 링크는 `mailto:`·`tel:`·`#이름` 도. 그 밖(`javascript:`, `data:`, `//호스트`, `아이디@호스트`, 공백·제어 문자·역슬래시·HTML 엔티티가 든 것)은 검사기 error 이고 화면에는 나가지 않는다. `about`·`www.example.com` 처럼 뜻이 둘인 것도 받지 않는다. 바깥 이미지는 `https` 만 보인다(`http` 는 CSP 의 `img-src` 가 막는다).
@@ -666,6 +666,70 @@ $config['web_nav_config'] = [
 - 정의는 `config/extra/web/components/`, 뷰는 `views/web/layout/block_site_menu.php`·`block_footer.php`, 모양은 `web/css/theme.css` 의 `builder-site-*`.
 
 **예시 페이지**: 첫 화면 `config/extra/web/resources/home.php` 와 소개 `resources/about.php`. 정적 블록(7-15)만 썼으니 글자만 바꿔 쓴다. 새 화면은 `about.php` 를 복사하고 `controllers/web/{이름}.php` 에 빈 클래스(`class 이름 extends Common {}`)를 둔 뒤 메뉴에 링크를 더한다. 두 화면에는 경로 표시가 없다.
+
+### 7-17. 공개 데이터 블록 (`block.repeat` 의 `resource`, `block.record`)
+
+리소스의 `public` 섹션([resources.md](resources.md) 9장)이 연 행을 서버에서 그린다. web 만. 스크립트가 없다. 목록 화면과 상세 화면은 이렇게 만든다.
+
+```php
+// config/extra/web/resources/notices.php   (+ controllers/web/Notices.php 에 빈 클래스 class Notices extends Common {})
+return [
+    'public' => [
+        'model' => 'Model_Notice', 'where' => ['open_yn' => 'Y'],
+        'fields' => ['notice_id', 'subject', 'summary', 'content', 'thumbnail', 'created_dt'],
+        'sort' => ['created_dt' => 'desc'], 'search' => ['subject'], 'limit' => 12,
+    ],
+    'route' => ['category' => 'page', 'type' => 'page', 'subtype' => 'base', 'methods' => [
+        // /notices, /notices?page=2, /notices?search=…
+        'index' => ['category' => 'blank', 'access' => 'public', 'seo' => ['title' => '공지'], 'widgets' => [
+            ['id' => 'n1k4d8s', 'component' => 'block.text', 'settings' => ['title' => '공지', 'level' => 'h1']],
+            ['id' => 'n5w2p7x', 'component' => 'block.repeat', 'settings' => [
+                'resource' => 'notices', 'paging' => true,
+                'bind' => ['title' => 'subject', 'text' => 'summary', 'image' => 'thumbnail', 'key' => 'notice_id'],
+                'link' => '/notices/item',
+            ]],
+        ]],
+        // /notices/item/12
+        'item' => ['category' => 'blank', 'access' => 'public', 'seo' => ['title' => '공지', 'bind' => ['title' => 'subject', 'description' => 'summary', 'image' => 'thumbnail']], 'widgets' => [
+            ['id' => 'n8c3r6m', 'component' => 'block.record', 'settings' => [
+                'resource' => 'notices',
+                'bind' => ['title' => 'subject', 'image' => 'thumbnail', 'text' => ['field' => 'content', 'format' => 'html']],
+            ]],
+            ['id' => 'n2t9v5b', 'component' => 'block.button', 'settings' => ['text' => '목록', 'url' => '/notices', 'style' => 'outline-primary']],
+        ]],
+    ]],
+];
+```
+
+| 블록 | props (굵은 것은 필수, 첫 값이 기본) |
+|---|---|
+| `block.repeat` | **`resource`**, **`bind`** `{`**`title`**`, text, image, alt, key}`, `link`, `limit`(1~100, `public.limit` 이 상한), `paging` `false`·`true`, 그리고 7-15 의 `card`·`columns`·`level`·`ratio`. `items` 와 함께 적지 못한다 |
+| `block.record` | **`resource`**, **`bind`** `{title, text, image, alt}`, `level` `h1`·`h2`·`h3` |
+
+**`bind`** 는 `{자리: 칸 이름}` 이다. 식이나 `{subject}` 같은 틀은 받지 않는다.
+- `public.fields` 에 있는 칸만. 밖의 칸을 가리키면 검사기 error 이고, 목록은 그 블록을 그리지 않고 상세는 404 다(error 로그).
+- 값은 모두 이스케이프한다. HTML 을 저장하는 칸은 `block.record` 의 `text` 에 `['field' => 'content', 'format' => 'html']` 로 적는다(그릴 때마다 `sanitize_rich_html()`). 카드에는 HTML 자리가 없으니 요약 칸을 쓴다.
+- 레코드의 글이 `lang:` 으로 시작해도 번역하지 않는다. 날짜·숫자도 저장된 글자 그대로 나간다.
+- `alt` 를 잇지 않은 이미지는 장식용(`alt=""`)이다. 카드에서 제목이 빈 행은 그리지 않는다.
+- 한 레코드를 여러 칸에 나눠 놓으려면 같은 `resource` 의 `block.record` 를 여러 개 두고 `bind` 를 나눈다.
+
+**카드 → 상세 링크**: `link`(사이트 안 경로 `/class/method`) 뒤에 `bind.key` 칸의 값을 인코딩해 붙인다. `/`·`\` 가 든 키는 주소 한 마디로 보낼 수 없어 링크가 없다. 글자로 된 키는 `/class` 만 적은 링크로 열리지 않는다(메서드 이름으로 읽힌다).
+
+**목록의 쪽 넘김과 검색** (`paging: true`)
+- 쪽 번호는 GET 링크, 검색칸은 GET 폼이다. 검색칸은 `public.search` 가 있을 때만 나온다. 요청에서 `page`·`search`·`sort` 만 읽고, 링크에는 검사를 거친 이 셋만 옮긴다.
+- **한 화면에서 하나만.** 둘째부터는 검사기 error 이고 `paging` 이 없는 목록처럼 첫 줄들만 보인다. `paging` 이 없는 목록은 요청을 보지 않으므로 "최근 글 3개" 같은 목록은 여러 개 놓아도 된다.
+- **끝을 넘은 쪽은 404** (검색 중에도). 첫 쪽은 비어 있어도 200 이고 "표시할 데이터가 없습니다" 또는 "검색 결과가 없습니다"가 나온다. 틀린 쪽 번호(`0`·`abc`)는 첫 쪽이다.
+- 정렬은 고르는 화면이 없다. 필요하면 `/notices?sort=title` 로 가는 `block.button` 을 놓는다.
+- 검색 엔진: 2쪽부터 canonical 은 자기 쪽(`?page=2`)이다. 검색 결과와 기본이 아닌 정렬은 `noindex` 이고 canonical 이 없다.
+
+**상세** (`block.record`)
+- 주소에서 메서드 다음 값이 키다. 없는 행, 닫힌 행, 틀린 키, 공개하지 않은 리소스는 모두 같은 404 다. 회원 화면이면 로그인을 먼저 본다.
+- 한 화면의 `block.record` 는 모두 같은 리소스여야 하고, 화면의 `category` 는 `blank` 다(다른 category 는 키가 틀리면 400 으로 답한다). 메서드 이름을 `view` 로 하면 경로 표시가 붙는다.
+- `seo.bind`(`title`·`description`·`image`)는 레코드의 값으로 `seo` 를 덮는다. 값이 비면 `seo` 에 적은 값이 남는다. HTML 칸을 잇지 않는다(태그가 글자로 나간다). canonical 에는 키가 들어간다.
+
+fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?key=` 로 찾고 없으면 404 JSON 이다.
+
+규칙은 `traits/BuilderWebPublicBlockTrait.php`, 무엇이 공개되는지는 `Public_reader` 에만 있다. 시험은 `PublicBlockTest`·`PublicBlockRuleTest`.
 
 ## 8. 지금 상태
 
