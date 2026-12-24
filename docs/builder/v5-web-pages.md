@@ -23,7 +23,7 @@
 | `resource_check web` | **error 5, warning 2** (요청에 적힌 8건과 다르다. 위 기준 커밋에서 잰 값) | auth·myinfo 의 `methods` 없음 2, `baseMethod` 2, `formProperties` 1. warning 은 컨트롤러 없음 2 |
 | `web_page_config` | 읽는 코드가 없는 옛 파일 | `config/extra/web/web_page_config.php` |
 | `web_form_config` | 로그인·가입·비밀번호 폼은 `/api/auth/*` 가 쓴다. 나머지(works·notices·inquiries)에는 옛 프로젝트 값이 남아 있다(`student_id`, 등급 `USR002`, 고정 `board_id`) | `config/extra/web/web_form_config.php:511-517` 등 |
-| 회원 API | 로그인·가입·아이디/비밀번호 찾기·재설정·탈퇴가 구현됨. `.env` 의 `WEB_AUTH_API` 를 켜야 열린다 | `controllers/api/Auth.php` |
+| 회원 API | 로그인·가입·아이디/비밀번호 찾기·재설정·탈퇴가 구현됨. `.env` 의 `WEB_AUTH_API` 를 켜야 열린다. 찾기·재설정은 메일을 보낼 수 있어야 한다(W12) | `controllers/api/Auth.php` |
 | 그 밖의 `/api/*` | `permission.public` 을 켠 것만 열리고 나머지는 404(로그인 전에는 401). W8 부터 `permission.web: 'member'` 로 회원에게 열 수 있다 | `core/MY_Builder_API.php:112-123` |
 | 메타 정보 | 관리자 head 는 설명·canonical·OG 가 없고, 제목도 늘 앱 이름만 나온다(로그인 화면에서 확인) | `views/builder/includes/head.php:3` |
 | 쇼핑 | 상품·주문·결제 표 없음. `.env.example` 에 KCP·아임포트·네이버페이 자리만 있고 읽는 코드는 없다 | `docs/schema/schema.sql`, `.env.example` |
@@ -428,6 +428,15 @@ return [
     - `Model_Common` 의 `getList()`·`getCnt()`·`checkDuplicate()` 가 모델의 `getListPDO()`·`getCntPDO()` 를 부르게 했다. 전에는 `parent::` 로 불러 모델에서 다시 정해도 쓰이지 않았다. 주문 모델은 찾는 이름이 오류 로그에 남지 않게 이 둘을 다시 정한다.
     - W22 가 볼 것: 결제 완료는 `ALLOWED[BY_SYSTEM][PENDING]` 에 `PAID` 를 더해 연다. 결제하는 동안 회원·관리자의 취소가 먼저 되면 `move()` 가 `false` 다. 그러면 승인한 결제를 취소해야 한다.
     - W23 이 볼 것: 결제한 주문의 취소는 환불이 된 뒤에 `move()` 로 옮긴다. `ALLOWED` 의 `PAID` 에 `CANCELLED` 를 더하면 버튼도 함께 나오므로, 환불을 거치지 않는 지금의 `move_patch`·`cancel_post` 로는 되지 않게 먼저 나눈다.
+  - W12 (2026-12-25, 빌더-207): 아이디·비밀번호 찾기와 재설정 화면. 쓰는 법과 규칙은 [api-hooks.md](api-hooks.md) 8-6, 시험은 `MemberFindTest`·`EmailDebugTest`. DB 변경은 없다.
+    - 사용자 페이지는 계정이 있는지 알려 주지 않는다. **추천안으로 진행, 결정 대기(대시보드 208).** 정책은 `api/Auth::findByMail()`·`findMember()` 두 함수에 모았다. 관리자 쪽 찾기의 응답은 바꾸지 않았다.
+    - 메일만 응답 뒤로 미루지 않고 계정을 찾는 것부터 응답 뒤에 한다. 찾는 조회와 토큰 저장의 시간도 드러나지 않고, 응답이 한 줄뿐이라 갈래마다 문구가 달라질 일이 없다. Apache mod_php 에서 연결이 닫히는 때는 여전히 다르다(8-6).
+    - 응답 전에 세션을 닫는다. 열어 두면 같은 방문자의 다음 요청이 세션 잠금을 기다려 메일을 보냈는지 드러난다.
+    - 관리자 등급에는 메일을 보내지 않는다. 다만 관리자 쪽에서 받은 링크의 토큰은 `/api/auth/resetPassword` 도 받는다. `password_reset_path` 를 사용자 페이지로 바꿔 쓰는 프로젝트의 관리자 재설정이 그 길이다.
+    - 아이디 안내의 60초는 `tbl_user_limits` 에 적는다. `tbl_log_email` 은 없는 프로젝트가 있고 보낸 뒤에야 적혀 겹친 요청을 못 막는다.
+    - `Referrer-Policy: no-referrer` 여도 화면의 `fetch` 는 `Origin` 을 보내 Origin 검사를 지난다(Chromium 에서 확인. Safari·Firefox 는 확인하지 않음).
+    - 메일을 보내다 끊기면 CI 가 본문을 오류 문구에 넣어 재설정 링크가 `tbl_log_email` 에 남을 수 있었다. `MY_Email` 에서 뺐다(관리자 메일도 같다).
+    - 두 찾기 화면은 뷰 하나(`views/web/auth/find.php`)다. `auth.js` 는 바꾸지 않았다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.
 

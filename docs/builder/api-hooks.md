@@ -763,7 +763,7 @@ $config['api_method_config'] = [
 - 업로드 설정에 `'private' => true`를 넣은 필드는 `application/uploads/{화면}/{연도}/`에 저장하고, `file_link`는 `{플랫폼}/{화면}/downloader/{file_id}`로 응답한다. 받으려면 로그인, 올린 화면과 같은 주소, 그 화면 읽기 권한이 필요하고, 행 단위 소유 확인은 화면 컨트롤러에서 `canDownloadFile($file)`을 재정의한다. S3를 쓰면 CDN에서 `application/uploads` 경로를 막아야 하고, nginx는 `application/` 차단을 서버 설정에 넣어야 한다. 이미 올린 파일은 옮기지 않는다.
 - 환경값 유형은 `text`, `password`, `dropdown`(`custom_options` `cfg_type`)이다. `dropdown`은 `cfg_options`에 선택지를 한 줄에 하나씩 `값|표시명`으로 저장한다 (`|표시명`은 값을 비우는 선택지). 값은 선택 상자로 고르고 탭에는 표시명이 나오며, 서버는 선택지에 있는 값만 받는다.
 - 저장 때 공백을 합치지 않을 칸은 모델의 `multilineList`에 넣는다 (예: `Model_Sys_Cfg::cfg_options`).
-- 가입 필드와 비밀번호 찾기 방식은 시스템 > 환경값 설정의 SYS_USER 카테고리(`tbl_sys_cfg` `big_cfg=SYS_USER`)에서 정한다. 이메일을 쓰지 않으면 비밀번호 찾기, 전화번호를 쓰지 않으면 아이디 찾기가 404다. 재설정은 `MAIL_HOST`와 `APP_URL`이 있을 때만 메일 링크(`APP_URL` 기준)로 한다. 메일 설정이 없으면 재설정 토큰을 주지 않고 비밀번호 표시(아래)로 대신한다. 이때 회원 모델 `uniqueKeyList`에 `id` 말고 고유 칸(이메일 등)이 없으면 비밀번호 찾기를 닫는다(404, 로그인 화면 링크도 숨김 — `password_find_without_mail_allowed`, 2026-11-29 결정). 값을 정하지 않으면 복호화 가능한 행은 일부를 가린 비밀번호, 아니면 "관리자에게 문의"다.
+- 가입 필드와 비밀번호 찾기 방식은 시스템 > 환경값 설정의 SYS_USER 카테고리(`tbl_sys_cfg` `big_cfg=SYS_USER`)에서 정한다. 아래는 관리자 쪽(`/admin/auth/*`, `/admin/api/auth/*`)의 찾기다. 사용자 페이지의 찾기는 규칙이 다르다(8-6). 이메일을 쓰지 않으면 비밀번호 찾기, 전화번호를 쓰지 않으면 아이디 찾기가 404다. 재설정은 `MAIL_HOST`와 `APP_URL`이 있을 때만 메일 링크(`APP_URL` 기준)로 한다. 메일 설정이 없으면 재설정 토큰을 주지 않고 비밀번호 표시(아래)로 대신한다. 이때 회원 모델 `uniqueKeyList`에 `id` 말고 고유 칸(이메일 등)이 없으면 비밀번호 찾기를 닫는다(404, 로그인 화면 링크도 숨김 — `password_find_without_mail_allowed`, 2026-11-29 결정). 값을 정하지 않으면 복호화 가능한 행은 일부를 가린 비밀번호, 아니면 "관리자에게 문의"다.
 - 이름에 `password`가 들어간 필드와 `token`·`secret`·`api_key`·`authorization`은 요청 로그(`tbl_rest_logs`)와 오류 응답에서 가린다 (`is_sensitive_field()`). 다른 민감 필드가 있으면 이 함수에 추가한다.
 - `/api/auth/*`는 `.env WEB_AUTH_API`를 켠 프로젝트만 받고, 끄면 404다 (`permission.web`). `/admin/api/auth/*`와 가입은 이 값과 관계없다.
 - 회원가입은 `.env SIGNUP_USER_CD`가 있을 때만 `/api/auth/signup`으로 받고, 등급은 요청 값 대신 이 값으로 저장한다. 받는 값은 `form_signup_config`의 아이디·비밀번호·이름·이메일·전화번호이고, 사용자 페이지의 가입 화면은 8-4. 회원 등급은 `USR010`(회원)을 쓴다. 비어 있으면 404, `/admin/api/auth/signup`은 항상 404. 관리자 등급(`USR000`~`USR002`)을 넣지 않는다.
@@ -855,7 +855,7 @@ $config['api_method_config'] = [
 - **로그아웃**: 메뉴에는 `/auth/logout` 을 링크로 건다. 그 화면의 버튼이 POST 로 로그아웃한다. 주소를 여는 것만으로 로그아웃되면 다른 사이트가 이미지 주소 하나로 시킬 수 있다.
 - **다른 사이트에서 보낸 요청**: 로그인 전 엔드포인트(auth `none`)의 POST 도 `Origin`(없으면 `Referer`)을 본다. 관리자 로그인도 같다. 둘 다 없는 요청(앱·서버 간 호출)은 받는다. 다른 도메인의 화면에서 부르면 `CORS_ALLOWED_ORIGINS` 에 적는다.
 - **요청 제한**: auth `none` 인 엔드포인트는 토큰을 읽지 않으므로 회원 토큰을 붙여 보내도 IP 별로 센다(`limit_always` 가 필요 없다). 화면은 401 을 "요청이 너무 많습니다"로 알린다. 프록시 뒤에 두면 `proxy_ips` 를 맞춰야 방문자마다 따로 세어진다.
-- **CAPTCHA**: 템플릿에는 없다. `api/Auth::checkHuman($action)` 이 붙일 자리다. 값은 폼에 칸을 더해 보내고, 틀리면 `response()` 로 끝낸다.
+- **CAPTCHA**: 템플릿에는 없다. `api/Auth::checkHuman($action)` 이 붙일 자리다. 로그인·가입·찾기 두 가지와 사용자 페이지의 재설정(`resetPassword`)이 지난다. 값은 폼에 칸을 더해 보내고, 틀리면 `response()` 로 끝낸다.
 - **자동 로그인**: 화면에 칸이 없다. API 는 `autologin=1` 을 받으므로 쓰려면 `views/web/auth/login.php` 에 체크박스를 넣는다.
 - 가입 뒤 바로 로그인되지는 않고 로그인 화면으로 안내한다. 가입 승인을 켠 프로젝트는 승인 안내가 나온다.
 
@@ -890,6 +890,31 @@ $config['api_method_config'] = [
 - **요청 제한**: `limit_always` 를 적은 엔드포인트는 로그인한 회원이면 회원 번호로 센다. 토큰을 빼고 보내거나 다시 로그인해도 이어진다. 넘으면 401 과 `Retry-After` 를 준다. `auth.js` 는 이 머리말이 없는 401 을 로그인이 풀린 것으로 보고 화면을 다시 연다(`data-auth-member` 를 적은 폼만).
 - 이 화면들의 HTML 에는 API 토큰을 넣지 않는다. 요청은 세션 쿠키로 확인한다(`key: false`).
 
+### 8-6. 사용자 페이지의 아이디·비밀번호 찾기와 재설정 (빌더-207)
+
+| 화면 | API (POST) | 받는 값 | 횟수(IP 별) |
+|---|---|---|---|
+| `/auth/findId` | `/api/auth/findId` | `form_find_id_config` 의 칸(이메일·전화번호) | 60초에 10 |
+| `/auth/findPassword` | `/api/auth/findPassword` | `form_find_password_config` 의 칸(아이디·이메일·전화번호) | 300초에 5 |
+| `/auth/resetPassword?token=` | `/api/auth/resetPassword` | `token`·`password`·`password_confirm` | 300초에 5 |
+
+**정책: 사용자 페이지는 계정이 있는지 알려 주지 않는다.** 추천안으로 진행한 것이고 사용자의 결정을 기다린다(대시보드 208). 바꾸려면 `controllers/api/Auth.php` 의 `findByMail()`·`findMember()` 를 고친다. 관리자 쪽의 찾기는 이 규칙과 상관없이 전과 같다.
+
+- **여는 조건**(`web_find_enabled()`): `WEB_AUTH_API` 를 켜고, 가입에 이메일을 쓰고, `MAIL_HOST` 와 `APP_URL` 이 있고, `tbl_password_reset` 표가 있을 때. 하나라도 없으면 화면과 API 는 404 이고 로그인 화면의 링크도 없다. 환경값 `PASSWORD_FIND_MODE` 는 보지 않는다. 사용자 페이지는 언제나 재설정 링크만 보내고 가린 비밀번호나 가린 아이디를 보이지 않는다.
+- **응답**: 칸의 형식 오류(422)와 횟수 제한(401) 말고는 언제나 같은 200 과 같은 문구다. 없는 계정, 탈퇴·승인 대기 회원, 관리자 등급, 방금 보내서 다시 보내지 않은 경우를 구별할 수 없다.
+- **메일이 가는 회원**: 폼에 적은 값이 모두 맞고 탈퇴하지 않은 회원. 승인을 기다리는 회원에게도 간다(로그인은 승인 뒤에 된다). 견주는 칸은 이메일(꼭 있어야 함)·아이디·이름·전화번호 가운데 폼 설정에 있는 것이고, 다른 이름의 칸을 더해도 견주지 않는다. 틀려도 알려 주지 않으므로 전화번호는 숫자만 견준다.
+- **관리자 화면에 들어가는 등급**(`allowedUserCds`)에는 보내지 않는다. 사용자 페이지에서 로그인은 되지만 탈퇴처럼 계정을 다루는 일은 관리자 화면의 몫이다. 여기서 보내면 관리자 쪽에서 닫은 재설정을 돌아가는 길이 된다. 요청의 `user_cd` 는 읽지 않는다.
+- **같은 회원에게는 60초에 한 번**: 재설정은 `tbl_password_reset` 의 만든 때, 아이디 안내는 `tbl_user_limits` 의 `mail:find_id` 행으로 본다. 겹쳐 온 요청은 회원 행을 잠가 한 번만 보낸다. 하루에 몇 통까지라는 제한은 없다.
+- **응답 시간**: 계정을 찾고 메일을 보내는 일은 응답을 내보낸 뒤에 한다(`MY_Controller_API::sendResponseNow()`). 다 막지는 못한다.
+  - PHP-FPM 은 `fastcgi_finish_request()` 로 응답을 끝내므로 차이가 드러나지 않는다.
+  - Apache mod_php 는 본문의 길이를 알려 브라우저가 바로 다 받은 것으로 보게 하지만, **연결은 메일을 다 보낸 뒤에 닫힌다.** 소켓이 닫히는 때를 재는 프로그램은 메일을 보냈는지 짐작할 수 있다. 막으려면 FPM 으로 돌리거나 메일을 cron 으로 보내는 발송 대기 표를 만든다.
+  - 응답을 모았다가 보내는 프록시가 앞에 있으면 본문도 늦게 갈 수 있다. 그 구성에서 재 본다. HTTP/2 는 확인하지 않았다.
+- **링크가 여는 화면**: `api_method_config.php` 의 `password_reset_path`. `['admin' => …, 'web' => …]` 이면 찾기를 부탁한 쪽의 화면이고, 문자열이면 어디서 부탁했든 그 화면이다(전에 문자열로 바꾼 프로젝트는 그대로 된다). 주소의 앞은 `APP_URL` 뿐이다.
+- **재설정 토큰**: 메일에만 원문이 있고 DB 에는 해시만 있다. 30분, 한 번만 쓸 수 있고 새로 부탁하면 앞의 것은 못 쓴다. 화면을 여는 것만으로는 쓰이지 않는다. 만료·사용·없는 토큰의 안내는 같다. 화면은 `Referrer-Policy: no-referrer`, `no-store`, `noindex` 다.
+  - 주소에 토큰이 있으므로 **웹 서버의 접근 로그에는 남는다.** 쓴 뒤나 30분 뒤에는 소용없는 값이지만, 접근 로그를 바깥으로 보내는 곳에서는 `/auth/resetPassword` 의 쿼리를 뺀다.
+- **재설정하면** 그 계정의 세션·자동 로그인·API 토큰이 모두 끝난다. 하나라도 지우지 못하면 비밀번호도 바뀌지 않고 토큰도 남는다.
+- **메일**: `views/email/find_id.php`(문구는 `language/*/web/member_lang.php`)와 `views/email/password_reset.php`(관리자와 함께 쓰며 한국어뿐이다). 발송 결과는 `tbl_log_email` 에 받는 주소와 함께 남는다. 본문은 남지 않는다.
+
 ### form 설정 해석 (2026-10-26)
 
 API의 `formConfig`도 화면과 같은 `BuilderColumnsTrait::setFormColumn()`으로 해석한다(form·option·list attributes 기본값, `option_field`로 옵션 조회). 다만 서버 검증에 쓰는 `label`(`lang:` 접두어 유지)·`rules`·`errors`·`subtype`은 원래 값을 쓴다. 선택형 항목은 요청마다 옵션을 불러온다.
@@ -900,6 +925,7 @@ API의 `formConfig`도 화면과 같은 `BuilderColumnsTrait::setFormColumn()`�
 
 - 시작: RestController가 인증·요청 제한·요청 로그(`rest_logs`)를 마친 뒤 `beforeControllerMethod()`에서 연다(`MY_Builder_API::$useRequestTransaction`, 기본 true). 로그·제한 카운터는 트랜잭션 밖이라 실패 응답에도 남는다.
 - 끝: `MY_Controller_API::response()`가 응답 직전 `finishRequestTransaction()` — 2xx·3xx 커밋, 그 밖 롤백. 모델 트랜잭션(`MY_Model::addDataPDO` 등)은 그 안에 중첩된다(CI3 트랜잭션 깊이).
+- 응답한 뒤에 할 일(메일 발송)이 있으면 `sendResponseNow()` 로 먼저 보낸다. 트랜잭션은 거기서 끝나므로 뒤의 저장은 `beginRequestTransaction()`·`finishRequestTransaction()` 으로 따로 묶고, 마치면 `exit` 한다.
 - 응답 없이 끝나면(`show_error`, 치명적 오류) 커밋하지 않은 트랜잭션은 DB 연결이 닫힐 때 롤백된다.
 - 빼는 곳: `$noTransactionEndpoints`(기본 `['reset']` — 표를 비우는 초기화), `Setup`(`$useRequestTransaction = false`, DDL). truncate·DDL은 MySQL이 그 자리에서 커밋하므로 묶이지 않는다.
 - 되돌리지 못하는 것: 파일 저장소(업로드·삭제·복사), 외부 호출.
