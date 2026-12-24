@@ -305,6 +305,29 @@ class PageDraftViewTest extends ApiTestCase
         $this->assertSame('hidden', self::blocks($this->open("/drafty/nobody?draft=$id"))['toadmin']);
     }
 
+    /** 회원에게만 여는 게시판의 글은, 편집자가 로그인해 있어도 누구나 여는 화면의 초안에 나오지 않는다 */
+    public function testMemberRecordsAreOnlyInDraftsOfMemberScreens(): void
+    {
+        $this->needsOpenEditor();
+        TestDb::exec("INSERT INTO tbl_board (board_name, board_cd, read_access, created_id) VALUES ('회원게시판', 'BRD001', 'member', 1)");
+        $board = (int)TestDb::conn()->insert_id;
+        TestDb::exec("INSERT INTO tbl_article (board_id, subject, content, open_yn, created_id) VALUES ($board, '회원만볼글', 'x', 'Y', 1)");
+        try {
+            $list = self::widget('list111', 'repeat', ['resource' => 'articles', 'limit' => 20, 'bind' => ['title' => 'subject']]);
+            $open = self::draft(['widgets' => [$list]]);
+            $member = self::draft(['widgets' => [$list]], ['drafty', 'member']);
+            $record = self::draft(['widgets' => [self::widget('rec1111', 'record', ['resource' => 'boards', 'bind' => ['title' => 'board_name']])]], ['board', 'index']);
+            $this->assertStringNotContainsString('회원만볼글', $this->open("/about?draft=$open")->body);
+            $this->assertStringContainsString('회원만볼글', $this->open("/drafty/member?draft=$member")->body);
+            $page = $this->open("/board/index/$board?draft=$record");
+            $this->assertSame(['rec1111' => 'error'], self::blocks($page));
+            $this->assertStringNotContainsString('회원게시판', $page->body);
+        } finally {
+            TestDb::exec("DELETE FROM tbl_article WHERE board_id = $board");
+            TestDb::exec("DELETE FROM tbl_board WHERE board_id = $board");
+        }
+    }
+
     /** 목록 블록의 설정이 맞아도 편집자의 로그인으로 자료를 읽지 않는다 */
     public function testBlocksReadByTheBrowserKeepOnlyTheirPlace(): void
     {

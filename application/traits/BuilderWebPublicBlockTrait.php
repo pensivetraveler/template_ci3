@@ -147,11 +147,11 @@ trait BuilderWebPublicBlockTrait
         return $content;
     }
 
-    /** 회원에게 여는 행은 지금 로그인한 사람에게만. 세션은 checkLoggedIn 이 이미 확인했다(등급 변경·탈퇴·다른 곳 로그인) */
+    /** 회원에게 여는 행은 지금 로그인한 사람에게만. 세션은 checkLoggedIn 이 이미 확인했다(등급 변경·탈퇴·다른 곳 로그인). 초안에서는 편집자가 아니라 그 화면의 방문자로 본다 */
     private function loadPublicReader(): void
     {
         $this->load->library('public_reader', null, 'publicReader');
-        $this->publicReader->setMember(is_route_access_allowed('member', $this->getUserCd()));
+        $this->publicReader->setMember($this->isOpenToViewer('member'));
     }
 
     /** 블록이 가리키는 public 섹션. 섹션이 없거나 bind 가 fields 밖의 칸을 가리키면 null (로그) */

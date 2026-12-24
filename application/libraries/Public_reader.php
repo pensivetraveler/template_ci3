@@ -33,6 +33,9 @@ class Public_reader
 
     private bool $isMember = false;
 
+    /** @var array|null 설정 대신 읽을 public 섹션 [설정 키 => 섹션] (setSections) */
+    private ?array $sections = null;
+
     public function __construct()
     {
         $this->CI =& get_instance();
@@ -42,6 +45,17 @@ class Public_reader
     public function setMember(bool $isMember): void
     {
         $this->isMember = $isMember;
+    }
+
+    /**
+     * 다른 플랫폼에서 읽을 때 그 플랫폼의 public 섹션을 준다(시각 빌더는 관리자 화면에서 사용자 페이지의 자료를 본다). 조건과 검사는 같다
+     * @param array $sections [리소스 이름 => 섹션]
+     */
+    public function setSections(array $sections): void
+    {
+        $this->sections = [];
+        foreach ($sections as $name => $section) $this->sections[$this->CI->resourceLoader->entityConfigName('public', (string)$name)] = $section;
+        $this->resources = [];
     }
 
     /**
@@ -336,7 +350,7 @@ class Public_reader
     {
         $name = $this->CI->resourceLoader->entityConfigName('public', $resource);
         if(!array_key_exists($name, $this->resources)) {
-            $section = $this->CI->config->item($name);
+            $section = $this->sections === null ? $this->CI->config->item($name) : ($this->sections[$name] ?? null);
             $this->resources[$name] = null;
             if($section !== null) {
                 $errors = self::getSectionErrors($section);

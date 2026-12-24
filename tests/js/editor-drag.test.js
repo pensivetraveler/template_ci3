@@ -44,7 +44,7 @@ class Pane {
 const window = new View();
 const read = (name) => fs.readFileSync(path.join(__dirname, `../../public/assets/builder/js/editor/${name}.js`), 'utf8');
 const { EditorDraft, EditorTree, EditorPreview, EditorDrag } = vm.runInNewContext(`${['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorDrag'].map(read).join('\n')}; ({ EditorDraft, EditorTree, EditorPreview, EditorDrag })`, {
-    window, document: window.document, performance, requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+    window, document: window.document, performance, URLSearchParams, requestAnimationFrame: () => 1, cancelAnimationFrame() {},
 });
 const plain = (value) => JSON.parse(JSON.stringify(value));
 

@@ -108,6 +108,7 @@ class PageEditor extends Common
             'images' => base_url('api/pageImages'),
             'image' => ['max_bytes' => Page_image::maxBytes($upload), 'extensions' => Page_image::extensions($upload)],
             'site' => rtrim(base_url(), '/'),
+            'sample' => $this->getPreviewSample($this->screens[$this->screen]),
             // 첫 저장 전에는 파일 화면을 띄운다. 편집자가 방문자와 다르게 보는 화면(비로그인 전용 등)은 띄우지 않는다
             'isPublic' => ($this->screens[$this->screen]['access'] ?? null) === 'public',
             'blocks' => $this->getBlockDefinitions(),
@@ -121,10 +122,10 @@ class PageEditor extends Common
         $this->viewApp(['subPage' => 'builder/editor/index', 'screenTitle' => $this->getScreenTitle($this->screen), 'screenPath' => $this->getScreenPath($this->screen), 'text' => $this->lang->line('editor')]);
     }
 
+    /** 화면의 제목, 없으면 메뉴가 부르는 이름. 어느 화면인지는 옆의 주소로 안다 */
     private function getScreenTitle(string $screen): string
     {
-        $title = $this->screens[$screen]['seo']['title'] ?? '';
-        return is_string($title) && $title !== '' && strpos($title, 'lang:') !== 0 ? $title : $screen;
+        return $this->getPageTitle($this->screens[$screen], $this->getMenuNames()[$this->getScreenPath($screen)] ?? $this->lang->line('editor')['untitled']);
     }
 
     private function getScreenPath(string $screen): string

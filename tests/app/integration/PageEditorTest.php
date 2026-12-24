@@ -175,6 +175,136 @@ class PageEditorTest extends ApiTestCase
         $this->assertArrayNotHasKey('/auth/findId', $pages, '함수가 없는 화면');
     }
 
+    /** 목록과 위 막대의 이름. 번역 이름('lang:…')이나 class/method 를 그대로 보이지 않는다 */
+    public function testScreensHaveReadableNames(): void
+    {
+        self::needsOpenEditor();
+        $widgets = ['category' => 'blank', 'access' => 'public', 'widgets' => []];
+        self::makeDemo('demoname', ['route' => ['category' => 'page', 'type' => 'page', 'subtype' => 'base', 'methods' => [
+            'index' => $widgets, 'gone' => ['seo' => ['title' => 'lang:nothing.here']] + $widgets, 'odd' => ['seo' => ['title' => ['x']]] + $widgets,
+        ]]], '', 'web');
+        $admin = $this->systemAdmin();
+        $list = self::get($admin, '/admin/pageEditor')->body;
+        preg_match_all('~<a class="fw-medium" href="[^"]*">([^<]*)</a>\s*<span[^>]*>([^<]*)</span>~', $list, $m);
+        $names = array_combine($m[2], $m[1]);
+        $this->assertSame(['게시판', '게시글', '소개', '홈'], [$names['/board'], $names['/board/article'], $names['/about'], $names['/home']]);
+        $this->assertSame(['제목 없음', '제목 없음', '제목 없음'], [$names['/demoname'], $names['/demoname/gone'], $names['/demoname/odd']]);
+        $this->assertSame([], preg_grep('~lang:|/~', $names));
+        $this->assertMatchesRegularExpression('~<h1 class="editor-title">게시글 <small>/board/article</small>~', self::get($admin, '/admin/pageEditor?class=board&method=article')->body);
+    }
+
+    /** 미리보기에 쓸 번호. 서버만 고른다 */
+    private static function sample(ApiClient $admin, string $class, string $method = 'index', string $more = ''): ?array
+    {
+        $page = self::get($admin, "/admin/pageEditor?class=$class&method=$method$more");
+        self::assertSame(200, $page->status, $page->body);
+        self::assertStringNotContainsString('A PHP Error', $page->body);
+        self::assertSame(1, preg_match('~"sample":(null|\{[^{}]*\}),"isPublic"~', $page->body, $m));
+        return json_decode($m[1], true);
+    }
+
+    /** 게시판과 글을 비우고 시험 자료만 둔다. 끝나면 되돌린다 */
+    private static function withBoards(callable $run): void
+    {
+        foreach (['tbl_board', 'tbl_article'] as $table) {
+            TestDb::exec("CREATE TABLE {$table}_kept LIKE $table");
+            TestDb::exec("INSERT INTO {$table}_kept SELECT * FROM $table");
+            TestDb::exec("DELETE FROM $table");
+        }
+        try {
+            $run();
+        } finally {
+            foreach (['tbl_board', 'tbl_article'] as $table) {
+                TestDb::exec("DELETE FROM $table");
+                TestDb::exec("INSERT INTO $table SELECT * FROM {$table}_kept");
+                TestDb::exec("DROP TABLE {$table}_kept");
+            }
+        }
+    }
+
+    private static function board(string $access): int
+    {
+        TestDb::exec("INSERT INTO tbl_board (board_name, board_cd, read_access, created_id) VALUES ('견본-$access', 'BRD001', '$access', 1)");
+        return (int)TestDb::conn()->insert_id;
+    }
+
+    private static function article(int $board, string $open = 'Y', string $deleted = 'N'): int
+    {
+        TestDb::exec("INSERT INTO tbl_article (board_id, subject, content, open_yn, del_yn, created_id) VALUES ($board, '견본 글', 'x', '$open', '$deleted', 1)");
+        return (int)TestDb::conn()->insert_id;
+    }
+
+    /** 방문자가 로그인하지 않고 여는 자료만 견본이 된다. 편집자는 관리자로 로그인해 있다 */
+    public function testPreviewSampleIsWhatVisitorsCanOpen(): void
+    {
+        self::needsOpenEditor();
+        $admin = $this->systemAdmin();
+        $this->assertNull(self::sample($admin, 'about'), '번호 없이 열리는 화면');
+        self::withBoards(function () use ($admin) {
+            $none = ['index' => ['key' => null, 'name' => '게시판'], 'article' => ['key' => null, 'name' => '게시글']];
+            $this->assertSame($none['index'], self::sample($admin, 'board'), '자료가 없어도 편집 화면은 열린다');
+            $member = self::board('member');
+            $closed = self::board('none');
+            $memberArticle = self::article($member);
+            self::article($closed);
+            $this->assertSame($none, ['index' => self::sample($admin, 'board'), 'article' => self::sample($admin, 'board', 'article')]);
+
+            $open = self::board('public');
+            $empty = self::board('public');
+            self::article($open, 'N');
+            self::article($open, 'Y', 'Y');
+            $this->assertNull(self::sample($admin, 'board', 'article')['key'], '닫힌 글과 지운 글');
+            $this->assertSame((string)$empty, self::sample($admin, 'board')['key'], '열린 글이 없으면 어느 열린 게시판이든');
+            $first = self::article($open);
+            $second = self::article($open);
+            $this->assertSame((string)$open, self::sample($admin, 'board')['key'], '글이 있는 게시판을 먼저');
+            $key = self::sample($admin, 'board', 'article')['key'];
+            $this->assertSame((string)$second, $key);
+            // 번호는 보낼 수 없다
+            foreach (["&key=$memberArticle", "&sample=$memberArticle", "&sample[key]=$memberArticle"] as $more) $this->assertSame($key, self::sample($admin, 'board', 'article', $more)['key'], $more);
+
+            // 견본은 비로그인 방문자에게도 열리는 주소다
+            $this->assertSame(200, self::get(new ApiClient(), "/board/article/$key")->status);
+            $this->assertSame(200, self::get(new ApiClient(), "/board/index/$open")->status);
+            // 지우면 다음에 열 때 다른 것을, 게시판을 닫으면 없음을
+            TestDb::exec("UPDATE tbl_article SET del_yn = 'Y' WHERE article_id = $second");
+            $this->assertSame((string)$first, self::sample($admin, 'board', 'article')['key']);
+            TestDb::exec("UPDATE tbl_board SET read_access = 'member' WHERE board_id IN ($open, $empty)");
+            $this->assertSame($none, ['index' => self::sample($admin, 'board'), 'article' => self::sample($admin, 'board', 'article')]);
+        });
+    }
+
+    /** 화면 이름이 아니라 블록의 설정에서 안다: 파생 프로젝트의 상품 화면, 회원 화면, 여러 자료, 조회할 수 없는 자료 */
+    public function testPreviewSampleOfProjectScreens(): void
+    {
+        self::needsOpenEditor();
+        $public = ['model' => 'Model_Article', 'where' => ['open_yn' => 'Y', 'board_id' => 7601], 'fields' => ['article_id', 'subject']];
+        $record = function (string $resource): array { return ['id' => "r$resource", 'component' => 'block.record', 'settings' => ['resource' => $resource, 'bind' => ['title' => 'subject']]]; };
+        $list = function (string $resource, string $filter): array { return ['id' => "l$resource", 'component' => 'block.repeat', 'settings' => ['resource' => $resource, 'filter' => $filter, 'bind' => ['title' => 'subject']]]; };
+        $screen = function (array $widgets, $access = 'public'): array { return ['category' => 'blank', 'access' => $access, 'widgets' => $widgets]; };
+        self::writeDemo('models/Model_Demo_Lost.php', "<?php\nrequire_once __DIR__.'/Model_Article.php';\nclass Model_Demo_Lost extends Model_Article { public string \$table = 'demo_lost'; }\n");
+        self::makeDemo('demoItems', ['public' => $public, 'route' => ['category' => 'page', 'type' => 'page', 'subtype' => 'base', 'methods' => [
+            'item' => $screen([$record('demoItems')]), 'member' => $screen([$record('demoItems')], 'member'), 'filtered' => $screen([$list('demoItems', 'subject')]),
+            'both' => $screen([$record('demoItems'), $record('demolater')]), 'never' => $screen([$record('demoItems'), $record('demoother')]),
+            'closed' => $screen([$record('nothing')]), 'badfilter' => $screen([$list('demoItems', 'content')]), 'broken' => $screen([$record('demolost')]),
+        ]]], '', 'web');
+        self::makeDemo('demoother', ['public' => ['where' => ['board_id' => 7602]] + $public], '', 'web');
+        self::makeDemo('demolost', ['public' => ['model' => 'Model_Demo_Lost', 'where' => []] + $public], '', 'web');
+        $admin = $this->systemAdmin();
+        try {
+            $first = self::article(7601);
+            self::article(7602);
+            $second = self::article(7601);
+            // 둘 다 열리는 번호는 앞의 글뿐이다
+            self::makeDemo('demolater', ['public' => ['where' => ['article_id' => $first]] + $public], '', 'web');
+            $keys = [];
+            foreach (['item', 'member', 'filtered', 'both', 'never', 'closed', 'badfilter', 'broken'] as $method) $keys[$method] = self::sample($admin, 'demoItems', $method)['key'];
+            $this->assertSame(['item' => (string)$second, 'member' => (string)$second, 'filtered' => '견본 글', 'both' => (string)$first, 'never' => null, 'closed' => null, 'badfilter' => null, 'broken' => null], $keys);
+        } finally {
+            TestDb::exec('DELETE FROM tbl_article WHERE board_id IN (7601, 7602)');
+        }
+    }
+
     /** 넣을 블록의 처음 값은 필수 칸이 차 있어 바로 저장된다. controls 가 있는 블록만 넣을 수 있다 */
     public function testNewBlocksCanBeSavedAsTheyAre(): void
     {

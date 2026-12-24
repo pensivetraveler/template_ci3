@@ -25,8 +25,12 @@ class EditorPreview {
         new ResizeObserver(() => this.resize()).observe(this.stage);
     }
 
-    getUrl(path) {
-        return `${this.info.site}/${this.info.class}/${path}${this.draftId === null ? '' : `?draft=${this.draftId}`}`;
+    /** 번호로 그리는 화면은 서버가 고른 견본(info.sample)을 연다. 블록 조각은 번호를 ?key= 로 받는다 */
+    getUrl(id = null) {
+        const { site, class: name, method, sample } = this.info;
+        const query = new URLSearchParams({ ...(id !== null && sample && { key: sample.key }), ...(this.draftId !== null && { draft: this.draftId }) }).toString();
+        const path = id !== null ? `fragment/${method}/${id}` : sample ? `${method}/${encodeURIComponent(sample.key)}` : method;
+        return `${site}/${name}/${path}${query && `?${query}`}`;
     }
 
     /* 띄우기 */
@@ -34,9 +38,10 @@ class EditorPreview {
     /** draftId 가 없으면 지금 공개된 화면 */
     show(draftId) {
         this.draftId = draftId;
-        const isShown = draftId !== null || this.info.isPublic;
+        const hasSample = this.info.sample?.key !== null;
+        const isShown = hasSample && (draftId !== null || this.info.isPublic);
         this.frame.hidden = !isShown;
-        this.setNote(!isShown ? 'note_no_file' : draftId === null ? 'note_file' : 'note_draft');
+        this.setNote(!hasSample ? 'note_no_sample' : !isShown ? 'note_no_file' : draftId === null ? 'note_file' : 'note_draft');
         if(isShown) this.reload();
     }
 
@@ -50,7 +55,7 @@ class EditorPreview {
         this.turn++;
         this.scroll = this.document?.defaultView.scrollY ?? 0;
         // src 를 바꾸면 창의 뒤로 가기에 쌓인다
-        this.frame.contentWindow.location.replace(this.getUrl(this.info.method));
+        this.frame.contentWindow.location.replace(this.getUrl());
     }
 
     /** 미리보기에서 누르고 있는 동안 화면이 바뀌면 손을 뗀 것을 모른다. release() 까지 다시 읽기를 미룬다 */
@@ -115,7 +120,9 @@ class EditorPreview {
     }
 
     setNote(name, canReload = false) {
-        this.note.replaceChildren(this.text[name]);
+        const { sample } = this.info;
+        const text = this.text[name].replaceAll('{name}', sample?.name ?? '');
+        this.note.replaceChildren(sample?.key && ['note_file', 'note_draft'].includes(name) ? `${text} ${this.text.note_sample.replace('{name}', sample.name)}` : text);
         if(!canReload) return;
         const button = document.createElement('button');
         button.type = 'button';
@@ -133,6 +140,8 @@ class EditorPreview {
             this.show(draftId);
             return;
         }
+        // 견본이 없는 화면
+        if(this.frame.hidden) return;
         const { reload, widgets } = EditorDraft.diff(before, after);
         // 여럿이면 조각을 하나씩 받는 것보다 한 번 다시 읽는 것이 빠르다
         if(reload || widgets.length > 3 || (widgets.length && this.isLoading)) this.reload();
@@ -144,7 +153,7 @@ class EditorPreview {
         const request = this.requests[id] = (this.requests[id] ?? 0) + 1;
         let html;
         try {
-            const response = await fetch(this.getUrl(`fragment/${this.info.method}/${id}`), { headers: { 'X-Requested-With': 'XMLHttpRequest', ...getApiAuthHeaders() }, cache: 'no-store' });
+            const response = await fetch(this.getUrl(id), { headers: { 'X-Requested-With': 'XMLHttpRequest', ...getApiAuthHeaders() }, cache: 'no-store' });
             if(response.ok) html = (await response.json()).html;
         } catch (error) {
             // 아래에서 다시 읽는다

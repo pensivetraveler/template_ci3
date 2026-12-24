@@ -4,7 +4,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 require_once APPPATH.'libraries/Public_reader.php';
 
 /**
- * 편집 화면에서 고르는 것: 링크로 열 페이지, 카드로 보일 공개 자료 (controllers/admin/PageEditor.php, docs/builder/v6-visual-builder.md 3-7).
+ * 편집 화면에서 고르는 것: 링크로 열 페이지, 카드로 보일 공개 자료, 미리보기의 견본 번호 (controllers/admin/PageEditor.php, docs/builder/v6-visual-builder.md 3-7).
  * 목록은 여기서만 만든다. 공개하지 않은 자료와 칸은 이름도 보내지 않고, 공개한 자료도 모델·조건·접근 칸은 보내지 않는다.
  * 고른 값이 쓸 수 있는 것인지는 저장할 때 검사기(Resource_checker)가 다시 본다
  */
@@ -55,6 +55,73 @@ trait PageEditorChoiceTrait
             if(($widget['component'] ?? '') === 'block.record' || isset($widget['settings']['filter'])) return true;
         }
         return false;
+    }
+
+    /**
+     * 주소의 번호로 그리는 화면(/board/3)의 미리보기에 쓸 번호 {key, name}. 번호가 없어도 열리는 화면은 null.
+     * 비로그인 방문자에게 열리는 자료에서만 고른다(회원 화면도 같다). 편집자는 번호를 보낼 수 없고, 열 때마다 새로 고른다.
+     * 어느 자료인지는 화면의 블록(block.record 의 resource, block.repeat 의 filter)에서 안다. key 가 null 이면 쓸 자료가 없는 것이고, name 은 그 자료의 이름이다
+     */
+    private function getPreviewSample(array $config): ?array
+    {
+        $blocks = array_values(array_filter($config['widgets'], 'is_address_key_block'));
+        if(!count($blocks)) return null;
+
+        $settings = array_map(function (array $block): array { return is_array($block['settings'] ?? null) ? $block['settings'] : []; }, $blocks);
+        $lists = array_filter($settings, function (array $item): bool { return isset($item['filter']); });
+        $records = array_diff_key($settings, $lists);
+        $sections = $this->findPublicSections();
+        $names = array_map(function ($items): array { return array_column($items, 'resource'); }, [$records, $lists]);
+        $sample = ['key' => null, 'name' => $this->getResourceName($sections, (string)(array_merge(...$names)[0] ?? ''))];
+
+        // 표에 칸이 없는 등으로 조회가 실패해도 편집 화면은 열린다
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+        try {
+            $this->load->library('public_reader', null, 'publicReader');
+            $this->publicReader->setSections($sections);
+            $sample['key'] = $this->findSampleKey($records, $lists);
+        } catch (Throwable $e) {
+            log_message('error', "page editor: no preview sample for {$this->screen} - ".$e->getMessage());
+        } finally {
+            $this->db->db_debug = $debug;
+        }
+        return $sample;
+    }
+
+    /** @param array $records block.record 의 settings 들. @param array $lists filter 를 적은 block.repeat 의 settings 들. 한 번호로 모두 열려야 한다 */
+    private function findSampleKey(array $records, array $lists): ?string
+    {
+        // 여러 자료가 같은 번호를 써야 하는 화면에서 끝없이 찾지 않는다
+        $max = 50;
+        $keys = [];
+        // 목록이 비지 않는 번호를 먼저
+        foreach ($lists as $item) {
+            $rows = $this->publicReader->getList((string)($item['resource'] ?? ''), [], null, [], [(string)$item['filter']])['rows'] ?? [];
+            foreach (array_column($rows, (string)$item['filter']) as $key) $keys[(string)$key] = true;
+        }
+        foreach ($records as $item) {
+            foreach ($this->publicReader->getKeys((string)($item['resource'] ?? ''), $max) ?? [] as $key) $keys[(string)$key] = true;
+        }
+
+        foreach (array_slice(array_keys($keys), 0, $max * 2) as $key) {
+            $key = (string)$key;
+            // 주소 한 마디로 보낼 수 없는 번호
+            if(get_record_path('/x', $key) === '') continue;
+            foreach ($lists as $item) if($this->publicReader->parseFilter((string)($item['resource'] ?? ''), (string)$item['filter'], $key) === null) continue 2;
+            foreach ($records as $item) if($this->publicReader->getRecord((string)($item['resource'] ?? ''), $key) === null) continue 2;
+            return $key;
+        }
+        return null;
+    }
+
+    /** 자료의 이름(번호 칸의 번역). 없으면 리소스 이름 */
+    private function getResourceName(array $sections, string $name): string
+    {
+        $model = $sections[$name]['model'] ?? '';
+        if(!is_string($model) || !preg_match('/^Model_\w+$/D', $model) || !is_file(APPPATH."models/{$model}.php")) return $name;
+        $this->load->model($model);
+        return $this->translate('lang:'.strtolower(substr($model, strlen('Model_'))).'.'.$this->{$model}->identifier) ?: $name;
     }
 
     private function readController(string $class): string
@@ -112,7 +179,7 @@ trait PageEditorChoiceTrait
                 $fields[] = ['name' => $field, 'label' => $field === $key ? str_replace('{name}', $label, $this->lang->line('editor')['source_key']) : $label];
             }
             $list[$name] = [
-                'title' => $this->translate("lang:{$group}.{$key}") ?: $name,
+                'title' => $this->getResourceName([$name => $section], $name),
                 'fields' => $fields,
                 'key' => in_array($key, $section['fields'], true) ? $key : '',
                 'links' => $this->getRecordPages($name),
