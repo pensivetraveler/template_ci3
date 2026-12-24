@@ -49,7 +49,8 @@ trait BuilderApiCrudTrait
                     $data[$field] = strtoupper($data[$field]);
                     break;
                 case 'password' :
-                    if($value) {
+                    // 빈칸만 온 값도 빈 값(바꾸지 않음)으로 본다 — 빈칸의 해시가 저장돼 로그인할 수 없게 됐다 (빌더-276)
+                    if($data[$field]) {
                         $data[$field] = create_hash($value);
                     }else{
                         unset($data[$field]);
