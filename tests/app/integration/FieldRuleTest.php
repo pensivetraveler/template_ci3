@@ -2,7 +2,7 @@
 require_once __DIR__.'/../support/ApiTestCase.php';
 
 /**
- * 저장 요청의 칸 검사: 빈칸만 보낸 필수 칸(빌더-276), min·max 범위(빌더-269)
+ * 저장 요청의 칸 검사: 빈칸만 보낸 필수 칸(빌더-276), min·max 범위(빌더-269), 이미 저장된 선택지 값(빌더-277)
  */
 class FieldRuleTest extends ApiTestCase
 {
@@ -74,5 +74,30 @@ class FieldRuleTest extends ApiTestCase
             $this->assertSame(200, $response->status, $response->body);
             $this->assertSame($depth, (string)TestDb::value("SELECT depth FROM tbl_category WHERE category_id = $categoryId"));
         }
+    }
+
+    /** 선택지에서 빠진 값이라도 지금 저장된 값이면 수정은 받는다 (POST 도 PUT·PATCH 와 같게). 등록과 다른 값은 거부 */
+    public function testPostModifyAcceptsStoredOptionValue(): void
+    {
+        $code = str_pad((string)(getmypid() % 900000 + 50000), 6, '0', STR_PAD_LEFT);
+        TestDb::exec("DELETE FROM tbl_company WHERE company_code = '$code'");
+        TestDb::exec("INSERT INTO tbl_company (company_name, company_cd, company_code, created_id) VALUES ('옛 구분', 'COM009', '$code', 1)");
+        $id = (int)TestDb::conn()->insert_id;
+        $body = ['company_id' => $id, 'company_cd' => 'COM009', 'company_code' => $code, 'company_name' => '새 이름'];
+
+        foreach (['PUT', 'POST'] as $method) {
+            $response = $this->systemAdmin()->request($method, "/admin/api/companies/$id", ['company_name' => $method] + $body);
+            $this->assertSame(200, $response->status, $method.' '.$response->body);
+            $this->assertSame($method, TestDb::value("SELECT company_name FROM tbl_company WHERE company_id = $id"));
+
+            $response = $this->systemAdmin()->request($method, "/admin/api/companies/$id", ['company_cd' => 'COM008'] + $body);
+            $this->assertSame(422, $response->status, $method.' '.$response->body);
+            $this->assertSame(['company_cd:in_list'], $response->errorTypes());
+        }
+
+        unset($body['company_id']);
+        $response = $this->systemAdmin()->request('POST', '/admin/api/companies', ['company_code' => 'Z'.substr($code, 1)] + $body);
+        $this->assertSame(422, $response->status, $response->body);
+        $this->assertSame(['company_cd:in_list'], $response->errorTypes());
     }
 }

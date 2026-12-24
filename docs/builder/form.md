@@ -348,7 +348,7 @@ JS 가 직접 읽는 attributes:
 - 대상: `type`이 `select`·`radio`·`checkbox`이고, 요청에 값이 있고, 기본 그룹(`group`이 없거나 `base`)인 필드. 빈 값은 `required` 규칙이 맡는다. 다중 값은 배열이나 `seperator` 문자열을 하나씩 본다.
 - 제외(서버가 선택지를 알 수 없거나 믿을 수 없음): `option_attributes`가 비었거나 `option_type`이 `''`·`none`·`blank`·`api`·`script`, 옵션 설정이 없어 더미(Option 1/2)가 되는 `field`·`static`, 선택지가 빈 필드.
 - `option_attributes.validate => false`: 그 필드는 검사하지 않는다(직접 입력도 받는 select 등).
-- 수정(PUT·PATCH)은 지금 저장된 값이면 통과한다 — 선택지가 "사용 중인 것만"이라 그 사이 빠진 값 때문에 저장이 막히지 않게.
+- 수정(식별자가 있는 POST·PUT, PATCH)은 지금 저장된 값이면 통과한다 — 선택지가 "사용 중인 것만"이라 그 사이 빠진 값 때문에 저장이 막히지 않게.
 - 선택지에 없는 값만 막는다. 그 밖의 엔티티 규칙(예: 게시판의 BRD000 제외, 게시글의 게시판 존재)은 엔티티 API 훅에서 따로 확인한다.
 
 ### 6-4. 동적 옵션 (JS, `app-page-form.js`)
