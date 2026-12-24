@@ -48,5 +48,5 @@ $lang['form_text'] = [
     'Please enter at least 4 characters' => 'Please enter at least 4 characters.',
     'Please enter 4 to 15 characters, including letters and numbers' => 'Please enter 4 to 15 characters, including letters and numbers.',
     'Board read_access' => 'Opening shows every shared article (share: Y) and its attachments on the site, including those already written.',
-    'Board write_access' => 'Members can write only when reading is open too. There is no writing screen yet.',
+    'Board write_access' => 'Members can write only when reading is open too. Members can edit and delete only their own posts.',
 ];

@@ -43,6 +43,17 @@ return [
                 'access' => 'public',
                 'seo' => ['noindex' => true],
             ],
+            // /board/write/3, /board/modify/12. 쓰기가 열린 게시판에서만(tbl_board.write_access), 고치기는 본인 글만. 저장은 /api/memberArticles/*
+            'write' => [
+                'category' => 'blank',
+                'access' => 'member',
+                'seo' => ['title' => 'lang:post.write', 'noindex' => true],
+            ],
+            'modify' => [
+                'category' => 'blank',
+                'access' => 'member',
+                'seo' => ['title' => 'lang:post.edit', 'noindex' => true],
+            ],
         ],
     ],
 ];
