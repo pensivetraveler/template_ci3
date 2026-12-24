@@ -67,6 +67,9 @@ trait BuilderWebPlatformTrait
         $menuIdList = array_column($authList, 'menu_id');
 
         return array_reduce($menuList, function($acc, $item) use($authList, $menuIdList) {
+            // isSuper 메뉴는 권한 행이 있어도 시스템 관리자만 (API checkApiPermission 과 같은 기준)
+            if(!$this->isSystemAdmin && !empty($item['isSuper'])) return $acc;
+
             $valid = false;
             if($item['isAuth']) {
                 if(in_array($item['menuId'], $menuIdList)) {
