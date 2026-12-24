@@ -482,3 +482,14 @@ CREATE TABLE `tbl_product_image` (
   `sort_order` smallint(5) unsigned NOT NULL DEFAULT 0 COMMENT '순서',
   PRIMARY KEY (`product_id`,`file_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `tbl_cart_item` (
+  `cart_item_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT 'auto_increment',
+  `user_id` bigint(20) unsigned NOT NULL COMMENT '회원 (tbl_user.user_id)',
+  `variant_id` bigint(20) unsigned NOT NULL COMMENT '옵션 (tbl_product_variant.variant_id). 가격과 이름은 저장하지 않고 볼 때마다 읽는다',
+  `quantity` smallint(5) unsigned NOT NULL COMMENT '수량',
+  `created_dt` datetime NOT NULL DEFAULT current_timestamp() COMMENT '생성일시',
+  `updated_dt` datetime DEFAULT NULL COMMENT '수정일시',
+  PRIMARY KEY (`cart_item_id`),
+  UNIQUE KEY `uk_cart_item_variant` (`user_id`,`variant_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
