@@ -24,7 +24,7 @@ class UserApprovals extends Common
     protected function setupPlatformPage()
     {
         if($this->isLoggedIn && !can_approve_signup($this->sessionData['user_cd'] ?? null)) {
-            alert('Not Authorized', base_url($this->loggedInRedirect));
+            $this->denyScreen('Not Authorized', base_url($this->loggedInRedirect), 403);
         }
     }
 }

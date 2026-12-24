@@ -181,6 +181,11 @@ class SignupApprovalTest extends ApiTestCase
             $this->assertSame(403, $client->request('GET', '/admin/api/userApprovals')->status, $grade);
             $this->assertSame(403, $client->request('PATCH', '/admin/api/userApprovals/approve/'.$pending)->status, $grade);
             if ($grade === 'USR002') $this->assertStringNotContainsString('list-table', $client->request('GET', '/admin/userApprovals')->body);
+            // 블록만 부르는 주소도 같은 등급 검사로, HTML 없이 JSON 오류
+            if ($grade === 'USR002') {
+                $fragment = $client->request('GET', '/admin/userApprovals/fragment/list');
+                $this->assertSame([403, ['msg' => 'Not Authorized']], [$fragment->status, $fragment->json]);
+            }
         }
         $this->assertSame(401, (new ApiClient())->request('PATCH', '/admin/api/userApprovals/approve/'.$pending)->status);
         $this->assertSame('N', self::approveYn($pending));
