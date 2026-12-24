@@ -34,7 +34,7 @@ class Common extends MY_Builder_WEB
 
             if(!$valid) {
                 $this->destroyUserData();
-                redirect(base_url($this->noLoginRedirect));
+                $this->denyScreen('', base_url($this->noLoginRedirect), 403);
             }
 
             $this->isAdmin = true;

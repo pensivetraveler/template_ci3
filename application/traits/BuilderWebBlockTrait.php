@@ -357,6 +357,9 @@ trait BuilderWebBlockTrait
     /** 옆 폼을 쓰지 않는 목록(settings.formExist false, 또는 등록·수정 권한 없음): 등록·수정 화면이 있으면 그리로 가고, 없으면 그 버튼을 뺀다 */
     protected function dropBlockSideForm(): void
     {
+        // fragment 의 목록은 옆 폼을 모달로 쌓는다 (setFragmentListMode)
+        if(isset($this->currentBlock['stack'])) return;
+
         $config = &$this->methodConfig;
         if(!is_auth_avaliable('create', $this->pageAuth) && !is_auth_avaliable('update', $this->pageAuth)) $config['properties']['formExist'] = false;
         if($config['properties']['formExist']) return;
@@ -373,7 +376,9 @@ trait BuilderWebBlockTrait
     {
         $context = array_merge(['IDENTIFIER' => $this->jsVars['IDENTIFIER']], $this->getPageUris($this->methodConfig));
         if($block['key'] !== '') $context['KEY'] = $block['key'];
-        if($block['own']) return $context;
+        // 목록이 상세·폼을 모달로 쌓거나(stack) 고르기만 하면 화면을 옮기지 않는다
+        if(isset($block['stack'])) $context = array_merge($context, array_fill_keys(preg_grep('/^PAGE_/', array_keys($context)), ''));
+        if($block['own']) return $this->fragment === null ? $context : array_merge($context, $this->getFragmentContext($block));
 
         return array_merge($context, [
             'API_URI' => $this->apiUri.(($block['settings']['api'] ?? '') ?: $block['class']),

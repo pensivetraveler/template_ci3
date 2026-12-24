@@ -157,7 +157,7 @@ trait BuilderWebFormTrait
             if ($item['subtype'] === 'identifier' && !in_array($this->router->method, ['index', 'list'])){
                 // page type form 에 identifier default 값 부여. widgets 블록은 화면 주소와 상관없으므로 settings.key 만
                 if($this->currentBlock !== null)
-                    $item['default'] = $this->currentBlock['key'];
+                    $item['default'] = is_array($this->currentBlock['key']) ? ($this->currentBlock['key'][$item['field']] ?? '') : $this->currentBlock['key'];
                 elseif(end($this->uri->segments) !== $this->router->method)
                     $item['default'] = end($this->uri->segments);
             }

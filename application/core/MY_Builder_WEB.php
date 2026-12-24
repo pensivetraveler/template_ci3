@@ -10,6 +10,7 @@ require_once APPPATH . 'traits/BuilderWebExcelTrait.php';
 require_once APPPATH . 'traits/BuilderWebPlatformTrait.php';
 require_once APPPATH . 'traits/BuilderWebWidgetTrait.php';
 require_once APPPATH . 'traits/BuilderWebBlockTrait.php';
+require_once APPPATH . 'traits/BuilderWebFragmentTrait.php';
 
 class MY_Builder_WEB extends MY_Controller_WEB
 {
@@ -22,6 +23,7 @@ class MY_Builder_WEB extends MY_Controller_WEB
     use BuilderWebPlatformTrait;
     use BuilderWebWidgetTrait;
     use BuilderWebBlockTrait;
+    use BuilderWebFragmentTrait;
 
     public string $flag = '';
     public string $apiFlag = '';
@@ -105,6 +107,7 @@ class MY_Builder_WEB extends MY_Controller_WEB
             'FIELD_JS' => get_field_js_map(),
         ];
 
+        $this->setupFragmentRequest();
         $this->setRouteConfig();
         $this->setMethodConfig();
 
@@ -270,7 +273,7 @@ class MY_Builder_WEB extends MY_Controller_WEB
         if( !($this->routeConfig['properties']['noIdentifier'] || $this->methodConfig['properties']['noIdentifier']) ) {
             $idData = $this->getIdentifierData($key, $this->jsVars['IDENTIFIER']);
 
-            if(empty($idData)) alert(lang('Incorrect Access'));
+            if(empty($idData)) $this->denyScreen(lang('Incorrect Access'), null, 400);
 
             $this->addJsVars(['KEY' => count($idData)===1?array_values($idData)[0]:$idData]);
         }
@@ -587,6 +590,11 @@ class MY_Builder_WEB extends MY_Controller_WEB
     {
         $this->checkLoggedIn();
 
+        if($this->fragment !== null) {
+            $this->viewFragment();
+            return;
+        }
+
         // route methods에 없는 method (setMethodConfig 참고): 로그인 검사 후 route index로
         if($this->methodNotInRoute) redirect($this->href);
 
@@ -633,7 +641,7 @@ class MY_Builder_WEB extends MY_Controller_WEB
         $tokenState = $this->getSessionTokenState();
         if($this->session->userdata('token') && $tokenState !== 'current') {
             $this->destroyUserData();
-            alert(lang($tokenState === 'unapproved' ? 'Waiting for approval' : 'Logged in elsewhere'), base_url($this->noLoginRedirect));
+            $this->denyScreen(lang($tokenState === 'unapproved' ? 'Waiting for approval' : 'Logged in elsewhere'), base_url($this->noLoginRedirect), 401);
         }
 
         if($this->session->userdata('token')) {
@@ -645,19 +653,30 @@ class MY_Builder_WEB extends MY_Controller_WEB
         }
 
         // 플랫폼 첫 주소(/admin 등 → common/index): 로그인했으면 첫 화면, 아니면 로그인 화면으로 (경로 설정이 없어 아래에서 'Incorrect Access' 가 나던 것)
-        if($this->router->class === 'common' && $this->router->method === 'index') {
+        if($this->router->class === 'common' && $this->router->method === 'index' && $this->fragment === null) {
             redirect($this->isLoggedIn ? "$this->baseUri/$this->defaultController" : $this->noLoginRedirect);
         }
 
         if(empty($this->routeConfig)) {
-            alert(lang('Incorrect Access'), base_url($this->noLoginRedirect));
+            $this->denyScreen(lang('Incorrect Access'), base_url($this->noLoginRedirect), 404);
         }
 
         if(!$this->isLoggedIn && !$this->routeConfig['properties']['allowNoLogin']) {
             $this->destroyUserData();
             // 토큰 만료로 끊긴 경우는 안내 문구를 다르게
-            alert(lang($this->tokenExpired && !$this->session->userdata('token') ? 'Session expired' : 'Login Needed'), base_url($this->noLoginRedirect));
+            $this->denyScreen(lang($this->tokenExpired && !$this->session->userdata('token') ? 'Session expired' : 'Login Needed'), base_url($this->noLoginRedirect), 401);
         }
+    }
+
+    /**
+     * 화면을 보여 주지 않고 끝낸다: 화면이면 안내 후 $url 로(없으면 이전 화면), fragment 요청이면 JSON 오류로 (HTML·설정 없음).
+     * 안내 없이 옮기기만 하는 곳은 $message 를 '' 로 준다
+     */
+    protected function denyScreen(string $message, ?string $url, int $status): void
+    {
+        if($this->fragment !== null) $this->sendFragmentError($status, $message);
+        if($message === '') redirect($url);
+        alert($message, $url ?? '');
     }
 
     /**

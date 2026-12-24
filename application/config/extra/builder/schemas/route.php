@@ -54,7 +54,7 @@ return [
                 'resourceConfig' => ['type' => 'string', 'ref' => 'config_name', 'config_ref' => ['form', 'list', 'view', 'excel', 'filter', 'tabs']],
                 'layout' => [
                     'type' => 'object',
-                    'description' => 'Not read yet (v4 step 6).',
+                    'description' => 'allowed: frames in which /{class}/fragment/{method} may return the blocks of this screen (fragment, modal, offcanvas). default is not read.',
                     'props' => [
                         'default' => ['type' => 'string', 'enum' => ['base', 'page', 'modal', 'offcanvas', 'fragment']],
                         'allowed' => ['type' => 'list', 'items' => 'layout_name'],

@@ -1,18 +1,15 @@
 <?php
 require_once __DIR__.'/../support/ApiTestCase.php';
+require_once __DIR__.'/../support/DemoResource.php';
 
 /**
  * 메서드 설정 widgets 로 여러 블록을 놓은 화면 (빌더-158, docs/builder/components.md 7장)
- *
- * 시험용 리소스(통합형 설정 파일·컨트롤러)를 만들어 쓰고 끝나면 지운다. scripts/test.sh 가 컨테이너 안 복사본에서 돌리므로 작업 트리에는 남지 않는다.
  */
 class WidgetScreenTest extends ApiTestCase
 {
-    private const CLASS_NAME = 'widgetdemo';
+    use DemoResource;
 
-    private static array $files = [];
-    /** 시험용 메뉴를 넣기 전의 메뉴 캐시 */
-    private static ?string $menuCache = null;
+    private const CLASS_NAME = 'widgetdemo';
 
     public static function setUpBeforeClass(): void
     {
@@ -72,29 +69,13 @@ class WidgetScreenTest extends ApiTestCase
             'tabs' => ['main' => ['label' => 'Main'], 'more' => ['label' => 'More']],
         ];
 
-        self::write('config/extra/admin/resources/'.self::CLASS_NAME.'.php', "<?php\nreturn ".var_export($resource, true).";\n");
-        self::write('controllers/admin/'.ucfirst(self::CLASS_NAME).'.php', "<?php\nrequire_once __DIR__.'/Common.php';\nclass ".ucfirst(self::CLASS_NAME)." extends Common\n{\n"
-            ."    public function __construct() { parent::__construct(); \$this->titleList[] = 'Demo'; \$this->addJsVars(['API_URI' => \$this->apiUri.'".self::CLASS_NAME."', 'API_PARAMS' => []]); }\n}\n");
+        self::makeDemo(self::CLASS_NAME, $resource);
     }
 
     public static function tearDownAfterClass(): void
     {
-        foreach (self::$files as $file) @unlink($file);
-        self::$files = [];
-        if (self::$menuCache !== null) file_put_contents(APPPATH.'cache/menu_done', self::$menuCache);
-        self::$menuCache = null;
-        TestDb::exec("DELETE FROM tbl_menu_auth WHERE menu_id IN (SELECT menu_id FROM tbl_menu WHERE class = '".self::CLASS_NAME."')");
-        TestDb::exec("DELETE FROM tbl_menu WHERE class = '".self::CLASS_NAME."'");
+        self::removeDemo();
         parent::tearDownAfterClass();
-    }
-
-    private static function write(string $path, string $content): void
-    {
-        $file = APPPATH.$path;
-        if (is_file($file)) throw new RuntimeException("이미 있는 파일: $file");
-        if (!is_dir(dirname($file))) mkdir(dirname($file), 0777, true);
-        file_put_contents($file, $content);
-        self::$files[] = $file;
     }
 
     /** 화면을 열어 [본문, XPath, common.WIDGETS] */
@@ -127,23 +108,6 @@ class WidgetScreenTest extends ApiTestCase
         $keys = array_map('strval', array_keys($data));
         sort($keys);
         return $keys;
-    }
-
-    private static function addMenu(): void
-    {
-        if (self::menuExists(self::CLASS_NAME)) return;
-        $row = array_diff_key(TestDb::row("SELECT * FROM tbl_menu WHERE class = 'articles' LIMIT 1"), ['menu_id' => 1]);
-        $row['class'] = self::CLASS_NAME;
-        $values = array_map(function ($value) { return $value === null ? 'NULL' : "'".TestDb::esc((string)$value)."'"; }, $row);
-        TestDb::exec('INSERT INTO tbl_menu (`'.implode('`,`', array_keys($row)).'`) VALUES ('.implode(',', $values).')');
-
-        // 화면은 메뉴를 파일 캐시에서 읽는다. 캐시를 지우면 메뉴 행이 모두 새로 만들어져 다른 시험의 menu_id 가 바뀌므로 항목만 더한다
-        self::$menuCache = file_get_contents(APPPATH.'cache/menu_done');
-        $cache = unserialize(self::$menuCache);
-        $cache['data'][] = array_merge($cache['data'][0], [
-            'menuId' => self::menuId(self::CLASS_NAME), 'title' => 'Demo', 'class' => self::CLASS_NAME, 'method' => 'index', 'isAuth' => 1, 'isSubMenu' => 0, 'subMenu' => [],
-        ]);
-        file_put_contents(APPPATH.'cache/menu_done', serialize($cache));
     }
 
     public function testSeveralBlocksOnOneScreen(): void
@@ -234,7 +198,7 @@ class WidgetScreenTest extends ApiTestCase
     /** 다른 리소스의 블록은 그 메뉴의 권한으로: 목록·상세 read, 폼 create|update. 없으면 HTML 도 설정도 없다 */
     public function testBlocksNeedPermissionOfTheirResource(): void
     {
-        self::addMenu();
+        self::addDemoMenu(self::CLASS_NAME);
         [$id] = self::makeUser('USR002');
         self::grant('USR002', self::CLASS_NAME);
         $cases = [

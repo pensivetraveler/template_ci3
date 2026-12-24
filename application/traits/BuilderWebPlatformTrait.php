@@ -14,7 +14,8 @@ trait BuilderWebPlatformTrait
 
         $this->setupPlatformPage();
 
-        $this->setJSVariables();
+        // fragment 는 요청한 블록의 설정만 만든다 (viewFragment)
+        if($this->fragment === null) $this->setJSVariables();
     }
 
     protected function setupPlatformMenu(): array
@@ -117,7 +118,7 @@ trait BuilderWebPlatformTrait
     {
         if($this->isLoggedIn && !$this->isSystemAdmin) {
             if(empty($this->currentMenu)) {
-                redirect(base_url($this->loggedInRedirect));
+                $this->denyScreen('', base_url($this->loggedInRedirect), 403);
             }
 
             $baseMethod = $this->routeConfig['properties']['baseMethod'];
@@ -126,7 +127,7 @@ trait BuilderWebPlatformTrait
             // 이 화면을 가리키는 메뉴가 따로 있으면 그 메뉴를 볼 수 있어야 한다 (같은 class 의 다른 메뉴로 대신하지 않음)
             if(count($this->findPageMenus($this->fullMenuList, $currMethod, $baseMethod))) {
                 $ownMenus = $this->findPageMenus($this->menuList, $currMethod, $baseMethod);
-                if(!count($ownMenus)) alert('Not Authorized', base_url($this->loggedInRedirect));
+                if(!count($ownMenus)) $this->denyScreen('Not Authorized', base_url($this->loggedInRedirect), 403);
                 $this->currentMenu = $ownMenus[0];
             }
 
@@ -145,7 +146,7 @@ trait BuilderWebPlatformTrait
                 if(is_auth_avaliable($item, $this->pageAuth)) return;
             }
 
-            alert('Not Authorized', $this->href . DIRECTORY_SEPARATOR . $baseMethod);
+            $this->denyScreen('Not Authorized', $this->href . DIRECTORY_SEPARATOR . $baseMethod, 403);
         }
     }
 
@@ -217,7 +218,7 @@ trait BuilderWebPlatformTrait
             $this->router->class,
             $this->config->get('platform_config.notAllowAccess', [])
         )) {
-            redirect(base_url($this->isLoggedIn?$this->loggedInRedirect:$this->noLoginRedirect));
+            $this->denyScreen('', base_url($this->isLoggedIn?$this->loggedInRedirect:$this->noLoginRedirect), 403);
         }
 
         $this->addJsVars([
