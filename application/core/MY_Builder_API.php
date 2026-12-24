@@ -526,7 +526,7 @@ class MY_Builder_API extends MY_Controller_API
 
         // form 규칙은 한 번만 검증하고(전에는 파이프라인 모델 수만큼 같은 규칙을 다시 돌림), 모델별 필수값·고유값만 모델마다
         $this->validateFormRules('', $data);
-        $this->validateOptionValues($data);
+        $this->validateOptionValues($data, true);
         foreach ($this->getModelPipeline() as $modelName) {
             if (property_exists($this, $modelName)) {
                 $exceptRequiredKeys = $this->getGeneratedForeignKeyFields($this->{$modelName}, $modelName);
