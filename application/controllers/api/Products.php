@@ -19,7 +19,7 @@ class Products extends Common
     const MAX_IMAGES = 10;
 
     // 행만 베끼면 옵션 없는 상품이 되고, 엑셀 올리기는 옵션·재고 규칙을 지나지 않는다
-    protected array $disabledEndpoints = ['duplicate_post', 'validateExcel_post', 'uploadExcel_post', 'deleteExcelFile_post'];
+    protected array $disabledEndpoints = ['duplicate_post', 'validateExcel_post', 'uploadExcel_post', 'deleteExcelFile_patch'];
 
     /** 검사를 마친 옵션·이미지 줄. 상품 행을 저장한 뒤 쓴다 */
     private array $variantRows = [];
