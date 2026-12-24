@@ -124,6 +124,18 @@ class MemberAuthTest extends ApiTestCase
         $this->assertSame(401, self::open('/'.self::CLASS_NAME.'/mine', $client)->status, '지운 키를 다시 보내도');
     }
 
+    /** 가입 등급에 관리자 등급을 적은 설정은 가입을 닫는다 */
+    public function testAdminGradeClosesSignup(): void
+    {
+        foreach (['USR000', 'USR001', 'USR002', ' USR000'] as $grade) {
+            $env = ['WEB_AUTH_API' => 'TRUE', 'SIGNUP_USER_CD' => $grade];
+            $data = self::signupData();
+            $this->assertSame(404, self::post('signup', $data, null, [], $env)->status, $grade);
+            $this->assertSame(404, self::open('/auth/signup', null, $env)->status, $grade);
+            $this->assertSame(0, (int)TestDb::value("SELECT COUNT(*) FROM tbl_user WHERE id = '{$data['id']}'"), $grade);
+        }
+    }
+
     /** 등급·승인·탈퇴·번호 같은 칸은 요청으로 정하지 못한다 */
     public function testSignupColumnsAreServerSide(): void
     {
@@ -293,7 +305,10 @@ class MemberAuthTest extends ApiTestCase
         }
         $this->assertSame(200, self::post('login', $credentials)->status, 'Origin 없음');
         $this->assertSame(200, self::post('login', $credentials, null, ['Origin: '.ApiClient::base()])->status, '같은 사이트');
-        $this->assertSame(200, self::post('login', $credentials, null, ['Origin: https://site.example.test'], self::ENV + ['APP_URL' => 'https://site.example.test'])->status, 'APP_URL');
+        $site = self::ENV + ['APP_URL' => 'https://site.example.test'];
+        foreach (['https://site.example.test', 'https://site.example.test:443'] as $origin) $this->assertSame(200, self::post('login', $credentials, null, ["Origin: $origin"], $site)->status, $origin);
+        // 같은 호스트라도 다른 포트의 서비스는 다른 출처다
+        foreach (['https://site.example.test:80', 'http://site.example.test:443', 'https://site.example.test:8443'] as $origin) $this->assertSame(403, self::post('login', $credentials, null, ["Origin: $origin"], $site)->status, $origin);
 
         [$admin] = self::makeUser('USR001');
         $credentials['id'] = $admin;

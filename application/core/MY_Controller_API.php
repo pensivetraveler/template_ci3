@@ -171,15 +171,17 @@ class MY_Controller_API extends RestController
     }
 
     /**
-     * 주소·Origin·Host 값을 비교용 "호스트[:포트]" 로 (기본 포트 80·443 은 뺌). 호스트가 없으면 빈 문자열 (Origin: null 은 호스트 "null" 로 읽혀 어느 값과도 맞지 않음)
+     * 주소·Origin·Host 값을 비교용 "호스트[:포트]" 로. 그 스킴의 기본 포트만 뺀다 — https://사이트:80 은 https://사이트 와 다른 출처다. 스킴이 없는 Host 헤더는 80·443 을 모두 뺀다(프록시 뒤에서는 스킴을 알 수 없다). 호스트가 없으면 빈 문자열 (Origin: null 은 호스트 "null" 로 읽혀 어느 값과도 맞지 않음)
      */
     protected static function originHost(string $value): string
     {
         $value = trim($value);
         if($value === '') return '';
-        $parts = parse_url(strpos($value, '://') === false ? 'http://'.$value : $value);
+        $hasScheme = strpos($value, '://') !== false;
+        $parts = parse_url($hasScheme ? $value : 'http://'.$value);
         if(!is_array($parts) || empty($parts['host'])) return '';
-        $port = isset($parts['port']) && !in_array((int)$parts['port'], [80, 443], true) ? ':'.$parts['port'] : '';
+        $defaults = !$hasScheme ? [80, 443] : (strtolower($parts['scheme']) === 'https' ? [443] : [80]);
+        $port = isset($parts['port']) && !in_array((int)$parts['port'], $defaults, true) ? ':'.$parts['port'] : '';
         return strtolower($parts['host']).$port;
     }
 

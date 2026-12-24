@@ -229,6 +229,7 @@ class Auth extends Common
     {
         // 설정한 프로젝트의 공개 경로에서만 받는다. 관리자 경로로는 가입하지 않는다
         $userCd = $this->config->item('signup_user_cd');
+        if(!$userCd && getenv('SIGNUP_USER_CD')) log_message('error', 'SIGNUP_USER_CD is an administrator grade - signup is closed');
         if(!$userCd || in_array($this->flag, $this->permissionFlags, true)) show_404();
 
         $this->checkHuman('signup');

@@ -54,7 +54,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 */
 
 // 회원가입으로 만들 회원 등급. 비어 있으면 회원가입을 받지 않는다(404). 관리자 등급(USR000·USR001·USR002)을 넣지 말 것
-$config['signup_user_cd'] = getenv('SIGNUP_USER_CD') ?: '';
+// 관리자 등급(세션 is_admin)을 적으면 누구나 관리자로 가입하게 되므로 가입을 닫는다
+$config['signup_user_cd'] = in_array($signupUserCd = trim((string)getenv('SIGNUP_USER_CD')), ['USR000', 'USR001', 'USR002'], true) ? '' : $signupUserCd;
 // 비밀번호 재설정 화면 경로. 웹 로그인 화면이 있는 프로젝트는 그쪽으로 바꾼다
 $config['password_reset_path'] = 'admin/auth/resetPassword';
 
