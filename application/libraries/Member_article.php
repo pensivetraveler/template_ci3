@@ -61,7 +61,11 @@ class Member_article
     /** 본문에 회원 편집기(board.js 의 formats)가 담는 서식만 있는지. 정화한 결과의 글자와 속성 값의 < 는 모두 &lt; 다 */
     public static function fitsMemberEditor(string $html): bool
     {
-        return !preg_match('~<(?!/|(?:p|br|strong|b|em|i|u|s|strike|h[2-4]|ul|ol|li|blockquote)\s*/?>|a (?![^>]*="data:))~', sanitize_rich_html($html));
+        $html = sanitize_rich_html($html);
+        if(preg_match('~<(?!/|(?:p|br|strong|b|em|i|u|s|strike|h[2-4]|ul|ol|li|blockquote)\s*/?>|a (?![^>]*="data:))~', $html)) return false;
+        // 편집기는 목록·인용 안의 목록·제목·인용을 한 겹으로 편다
+        $block = '(?:[uo]l|h[2-4]|blockquote)>';
+        return preg_match("~<(?:li|blockquote)>(?:[^<]++|<(?!/(?:li|blockquote)>|{$block}))*+<{$block}~", $html) === 0;
     }
 
     /**
