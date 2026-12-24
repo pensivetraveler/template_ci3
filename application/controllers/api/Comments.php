@@ -5,6 +5,9 @@ require_once __DIR__.'/Common.php';
 
 class Comments extends Common
 {
+	// 화면은 자기 댓글에만 수정·삭제 버튼을 준다. 서버도 같은 기준으로 막는다 (시스템 관리자만 예외)
+	protected bool $checkOwner = true;
+
 	function __construct()
 	{
 		parent::__construct();
@@ -69,7 +72,7 @@ class Comments extends Common
         $userId = (int)$this->session->userdata('user_id');
         foreach ($list as $k => $item) {
             $createdId = $createdIds[$k] ?? null;
-            $item->creater = $userMap[(string)$createdId] ?? null;
+            $item->creater = $userMap[(string)$createdId] ?? $this->unknownCreater();
             $item->is_admin = in_array($createdId, $adminList);
             $item->mine_yn = $userId === (int)$createdId;
 
@@ -77,13 +80,25 @@ class Comments extends Common
             foreach ($replies as $reply) {
                 $reply->mine_yn = $userId === (int)$reply->created_id;
                 $reply->is_admin = in_array($reply->created_id, $adminList);
-                $reply->creater = $userMap[(string)$reply->created_id] ?? null;
+                $reply->creater = $userMap[(string)$reply->created_id] ?? $this->unknownCreater();
             }
             $item->reply_list = $replies;
         }
 
         return $list;
     }
+
+	/** 계정이 지워진 작성자. null 을 주면 화면이 creater.name 에서 멈춰 그 글의 댓글이 하나도 보이지 않는다 */
+	private function unknownCreater(): object
+	{
+		return (object)['name' => '탈퇴한 회원', 'id' => '-'];
+	}
+
+	/** 수정은 내용만 바꾼다. 화면은 수정할 때 parent_id·depth 를 0 으로 보내므로 그대로 저장하면 답글이 일반 댓글이 된다 */
+	protected function beforeModify($key, $dto): array
+	{
+		return array_diff_key(parent::beforeModify($key, $dto), array_flip(['article_id', 'parent_id', 'depth']));
+	}
 
 	// 등록 후 hook 이름은 afterAdd (예전 afterAddData 는 호출되지 않아 알림이 만들어지지 않았다)
 	protected function afterAdd($dto)
