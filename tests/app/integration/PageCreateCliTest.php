@@ -12,12 +12,13 @@ class PageCreateCliTest extends ApiTestCase
     use PageCli;
 
     private const FILES = [APPPATH.'config/extra/web/resources/demoNew.php', APPPATH.'controllers/web/DemoNew.php'];
+    private const APPLY_FILES = [APPPATH.'config/extra/web/resources/apply.php', APPPATH.'controllers/web/Apply.php'];
     private const FOLDERS = [APPPATH.'config/extra/web/resources', APPPATH.'controllers/web'];
 
     protected function tearDown(): void
     {
         $left = self::temporaryFiles();
-        foreach (self::FILES as $file) if(is_file($file)) unlink($file);
+        foreach (array_merge(self::FILES, self::APPLY_FILES) as $file) if(is_file($file)) unlink($file);
         TestDb::exec('DELETE FROM tbl_page_draft');
         $this->assertSame([], $left, '임시 파일이 남았다');
     }
@@ -78,6 +79,16 @@ class PageCreateCliTest extends ApiTestCase
         $this->assertSame([200, $title], [$draft->status, $draft->json['data'][0]['screen']['seo']['title']]);
     }
 
+    /** 폴더 이름(app)으로 시작하는 이름도 만들고 연다 (빌더-194) */
+    public function testNameThatStartsLikeAFolder(): void
+    {
+        [$code, $output] = self::cli('page_create web apply 신청');
+        $this->assertSame(0, $code, $output);
+        $page = $this->systemAdmin()->request('GET', '/apply', [], [], ['X-Requested-With: none']);
+        $this->assertSame(200, $page->status);
+        $this->assertStringContainsString('신청</h1>', $page->body);
+    }
+
     public function testRefusedNames(): void
     {
         foreach ([
@@ -89,7 +100,7 @@ class PageCreateCliTest extends ApiTestCase
             'a PHP class has this name' => ['closure', 'dateTime', 'exception', 'mY_Router'],
             'has this class name' => ['youtube', 'model_Page_Draft'],
             '.htaccess' => ['images', 'publications', 'json', 'cssguide', 'logs'],
-            'custom_routes.php' => ['app', 'apple', 'aDmin', 'administrators', 'adm', 'module', 'modules', 'api', 'apiGuide', 'web', 'default_platform'],
+            'custom_routes.php' => ['app', 'aDmin', 'adm', 'module', 'api', 'web', 'default_platform'],
             'of the project has this address' => ['application', 'tests'],
         ] as $message => $names) foreach ($names as $name) $this->assertRefused($name === 'tests' ? 'the web server refuses' : $message, "web {$name} 제목");
     }

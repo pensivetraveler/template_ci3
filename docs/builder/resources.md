@@ -370,7 +370,7 @@ php index.php module/cli page_create web services '회사 서비스'
 - **제목**은 `seo.title` 과 첫 글 블록(h1)이 된다. 글자로만 쓰인다. 빈칸이 있으면 따옴표로 묶는다. 100자까지, `lang:` 으로 시작할 수 없다.
 - **이름**은 영문 소문자로 시작하고 영문·숫자·`_` 만, 64자까지다. 다음은 거부한다(대소문자만 다른 것도).
   - 이미 있는 web 컨트롤러와 설정, PHP 예약어와 이미 있는 클래스, CodeIgniter 가 쓰는 이름(`index`·`default`)
-  - `custom_routes.php` 때문에 web 으로 오지 않는 이름: `app`·`adm`·`admin`·`module`·`api` 로 **시작하는** 것 모두(`apple` 도)
+  - `custom_routes.php` 때문에 web 으로 오지 않는 이름: `app`·`adm`·`admin`·`module`·`api` (`apply`·`administrators` 처럼 이것으로 시작하는 이름은 쓸 수 있다)
   - `.htaccess` 가 넘기지 않는 이름: `images`·`css`·`docs`·`js`·`system`·`public` 으로 시작하는 것, 프로젝트의 폴더 이름. `.htaccess` 를 고치면 `Page_creator` 의 목록도 고친다(시험이 견준다)
 - 강제로 죽어 하나만 남으면 그 주소는 404 이고, 다시 부르면 이미 있다며 거부한다. 남은 파일을 지우고 다시 부른다.
 - 화면을 지운 뒤 같은 이름으로 다시 만들면 예전 초안이 열릴 수 있다. 편집기에서 "초안 버리기"를 누른다.
