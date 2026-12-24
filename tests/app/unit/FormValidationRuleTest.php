@@ -6,7 +6,7 @@ require_once BASEPATH.'libraries/Form_validation.php';
 require_once APPPATH.'libraries/MY_Form_validation.php';
 
 /**
- * 서버 칸 규칙: 빈 값도 보는 규칙은 trim 뒤의 값으로 (빌더-276)
+ * 서버 칸 규칙: 빈 값도 보는 규칙은 trim 뒤의 값으로 (빌더-276), min·max 는 범위로 (빌더-269)
  */
 class FormValidationRuleTest extends TestCase
 {
@@ -92,5 +92,22 @@ class FormValidationRuleTest extends TestCase
         // 이름에 [] 가 없는 칸에 온 배열(다중 select)은 지금처럼 통과
         [$errors] = $this->check(['f' => 'trim|required_mod[add]'], ['f' => ['1', '2']]);
         $this->assertSame([], $errors);
+    }
+
+    /** 화면(greaterThan·lessThan)과 같이 경계를 포함하고 빈 값은 보지 않는다. 값은 바꾸지 않는다 */
+    public function testMinMaxCheckRange(): void
+    {
+        foreach (['1', '3', '2.5', 2, '01', ''] as $value) $this->assertRule(null, 'trim|min[1]|max[3]', $value);
+        foreach (['0', '-1', '0.9', 'abc', '2x'] as $value) $this->assertRule('min', 'trim|min[1]|max[3]', $value);
+        foreach (['9', '3.1', 10] as $value) $this->assertRule('max', 'trim|min[1]|max[3]', $value);
+        $this->assertRule('max', 'max[3]', 'abc');
+        $this->assertRule(null, 'trim|min[0]|numeric', '0');
+        $this->assertRule('min', 'trim|min[0]|numeric', 'abc');
+
+        [$errors, $values] = $this->check(['f' => 'trim|min[1]|max[10]'], ['f' => ' 5 ']);
+        $this->assertSame([], $errors);
+        $this->assertSame('5', $values['f']);
+        [$errors] = $this->check(['f[]' => 'trim|max[3]'], ['f' => ['1', '9']]);
+        $this->assertSame(['f[]' => 'max'], $errors);
     }
 }

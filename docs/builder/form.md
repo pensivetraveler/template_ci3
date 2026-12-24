@@ -528,7 +528,7 @@ $config['tabs_frames_config'] = [
 |---|---|---|
 | `required` | `notEmpty` | errors.required 필요 |
 | `exact_length[n]` / `min_length[n]` / `max_length[n]` | `stringLength` | 같은 키라 옵션이 합쳐짐 |
-| `min[n]` / `max[n]` | `greaterThan` / `lessThan` | 정수만 |
+| `min[n]` / `max[n]` | `greaterThan` / `lessThan` | n 은 0 이상의 정수만(그 밖은 화면이 무시). 경계 포함, 빈 값 통과 |
 | `matches[f]` | `identical` | |
 | `password_matches[f]` | `identical` | **주의** — compare 함수의 변수 참조 오류로 실행 시 ReferenceError |
 | `required_if_value[f\|v]` | `requiredIfValue` | |
@@ -579,6 +579,7 @@ $config['tabs_frames_config'] = [
 | `required_if_empty_data[t.f.id]` | add 면 필수, 아니면 DB 값도 비었을 때 필수 |
 | `required_if_empty_file[name\|t.f.id]` | add 면 파일 필수, 아니면 DB 값이 없을 때 파일 필수 |
 | `is_numeric` | PHP is_numeric |
+| `min[n]` / `max[n]` | 숫자이고 n 이상 / 이하(경계 포함). 빈 값은 보지 않는다. 메서드가 없던 때는 PHP 의 `min()`·`max()` 가 불려 범위를 보지 않고 값을 바꿨다 |
 | `is_unique[t.f.key]` | key 값 제외, `del_yn='N'` 만 대상 |
 | `valid_youtube` | Youtube 라이브러리 검증 |
 | `max_files[n\|t.f.id]` | add: 파일 존재, 그 외: DB 개수 < n |

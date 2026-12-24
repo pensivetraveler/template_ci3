@@ -322,6 +322,20 @@ class MY_Form_validation extends CI_Form_validation
         }
     }
 
+    /**
+     * 화면의 min·max(greaterThan·lessThan)와 같이 경계를 포함한 숫자 범위. 숫자가 아니면 실패, 빈 값은 보지 않는다.
+     * 메서드가 없으면 CI3 가 PHP 의 min()·max() 를 불러 범위를 보지 않고 값을 바꿨다 (빌더-269)
+     */
+    public function min($value, $param): bool
+    {
+        return $this->greater_than_equal_to($value, $param);
+    }
+
+    public function max($value, $param): bool
+    {
+        return $this->less_than_equal_to($value, $param);
+    }
+
     public function is_numeric($value, $params): bool
     {
         return is_numeric($value);

@@ -2,7 +2,7 @@
 require_once __DIR__.'/../support/ApiTestCase.php';
 
 /**
- * 저장 요청의 칸 검사: 빈칸만 보낸 필수 칸(빌더-276)
+ * 저장 요청의 칸 검사: 빈칸만 보낸 필수 칸(빌더-276), min·max 범위(빌더-269)
  */
 class FieldRuleTest extends ApiTestCase
 {
@@ -53,5 +53,26 @@ class FieldRuleTest extends ApiTestCase
         $response = $this->systemAdmin()->request('POST', "/admin/api/administrators/$adminId", $body + ['password' => 'Abcd12345', 'password_confirm' => 'Abcd12345']);
         $this->assertSame(200, $response->status, $response->body);
         $this->assertTrue(password_verify('Abcd12345', self::passwordHash($userId)));
+    }
+
+    public function testMinMaxAreCheckedOnServer(): void
+    {
+        TestDb::exec("INSERT INTO tbl_category (parent_id, depth, category_name, category_nick, category_srt, use_yn) VALUES (987654, 1, '시험', '시험', 1, 'Y')");
+        $categoryId = (int)TestDb::conn()->insert_id;
+        $patch = function (array $data) use ($categoryId) {
+            return $this->systemAdmin()->request('PATCH', "/admin/api/categories/$categoryId", $data);
+        };
+
+        foreach ([[['depth' => '9'], 'depth:max'], [['depth' => '0'], 'depth:min'], [['category_srt' => 'abc'], 'category_srt:min'], [['category_srt' => '-1'], 'category_srt:min']] as [$data, $error]) {
+            $response = $patch($data);
+            $this->assertSame(422, $response->status, $response->body);
+            $this->assertSame([$error], $response->errorTypes());
+            $this->assertStringNotContainsString('에러메시지가 설정', $response->body);
+        }
+        foreach (['1', '3'] as $depth) {
+            $response = $patch(['depth' => $depth]);
+            $this->assertSame(200, $response->status, $response->body);
+            $this->assertSame($depth, (string)TestDb::value("SELECT depth FROM tbl_category WHERE category_id = $categoryId"));
+        }
     }
 }
