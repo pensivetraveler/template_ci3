@@ -73,6 +73,27 @@ class PageDraftTest extends TestCase
         $this->assertSame(['widgets[0].settings.level' => 'error'], self::issues($screen, $config));
     }
 
+    /** 어느 블록의 settings 로도 검사 규칙·선택지·서버 함수를 넣을 수 없다. 초안에는 resource_apply 의 허용 목록 검사가 필요 없다 (빌더-264) */
+    public function testNoBlockTakesCallables(): void
+    {
+        $values = ['rules' => 'phpversion', 'option_attributes' => ['option_type' => 'custom'], 'option_type' => 'custom', 'option_data' => ['method' => 'phpversion', 'params' => []], 'perform' => 'delFileData', 'form' => [['field' => 'a', 'rules' => 'phpversion']], 'list_attributes' => [], 'prepare' => 'x', 'callback' => 'x'];
+        $components = Resource_checker::readDefinitionFiles(Resource_checker::componentDirs('web'));
+        $blocks = array_values(preg_grep('/^block\.(?!_)/', array_keys($components)));
+        $this->assertGreaterThan(15, count($blocks));
+        foreach ($blocks as $block) {
+            // web 에서 쓸 수 없는 블록은 settings 를 보기 전에 블록째로 거부한다
+            $isWeb = is_block_allowed_on($components[$block], 'web');
+            foreach ($values as $key => $value) {
+                $issues = self::issues(['seo' => [], 'sections' => [], 'widgets' => [['id' => 'aaaaaaa', 'component' => $block, 'settings' => [$key => $value]]]], self::config());
+                $this->assertSame('error', $issues[$isWeb ? "widgets[0].settings.{$key}" : 'widgets[0].component'] ?? '', "{$block} {$key}");
+            }
+        }
+        foreach (['rules', 'option_attributes', 'perform'] as $key) {
+            $issues = self::issues(['seo' => [$key => 'phpversion'], 'sections' => [['id' => 'a', $key => 'phpversion']], 'widgets' => [['id' => 'aaaaaaa', 'component' => 'block.text', 'section' => 'a', $key => 'phpversion']]], self::config());
+            $this->assertSame(['error', 'error', 'error'], [$issues["seo.{$key}"] ?? '', $issues["sections[0].{$key}"] ?? '', $issues["widgets[0].{$key}"] ?? ''], $key);
+        }
+    }
+
     public function testWarningsAreNotErrors(): void
     {
         $this->assertSame(['sections' => 'warning'], self::issues(['seo' => [], 'sections' => [['id' => 'a']], 'widgets' => []], self::config()));
