@@ -28,7 +28,7 @@
 |---|---|---|
 | 초안을 그리는 길 | 화면·fragment 는 파일 설정만 그린다. 파일에 없는 블록의 fragment 는 404 [확인] | V2 |
 | 편집용 표시 | 요소에 `data-widget` 은 있지만 그릴 것이 없는 블록(주소가 빈 이미지)은 HTML 이 없어 고를 자리도 없다 [확인: `block_image.php`] | V2 |
-| `controls` | 정의에 적은 파일이 없고 읽는 코드도 없다. 블록·prop 이름도 영문뿐이다 [확인] | V4 |
+| `controls` | 정의에 적은 파일이 없고 읽는 코드도 없다. 블록·prop 이름도 영문뿐이다 [확인] | V4 (끝남) |
 | `version` | 모두 1 이고 읽는 코드가 없다 [확인] | V9, 3-8 |
 | 덮어쓰기 층이 너무 좁다 | `isOverridable()` 이 이름이 `ref` 로 끝나는 키를 모두 막아 `url_ref` 인 **이미지 `src`·버튼 `url`** 을 못 바꾼다. 목록 타입인 **카드 `items`** 도 막힌다. 고객사가 "이미지만 바꾸기"도 지금은 안 된다 [확인: `Resource_checker.php:220-226`] | V10 |
 | 새 화면 | 설정과 컨트롤러 파일이 둘 다 있어야 열린다(v5 W2). 브라우저에서 만든 초안만으로는 주소가 없다 [확인] | V8 |
@@ -234,20 +234,27 @@ CREATE TABLE `tbl_page_publish` (
 
 ### 3-7. 속성 패널: schema → 입력
 
-`controls` 는 **묶음과 입력 종류만** 적는다. 타입·허용 값·필수는 `props` 에 이미 있으므로 다시 적지 않는다.
+`controls` 는 **묶음·보일 조건·입력 종류·견본 값만** 적는다. 타입·허용 값·필수는 `props` 에 이미 있으므로 다시 적지 않는다. 모양은 `schemas/controls.php` 가 정하고 `Resource_checker::checkControls()` 가 본다.
 
 ```php
 // block.image.php
 'controls' => [
-    'groups' => ['content' => ['src', 'alt', 'link', 'new_tab'], 'style' => ['ratio', 'width', 'height']],
-    'show_if' => ['new_tab' => 'link'],          // link 가 비어 있지 않을 때만
-    'sample' => ['src' => '/public/assets/web/img/sample.svg', 'alt' => '예시 이미지'],   // 새로 넣을 때의 값
+    'groups' => ['content' => ['src', 'alt', 'link', 'new_tab'], 'style' => ['ratio'], 'advanced' => ['width', 'height']],
+    'show_if' => ['new_tab' => 'link'],          // link 에 값이 있을 때만 보인다
+    'sample' => ['src' => '/public/assets/web/img/sample.svg', 'alt' => 'Sample image'],   // 새로 넣을 때의 값
 ],
 ```
 
+| 키 | 규칙 |
+|---|---|
+| `groups` (필수) | `content`·`data`·`style`·`advanced` 넷뿐이고 적은 차례로 보인다. `advanced` 는 접힌다. 적지 않은 prop 은 `advanced` 끝에 붙는다 |
+| `show_if` | `{칸: 다른 칸}`. 빈 글자·`false`·빈 목록은 값이 없는 것이다. 자기 조건이 있는 칸은 가리킬 수 없다. 숨긴 값은 지우지 않는다 |
+| `inputs` | 타입만으로 알 수 없을 때만: `textarea`·`rich_text`. 글 prop 에만 |
+| `sample` | 그대로 저장되는 settings. 글은 영어로 적고, 언어마다의 글은 이름 파일의 `sample` 이 칸마다 덮는다 |
+
 | schema | 입력 |
 |---|---|
-| `lang`·`string` | 한 줄 글. `inputs: {text: 'textarea'}` 로 여러 줄. `lang:` 로 시작하는 값은 번역 이름임을 보여 준다 |
+| `lang`·`string` | 한 줄 글. `inputs: {memo: 'textarea'}` 로 여러 줄. `lang:` 로 시작하는 값은 번역 이름임을 보여 준다 |
 | `block.text` 의 `html` | `inputs: {html: 'rich_text'}` → 있는 quill. 저장 때도 정화해 보이는 것과 나가는 것을 맞춘다 |
 | `enum` / `bool` / `int` | 버튼 묶음(넷 이하) 또는 선택 / 스위치 / 숫자(`min`·`max`) |
 | `url_ref: image` | 올리기·최근 이미지·주소. 고르면 `alt` 로 초점을 옮긴다. 장식용이면 빈 값을 고르게 한다 |
@@ -258,7 +265,7 @@ CREATE TABLE `tbl_page_publish` (
 | 모르는 모양 | 고칠 수 없는 값으로 보이고 그대로 보존한다 |
 
 - **`controls` 가 있는 블록만 블록 패널에 나온다.** 준비되지 않은 블록이 저절로 열리지 않고, v8 에서 관리자 블록도 같은 방법으로 켠다. 메뉴·바닥글 블록은 화면마다 놓지 않으므로 뺀다.
-- 이름은 `language/{언어}/builder/component_lang.php` 에 둔다(`block.image.src` → "이미지"). 없으면 영문 `title`·prop 이름. 정의 파일은 언어에 묶이지 않는다.
+- 이름·설명·고르는 값의 이름은 `language/{언어}/builder/component_lang.php` 에 둔다. 파생 프로젝트의 이름은 `component_web_lang.php` 에 따로 적는다([components.md](components.md) 7-13). 없으면 영문 `title`·prop 이름. 정의 파일은 언어에 묶이지 않는다.
 - 블록마다 공통: 폭(`colspan`, 기기별), 숨기기(`hide`, "권한이 아님" 안내), 구역. 구역은 `width`·`background`·`space`·`hide`.
 
 ### 3-8. 컴포넌트 `version` 이 오를 때
@@ -316,7 +323,7 @@ CREATE TABLE `tbl_page_publish` (
 | V2 | 초안으로 그리기: 화면·fragment 의 `?draft=`, 편집용 표시 | V1 | M | 3-3 의 표 전부. `draft` 없는 요청은 표를 읽지 않음 (끝남, 9장) | **예** |
 | V3 | **편집 화면 첫 판**: 트리(버튼·키보드로 옮기기·넣기·지우기), 미리보기, 기본 입력(글·선택·스위치·숫자), 저절로 저장, 되돌리기, 기기 폭, JSON 받기 | V2 | L | 정적 블록 네 개로 `/about` 을 키보드만으로 고침. 실제 브라우저 (끝남, 9장) | – |
 | **쓸 만하게** | | | | | |
-| V4 | `controls`·한국어 이름·견본 값, 검사기 규칙. 블록 패널 | V3 | M | `controls` 가 없는 prop 을 가리키면 error. JSON 왕복 | – |
+| V4 | `controls`·한국어 이름·견본 값, 검사기 규칙. 블록 패널 | V3 | M | `controls` 가 없는 prop 을 가리키면 error. JSON 왕복 (끝남, 9장) | – |
 | V5 | 이미지 올리기·고르기 | V3 | M | SVG·가짜 확장자·권한 없는 업로드 거부 | **예** |
 | V6 | 글 편집(quill), 카드 항목 목록, 링크 고르기, 데이터 연결 | V4 | L | 공개하지 않은 리소스·칸이 목록에 없음. 붙여 넣은 HTML 정화 | – |
 | V7 | 끌어 놓기(트리·블록 패널 → 트리·미리보기). 토큰·메뉴·바닥글 편집 화면 | V4 | L | 끌기와 키보드의 결과가 같음. 계산하는 `web_nav_config` 는 보기만 | – |
@@ -524,7 +531,7 @@ CREATE TABLE `tbl_page_publish` (
 - **저장 중에 친 글**: 답이 오면 서버가 바꾼 값(정화한 HTML)만 받고, 보낸 뒤에 고친 칸은 그대로 둔다. 초점이 있는 칸의 글자는 다시 쓰지 않는다.
 - **실패**: 끊김·서버 오류는 3·10·30초 뒤 저절로 다시 보낸다. 413·422·404 는 고치거나 "다시 저장"을 누를 때만 보낸다. 409 는 새로 읽을 때까지 멈춘다. 어느 경우에도 고친 것은 화면과 "JSON 받기"에 남는다.
 - **답만 잃은 저장**: 저장은 됐는데 답을 못 받으면 다음 저장이 자기 자신과 409 가 난다. 409 가 오면 한 번 읽어 보고, 서버의 초안이 보냈던 것과 같을 때만 이어서 저장한다.
-- **왼쪽은 탭 대신 구조와 넣기를 위아래로 둔다.** 넣을 블록이 넷뿐이다. V4 에서 늘면 탭으로 나눈다. 넣을 수 있는 블록과 처음 값은 `PageEditor::NEW_BLOCKS` 다.
+- **왼쪽은 탭 대신 구조와 넣기를 위아래로 둔다.** 넣을 블록이 넷뿐이다. V4 에서 늘면 탭으로 나눈다. 넣을 수 있는 블록과 처음 값은 V4 에서 정의의 `controls` 로 옮겼다.
 - **구역도 넣고·옮기고·지운다.** 2-1 의 `[+ 구역]` 이다. 구역을 지우면 안의 블록도 지워지고, 되돌리기로 함께 살아난다. 구역을 적지 않은 블록은 첫 구역의 것이라, 구역의 차례를 바꾸기 전에 `section` 을 적어 둔다.
 - **목록(`items`)·`resource`·`bind`·`ref`·구조 값은 보이기만 하고 그대로 둔다.** 블록과 칸의 이름은 정의의 영어다(V4).
 - **확인 창은 `<dialog>` 다.** 공용 확인 창(SweetAlert)은 Esc 가 "확인"으로 동작해 버리기에 쓸 수 없다.
@@ -537,3 +544,36 @@ CREATE TABLE `tbl_page_publish` (
 - V7: 끌기는 `draft.moveWidget(id, 구역, 자리)` 를 부른다. 자리는 그 블록을 뺀 구역 안의 번호다. iframe 의 click·submit·dragstart 는 `EditorPreview.block()` 이 막고 있다.
 - V9: 메뉴는 지금 설정에 없다. 권한을 주는 메뉴로 바꿀 때 `Common::setupPlatformMenu()` 의 것을 옮기고, `getClassList()` 에서 `PageEditor` 를 빼는 것도 다시 본다. `canEditPage()` 가 화면마다 달라지면 목록도 화면마다 걸러야 한다(지금은 첫 화면으로 본다).
 - 조각을 갈아 끼울 때 `<script>` 는 넣지 않는다. 스크립트가 있는 블록을 미리보기에 그리게 되면 그 블록은 다시 읽기로 보낸다.
+
+### V4 이름·`controls`·블록 패널 (빌더-223)
+
+**한 것**
+
+| 자리 | 내용 |
+|---|---|
+| `schemas/controls.php`, `Resource_checker::checkControls()` | `controls` 의 모양, 없는 prop, 견본 값. `resource_check` 만 본다(화면을 그릴 때는 보지 않는다) |
+| `block.text`·`image`·`button`·`repeat` 의 `controls` | 넣을 수 있는 네 블록. `PageEditor::NEW_BLOCKS` 는 없앴다 |
+| `language/*/builder/component_lang.php` | 블록·칸·고르는 값의 이름, 견본의 글. 블록 패널의 차례는 이 파일의 차례다 |
+| `EditorPanel.js` | 묶음, 보일 조건, 버튼 묶음(넷 이하), 접힌 묶음 |
+| `EditorTree.js` | 이름과 설명이 있는 블록 버튼, 구역의 이름 |
+| `tests/js/editor-panel.test.js`, `ResourceCheckerTest::testControls`, `PageEditorTest` | |
+
+**정한 것**
+
+- **묶음은 넷으로 고정했다.** 이름을 마음대로 받으면 언어 파일마다 묶음 이름이 필요하다.
+- **숨긴 칸이 저장을 막으면 보인다.** 그 칸은 다른 것을 고를 때까지 다시 숨기지 않는다(고치는 동안 사라지지 않게). 접힌 묶음은 오류가 새로 생길 때 한 번 편다.
+- **초점이 있는 칸은 떠난 뒤에 숨는다.** 되돌리기도 고른 것이 그대로면 칸을 새로 만들지 않고 값만 넣는다. V3 는 이때 초점을 잃었다.
+- **스위치를 기본값으로 돌리면 키를 지운다.** `paging: false` 처럼 다른 값이 없으면 있기만 해도 거절되는 칸을 고칠 수 있어야 한다.
+- **구역의 이름은 저장하지 않는다.** 차례와 처음 나오는 글로 부른다("구역 1 · 소개"). 옮긴 자리를 읽어 줄 때는 "구역 2의 1번째"로 짧게 한다. 저장된 id 는 JSON 에만 있다.
+- **`controls` 가 없는 블록**이 페이지에 있으면 이름은 언어 파일의 것으로, 칸은 모두 접힌 묶음에 보인다. V3 에서 고칠 수 있던 칸은 그대로 고칠 수 있다.
+- **설명은 언어 파일에만 있다.** 정의의 영어 `description` 은 개발자용이라 칸 아래에 보이지 않는다. 서버가 거절할 때의 안내는 칸의 `error` 로 적고, 없으면 검사기의 영어 문구를 함께 보인다.
+- **블록 패널은 아직 구조 아래에 있다.** 블록이 넷뿐이다.
+
+**V5 이후가 볼 것**
+
+- V5·V6: 이미지·링크·토큰·목록 입력은 schema(`url_ref`·`token_ref`·`type: list`)로 고른다. `inputs` 에 적지 않는다. 고르는 곳은 `EditorPanel.makeField()`·`makeInput()` 이고, 칸은 `addField(name, box, refresh)` 로 만든다. `refresh` 는 초점이 있는 칸에는 부르지 않는다(되돌리기만 예외).
+- V6: `block.text` 의 `html` 에 `inputs: rich_text` 를 적어 두었다. 지금은 HTML 을 그대로 적는 여러 줄 칸이다. `items` 는 보이기만 하므로 새 카드 목록의 글은 아직 고칠 수 없다.
+- V6: 데이터를 고르는 블록(`block.record` 등)은 그대로 저장되는 견본을 적을 수 없다. 켜기 전에 "넣을 때 리소스를 먼저 고른다" 같은 흐름과 `sample` 규칙을 정한다. `block.repeat` 의 `resource` 는 지금 읽기만 하므로 `data` 묶음은 파일에서 연결한 블록에만 보인다.
+- V7: 블록 버튼은 `EditorTree` 의 생성자가 `sample` 이 있는 블록으로 만든다.
+- V8: `controls`·이름은 저장된 초안과 JSON 에 들어가지 않는다.
+- v8 관리자 화면: 이름 파일은 `component_{플랫폼}_lang.php` 라 플랫폼마다 둘 수 있다.

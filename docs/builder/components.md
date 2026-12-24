@@ -39,7 +39,7 @@ v4 컴포넌트화([componentization-review.md](componentization-review.md) 방�
 - 같은 이름이 둘 다 있으면 **플랫폼 것이 이긴다**(통째로 바꿈).
 - 읽는 곳: `builder_form_helper.php` `get_builder_components()`(요청마다 한 번).
 - **값은 JSON 으로 옮길 수 있는 것만**: 문자열·숫자·불·null·배열. PHP 상수·함수·클래스 이름, 닫힘 함수를 넣지 않는다(v7 다른 언어 구현, v6 JSON 저장 경로). 시험 `FieldComponentSchemaTest` 가 JSON 왕복으로 본다.
-- **HTML 조각을 넣지 않는다.** 클래스·속성 이름·에셋 이름·enum 만. 마크업은 뷰 조각 파일에만 있고, 값 출력은 CI `form_*` 헬퍼(덮어쓴 `form_dropdown`)·`html_escape` 로만 한다([componentization-review.md](componentization-review.md) 6장).
+- **HTML 조각을 넣지 않는다.** 클래스·속성 이름·에셋 이름·enum 만. `controls.sample` 의 글(`block.text` 의 `html`)만 예외다. 마크업은 뷰 조각 파일에만 있고, 값 출력은 CI `form_*` 헬퍼(덮어쓴 `form_dropdown`)·`html_escape` 로만 한다([componentization-review.md](componentization-review.md) 6장).
 - **구조 값**(경로·함수·뷰 이름이 되는 값 — type·subtype, 뷰 이름, 콜백 이름)은 schema 에 `structure: true` 와 `pattern`·`enum` 을 적는다. 2단계 검사기가 허용 목록으로 본다.
 
 정의의 최상위 키:
@@ -57,7 +57,7 @@ v4 컴포넌트화([componentization-review.md](componentization-review.md) 방�
 | `assets` | | 에셋 이름 목록 — `addFormAssets()` 의 이름. variant 가 `assets` 를 적으면 그것이 이긴다 |
 | `render` | | 그리는 길(4-1). `{path: 'input'}` = 일반 경로(`get_form_input_by_type()`), `view` 를 더하면 입력 자리만 뷰 조각으로. `{path: 'view', view, form_types}` = 라벨까지 칸 전체를 뷰 조각으로 |
 | `js` | | 화면 JS 등록표(`BuilderFieldTypes`) 항목 이름(5장). 없으면 `null` — 값 넣기는 `app-page-form.js` 의 switch |
-| `controls` | | 속성 패널 묶음·표시 조건(시각 빌더 단계). 지금은 쓰지 않음 |
+| `controls` | | 시각 빌더에서 넣고 고치는 방법: 묶음·보일 조건·입력 종류·견본 값([v6-visual-builder.md](v6-visual-builder.md) 3-7). 이것이 있는 블록만 편집 화면에서 새로 넣을 수 있다. 화면을 그릴 때는 읽지 않는다 |
 | `children` | | 블록에 딸린 블록의 역할. `{id}-{역할}` 이 그 id 가 되므로 다른 블록에 쓰지 못한다(`block.list` 의 `side`·`modal`) |
 | `kind` | 블록 | 준비 코드의 종류. 리소스 없이 뷰만 그리면 `static`, 나머지는 `BLOCK_KINDS`(`builder_widget_helper.php`)에 있는 이름. 없거나 모르는 값이면 그리지 않는다(7-13) |
 | `platforms` | | 쓸 수 있는 플랫폼 목록(예 `['admin']`). 없으면 모두, 모양이 틀리면 아무 데서도 못 쓴다(7-13) |
@@ -565,6 +565,15 @@ return [
 - 블록의 JS 가 필요하면 `BuilderWidgets.register('block.notice', …)`. 스크립트는 화면이나 준비 함수가 싣는다.
 - **`static` 블록은 화면을 연 사람 모두에게 보인다.** 다른 리소스의 자료를 보이는 블록은 준비 함수가 공개 여부를 본다.
 - 다른 `kind`(`list`·`form`·`calendar` 등)는 `BuilderWebBlockTrait` 에 준비·권한 코드가 있는 종류다. 정의의 `kind` 로 그 종류를 골라 뷰만 다른 블록을 만들 수 있다. 새 `kind` 를 더하는 것은 빌더 코드를 고치는 일이다.
+- **시각 빌더에서 넣게 하려면**(web) 정의에 `controls` 를 더하고 `resource_check web` 으로 본다. 이름은 새 파일 `language/{언어}/builder/component_web_lang.php` 에 적는다. 템플릿의 `component_lang.php` 와 같은 모양이고, 템플릿 블록의 이름도 칸마다 덮는다. 템플릿 파일을 고치지 않으므로 동기화할 때 부딪히지 않는다. 이름이 없으면 정의의 `title` 과 prop 이름으로 보인다.
+  ```php
+  // 정의에 더함
+  'controls' => ['groups' => ['content' => ['text']], 'sample' => ['text' => 'Notice']],
+  // language/korean/builder/component_web_lang.php
+  $lang['component'] = [
+      'block.notice' => ['title' => '알림', 'description' => '한 줄 안내', 'props' => ['text' => ['label' => '알릴 글']], 'sample' => ['text' => '알릴 글을 적습니다.']],
+  ];
+  ```
 - 플랫폼 폴더에서 `block.*` 정의를 통째로 바꾼 v4 프로젝트는 그 파일에 `kind` 를 더해야 한다. 없으면 권한 검사를 고를 수 없으므로 그리지 않고 error 로그를 남긴다.
 
 **어떤 뷰를 그리는지는 정의만 정한다.** 화면 설정의 `component` 는 읽어 둔 정의의 이름과 같아야 하고, 뷰 이름은 그 정의의 `render.view`(`block_` 로 시작하는 영소문자·숫자·`_`)다. 뷰 파일 이름의 일부가 되는 `settings.subtype`·`formSubType` 은 정의의 enum(없으면 영소문자·숫자·`_`·`-`)이 아니면 그 블록을 그리지 않는다.
