@@ -399,6 +399,35 @@ class MY_Controller_API extends RestController
         }
     }
 
+    /**
+     * 응답을 먼저 내보내고 돌아온다. 메일 발송처럼 오래 걸리는 일을 그 뒤에 한다 — 걸린 시간이 응답에 드러나지 않는다.
+     * 요청 트랜잭션은 여기서 끝나므로 뒤의 저장은 beginRequestTransaction() 으로 다시 연다. 세션도 닫는다(뒤의 값은 저장되지 않음).
+     * 열어 두면 같은 방문자의 다음 요청이 세션 잠금을 기다려 늦어진다. 부른 쪽은 일을 마친 뒤 exit 한다.
+     * FPM 은 응답을 완전히 끝낸다. Apache mod_php 는 길이를 알려 브라우저가 본문을 다 받은 것으로 보게 할 뿐이고 연결은 일이 끝나야 닫힌다.
+     * 응답을 모아 두는 프록시·압축이 앞에 있으면 늦게 갈 수 있다
+     */
+    protected function sendResponseNow(array $data): void
+    {
+        $this->response($data, null, false);
+        if(session_status() === PHP_SESSION_ACTIVE) session_write_close();
+        ignore_user_abort(true);
+
+        if(function_exists('fastcgi_finish_request')) {
+            $this->output->_display();
+            fastcgi_finish_request();
+            return;
+        }
+
+        // 압축하면 길이가 달라져 mod_deflate 가 Content-Length 를 뺀다
+        if(function_exists('apache_setenv')) apache_setenv('no-gzip', '1');
+        ini_set('zlib.output_compression', '0');
+        $this->output->set_header('Connection: close');
+        $this->output->set_header('Content-Length: '.strlen((string)$this->output->get_output()));
+        $this->output->_display();
+        while (ob_get_level() > 0) ob_end_flush();
+        flush();
+    }
+
     public function responseError($error = [], $response = [], $http_code = RestController::HTTP_INTERNAL_SERVER_ERROR)
     {
         if(is_list_type($error)) {

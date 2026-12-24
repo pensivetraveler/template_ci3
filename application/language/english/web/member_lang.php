@@ -1,5 +1,5 @@
 <?php
-// Login, signup and logout pages (views/web/auth, views/web/myinfo)
+// Login, signup, logout, find and reset pages and mail (views/web/auth, views/web/myinfo, views/email/find_id.php)
 $lang['member'] = [
     'login' => 'Log in',
     'signup' => 'Sign up',
@@ -22,6 +22,18 @@ $lang['member'] = [
     'withdraw_confirm' => 'You will no longer be able to log in with this account. Enter your password to continue.',
     'withdraw_done' => 'Your account has been closed. Thank you.',
     'admin_withdraw' => 'Administrator accounts cannot be closed here.',
+    'find_id' => 'Find your ID',
+    'find_id_note' => 'Enter the details you signed up with and we will email your ID to you.',
+    'find_password' => 'Forgot password',
+    'find_password_note' => 'Enter the details you signed up with and we will email you a link to set a new password.',
+    'send_mail' => 'Send email',
+    'find_sent' => 'If an account matches these details, we have sent an email to its registered address. If nothing arrives, check your spam folder and the details you entered, then try again in a moment.',
+    'reset_password' => 'Reset password',
+    'reset_done' => 'Your password has been changed. Please log in with your new password.',
+    'reset_invalid' => 'This link has expired or has already been used. Please request a new one.',
+    'mail_find_id' => 'Your account ID',
+    'mail_find_id_intro' => 'You asked for the ID of your account. Here it is.',
+    'mail_find_id_ignore' => 'If you did not ask for this, you can ignore this email.',
     'home' => 'Go to home',
     'too_many' => 'Too many requests. Please try again in a moment.',
     'failed' => 'Something went wrong. Please try again in a moment.',

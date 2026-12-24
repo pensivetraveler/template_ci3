@@ -28,17 +28,19 @@ $config['form_login_config'] = [
 	],
 ];
 
+// 아이디·비밀번호 찾기(views/web/auth/find.php, /api/auth/findId·findPassword). 결과가 이메일로만 가므로 이메일 칸은 꼭 있어야 한다.
+// 여기 적은 id·email·name·tel 이 모두 맞는 회원에게만 보낸다. 다른 이름의 칸은 견주지 않는다 (docs/builder/api-hooks.md 8-6)
 $config['form_find_id_config'] = [
 	[
 		'field' => 'email',
 		'label' => 'lang:user.email',
-		'rules' => 'trim|required',
+		'rules' => 'trim|required|valid_email',
 		'category' => 'base',
 		'type' => 'email',
 		'icon' => 'ri-font-family',
 		'attributes' => [
 			'autocapitalize' => 'none',
-			'autocomplete' => 'off',
+			'autocomplete' => 'email',
 			'placeholder' => 'Enter The User Email',
 		],
 	],
@@ -53,7 +55,7 @@ $config['form_find_id_config'] = [
 		'subtype' => 'cleave-hp',
 		'icon' => null,
 		'form_text' => '',
-		'attributes' => [],
+		'attributes' => ['autocomplete' => 'tel'],
 		'default' => '',
 		'list' => true,
 		'list_attributes' => [],
@@ -66,7 +68,7 @@ $config['form_find_id_config'] = [
 		'type' => 'text',
 		'icon' => 'ri-user-line',
 		'attributes' => [
-			'autocomplete' => 'off',
+			'autocomplete' => 'name',
 		],
 	],
 ];
@@ -75,7 +77,7 @@ $config['form_find_id_config'] = [
 $config['form_reset_password_config'] = [
 	[
 		'field' => 'password',
-		'label' => 'lang:user.password',
+		'label' => 'lang:member.new_password',
 		'rules' => 'required|min_length[4]|max_length[15]|strong_password',
 		'category' => 'base',
 		'type' => 'password',
@@ -109,20 +111,20 @@ $config['form_find_password_config'] = [
 		'icon' => 'ri-font-family',
 		'attributes' => [
 			'autocapitalize' => 'none',
-			'autocomplete' => 'off',
+			'autocomplete' => 'username',
 			'placeholder' => 'Enter The User ID',
 		],
 	],
 	[
 		'field' => 'email',
 		'label' => 'lang:user.email',
-		'rules' => 'trim|required',
+		'rules' => 'trim|required|valid_email',
 		'category' => 'base',
 		'type' => 'email',
 		'icon' => 'ri-font-family',
 		'attributes' => [
 			'autocapitalize' => 'none',
-			'autocomplete' => 'off',
+			'autocomplete' => 'email',
 			'placeholder' => 'Enter The User Email',
 		],
 	],
@@ -137,7 +139,7 @@ $config['form_find_password_config'] = [
 		'subtype' => 'cleave-hp',
 		'icon' => null,
 		'form_text' => '',
-		'attributes' => [],
+		'attributes' => ['autocomplete' => 'tel'],
 		'default' => '',
 		'list' => true,
 		'list_attributes' => [],
@@ -527,4 +529,3 @@ $config['form_withdraw_config'] = [
 
 // 비밀번호 변경 (/api/auth/changePassword). 새 비밀번호의 규칙은 재설정과 같은 것을 쓴다
 $config['form_change_password_config'] = array_merge($config['form_withdraw_config'], $config['form_reset_password_config']);
-$config['form_change_password_config'][1]['label'] = 'lang:member.new_password';

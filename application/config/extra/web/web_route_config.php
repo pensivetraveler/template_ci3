@@ -6,7 +6,7 @@ $config['route_config_loaded'] = true;
 // 제목·검색 정보는 seo: title | description | image(사이트 안 경로 또는 http(s) 주소) | noindex (v5-web-pages.md 2-6)
 // 블록으로 만든 화면은 여기가 아니라 화면마다 파일 하나에 적는다: resources/home.php, resources/about.php
 $config['route_config'] = [
-	// 로그인·가입·로그아웃(controllers/web/Auth.php). .env WEB_AUTH_API 를 켜야 열린다. 찾기·재설정 화면은 아직 없다 (v5-web-pages.md 3장 W12)
+	// 로그인·가입·로그아웃·찾기·재설정(controllers/web/Auth.php). .env WEB_AUTH_API 를 켜야 열린다. 찾기·재설정은 메일을 보낼 수 있어야 한다 (docs/builder/api-hooks.md 8-6)
 	'auth' => [
 		'category' => 'page',
 		'type' => 'page',
@@ -31,22 +31,19 @@ $config['route_config'] = [
 				'seo' => ['title' => 'lang:member.logout'],
 			],
 			'findId' => [
-				'category' => 'form',
-				'type' => 'auth',
+				'category' => 'blank',
 				'access' => 'guest',
-				'subtype' => 'find_id',
+				'seo' => ['title' => 'lang:member.find_id'],
 			],
 			'findPassword' => [
-				'category' => 'form',
-				'type' => 'auth',
+				'category' => 'blank',
 				'access' => 'guest',
-				'subtype' => 'find_password',
+				'seo' => ['title' => 'lang:member.find_password'],
 			],
 			'resetPassword' => [
-				'category' => 'form',
-				'type' => 'auth',
+				'category' => 'blank',
 				'access' => 'guest',
-				'subtype' => 'reset_password',
+				'seo' => ['title' => 'lang:member.reset_password'],
 			],
 		],
 	],
