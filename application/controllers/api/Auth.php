@@ -394,6 +394,8 @@ class Auth extends Common
         }
         if($this->input->post('user_cd')) $params['user_cd'] = $this->input->post('user_cd');
 
+        $params = $this->withFindableGrade($params);
+
         $count = $this->Model->getCntWhere($params);
 
         if(!$count) {
@@ -428,6 +430,7 @@ class Auth extends Common
         ];
         if(signup_field_enabled('tel')) $params['tel'] = $this->input->post('tel');
         if($this->input->post('user_cd')) $params['user_cd'] = $this->input->post('user_cd');
+        $params = $this->withFindableGrade($params);
 
         // 찾기 방식은 환경값 SYS_USER_PASSWORD_FIND_MODE 로 정한다. 정하지 않았으면 비밀번호 표시 또는 문의.
         // 재설정은 메일로만 한다. 메일 설정이 없으면 비밀번호 표시로 넘어간다(id 외 고유 칸이 없으면 find_password_enabled 가 닫음)
@@ -448,6 +451,19 @@ class Auth extends Common
                 'redirect_to' => '',
             ],
         ]);
+    }
+
+    /**
+     * 사용자 페이지의 로그인을 쓰면 관리자 쪽 찾기는 관리자 화면에 들어가는 등급만 찾는다.
+     * 회원의 찾기는 계정이 있는지 알리지 않는데(findByMail), 여기서 회원에게 답하면 그것을 돌아가는 길이 된다
+     */
+    private function withFindableGrade(array $params): array
+    {
+        if(!web_auth_enabled()) return $params;
+        $allowed = (array)$this->config->get('platform_config.allowedUserCds', ['USR000', 'USR001', 'USR002'], false);
+        $params['user_cd'] = isset($params['user_cd']) ? array_values(array_intersect($allowed, (array)$params['user_cd'])) : $allowed;
+        if(!count($params['user_cd'])) $this->response(['code' => USER_NOT_EXIST]);
+        return $params;
     }
 
     private function askAdministrator(): void

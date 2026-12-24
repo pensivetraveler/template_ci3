@@ -752,6 +752,10 @@ class MemberOrderTest extends ApiTestCase
                 $this->assertSame([0, 'no order tables - nothing to do'], self::expire());
             }
             $this->assertSame(200, $leaver->request('POST', '/api/auth/withdraw', ['current_password' => self::PASSWORD], self::ENV)->status);
+            foreach ($off as $table) TestDb::exec("RENAME TABLE {$table}_off TO $table");
+            $off = ['tbl_product_image'];
+            TestDb::exec('RENAME TABLE tbl_product_image TO tbl_product_image_off');
+            foreach (['/order', '/orders', '/cart'] as $path) $this->assertSame(404, $this->open($path, $client)->status, $path);
         } finally {
             foreach ($off as $table) TestDb::exec("RENAME TABLE {$table}_off TO $table");
         }

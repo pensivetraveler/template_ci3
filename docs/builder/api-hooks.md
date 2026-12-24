@@ -777,9 +777,10 @@ $config['api_method_config'] = [
 | 순서 | 조건 | 결과 |
 |---|---|---|
 | 1 | 시스템 관리자, 로그인 전 요청(auth `none` 엔드포인트), `permission.check === false`, `permission.public` | 통과 |
+| 1-1 | 관리자 화면에 들어갈 수 없는 등급(`admin_base_config` 의 `allowedUserCds` 밖). 메뉴 권한 행이 있어도 같다 | 403 `reason=grade` |
 | 2 | `permission.super`, 또는 연결된 메뉴가 `isSuper` | 시스템 관리자가 아니면 403 |
 | 3 | 연결된 메뉴 없음 | 관리자 등급(`is_admin`)만, 아니면 403 |
-| 4 | `CACHING_MENU=false`, 또는 메뉴 `isAuth=false` | 관리자 화면에 들어갈 수 있는 등급(`admin_base_config` 의 `allowedUserCds`)만 통과, 아니면 403 `reason=grade`(화면과 같음) |
+| 4 | `CACHING_MENU=false`, 또는 메뉴 `isAuth=false` | 통과(화면과 같음) |
 | 5 | 메뉴 권한 행 없음·숨김 | 403 |
 | 6 | 요청 권한 자리가 꺼짐(여럿이면 모두 꺼짐) | 403 |
 
@@ -898,7 +899,7 @@ $config['api_method_config'] = [
 | `/auth/findPassword` | `/api/auth/findPassword` | `form_find_password_config` 의 칸(아이디·이메일·전화번호) | 300초에 5 |
 | `/auth/resetPassword?token=` | `/api/auth/resetPassword` | `token`·`password`·`password_confirm` | 300초에 5 |
 
-**정책: 사용자 페이지는 계정이 있는지 알려 주지 않는다.** 추천안으로 진행한 것이고 사용자의 결정을 기다린다(대시보드 208). 바꾸려면 `controllers/api/Auth.php` 의 `findByMail()`·`findMember()` 를 고친다. 관리자 쪽의 찾기는 이 규칙과 상관없이 전과 같다.
+**정책: 사용자 페이지는 계정이 있는지 알려 주지 않는다.** 추천안으로 진행한 것이고 사용자의 결정을 기다린다(대시보드 208). 바꾸려면 `controllers/api/Auth.php` 의 `findByMail()`·`findMember()` 를 고친다. 관리자 쪽의 찾기는 전과 같지만, `WEB_AUTH_API` 를 켜면 관리자 화면에 들어가는 등급만 찾는다 — 회원에게도 답하면 이 정책을 돌아가는 길이 된다.
 
 - **여는 조건**(`web_find_enabled()`): `WEB_AUTH_API` 를 켜고, 가입에 이메일을 쓰고, `MAIL_HOST` 와 `APP_URL` 이 있고, `tbl_password_reset` 표가 있을 때. 하나라도 없으면 화면과 API 는 404 이고 로그인 화면의 링크도 없다. 환경값 `PASSWORD_FIND_MODE` 는 보지 않는다. 사용자 페이지는 언제나 재설정 링크만 보내고 가린 비밀번호나 가린 아이디를 보이지 않는다.
 - **응답**: 칸의 형식 오류(422)와 횟수 제한(401) 말고는 언제나 같은 200 과 같은 문구다. 없는 계정, 탈퇴·승인 대기 회원, 관리자 등급, 방금 보내서 다시 보내지 않은 경우를 구별할 수 없다.

@@ -5,7 +5,7 @@ require_once __DIR__.'/Common.php';
 
 class Comments extends Common
 {
-	// 화면은 자기 댓글에만 수정·삭제 버튼을 준다. 서버도 같은 기준으로 막는다 (시스템 관리자만 예외)
+	// 수정은 자기 댓글만(시스템 관리자는 예외). 삭제는 회원이 쓴 것도 된다 (canRemoveOthers)
 	protected bool $checkOwner = true;
 
 	function __construct()
@@ -63,9 +63,11 @@ class Comments extends Common
         $userIds = array_merge(array_values($createdIds), array_column($replyList ?? [], 'created_id'));
         $userIds = array_values(array_unique(array_filter($userIds)));
         $userMap = [];
+        $gradeMap = [];
         if(count($userIds)) {
-            foreach ($this->Model_User->getListWhere(['user_id', 'name', 'id'], ['user_id' => $userIds]) as $user) {
+            foreach ($this->Model_User->getListWhere(['user_id', 'name', 'id', 'user_cd'], ['user_id' => $userIds]) as $user) {
                 $userMap[$user->user_id] = (object)['name' => $user->name, 'id' => $user->id];
+                $gradeMap[$user->user_id] = $user->user_cd;
             }
         }
 
@@ -75,10 +77,12 @@ class Comments extends Common
             $item->creater = $userMap[(string)$createdId] ?? $this->unknownCreater();
             $item->is_admin = in_array($createdId, $adminList);
             $item->mine_yn = $userId === (int)$createdId;
+            $item->removable_yn = $item->mine_yn || $this->canRemoveOthers($gradeMap[(string)$createdId] ?? null);
 
             $replies = $replyMap[$item->comment_id] ?? [];
             foreach ($replies as $reply) {
                 $reply->mine_yn = $userId === (int)$reply->created_id;
+                $reply->removable_yn = $reply->mine_yn || $this->canRemoveOthers($gradeMap[(string)$reply->created_id] ?? null);
                 $reply->is_admin = in_array($reply->created_id, $adminList);
                 $reply->creater = $userMap[(string)$reply->created_id] ?? $this->unknownCreater();
             }
@@ -92,6 +96,27 @@ class Comments extends Common
 	private function unknownCreater(): object
 	{
 		return (object)['name' => '탈퇴한 회원', 'id' => '-'];
+	}
+
+	/**
+	 * 남의 댓글을 지울 수 있는지: 관리자 화면 등급은 회원이 쓴 것을, 시스템 관리자는 모두. 화면의 버튼(removable_yn)과 삭제가 함께 쓴다
+	 * @param string|null $authorGrade 글쓴이의 등급. 계정이 없으면(지운 계정도) null
+	 */
+	private function canRemoveOthers(?string $authorGrade): bool
+	{
+		if($this->session->userdata('is_sys_admin')) return true;
+		return is_admin_screen_grade((string)$this->session->userdata('user_cd')) && ($authorGrade === null || !is_admin_screen_grade($authorGrade));
+	}
+
+	protected function remove($key, $data, $bool)
+	{
+		$comment = count($this->idData) ? $this->Model->getDataWhere([], $this->idData) : null;
+		if(is_object($comment)) {
+			$author = $this->Model_User->getDataWhere([], ['user_id' => (int)$comment->created_id]);
+			if($this->canRemoveOthers(is_object($author) ? (string)$author->user_cd : null)) $this->checkOwner = false;
+		}
+
+		parent::remove($key, $data, $bool);
 	}
 
 	/** 수정은 내용만 바꾼다. 화면은 수정할 때 parent_id·depth 를 0 으로 보내므로 그대로 저장하면 답글이 일반 댓글이 된다 */

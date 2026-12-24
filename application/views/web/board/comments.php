@@ -15,13 +15,15 @@ $showComment = function (array $comment, bool $isReply) use ($list): void {
 		<article class="web-comment" id="comment-<?=$comment['id']?>" tabindex="-1" aria-label="<?=html_escape(sprintf(lang('post.comment_of'), $comment['author']))?>">
 			<p class="web-comment-meta"><strong><?=html_escape($comment['author'])?></strong> <time datetime="<?=html_escape(str_replace(' ', 'T', $comment['created_dt']))?>"><?=html_escape(substr($comment['created_dt'], 0, 16))?></time></p>
 			<?php /* 운영 환경은 pre 밖의 줄바꿈을 지운다 (MY_Hooks::compress) */ ?><pre class="web-comment-text" data-comment-text><?=html_escape($comment['content'])?></pre>
-<?php if($list['isWritable'] && ($comment['isMine'] || !$isReply)): ?>
+<?php if($comment['isMine'] || ($list['isWritable'] && !$isReply)): ?>
 			<div class="web-comment-buttons" data-comment-buttons="<?=$comment['id']?>" hidden>
-<?php if(!$isReply): ?>
+<?php if($list['isWritable'] && !$isReply): ?>
 				<button type="button" class="btn btn-sm btn-text-primary" data-comment-reply="<?=html_escape(sprintf(lang('post.comment_reply_to'), $comment['author']))?>"><?=html_escape(lang('post.comment_reply'))?></button>
 <?php endif; ?>
-<?php if($comment['isMine']): ?>
+<?php if($list['isWritable'] && $comment['isMine']): ?>
 				<button type="button" class="btn btn-sm btn-text-primary" data-comment-edit><?=html_escape(lang('post.modify'))?></button>
+<?php endif; ?>
+<?php if($comment['isMine']): ?>
 				<button type="button" class="btn btn-sm btn-text-danger" data-comment-remove><?=html_escape(lang('post.remove'))?></button>
 <?php endif; ?>
 			</div>
@@ -30,14 +32,14 @@ $showComment = function (array $comment, bool $isReply) use ($list): void {
 		</article>
 <?php };
 ?>
-	<section class="web-comments" id="comments" aria-labelledby="comments-title"<?php if($list['isWritable']): ?> data-comments
+	<section class="web-comments" id="comments" aria-labelledby="comments-title"<?php if($list['isMember']): ?> data-comments
 		data-add="<?=html_escape($list['api'].'add/'.$list['articleId'])?>" data-edit="<?=html_escape($list['api'].'edit/')?>" data-remove="<?=html_escape($list['api'].'remove/')?>"
 		data-view="<?=html_escape($list['view'])?>" data-page="<?=$list['page']?>" data-confirm="<?=html_escape(lang('post.comment_remove_confirm'))?>"
 		data-write-label="<?=html_escape(lang('post.comment_write'))?>" data-edit-label="<?=html_escape(lang('post.comment_edit'))?>" data-required="<?=html_escape(lang('post.comment_required'))?>"
 		data-saved="<?=html_escape(lang('post.comment_saved'))?>" data-removed="<?=html_escape(lang('post.comment_removed'))?>"
 		data-failed="<?=html_escape(lang('post.failed'))?>" data-limit="<?=html_escape(lang('post.too_many'))?>" data-login="<?=html_escape(lang('post.login_again'))?>"<?php endif; ?>>
 		<h2 class="h5" id="comments-title" tabindex="-1"><?=html_escape(lang('post.comments'))?> <?=number_format($list['count'])?></h2>
-<?php if($list['isWritable']): ?>
+<?php if($list['isMember']): ?>
 		<p role="status" data-comment-status></p>
 <?php endif; ?>
 <?php if(!count($list['threads'])): ?>

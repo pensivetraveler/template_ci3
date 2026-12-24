@@ -37,15 +37,35 @@ class Member_article
         return ['board_id' => (string)$board['board_id'], 'board_name' => (string)$board['board_name'], 'attach_max' => (int)$row['attach_max'] ?: self::DEFAULT_ATTACH_MAX];
     }
 
-    /** 이 회원이 고치거나 지울 수 있는 자기 글 {article_id, board_id, subject, content, board}. 남의 글·닫힌 글·지운 글·닫힌 게시판은 null */
+    /** 지금 보이는 자기 글 {article_id, board_id, subject, content}. 지울 수 있다(쓰기를 닫은 게시판에서도). 남의 글·닫힌 글·지운 글·읽기를 닫은 게시판은 null */
     public function getOwnArticle($articleId, $userId): ?array
     {
         $this->CI->publicReader->setMember(true);
         $article = $this->CI->publicReader->getRecord('articles', $articleId);
         if($article === null) return null;
         $isOwn = count($this->query("SELECT article_id FROM {$this->table('article')} WHERE article_id = ? AND created_id = ?", [$article['article_id'], (string)$userId])) > 0;
-        $board = $isOwn ? $this->getWritableBoard((string)$article['board_id']) : null;
-        return $board === null ? null : $article + ['board' => $board];
+        return $isOwn ? $article : null;
+    }
+
+    /** 고칠 수 있는 자기 글 {getOwnArticle() 의 것, board}. 쓰기가 열려 있어야 하고, 관리자 등급의 글은 회원 편집기가 그대로 담을 수 있어야 한다 */
+    public function getEditableArticle($articleId, $userId): ?array
+    {
+        $article = $this->getOwnArticle($articleId, $userId);
+        $board = $article === null ? null : $this->getWritableBoard((string)$article['board_id']);
+        if($board === null) return null;
+        // 관리자 화면에서 넣은 색·이미지·정렬이 저장할 때 사라지지 않게. 그런 글은 관리자 화면에서 고친다
+        if(!self::fitsMemberEditor((string)$article['content']) && $this->getAuthor((string)$article['article_id'])['isAdmin']) return null;
+        return $article + ['board' => $board];
+    }
+
+    /** 본문에 회원 편집기(board.js 의 formats)가 담는 서식만 있는지. 정화한 결과의 글자와 속성 값의 < 는 모두 &lt; 다 */
+    public static function fitsMemberEditor(string $html): bool
+    {
+        $html = sanitize_rich_html($html);
+        if(preg_match('~<(?!/|(?:p|br|strong|b|em|i|u|s|strike|h[2-4]|ul|ol|li|blockquote)\s*/?>|a (?![^>]*="data:))~', $html)) return false;
+        // 편집기는 목록·인용 안의 목록·제목·인용을 한 겹으로 편다
+        $block = '(?:[uo]l|h[2-4]|blockquote)>';
+        return preg_match("~<(?:li|blockquote)>(?:[^<]++|<(?!/(?:li|blockquote)>|{$block}))*+<{$block}~", $html) === 0;
     }
 
     /**

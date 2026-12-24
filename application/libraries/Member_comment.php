@@ -36,6 +36,13 @@ class Member_comment
         return $this->getAccess($articleId) === 'member';
     }
 
+    /** 회원에게 이 글의 댓글이 보이는지. 보이면 쓰기를 닫았어도 자기 댓글을 지울 수 있다. 로그인을 확인한 뒤에만 부른다 */
+    public function isReadable($articleId): bool
+    {
+        $this->CI->publicReader->setMember(true);
+        return $this->getAccess($articleId) !== 'none';
+    }
+
     /**
      * 고치거나 지울 자기 댓글과 그 글을 판정부터 저장까지 잠그고 글 번호를 돌려준다(없거나 남의 것이면 null). 요청의 첫 조회여야 한다(Member_article::lock).
      * 차례는 회원 → 댓글(공유) → 글 → 게시판. 답글 쓰기는 글을 잠근 뒤 부모 댓글을 공유로 잠그므로 서로 막지 않는다.
@@ -51,7 +58,7 @@ class Member_comment
         return (string)$row['article_id'];
     }
 
-    /** 이 회원이 쓴, 지금 화면에 보이는 댓글인지. 글은 따로 isWritable() 로 본다 */
+    /** 이 회원이 쓴, 지금 화면에 보이는 댓글인지. 글은 따로 isWritable()·isReadable() 로 본다 */
     public function isOwn(string $articleId, string $commentId, $userId): bool
     {
         [$from, $binds] = $this->getVisible($articleId);
@@ -78,7 +85,7 @@ class Member_comment
     /**
      * 댓글의 한 쪽. 쓴 차례로, 답글은 그 댓글 바로 뒤에. 댓글과 답글을 함께 세어 나누므로 답글이 아무리 많아도 한 쪽은 PAGE_SIZE 줄이다.
      * 답글로 시작하는 쪽에는 그 댓글을 앞에 한 번 더 보인다
-     * @param string|null $userId 고치고 지울 수 있는 회원. 쓸 수 없는 사람이면 null
+     * @param string|null $userId 보는 회원(isMine). 비로그인이면 null
      * @param mixed $page 요청의 쪽 번호. 끝을 넘으면 마지막 쪽(지워서 쪽이 줄었을 때)
      * @param mixed $commentId 요청의 댓글 번호. 보이는 댓글이면 그것이 있는 쪽을 연다
      * @return array {count, page, pages, threads: [댓글 + {replies: [댓글]}]}. 댓글 {id, isDeleted, author, created_dt, content, isMine}, 지운 댓글은 앞의 둘뿐

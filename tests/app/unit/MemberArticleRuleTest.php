@@ -35,6 +35,20 @@ class MemberArticleRuleTest extends TestCase
         $this->assertStringContainsString('data:image/png', sanitize_rich_html('<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" alt="a">'));
     }
 
+    /** 회원 편집기(board.js 의 formats)가 담는 서식만 있으면 true */
+    public function testFitsMemberEditor(): void
+    {
+        foreach (['', '글자 &lt;img&gt; <br>', '<p>a<br /></p>', '<h2>a</h2><p><strong>b</strong><em>c</em><u>d</u><s>e</s></p><ol><li>f</li></ol><ul><li>g</li></ul><blockquote>h</blockquote>',
+            '<p><a href="https://a.test/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">a</a> <a href="mailto:a@a.test">b</a></p>', '<p class="">a</p>', '<ul><li>a</li><li><b>b</b></li></ul><h2>c</h2><blockquote><p>d</p></blockquote><ol><li>e</li></ol>', '<ul><li>'.str_repeat('긴 글 <b>a</b>', 20000).'</li></ul>', '<script>alert(1)</script><p>a</p>',
+        ] as $html) $this->assertTrue(Member_article::fitsMemberEditor($html), $html);
+        foreach (['<p><span style="color:#ff0000;">a</span></p>', '<p><img src="https://a.test/x.png" alt="a"></p>', '<p class="ql-align-center">a</p>', '<ul><li class="ql-indent-1">a</li></ul>',
+            '<h1>a</h1>', '<pre class="ql-syntax">a</pre>', '<p>a<sub>2</sub></p>', '<p><code>a</code></p>',
+            '<ul><li>상위<ul><li>하위</li></ul></li></ul>', '<ol><li>a</li><li><strong>b</strong><ul><li>c</li></ul></li></ol>', '<blockquote><p>a</p><ul><li>b</li></ul></blockquote>',
+        ] as $html) $this->assertFalse(Member_article::fitsMemberEditor($html), $html);
+        // 회원 편집기로 쓴 글은 저장한 뒤에도 담긴다
+        $this->assertTrue(Member_article::fitsMemberEditor(sanitize_member_html('<h2>a</h2><p><a href="https://a.test" rel="noopener" target="_blank">b</a></p><ul><li>c</li></ul>')));
+    }
+
     /** 업로드 설정을 넓힌 프로젝트에서도 실행되는 형식은 받지 않고, 공개 폴더에 두지 않는다 */
     public function testUploadConfig(): void
     {

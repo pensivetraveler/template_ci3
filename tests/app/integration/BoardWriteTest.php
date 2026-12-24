@@ -210,12 +210,62 @@ class BoardWriteTest extends ApiTestCase
             $this->assertSame($before, self::row($articleId), $close);
             TestDb::exec("UPDATE tbl_article SET $reopen WHERE article_id = $articleId");
         }
-        foreach ([['none', 'member'], ['public', 'none']] as [$read, $write]) {
-            self::setAccess('public', $read, $write);
-            $this->assertSame($missing, $denied($owner, $articleId), "$read $write");
-        }
+        self::setAccess('public', 'none', 'member');
+        $this->assertSame($missing, $denied($owner, $articleId));
         self::setAccess('public', 'public', 'member');
         $this->assertSame(['원래 제목', 'N'], [self::row($articleId)['subject'], self::row($articleId)['del_yn']]);
+    }
+
+    /** 쓰기를 닫아도 보이는 자기 글은 지운다. 고치기는 닫힌다 */
+    public function testRemoveWhenWritingIsClosed(): void
+    {
+        [$owner] = $this->member();
+        [$other] = $this->member();
+        $articleId = $this->write($owner, ['subject' => '닫힌 뒤']);
+        self::setAccess('public', 'member', 'none');
+        $page = self::open("/board/article/$articleId", $owner)->body;
+        $this->assertStringContainsString("/api/memberArticles/remove/$articleId", $page);
+        $this->assertStringContainsString('js/board.js', $page);
+        $this->assertStringNotContainsString('/board/modify/', $page);
+        $this->assertStringNotContainsString('data-post-remove', self::open("/board/article/$articleId", $other)->body);
+
+        $missing = self::post($other, 'remove/99999999')->body;
+        foreach ([[$other, "remove/$articleId"], [$owner, "edit/$articleId"]] as [$client, $path]) {
+            $response = self::post($client, $path, ['subject' => '바꿈', 'content' => 'x']);
+            $this->assertSame([404, $missing], [$response->status, $response->body], $path);
+        }
+        $this->assertSame(404, self::open("/board/modify/$articleId", $owner)->status);
+        $this->assertSame(['닫힌 뒤', 'N'], [self::row($articleId)['subject'], self::row($articleId)['del_yn']]);
+        $this->assertSame(200, self::post($owner, "remove/$articleId")->status);
+        $this->assertSame('Y', self::row($articleId)['del_yn']);
+    }
+
+    /** 회원 편집기가 담지 못하는 내용이 든 관리자의 글은 사용자 페이지에서 고치지 못한다. 지우기는 된다 */
+    public function testAdminArticleKeepsItsFormat(): void
+    {
+        [$admin, $adminId] = $this->member('USR001');
+        [$member, $memberId] = $this->member();
+        $add = function (string $html, int $userId): int {
+            TestDb::exec('INSERT INTO tbl_article (board_id, subject, content, created_id) VALUES ('.self::$boards['public'].", '서식', '".TestDb::esc($html)."', $userId)");
+            return (int)TestDb::conn()->insert_id;
+        };
+        $rich = '<p><span style="color:#ff0000;">글</span></p>';
+        $edit = ['subject' => '바꿈', 'content' => '<p>새 글</p>'];
+
+        $articleId = $add($rich, $adminId);
+        $page = self::open("/board/article/$articleId", $admin)->body;
+        $this->assertStringNotContainsString('/board/modify/', $page);
+        $this->assertStringContainsString("/api/memberArticles/remove/$articleId", $page);
+        $this->assertSame([404, 404], [self::open("/board/modify/$articleId", $admin)->status, self::post($admin, "edit/$articleId", $edit)->status]);
+        $this->assertSame(['서식', $rich], [self::row($articleId)['subject'], self::row($articleId)['content']]);
+        $this->assertSame(200, self::post($admin, "remove/$articleId")->status);
+
+        // 담을 수 있는 관리자의 글과, 무엇이 들었든 회원의 글은 전과 같다
+        $written = $this->write($admin, ['content' => '<h2>제목</h2><p>글 <a href="https://a.test/">링크</a></p><ul><li>목록</li></ul>']);
+        foreach ([[$admin, $written], [$member, $add($rich, $memberId)]] as [$client, $id]) {
+            $this->assertStringContainsString("/board/modify/$id", self::open("/board/article/$id", $client)->body);
+            $this->assertSame([200, 200], [self::open("/board/modify/$id", $client)->status, self::post($client, "edit/$id", $edit)->status]);
+        }
     }
 
     public function testOnlySubjectAndContentAreSaved(): void

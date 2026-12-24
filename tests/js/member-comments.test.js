@@ -36,14 +36,14 @@ function makeForm() {
 
 const URL_BASE = 'https://site.test/board/article/9';
 
-function open({ status = 200, body = { data: [{ comment_id: 45 }] }, headers = {}, search = '', hash = '', saved = null, isConfirmed = true, isStorageClosed = false } = {}) {
+function open({ status = 200, body = { data: [{ comment_id: 45 }] }, headers = {}, search = '', hash = '', saved = null, isConfirmed = true, isStorageClosed = false, isWritable = true } = {}) {
     const buttons = makeElement({ '[data-comment-reply]': makeElement({}, { dataset: { commentReply: 'TO' } }), '[data-comment-edit]': makeElement(), '[data-comment-remove]': makeElement() }, { dataset: { commentButtons: '7' }, hidden: true });
     const text = makeElement({}, { textContent: '첫 줄\n둘째 줄' });
     const article = makeElement({ '[data-comment-text]': text, '[data-comment-error]': makeElement() });
     buttons.parentElement = article;
     const statusBox = makeElement();
     const section = makeElement(
-        { '[data-comment-template]': { content: { firstElementChild: { cloneNode: makeForm } } }, '[data-comment-status]': statusBox },
+        { '[data-comment-template]': isWritable && { content: { firstElementChild: { cloneNode: makeForm } } }, '[data-comment-status]': statusBox },
         {
             dataset: { add: '/add/9', edit: '/edit/', remove: '/remove/', view: URL_BASE, page: '2', confirm: 'SURE', writeLabel: 'WRITE', editLabel: 'EDIT', required: 'REQUIRED', saved: 'SAVED', removed: 'REMOVED', failed: 'FAILED', limit: 'LIMIT', login: 'LOGIN' },
             querySelectorAll: () => [buttons],
@@ -123,6 +123,13 @@ test('삭제는 확인한 뒤 보내고 보던 쪽의 제목으로 간다', asyn
     const failed = open({ status: 404, body: { msg: '없음' } });
     await failed.click('remove');
     assert.deepStrictEqual([failed.article.parts['[data-comment-error]'].textContent, failed.moved, failed.buttons.parts['[data-comment-remove]'].disabled], ['없음', [], false]);
+});
+
+test('쓰기를 닫은 게시판에서는 폼 없이 삭제만 된다', async () => {
+    const page = open({ isWritable: false, saved: 'REMOVED' });
+    assert.deepStrictEqual([page.section.inserted.length, page.buttons.hidden, page.statusBox.textContent], [0, false, 'REMOVED']);
+    await page.click('remove');
+    assert.strictEqual(page.requests[0].url, '/remove/7');
 });
 
 test('빈 댓글은 보내지 않고 칸에 알린다', async () => {

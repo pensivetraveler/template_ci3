@@ -27,7 +27,7 @@ class Board extends Common
     public function modify($articleId = '')
     {
         $this->load->library('member_article', null, 'memberArticle');
-        $article = $this->memberArticle->getOwnArticle($articleId, $this->session->userdata('user_id'));
+        $article = $this->memberArticle->getEditableArticle($articleId, $this->session->userdata('user_id'));
         if($article === null) show_404();
         $this->viewForm($article['board'], "edit/{$article['article_id']}", '/board/article/'.$article['article_id'], [
             'subject' => (string)$article['subject'],
@@ -74,12 +74,14 @@ class Board extends Common
             $block['record']['author'] = $author['name'];
             // 관리자의 글은 색·이미지 같은 서식을 그대로 둔다. 회원의 글은 예전에 저장한 것도 좁은 기준으로 그린다
             if(!$author['isAdmin']) $block['record']['html'] = sanitize_member_html($block['record']['html']);
-            if($this->isLoggedIn && ($article = $this->memberArticle->getOwnArticle($key, $this->session->userdata('user_id'))) !== null) {
-                $actions = ['edit' => base_url('board/modify/'.$key), 'remove' => $this->apiUri.'memberArticles/remove/'.$key, 'list' => base_url('board/'.$article['board_id'])];
+            $userId = $this->session->userdata('user_id');
+            if($this->isLoggedIn && ($article = $this->memberArticle->getOwnArticle($key, $userId)) !== null) {
+                $actions = ['remove' => $this->apiUri.'memberArticles/remove/'.$key, 'list' => base_url('board/'.$article['board_id'])];
+                if($this->memberArticle->getEditableArticle($key, $userId) !== null) $actions['edit'] = base_url('board/modify/'.$key);
             }
             $comments = $this->getComments($key);
             if($comments !== null) $block['record']['comments'] = $this->load->view('web/board/comments', ['boardComments' => $comments], true);
-            if(count($actions) || ($comments['isWritable'] ?? false)) $this->addJS['tail'][] = [base_url(PLATFORM_ASSET_JS_URI.'board.js')];
+            if(count($actions) || ($comments['isMember'] ?? false)) $this->addJS['tail'][] = [base_url(PLATFORM_ASSET_JS_URI.'board.js')];
         }
         $block['record']['actions'] = count($actions) ? $this->load->view('web/board/actions', ['actions' => $actions], true) : '';
         return $block;
@@ -93,10 +95,12 @@ class Board extends Common
         if($access === 'none') return null;
 
         $isWritable = $access === 'member' && $this->isLoggedIn;
-        $userId = $isWritable ? (string)$this->session->userdata('user_id') : null;
+        $userId = $this->isLoggedIn ? (string)$this->session->userdata('user_id') : null;
         $path = '/board/article/'.$articleId;
         return $this->memberComment->getPage($articleId, $userId, $this->input->get('comments'), $this->input->get('comment')) + [
             'isWritable' => $isWritable,
+            // 쓰기를 닫은 게시판에서도 자기 댓글은 지운다
+            'isMember' => $this->isLoggedIn,
             'login' => $access === 'member' && !$this->isLoggedIn && web_auth_enabled() ? base_url('auth?return='.rawurlencode($path)) : '',
             'view' => base_url(ltrim($path, '/')),
             'api' => $this->apiUri.'memberComments/',

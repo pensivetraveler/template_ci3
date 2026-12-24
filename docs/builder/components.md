@@ -389,7 +389,8 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 - **물려받지 않는 것**: `widgets` 에 놓은 상세와 목록의 모달 상세는 화면 메서드의 `isComments`·`readApi` 를 물려받지 않는다. 댓글이나 열람 기록이 필요하면 그 블록의 settings 에 적는다. 화면 자체의 fragment(`articles/fragment/view`)는 화면과 같다.
 - **권한**: 댓글이 달린 레코드의 상세를 볼 수 있어야 한다 — `block.view` 와 같은 검사(다른 리소스면 그 메뉴의 `read`). 볼 수 없으면 HTML 도 설정도 없다. **댓글 API 의 권한은 따로다**: `api/Comments` 는 메뉴에 없는 class 라 관리자 등급이면 통과하고, 글의 메뉴 권한은 보지 않는다([api-hooks.md](api-hooks.md)). 블록을 숨기는 것이 API 를 막지는 않는다.
 - **다른 리소스에 붙이기**: 댓글 API 는 `{식별자}={키}` 로 조회하고 같은 이름의 칸으로 저장한다(예: `products` 는 `product_id`). 그래서 식별자가 하나인 리소스만 되고, 기본 `comments` 는 식별자가 `article_id` 일 때만 쓴다. 아니면 댓글을 그리지 않고 error 로그를 남긴다(검사기도 error). 새 댓글 API 의 목록은 그 조건이 없으면 거절하게 만든다 — 목록 API 는 모르는 조건을 버리고 전체를 준다.
-- 응답 모양은 `api/Comments` 와 같아야 한다: `comment_id`·`content`·`created_dt`·`creater{name, id}`·`mine_yn`·`is_admin`·`reply_list`.
+- 응답 모양은 `api/Comments` 와 같아야 한다: `comment_id`·`content`·`created_dt`·`creater{name, id}`·`mine_yn`·`is_admin`·`reply_list`. `removable_yn`(지울 수 있는지)은 없으면 `mine_yn` 으로 본다.
+- **수정과 삭제**(`api/Comments`): 수정은 자기 댓글만. 삭제는 자기 댓글과, 관리자 화면 등급이 아닌 사람(회원, 지운 계정)이 쓴 댓글·답글. 관리자끼리는 서로 지울 수 없고 시스템 관리자는 모두 지운다. 화면은 `removable_yn` 이 참인 댓글에만 삭제 버튼을 둔다.
 - 댓글 내용·작성자는 사용자가 쓴 글자라 이스케이프해 넣는다. 글 본문은 틀이 `article` 이고 form 설정의 `subtype` 이 `quill` 인 칸(저장 때 서버가 정화)만 HTML 로 넣고(`VIEW_HTML`), 나머지는 글자다.
 - 요소는 `data-comment="…"` 로 찾는다. 옛 id(`#formComment`·`#comment-container`·`#comment-list` 등)와 전역 함수(`getCommentList()`·`setCommentList()` 등)는 없다 → `BuilderWidgets.get('view-detail-comments').reload()`.
 
@@ -792,6 +793,7 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 
 - **열기 전에 볼 것**: 글의 공유여부(`open_yn`)는 기본이 `Y` 다. 게시판을 열면 이미 쓴 글도 공유여부가 `Y` 면 첨부까지 모두 보인다.
 - 없는 글, 닫힌 글, 지운 글, 닫힌 게시판, 비로그인으로 연 회원 게시판은 모두 같은 404 다. 회원 게시판이 있다는 것도 알리지 않으므로 로그인 화면으로 보내지 않는다. 회원 게시판만 두는 프로젝트는 `resources/board.php` 의 세 화면(`index`·`article`·`file`)을 모두 `access: 'member'` 로 바꾸면 로그인 화면으로 간다.
+- **화면을 등급으로 좁힐 때**: `resources/board.php` 의 `access` 를 등급 목록(`['USR010']`)으로 바꿔도 쓰기 API 는 따라가지 않는다. 화면에 들어갈 수 없는 등급의 회원도 `POST /api/memberArticles/*`·`/api/memberComments/*` 는 부를 수 있다. 두 컨트롤러의 생성자에서 `if($this->flag !== 'web') show_404();` 다음 줄에 같은 등급을 적는다: `if(!is_route_access_allowed(['USR010'], $this->getMemberGrade())) show_404();`. `api_method_config` 의 `permission.web` 은 `'member'` 만 받으므로 거기에 등급을 적지 않는다. `write`·`modify` 만 좁히면 글·목록 화면의 버튼은 그대로 보인다.
 - "로그인한 회원"은 등급을 가리지 않는다. 회원에는 사용자 페이지에 로그인한 관리자도 든다.
 - 메뉴에는 넣지 않았다. `web_nav_config.php` 의 `links` 에 더한다. 회원 게시판의 링크에는 `'access' => 'member'` 를 적는다. 안 적으면 비로그인 방문자에게 게시판 이름이 보인다.
 - **작성자**는 글 화면에만 보인다(목록에는 없다). 관리자 등급은 "운영자", 회원은 가린 이름(`홍*동`, 두 글자는 `홍*`, 한 글자는 `*`), 탈퇴·삭제한 회원은 "탈퇴한 회원". 이름은 `Member_article::getUserLabel()` 하나로 만든다. `public.fields` 에는 넣지 않는다. 로그인 id·이메일·전화·회원 번호는 HTML·JSON·헤더 어디에도 내지 않는다.
@@ -799,11 +801,12 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 - **첨부의 원래 주소**: 게시글 첨부는 기본으로 `public/uploads/articles/` 에 암호화한 이름으로 저장된다. 사용자 페이지는 그 주소를 내지 않지만, 주소를 아는 사람(관리자 화면에서 본 사람)은 게시판을 닫아도 연다. 완전히 닫으려면 `custom_upload_config.php` 의 article `uploads` 에 `'private' => true` 를 적는다. 새로 올리는 파일부터 적용된다.
 - **본문 안 이미지·링크**: 본문은 그릴 때 정화하지만 가리키는 곳이 열려 있는지는 보지 않는다. 공개 업로드 폴더의 이미지는 게시판을 닫아도 그 주소로 열린다. 관리자 첨부 받기(`/admin/…/downloader`)를 가리키면 관리자 로그인이 없는 방문자에게는 깨진 이미지다. 닫힌 글로 가는 링크는 404 다.
 
-**회원의 글쓰기·수정·삭제** — 화면은 `controllers/web/Board.php`, 저장은 `POST /api/memberArticles/{add/{게시판}|edit/{글}|remove/{글}}`. 둘 다 `libraries/Member_article.php` 의 같은 함수(`getWritableBoard`·`getOwnArticle`)로 판정한다.
+**회원의 글쓰기·수정·삭제** — 화면은 `controllers/web/Board.php`, 저장은 `POST /api/memberArticles/{add/{게시판}|edit/{글}|remove/{글}}`. 둘 다 `libraries/Member_article.php` 의 같은 함수(`getWritableBoard`·`getEditableArticle`·`getOwnArticle`)로 판정한다.
 
-- 읽기와 쓰기가 **둘 다** 열린 게시판에만 쓴다. 고치고 지우는 것은 본인 글이 지금 열려 있을 때만. 없는 것·남의 것·닫힌 것은 같은 404, 비로그인은 어느 번호든 같은 401 이다. 관리자가 닫은 글은 글쓴이가 다시 열거나 지울 수 없다. API 는 판정부터 저장까지 글과 게시판의 행을 잠근다.
+- 읽기와 쓰기가 **둘 다** 열린 게시판에만 쓰고 고친다. 지우는 것은 쓰기를 닫은 뒤에도 된다. 고치고 지우는 것은 본인 글이 지금 보일 때만. 없는 것·남의 것·닫힌 것은 같은 404, 비로그인은 어느 번호든 같은 401 이다. 관리자가 닫은 글은 글쓴이가 다시 열거나 지울 수 없다. API 는 판정부터 저장까지 글과 게시판의 행을 잠근다.
 - 받는 것은 `subject`(300자)·`content`(서식 포함 10만 자)·`uploads[]`·`delete_files[]` 뿐이다. 나머지는 보내도 쓰지 않는다. 응답은 `article_id` 하나다.
 - **본문**은 `sanitize_member_html()` 로 저장할 때와 그릴 때 정화한다. class 는 quill 의 서식 이름만, `style`·이미지는 없고, 링크에는 모두 `rel="nofollow ugc noopener"` 가 붙는다. 글쓴이가 관리자 등급이면 전처럼 `sanitize_rich_html()` 만 쓴다(색·이미지가 남는다). 관리자가 **회원의 글**에 넣은 색·이미지는 사용자 페이지에 나오지 않는다.
+- **관리자 등급의 글 고치기**: 본문에 회원 편집기가 담지 못하는 것(색·이미지·정렬·들여쓰기·목록 안의 목록·글꼴·코드·h1 등)이 있으면 사용자 페이지에서는 수정 버튼이 없고 수정 화면과 API 도 404 다. 열어서 저장하면 알림 없이 사라지기 때문이다. 관리자 화면에서 고친다. 삭제는 된다. 회원의 글은 이 검사를 받지 않는다(`Member_article::fitsMemberEditor`). 편집기의 서식(`board.js` 의 `formats`)을 바꾸면 이 함수도 함께 바꾼다.
 - **첨부**의 형식·크기는 관리자와 같은 `uploads_upload_config` 다. svg·html·php 처럼 실행되는 형식은 설정에 있어도 받지 않는다. 늘 `application/uploads/articles/` (비공개)에 둔다. 웹 서버가 이 폴더에 쓸 수 있어야 한다. 게시판에 한도(`attach_max`)가 없으면 회원은 10개까지다. 수정할 때 뺀 파일은 커밋한 뒤 저장소에서도 지운다. 저장이 실패하면 올린 파일을 지운다. 삭제한 글의 첨부와 댓글은 관리자 삭제와 같이 남는다(받을 수는 없다).
 - **도배**: 회원별 300초에 글쓰기 10, 수정·삭제 30(`api_method_config` 의 `memberArticles`). 틀린 입력도 센다. 60초 안에 같은 게시판에 제목·본문·첨부 이름이 같은 글을 다시 보내면 새로 만들지 않고 앞의 번호를 준다.
 - **편집기**는 `public/assets/builder/vendor/libs/quill/quill.js`(라이브러리)만 읽는다. 테마 css 는 읽지 않고 `theme.css` 의 `.web-post-*` 가 그린다. Tab 은 다음 칸으로 간다.
@@ -811,7 +814,7 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 
 **댓글** — 읽기는 글 화면이 서버에서 그리고(`views/web/board/comments.php`), 쓰기는 `POST /api/memberComments/{add/{글}|edit/{댓글}|remove/{댓글}}`. 둘 다 `libraries/Member_comment.php` 로 판정한다.
 
-- 글이 보이고 `comment_access` 가 `none` 이 아닐 때만 보인다. 쓰기·수정·삭제는 `member` 일 때만. 글쓰기를 닫은 게시판(공지)도 댓글은 받을 수 있다. 없는 것·남의 것·닫힌 것은 같은 404, 비로그인은 같은 401 이다.
+- 글이 보이고 `comment_access` 가 `none` 이 아닐 때만 보인다. 쓰기·수정은 `member` 일 때만, 자기 댓글 삭제는 `read` 에서도 된다. 글쓰기를 닫은 게시판(공지)도 댓글은 받을 수 있다. 없는 것·남의 것·닫힌 것은 같은 404, 비로그인은 같은 401 이다.
 - **열기 전에 볼 것**: `read`·`member` 로 바꾸면 관리자 화면에서 이미 쓴 댓글도 모두 보인다.
 - 받는 것은 `content`(1,000자, 글자만)와 쓸 때의 `parent_id` 뿐이다. 나머지는 보내도 쓰지 않는다. 응답은 `comment_id` 하나다. HTML 은 글자 그대로 보이고 주소는 링크로 바꾸지 않는다.
 - 답글은 한 단계다. 부모는 같은 글의 지워지지 않은 댓글이어야 한다. 답글이 있는 댓글을 지우면 "지운 댓글입니다."만 남고 이름·내용은 나가지 않는다.
@@ -875,6 +878,7 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 1. 상품과 장바구니의 migration 을 먼저, 그다음 `docs/migrations/2026-12-25-order-tables.sql` 을 실행한다.
 2. cron 에 만료를 넣는다. 넣지 않으면 결제하지 않은 주문이 재고를 계속 잡는다.
    `*/5 * * * * cd /프로젝트/경로 && CI_ENV=production php index.php module/cli order_expire`
+   **CLI 와 웹 PHP 의 `date.timezone` 이 같아야 한다.** 만료 시각은 웹이 적고 cron 이 견준다. 다르면 그 차이만큼 일찍 또는 늦게 만료된다(`php -i | grep date.timezone` 과 웹 쪽 php.ini 를 본다).
    하나라도 처리하지 못하면 종료 코드가 1 이고 까닭은 오류 로그에 남는다. 두 번 겹쳐 돌아도 된다.
 3. `.env` 에 `WEB_ORDER=TRUE` 를 적는다. 로그인 화면(`WEB_AUTH_API`)도 켜져 있어야 한다.
 
@@ -884,6 +888,8 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 | `ORDER_FREE_SHIPPING_OVER` | 조건 없음 | 상품 합계가 이 금액 이상이면 배송비 무료 |
 | `ORDER_EXPIRE_MINUTES` | 30 | 결제를 기다리는 시간(분). 이미 만든 주문은 만들 때의 시간을 따른다 |
 | `ORDER_PENDING_MAX` | 3 | 회원 한 명의 결제 대기 주문 수 |
+
+**알아 둘 한계**: 막는 것은 주문의 수뿐이다. 주문 하나의 수량(줄마다 99개, 100줄)이나 만료된 뒤 다시 주문하는 것은 막지 않으므로, 가입이 열려 있으면 회원이 결제하지 않고 재고를 오래 잡아 둘 수 있다. 재고가 적은 상품을 팔면 `ORDER_EXPIRE_MINUTES` 를 줄이고 관리자 주문 화면에서 살핀다.
 
 값은 숫자만 적는다. `3,000` 처럼 틀린 값이면 0원으로 넘기지 않고 주문이 실패한다(오류 로그에 이름이 남는다).
 

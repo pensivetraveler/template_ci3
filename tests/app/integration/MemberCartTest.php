@@ -446,6 +446,8 @@ class MemberCartTest extends ApiTestCase
             }
         };
         $check(['tbl_product', 'tbl_product_variant', 'tbl_product_image'], 404);
+        // 상품 표를 만들다 멈춘 DB: 오류 화면 대신 닫혀 있다
+        foreach (['tbl_product_variant', 'tbl_product_image'] as $table) $check([$table], 404);
         $check(['tbl_cart_item'], 200);
         $check(self::TABLES, 404);
 

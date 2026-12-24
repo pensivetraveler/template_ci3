@@ -1,6 +1,8 @@
 <?php
 defined('BASEPATH') OR exit('No direct script access allowed');
 
+require_once __DIR__.'/Shop_product.php';
+
 /**
  * 주문의 상태와 설정 (docs/builder/components.md 7-21). 상태를 바꾸는 곳은 move() 하나다.
  *  - 주문을 만들 때 재고를 빼고(Member_order), 취소·만료로 옮길 때 여기서 되돌린다
@@ -70,9 +72,7 @@ class Shop_order
     /** 주문을 받는 프로젝트인지. 기본은 받지 않는다(.env WEB_ORDER) */
     public static function isEnabled(): bool
     {
-        if(!filter_var(getenv('WEB_ORDER'), FILTER_VALIDATE_BOOLEAN) || !self::hasTables()) return false;
-        $db = get_instance()->db;
-        return $db->table_exists('product') && $db->table_exists('cart_item');
+        return filter_var(getenv('WEB_ORDER'), FILTER_VALIDATE_BOOLEAN) && self::hasTables() && Shop_product::hasTables() && get_instance()->db->table_exists('cart_item');
     }
 
     /** 주문 표가 있는지 (docs/migrations 의 order-tables). 주문 받기를 끈 뒤에도 남은 주문은 보고, 취소하고, 만료시킨다 */

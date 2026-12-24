@@ -193,7 +193,44 @@ class MemberAuthTest extends ApiTestCase
         }
         // 관리자 로그인 화면으로 로그인해도 같다
         $client = $this->login($id);
-        $this->assertStringContainsString('/admin/auth', self::location(self::open('/admin/dashboard', $client)));
+        $response = self::open('/admin/dashboard', $client);
+        $this->assertStringEndsWith('/', self::location($response));
+        $this->assertStringNotContainsString('/admin', self::location($response));
+        // 주소를 여는 것만으로 사용자 페이지에서 로그아웃되지 않는다
+        $this->assertSame(200, self::open('/myinfo', $client)->status);
+
+        // 첫 주소가 관리자 화면이면 서로 되돌려 보내지 않고 로그인 화면에서 끝난다
+        $file = APPPATH.'config/extra/custom_routes.php';
+        $source = file_get_contents($file);
+        try {
+            file_put_contents($file, str_replace("\$route['default_platform'] = 'web';", "\$route['default_platform'] = 'admin';", $source, $count));
+            $this->assertSame(1, $count);
+            $path = '/dashboard';
+            for ($i = 0; $i < 5 && $path !== ''; $i++) {
+                $response = self::open($path, $client);
+                $path = (string)parse_url(self::location($response), PHP_URL_PATH);
+            }
+            $this->assertSame(['', 200], [$path, $response->status]);
+            $this->assertStringContainsString('name="password"', $response->body);
+        } finally {
+            file_put_contents($file, $source);
+        }
+    }
+
+    /** 메뉴 권한 행을 회원 등급에 주어도 관리자 API 는 열리지 않는다 */
+    public function testMenuAuthRowDoesNotOpenAdminApi(): void
+    {
+        [$id] = self::makeUser('USR010');
+        $client = $this->login($id);
+        try {
+            foreach (['administrators', 'articles'] as $api) {
+                self::grant('USR010', $api, '111111');
+                $response = $client->request('GET', "/admin/api/$api", [], self::ENV + ['CACHING_MENU' => 'true']);
+                $this->assertSame(403, $response->status, $api);
+            }
+        } finally {
+            TestDb::exec("DELETE FROM tbl_menu_auth WHERE grade_cd = 'USR010'");
+        }
     }
 
     public function testScreensFollowSettings(): void

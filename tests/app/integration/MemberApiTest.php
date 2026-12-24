@@ -155,7 +155,16 @@ class '.ucfirst($class).' extends Common
         $this->assertSame([(string)$userId], array_map('strval', array_column($rows, 'user_id')));
         $this->assertSame(403, $client->request('GET', "/admin/api/users/$otherId")->status);
 
-        [$adminId] = self::makeUser('USR001');
+        // 자기 행도 여기서는 고치지 못한다. 비밀번호를 현재 비밀번호 없이 바꾸는 길이 된다
+        $before = TestDb::row("SELECT * FROM tbl_user WHERE user_id = $userId");
+        foreach (['PATCH', 'PUT', 'POST'] as $method) {
+            $response = $client->request($method, "/admin/api/users/$userId", ['name' => '바꿈', 'password' => 'Changed123!', 'password_confirm' => 'Changed123!']);
+            $this->assertSame(403, $response->status, $method);
+        }
+        $this->assertSame($before, TestDb::row("SELECT * FROM tbl_user WHERE user_id = $userId"));
+
+        [$adminId, $adminUserId] = self::makeUser('USR001');
+        $this->assertSame(200, $this->login($adminId)->request('PATCH', "/admin/api/users/$adminUserId", ['name' => '관리자 이름'])->status, '관리자 등급의 내 정보는 그대로');
         $this->assertStringContainsString($other, $this->login($adminId)->request('GET', '/admin/api/users')->body);
     }
 

@@ -2,6 +2,7 @@
 /**
  * 게시판 화면 (controllers/web/Board.php). 관리자가 게시판의 "사용자 페이지 읽기"를 열기 전에는 모든 주소가 404 다.
  * 메뉴에 넣으려면 web_nav_config.php 의 links 에 ['text' => '공지', 'url' => '/board/1'] 을 더한다(회원 게시판이면 'access' => 'member' 도)
+ * access 를 등급 목록으로 좁히면 쓰기 API(controllers/api/MemberArticles.php·MemberComments.php)도 함께 좁힌다. API 는 이 설정을 보지 않는다 (components.md 7-19)
  */
 return [
     'route' => [
