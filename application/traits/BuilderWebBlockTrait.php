@@ -128,7 +128,6 @@ trait BuilderWebBlockTrait
         // 엑셀 가져오기도 자기를 가리키는 메뉴가 따로 있을 수 있다
         $ownAuth = $own && (!in_array($kind, ['log', 'excel'], true) || $method === $this->blockScreenMethod());
         if($kind === 'log' && !$ownAuth && !$this->hasLogMenu($class, $method, $route['properties']['baseMethod'])) return null;
-        if($kind === 'excel' && !$ownAuth && !$this->hasExcelMenu($class, $method, $route['properties']['baseMethod'])) return null;
         $auth = $ownAuth ? $this->pageAuth : $this->getResourceAuth($class, $method, $route['properties']['baseMethod']);
         if($auth === null) return null;
         if(!($screen === null ? $this->isBlockAllowed($kind, $ownAuth, $hasRecord, $auth) : $this->canSeeScreen($class, $method, $route['properties']['baseMethod']))) return null;
@@ -336,30 +335,25 @@ trait BuilderWebBlockTrait
             if(!empty($menu['isSuper'])) return null;
         }
 
-        if(!count($find($this->fullMenuList))) return !empty($this->sessionData['is_admin']) ? INIT_AUTH_CHAR : null;
+        // 이 화면도 기준 화면도 가리키지 않는 같은 class 의 메뉴만 있으면 어느 메뉴의 권한인지 정할 수 없어 시스템 관리자만
+        if(!count($find($this->fullMenuList))) return !empty($this->sessionData['is_admin']) && !$this->hasClassMenu($this->fullMenuList, $class) ? INIT_AUTH_CHAR : null;
         $visible = $find($this->menuList);
         return count($visible) ? ($visible[0]['menuAuth'] ?? INIT_AUTH_CHAR) : null;
+    }
+
+    protected function hasClassMenu(array $menus, string $class): bool
+    {
+        foreach ($menus as $menu) {
+            if(strcasecmp((string)($menu['class'] ?? ''), $class) === 0) return true;
+            if(!empty($menu['subMenu']) && $this->hasClassMenu($menu['subMenu'], $class)) return true;
+        }
+        return false;
     }
 
     /** 다른 화면에 놓은 로그: 그 로그 화면을 가리키는 메뉴가 없으면 시스템 관리자만. 같은 class 의 다른 메뉴로 대신하지 않는다 */
     protected function hasLogMenu(string $class, string $method, string $baseMethod): bool
     {
         return $this->isSystemAdmin || count($this->findPageMenus($this->fullMenuList, $method, $baseMethod, $class)) > 0;
-    }
-
-    /**
-     * 다른 화면에 놓은 엑셀 가져오기: 그 화면이나 기준 화면을 가리키는 메뉴의 권한으로 본다. 그런 메뉴 없이 같은 class 의 다른 메뉴만 있으면
-     * 어느 메뉴의 import 인지 정할 수 없어 시스템 관리자만 (메뉴가 아예 없는 class 는 getResourceAuth 의 기준 그대로)
-     */
-    protected function hasExcelMenu(string $class, string $method, string $baseMethod): bool
-    {
-        if($this->isSystemAdmin || count($this->findPageMenus($this->fullMenuList, $method, $baseMethod, $class)) || count($this->findPageMenus($this->fullMenuList, $baseMethod, $baseMethod, $class))) return true;
-
-        $hasOther = false;
-        array_walk_recursive($this->fullMenuList, function ($value, $key) use ($class, &$hasOther) {
-            if($key === 'class' && strcasecmp((string)$value, $class) === 0) $hasOther = true;
-        });
-        return !$hasOther;
     }
 
     /**

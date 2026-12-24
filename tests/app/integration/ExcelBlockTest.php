@@ -48,6 +48,7 @@ class ExcelBlockTest extends ApiTestCase
         self::makeDemo(self::OTHER, [
             'route' => $page + ['properties' => ['baseMethod' => 'list'], 'methods' => ['list' => $list, 'excel' => ['category' => 'excel'], 'board' => ['category' => 'blank']]],
             'excel' => [['field' => 'name', 'label' => 'Name', 'required' => true], ['field' => 'memo']],
+            'list' => $form,
         ]);
         self::makeDemo(self::BOARD, [
             'route' => $page + ['properties' => ['baseMethod' => 'board'], 'methods' => ['board' => ['category' => 'blank', 'widgets' => [
@@ -56,6 +57,8 @@ class ExcelBlockTest extends ApiTestCase
                 // 엑셀 화면이 없는 리소스, 엑셀이 아닌 메서드
                 $excel('wrong1', ['resource' => 'articles']),
                 $excel('wrong2', ['resource' => self::CLASS_NAME, 'method' => 'list']),
+            ]], 'lists' => ['category' => 'blank', 'widgets' => [
+                ['id' => 'l1', 'component' => 'block.list', 'settings' => ['resource' => self::OTHER]],
             ]]]],
         ]);
         self::addDemoMenu(self::CLASS_NAME);
@@ -185,7 +188,10 @@ class ExcelBlockTest extends ApiTestCase
         };
         try {
             $this->assertSame(['x1', 'x2'], $this->open($client, self::BOARD.'/board')[1]);
+            $this->assertContains('l1', $this->open($client, self::BOARD.'/lists')[1]);
             $with(self::OTHER, 'board');
+            $this->assertSame([], $this->open($client, self::BOARD.'/lists')[1], '목록 블록도 같은 기준');
+            $this->assertContains('l1', $this->open($this->systemAdmin(), self::BOARD.'/lists')[1]);
             $this->assertSame(['x1'], $this->open($client, self::BOARD.'/board')[1]);
             $with(self::CLASS_NAME, 'excel');
             $this->assertSame(['x2'], $this->open($client, self::BOARD.'/board')[1]);
