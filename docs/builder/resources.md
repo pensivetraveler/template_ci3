@@ -207,6 +207,7 @@ v6 의 "개발자 화면은 파일(git), 고객사가 고친 것은 DB 에 따�
 $this->load->library('public_reader', null, 'publicReader');
 $list = $this->publicReader->getList('articles', $this->input->get() ?: []);   // rows, total, page, pages, limit, search, sort
 $row  = $this->publicReader->getRecord('articles', $id);                        // 없거나 닫힌 행이면 null → show_404()
+$keys = $this->publicReader->getKeys('articles', 100);                          // 공개 행의 키만, 큰 키부터. 사이트맵이 쓴다(components.md 7-18)
 ```
 
 - 요청에서 읽는 것은 `page`·`search`·`sort` 뿐이다. 틀린 값은 1쪽·검색 없음·기본 정렬로 읽는다. 셋째 인자로 줄 수를 줄일 수 있고 `limit` 을 넘지 못한다.

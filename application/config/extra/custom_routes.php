@@ -52,6 +52,10 @@ if (($key = array_search($route['default_platform'], $route['except_folders'])) 
     unset($route['except_folders'][$key]);
 }
 
+// 검색 엔진이 읽는 파일 (controllers/Crawler_files.php). 아래의 포괄 규칙보다 먼저 적는다
+$route['sitemap\.xml'] = 'crawler_files/sitemap';
+$route['robots\.txt'] = 'crawler_files/robots';
+
 /*
 |--------------------------------------------------------------------------
 | Default Platform

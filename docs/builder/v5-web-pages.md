@@ -176,7 +176,7 @@ return [
 | 자동 처리 | canonical·OG 는 `seo` 값으로 만든다. `member`·`guest` 화면과 검색 결과는 `noindex` |
 | 주소의 기준 | canonical·사이트맵은 설정에 적은 사이트 주소(`.env` 의 `APP_URL`)로 만든다. `base_url` 이 비어 있으면 요청의 Host 를 따를 수 있다(`config/config.php:26`). `APP_URL` 이 비었거나 주소 모양이 아니면 canonical·`og:url` 을 내지 않는다 |
 | 상태 코드 | 없는 레코드·닫힌 글은 404. 메인으로 돌려보내지 않는다 |
-| 사이트맵·robots | `public` 이고 `noindex` 가 아닌 화면 + `Public_reader` 의 행. `robots.txt` 는 지금 없다 |
+| 사이트맵·robots | `public` 이고 `noindex` 가 아닌 화면 + `Public_reader` 의 행. `robots.txt` 는 운영이 아니면 전부 막는다. 쓰는 법은 [components.md](components.md) 7-18 |
 
 ---
 
@@ -311,6 +311,15 @@ return [
     - `web_form_config` 의 `form_myinfo_config` 는 다른 프로젝트의 칸(`student.*`)이 남은 예시라 바꿨다. `web_route_config` 의 `myinfo/edit` 는 `myinfo` 로 옮겼다.
     - W12 가 볼 것: 비밀번호를 바꾸면 남은 재설정 링크도 지운다. 새 비밀번호의 규칙은 `form_reset_password_config` 하나를 함께 쓴다. 이메일은 회원이 바꿀 수 없으므로 재설정 메일은 가입할 때의 주소로 간다.
     - W15·W20·W21 이 볼 것: 회원별 한도는 `limit`·`limit_always` 로 건다. 본인 행은 `api/Auth::getMember()` 처럼 세션의 번호로만 찾고, `getMemberForm()` 처럼 폼 설정의 칸만 저장한다. 탈퇴한 회원의 글·주문은 행이 그대로 남는다. 작성자 이름을 어떻게 보일지 정한다.
+  - W10 (2026-12-24, 빌더-212): `/sitemap.xml`·`/robots.txt`(`controllers/Crawler_files.php`). 쓰는 법은 [components.md](components.md) 7-18, 시험은 `CrawlerFilesTest`.
+    - 화면을 여는 규칙을 다시 적지 않았다. `web/Common` 의 화면 함수 찾기와 canonical 의 앞부분을 정적 함수(`findScreenFunction()`·`getScreenLink()`)로 바꿔 화면과 사이트맵이 함께 쓴다. noindex 와 `APP_URL` 은 `get_page_meta()` 의 canonical 로 본다.
+    - `Public_reader` 에 `getKeys()` 를 더했다. `getList()` 를 `pages` 만큼 되풀이하면 `public.limit` 이 12인 글 5만 개에 조회가 8천 번을 넘는다. 이제 리소스마다 한 번이다.
+    - 컨트롤러는 `controllers/` 바로 아래에 있다. `web/Common` 을 거치면 자동 로그인·토큰 검사가 돌고, `web/` 에 두면 `/crawler_files` 로도 열린다.
+    - 세션은 autoload 가 이미 연 뒤라 저장하지 않고 닫는다(`session_abort()` + 쿠키 헤더 지우기). autoload 를 바꾸면 훅(`checkPermission`)이 다시 연다.
+    - `.htaccess` 가 `/robots.txt` 를 index.php 로 넘기지 않던 것을 고쳤다. **파생 프로젝트는 `.htaccess` 도 받아야** `/robots.txt` 가 열린다.
+    - `lastmod` 는 넣지 않았다. 수정일 칸을 공개(`fields`)할지 프로젝트마다 다르다.
+    - W14 가 볼 것: 게시글 상세를 `block.record` 로 만들면 사이트맵에 저절로 들어간다. 게시판의 접근 칸을 `Public_reader` 의 조건으로 넣어야 `getKeys()` 에도 붙는다(조건은 `getConditions()` 한 곳). 화면 함수에서 따로 거르면 닫힌 게시판의 글 주소가 사이트맵에 남는다. `/board/3` 처럼 주소의 값으로 거르는 목록은 나오지 않는다.
+    - W18 이 볼 것: 판매 중지 상품을 404 로 할 것이면 `public.where` 에 적는다. 상품 번호를 `public.fields` 에 넣는다. 상품과 글을 합해 5만 개를 넘으면 설정 순서가 뒤인 리소스가 빠진다.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.

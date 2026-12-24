@@ -92,6 +92,26 @@ class Public_reader
         return $this->toRows($rows, $section, $model)[0] ?? null;
     }
 
+    /**
+     * 공개 행의 키(식별자)만, 큰 키부터 $max 개까지 (사이트맵). 목록과 같은 조건이고 조회는 한 번이다.
+     * 공개하지 않은 리소스거나 식별자가 fields 에 없으면 null
+     * @return string[]|null
+     */
+    public function getKeys(string $resource, int $max): ?array
+    {
+        $source = $this->getSource($resource);
+        if($source === null) return null;
+        [$section, $model] = $source;
+        if(!in_array($model->identifier, $section['fields'], true)) return null;
+
+        [$where, $binds] = $this->getConditions($section, $model);
+        $column = $this->column($model, $model->identifier);
+        $rows = $this->query("SELECT {$column} AS record_key FROM {$this->table($model)} WHERE {$where} ORDER BY {$column} DESC LIMIT ".max(0, $max), $binds);
+        // getRecord() 가 받지 않는 키는 열리지 않는다
+        $isInt = in_array($model->identifier, $model->intList, true);
+        return array_values(array_filter(array_column($rows, 'record_key'), function ($key) use ($isInt): bool { return self::parseKey($key, $isInt) !== null; }));
+    }
+
     /* --------------------------------------------------------------- */
     /* 요청 값                                                           */
     /* --------------------------------------------------------------- */

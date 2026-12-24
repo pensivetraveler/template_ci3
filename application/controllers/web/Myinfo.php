@@ -9,10 +9,14 @@ require_once __DIR__.'/Common.php';
  */
 class Myinfo extends Common
 {
+    public static function isEnabled(): bool
+    {
+        return web_auth_enabled();
+    }
+
     public function __construct()
     {
         parent::__construct();
-        if(!web_auth_enabled()) show_404();
         // 이 화면의 요청은 세션으로 확인하므로 API 토큰을 HTML 에 넣지 않는다
         $this->addJsVars(['HOOK_PHPTOJS_VAR_TOKEN' => '']);
     }

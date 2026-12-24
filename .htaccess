@@ -37,7 +37,7 @@
     RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
     #public 아래 PHP 류는 확장자·대소문자·PATH_INFO(x.php/foo)·다중 확장자(x.php.jpg) 모두 막는다 (업로드 폴더가 public 아래라 마지막 방어선)
     RewriteRule ^public/.*\.(php[0-9]*|phtml|phar|pht)(\.|/|$) - [F,L,NC]
-    RewriteCond $1 !^(index\.php|images|robots\.txt|css|docs|js|system|public)
+    RewriteCond $1 !^(index\.php|images|css|docs|js|system|public)
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^(.*)$ index.php/$1 [L,QSA]

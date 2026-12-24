@@ -41,6 +41,7 @@ class Common extends MY_Builder_WEB
         $this->apiUri = base_url($this->apiFlag.'/');
         $this->addJsVars(['API_BASE_URI' => $this->apiUri]);
         $this->output->enable_profiler(false);
+        if(!static::isEnabled()) show_404();
 
         if(empty($this->routeConfig)) return;
 
@@ -51,6 +52,12 @@ class Common extends MY_Builder_WEB
 
         // 다른 곳에서 로그인해 끊긴 회원에게도 로그인 없이 여는 화면은 보여 준다 (회원 화면은 checkLoggedIn 이 이유를 알린다)
         if($isOpen && $this->session->userdata('token') && !$this->isSessionTokenCurrent()) $this->destroyUserData();
+    }
+
+    /** 이 컨트롤러의 화면을 여는 프로젝트인지(.env 값 등). false 면 모두 404 이고 사이트맵에서도 빠진다 */
+    public static function isEnabled(): bool
+    {
+        return true;
     }
 
     /** 칸 이름은 관리자 화면·API 와 같은 것(admin/form)을 쓴다. language/{언어}/web/ 에 적은 묶음('company' 등)은 묶음째로 이긴다 */
@@ -71,7 +78,7 @@ class Common extends MY_Builder_WEB
         if(empty($this->routeConfig) || !isset($this->routeConfig['methods'][$this->blockScreenMethod()])) $this->denyUnknownScreen();
 
         if($this->fragment === null) {
-            $method = $this->findScreenFunction($method);
+            $method = static::findScreenFunction($method, $this->router->class, $this->routeConfig['properties'], $this->methodConfig);
             if($method === '') $this->denyUnknownScreen();
             $this->canonicalPath = $this->getCanonicalPath($method, $params);
         }
@@ -81,37 +88,40 @@ class Common extends MY_Builder_WEB
 
     /**
      * methods 에 있는 화면을 그릴 함수 이름. 그 이름의 함수가 화면이 아니면(물려받은 도우미) ''.
-     * 함수가 없어도 widgets·perform·redirectUri 를 적은 화면은 바탕 클래스가 처리한다. 기준 메서드 index 는 함수 없이 뷰 파일(views/web/{class}/index.php)만 있어도 된다
+     * 함수가 없어도 widgets·perform·redirectUri 를 적은 화면은 바탕 클래스가 처리한다. 기준 메서드 index 는 함수 없이 뷰 파일(views/web/{class}/index.php)만 있어도 된다.
+     * 사이트맵(controllers/Crawler_files.php)도 컨트롤러를 만들지 않고 부른다
+     * @param array $properties route 의 properties (기본값을 채운 것)
+     * @param array $config 메서드 설정 (기본값을 채운 것)
      */
-    private function findScreenFunction(string $method): string
+    public static function findScreenFunction(string $method, string $class, array $properties, array $config): string
     {
         if($method === 'index') {
-            $baseMethod = $this->routeConfig['properties']['baseMethod'];
+            $baseMethod = $properties['baseMethod'];
             // 바탕 클래스의 index 는 기준 메서드로 옮기거나 그 함수를 부른다. 기준 메서드가 index 면 자기를 끝없이 부른다
-            if($this->isScreenFunction('index')) return 'index';
+            if(static::isScreenFunction('index')) return 'index';
             if($baseMethod === 'index') {
-                if($this->hasConfigScreen()) return self::CONFIG_SCREEN;
-                return is_file(VIEWPATH."web/{$this->router->class}/index.php") ? 'blank' : '';
+                if(self::hasConfigScreen($config)) return self::CONFIG_SCREEN;
+                return is_file(VIEWPATH."web/{$class}/index.php") ? 'blank' : '';
             }
-            if($this->routeConfig['properties']['noIndex']) return 'index';
+            if($properties['noIndex']) return 'index';
             $method = $baseMethod;
         }
 
-        if(method_exists($this, $method)) return in_array($method, self::BUILDER_SCREENS, true) || $this->isScreenFunction($method) ? $method : '';
-        return $this->hasConfigScreen() ? $method : '';
+        if(method_exists(static::class, $method)) return in_array($method, self::BUILDER_SCREENS, true) || static::isScreenFunction($method) ? $method : '';
+        return self::hasConfigScreen($config) ? $method : '';
     }
 
     /** 함수 없이 설정만으로 그리거나 옮기는 화면인지 */
-    private function hasConfigScreen(): bool
+    private static function hasConfigScreen(array $config): bool
     {
-        $properties = $this->methodConfig['properties'];
-        return $this->hasWidgets() || !empty($properties['perform']) || !empty($properties['redirectUri']);
+        $properties = $config['properties'];
+        return (!empty($config['widgets']) && is_array($config['widgets'])) || !empty($properties['perform']) || !empty($properties['redirectUri']);
     }
 
     /** 화면 컨트롤러(이 클래스 말고)에 적은 함수인지 */
-    private function isScreenFunction(string $name): bool
+    private static function isScreenFunction(string $name): bool
     {
-        return $this->isControllerMethod($name) && (new ReflectionMethod($this, $name))->getDeclaringClass()->getName() !== self::class;
+        return static::isControllerMethod($name) && (new ReflectionMethod(static::class, $name))->getDeclaringClass()->getName() !== self::class;
     }
 
     private function denyUnknownScreen(): void
@@ -180,17 +190,21 @@ class Common extends MY_Builder_WEB
     protected function getCanonicalPath(string $method, array $params): string
     {
         $class = $this->resourceLoader->routeKey($this->router->class);
-        $properties = $this->routeConfig['properties'];
         $count = method_exists($this, $method) ? (new ReflectionMethod($this, $method))->getNumberOfParameters() : 0;
         // 레코드를 그리는 화면은 함수가 받지 않아도 키마다 다른 화면이다
         if($this->hasWidgets() && in_array('block.record', array_column($this->methodConfig['widgets'], 'component'), true)) $count = max(1, $count);
         // CI 는 주소의 값을 풀지 않고 준다
-        $params = array_map(function ($value) { return rawurlencode(rawurldecode((string)$value)); }, array_slice($params, 0, $count));
+        $params = array_map(function ($value) { return rawurldecode((string)$value); }, array_slice($params, 0, $count));
 
-        $name = $this->blockScreenMethod();
+        return implode('/', array_merge([self::getScreenLink($class, $this->blockScreenMethod(), $this->routeConfig['properties'], $params)], array_map('rawurlencode', $params)));
+    }
+
+    /** 화면의 대표 경로에서 뒤의 값 앞까지 ('/class' 또는 '/class/method'). 사이트맵도 쓴다 */
+    public static function getScreenLink(string $class, string $name, array $properties, array $params = []): string
+    {
         // 기준 메서드는 클래스 주소로 연다(값이 있으면 숫자일 때만, /class/글자 는 메서드 이름으로 읽힌다). noIndex 화면은 클래스 주소가 기준 메서드로 옮겨진다
         $isBase = $name === $properties['baseMethod'] && !$properties['noIndex'] && (!count($params) || ($name === 'index' && ctype_digit($params[0])));
-        return '/'.implode('/', array_merge([$class], $isBase ? [] : [$name], $params));
+        return "/{$class}".($isBase ? '' : "/{$name}");
     }
 
     protected function getSiteName(): string

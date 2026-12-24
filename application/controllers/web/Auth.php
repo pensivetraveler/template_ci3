@@ -9,10 +9,9 @@ require_once __DIR__.'/Common.php';
  */
 class Auth extends Common
 {
-    public function __construct()
+    public static function isEnabled(): bool
     {
-        parent::__construct();
-        if(!web_auth_enabled()) show_404();
+        return web_auth_enabled();
     }
 
     public function login()

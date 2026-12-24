@@ -731,6 +731,33 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 
 규칙은 `traits/BuilderWebPublicBlockTrait.php`, 무엇이 공개되는지는 `Public_reader` 에만 있다. 시험은 `PublicBlockTest`·`PublicBlockRuleTest`.
 
+### 7-18. 사이트맵과 robots.txt (web)
+
+`/sitemap.xml` 과 `/robots.txt` 는 `controllers/Crawler_files.php` 가 만든다. 적을 설정은 없다. 화면 설정과 `.env` 의 `APP_URL` 만 맞으면 된다.
+
+**사이트맵에 나오는 것**: 로그인하지 않고 열리고 검색에 나오는 주소. 주소는 그 화면의 canonical 과 글자까지 같다.
+- `access` 가 `public` 이고 `seo.noindex` 가 아닌 화면. 목록은 첫 쪽만.
+- `block.record` 가 있는 공개 화면은 화면 주소 대신 공개 레코드마다 하나씩. 행은 `Public_reader::getKeys()` 가 목록·상세와 같은 조건으로 찾는다. **모델의 식별자가 `public.fields` 에 있어야 한다.** 없으면 그 화면의 레코드는 나오지 않는다.
+
+**나오지 않는 것**: `guest`·`member`·등급 화면, 컨트롤러나 함수가 없어 404 인 화면, `redirectUri`·`perform` 만 적은 화면, 키 없는 상세 주소, 닫힌 행·지운 행, 키에 `/`·`\` 가 있는 행.
+- 컨트롤러를 만들지 않고 정하므로 **화면 함수 안에서 하는 일은 모른다.** 함수가 `show_404()` 나 `setSeo(['noindex' => true])` 를 부르는 화면은 설정에 `seo.noindex` 를 적는다.
+- `.env` 값에 따라 컨트롤러 전체를 닫으려면 생성자에서 `show_404()` 를 부르지 말고 `public static function isEnabled(): bool` 을 적는다(`controllers/web/Auth.php`). 화면은 404 가 되고 사이트맵에서도 빠진다.
+- 주소의 값을 받는 화면 함수(`function item($id)`)는 어떤 값이 있는지 알 수 없어 나오지 않는다. 값이 레코드의 키면 `block.record` 를 쓴다.
+
+**주소의 기준은 `APP_URL`** 이다. 요청의 Host 는 쓰지 않는다. 비었거나 주소 모양이 아니면 canonical 이 나가지 않는 것과 같이 `/sitemap.xml` 은 404 이고 robots.txt 에 사이트맵 줄이 없다.
+
+**캐시 10분**(`application/cache/sitemap_xml`): 글을 닫거나 지우면 그 주소가 사이트맵에 **길면 10분** 남는다. 주소(키)만 남고 제목·내용은 없으며, 그 주소를 열면 바로 404 다. 새 글도 10분 안에 나온다. 바로 바꾸려면 파일을 지운다.
+
+**한도**: 규격대로 주소 5만 개, 50MB 까지다. 넘으면 화면을 모두 낸 뒤 레코드를 설정 순서대로, 리소스마다 키가 큰 것부터 채우고 나머지는 뺀다(error 로그 `sitemap.xml is full …`). 파일을 여러 개로 나누지 않는다.
+
+**robots.txt**
+- 운영(`CI_ENV=production`)이 아니면 `Disallow: /` 로 전부 막는다. 운영 모드로 띄운 시험 서버는 막히지 않으므로 서버에서 접근을 막는다.
+- 운영은 `/admin`·`/api/` 를 막고 사이트맵 주소를 알린다. 이 이름은 템플릿의 기본값이라 적어도 새로 알려 주는 것이 없고, 관리자 화면을 지키는 것은 로그인이다. 관리자 주소를 다른 이름으로 바꾼 프로젝트는 **그 이름을 여기에 더하지 않는다**(누구나 읽는 파일이다). 그래서 폴더 설정(`except_folders`)을 읽지 않고 두 이름만 적었다.
+- 웹 루트에 `robots.txt` 파일을 두면 웹 서버가 그 파일을 준다(개발 서버에서도 그대로 나간다).
+- 막는 것은 부탁일 뿐이다. 보여서는 안 되는 것은 `access` 와 로그인으로 막는다.
+
+두 주소는 세션 행과 쿠키를 만들지 않는다. 시험은 `CrawlerFilesTest`.
+
 ## 8. 지금 상태
 
 1단계(빌더-122)에서 옮긴 것:

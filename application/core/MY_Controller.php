@@ -38,10 +38,10 @@ class MY_Controller extends CI_Controller
     }
 
     /** controllers/ 의 클래스(또는 그 trait)에 적은 public 함수인지. 생성자는 아니다 */
-    protected function isControllerMethod(string $method): bool
+    protected static function isControllerMethod(string $method): bool
     {
-        if(!method_exists($this, $method)) return false;
-        $target = new ReflectionMethod($this, $method);
+        if(!method_exists(static::class, $method)) return false;
+        $target = new ReflectionMethod(static::class, $method);
         $file = (string)$target->getDeclaringClass()->getFileName();
         return $target->isPublic() && !$target->isConstructor() && strpos(str_replace('\\', '/', $file), str_replace('\\', '/', APPPATH).'controllers/') === 0;
     }

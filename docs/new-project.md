@@ -166,6 +166,7 @@ location ~ \.php$ {
 7. **S3·CDN**(`AWS_*` 를 쓸 때): 공개 업로드 URL 이 CDN 주소로 열리고, 버킷·CDN 에서 `application/uploads/` 경로는 막혀 있다(버킷 정책 또는 CDN 경로 차단). 버킷 목록 보기(ListBucket)가 익명으로 열리지 않는다.
 8. **파일 편집기**(`file_editor_roots` 를 쓰는 프로젝트만): `CSP_ENFORCE=true` 인 화면에서 Chrome·Safari 로 편집기가 뜨고(Monaco, cdnjs), JSON·CSS 저장, 이미지 교체가 된다. JSON 문법 오류는 오류만 뜨고 파일이 바뀌지 않는다.
 9. **웹 루트**: 저장소 루트를 웹 루트로 쓰면 `docs`·`tests`·`scripts`·`docker`·`logs` 와 `public` 아래 PHP 가 웹으로 열리지 않는지 본다(Apache 는 `.htaccess`, nginx 는 위 예시). 예: `curl -I https://<도메인>/docs/schema/seed.sql` 이 403·404. 운영 이미지에서 이 폴더들을 빼면 가장 확실하다.
+10. **검색 엔진**: `https://<도메인>/robots.txt` 에 `Disallow: /` 한 줄만 있으면 `CI_ENV` 가 `production` 이 아니다(검색에서 모두 빠진다). `Sitemap:` 줄이 없으면 `.env` 의 `APP_URL` 이 비었다. `/sitemap.xml` 의 주소 몇 개를 로그아웃한 채 열어 본다([builder/components.md](builder/components.md) 7-18).
 
 ## 파생 프로젝트 (core 동기화 기준점)
 
