@@ -10,6 +10,8 @@ class WebPageTest extends ApiTestCase
     use DemoResource;
 
     private const CLASS_NAME = 'webpage';
+    /** 이름의 앞부분이 폴더(app·adm·admin·module·api)와 같은 화면 */
+    private const PREFIXED = ['apply', 'admission', 'administrator', 'modules', 'apiguide'];
     private const ENV = ['APP_URL' => 'https://site.example.test', 'APP_NAME' => 'Site', 'APP_NAME_KR' => '사이트'];
 
     public static function setUpBeforeClass(): void
@@ -41,6 +43,11 @@ class WebPageTest extends ApiTestCase
             return "    public function {$name}() { \$this->viewApp(['subPage' => 'web/webpage/body']); }";
         }, ['index', 'hidden', 'member', 'guest', 'plain', 'broken']))."\n    public function item(\$id = 0) { \$this->setSeo(['title' => '글 '.(int)\$id]); \$this->viewApp(['subPage' => 'web/webpage/body']); }", 'web');
         self::writeDemo('views/web/webpage/body.php', '<p>page-body</p>');
+        foreach (self::PREFIXED as $class) {
+            self::makeDemo($class, ['route' => ['category' => 'page', 'type' => 'page', 'subtype' => 'base', 'methods' => ['index' => $screen + ['access' => 'public'], 'item' => $screen + ['access' => 'public']]]],
+                "    public function index(\$id = 0) { \$this->setSeo(['title' => 'index '.(int)\$id]); \$this->viewApp(['subPage' => 'web/webpage/body']); }\n"
+                ."    public function item(\$id = 0) { \$this->setSeo(['title' => 'item '.(int)\$id]); \$this->viewApp(['subPage' => 'web/webpage/body']); }", 'web');
+        }
     }
 
     public static function tearDownAfterClass(): void
@@ -105,6 +112,23 @@ class WebPageTest extends ApiTestCase
         }
         $this->assertSame('글 7 - 사이트', self::meta(self::open('/webpage/item/7')->body)[0], '화면이 정한 제목이 설정을 덮는다');
         $this->assertSame('사이트', self::meta(self::open('/webpage/plain')->body)[0]);
+    }
+
+    /** 폴더 이름으로 시작하는 화면도 번호 주소가 열리고, 폴더 자신의 주소는 web 으로 가지 않는다 (빌더-194) */
+    public function testNamesThatStartLikeFolders(): void
+    {
+        foreach (self::PREFIXED as $class) {
+            foreach (["/$class" => 'index 0', "/$class/12" => 'index 12', "/$class/item" => 'item 0', "/$class/item/7" => 'item 7'] as $path => $title) {
+                $page = self::open($path);
+                $this->assertSame([200, "$title - 사이트"], [$page->status, self::meta($page->body)[0]], $path);
+            }
+        }
+        foreach (['/app', '/app/12', '/adm', '/adm/webpage', '/admin/webpage', '/module/webpage', '/api/webpage', '/api/webpage/12'] as $path) {
+            $page = self::open($path);
+            // /app 은 예시 컨트롤러가 받는다. 상태 코드는 그 코드의 일이라 여기서 보지 않는다
+            if ($path !== '/app') $this->assertSame(404, $page->status, $path);
+            $this->assertStringNotContainsString('page-body', $page->body, $path);
+        }
     }
 
     public function testClosedScreensAreNotIndexed(): void

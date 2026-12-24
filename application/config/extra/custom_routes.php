@@ -62,7 +62,8 @@ $route['robots\.txt'] = 'crawler_files/robots';
 |--------------------------------------------------------------------------
  */
 if($route['default_platform']) {
-    $route['except_routes'] = $except_routes = join('|', array_merge($route['except_folders']));
+    // 폴더 이름과 같은 것만 뺀다. 앞부분만 보면 /apply(app)·/administrators(admin) 같은 화면의 번호 주소가 404 였다 (빌더-194)
+    $route['except_routes'] = $except_routes = '(?:'.join('|', $route['except_folders']).')(?:/|$)';
     // 숫자와 매칭되는 웹 경로
     $route["^(?!{$except_routes})([^/]+)/(:num)$"]         = $route['default_platform'].'/$1/index/$2';
     // 3세그먼트 (문자)

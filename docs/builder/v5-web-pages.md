@@ -231,7 +231,7 @@ return [
     - W4 가 볼 것: 블록 종류(`$blockKinds`)와 `renderBlock()` 의 분기가 그대로다. `block.menu-*`·`system-*` 는 `web_route_config` 에 `system` 항목이 없어 지금도 그려지지 않는다(로그에만 남음). `platforms` 로 이유를 분명히 하고 검사기가 알리게 한다.
     - W8 이 볼 것: `permission.web: 'member'` 의 판단은 `is_route_access_allowed('member', …)` 를 그대로 쓸 수 있다. 화면의 `access` 는 `/api/*` 를 열지 않는다.
     - W11 이 볼 것: 회원 화면을 거부할 때 돌아올 주소는 아직 넘기지 않는다.
-    - 주소: `app`·`adm`·`admin`·`module`·`api` 로 **시작하는** 이름(`/apply`, `/application` 등)은 web 주소 규칙(`custom_routes.php` 의 `except_routes`)에서 빠지고 `MY_Router` 가 따로 찾는다. 화면은 열리지만 `/apply/12` 의 12 가 메서드 이름으로 읽혀 404 다. 이런 이름의 화면에 번호 주소가 필요하면 규칙을 먼저 고친다.
+    - 주소: `app`·`adm`·`admin`·`module`·`api` 로 시작하는 이름(`/apply`, `/application` 등)의 번호 주소가 404 이던 것은 고쳤다(빌더-194). 폴더 이름과 **똑같은** 주소만 web 규칙에서 빠진다. `application` 처럼 프로젝트의 폴더와 같은 이름은 지금도 웹 서버가 막는다.
   - W3 (2026-12-24, 빌더-192): 바깥 틀은 `views/web/layout/index.php`·`includes/head.php`·`tail.php`, 값은 `web/Common::afterViewApp()` 과 `helpers/builder/builder_page_helper.php` 가 만든다. 시험은 `WebPageTest`·`PageMetaTest`·`ResourceCheckerTest::testScreenAccess`.
     - 제목은 `{seo.title} - {사이트 이름}`(한국어면 `APP_NAME_KR`, 아니면 `APP_NAME`). 화면 함수에서 `setSeo(['title' => …])` 로 덮는다. **`bind` 는 schema 에 아직 없다**(적으면 모르는 키 error) — W9 가 더하고 `setSeo()` 로 넣는다.
     - canonical 은 화면마다 하나다: `/home`·`/home/index`·`/home/index/아무거나`·`?utm=…` 은 모두 `/home`. 화면 함수가 받는 값만 뒤에 붙고 쿼리는 버린다. `getCanonicalPath()` 로 바꿀 수 있다. noindex 화면에는 canonical 이 없고, `member`·`guest` 화면은 `seo.noindex: false` 를 적어도 noindex 이며 설명·OG 를 내지 않는다.
