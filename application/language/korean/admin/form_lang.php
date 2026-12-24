@@ -24,6 +24,7 @@ $lang['auth'] = [
 ];
 
 $lang['user'] = [
+    'user_id' => '사용자',
     'id' => '아이디',
     'password' => '비밀번호',
     'password_confirm' => '비밀번호 확인',

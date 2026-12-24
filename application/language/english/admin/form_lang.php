@@ -24,6 +24,7 @@ $lang['auth'] = [
 ];
 
 $lang['user'] = [
+    'user_id' => 'User',
     'id' => 'ID',
     'password' => 'Password',
     'password_confirm' => 'Password Confirm',

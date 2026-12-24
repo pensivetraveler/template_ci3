@@ -25,6 +25,7 @@ $lang['filter'] = [
     'Select The Search Category' => '검색 구분을 선택하세요.',
     'search_word' => '검색어',
     'Enter The Search Word' => '검색어를 입력하세요.',
+    'Select The User' => '사용자를 선택하세요.',
     'Select The User Kind' => '사용자 구분을 선택하세요.',
     'Display Only Set Shown' => '노출 여부',
     'Select The Depth' => '분류 뎁스를 선택하세요.',
