@@ -282,7 +282,7 @@ admin에서 실제로 쓰는 조합: `list/table/datatable`(administrators 등),
 | list | `subtype === 'datatable'` | – | `addListScripts()`: datatables CSS/JS + `app-page-list.js`(인스턴스는 `class/BuilderList.js`). 다른 subtype은 아무것도 로드하지 않음(`type: log`는 `prepareLogData()`가 `CommonLogList.js`·`BuilderLogList.js`를 추가 — [components.md](components.md) 7-5) |
 | form | 항상 | `FORM_DATA`(`resourceConfig` 기준), `FORM_REGEXP`, `FORM_TYPE`(=**subtype**) | `add()`/`edit()` → `prepareFormData()` → `layout/form` → `layout/form_{type}.php`. `app-page-add.js` / `app-page-edit.js` |
 | view | `subtype === 'view'`일 때만 | `VIEW_COLUMNS`, `VIEW_TYPE` — 상세 [view-excel.md](view-excel.md) | `view()` → `prepareViewData()` → `layout/view` → `layout/view_{subtype}.php`, `app-page-view.js` |
-| excel | (분기 없음) | – | `excel()`은 method 설정과 무관하게 `app-page-excel.js`, tabledit, xlsx 로드. 헤더 구성은 `getExcelHeaders()` — [view-excel.md](view-excel.md) |
+| excel | (분기 없음) | – | `excel()`은 method 설정과 무관하게 `class/BuilderExcelImport.js`, xlsx 로드. 헤더 구성은 `getExcelHeaders()` — [view-excel.md](view-excel.md) |
 | action | (분기 없음) | – | `perform` / `redirectUri`만 처리 |
 | 공통 | – | `IDENTIFIER`(`setIdentifier()`). `PAGE_{LIST,ADD,EDIT,VIEW,EXCEL}_URI`: `actions + buttons`에서 해당 키가 false가 아니고, list의 add/edit는 `formConfig`·view는 `viewConfig`가 비어 있으며, **`allows`(=methods 키)에 있을 때만** `{href}/{action}`, 아니면 `''` | – |
 | 공통 | – | `LOGGED_IN_REDIRECT`, `NO_LOGIN_REDIRECT`(`setupPlatformRedirect()`) | – |

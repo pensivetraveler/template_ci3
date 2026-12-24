@@ -124,7 +124,7 @@
 
 ## Part 2. Excel 가져오기 설정
 
-> **현재 상태** — 화면 진입, 헤더 대체 경로, 서버 행 검증, 헤더 이름 기준 열 매핑, 재저장 시 중복 방지가 동작한다. 서버는 route 설정에 `excel` 메서드가 있는 클래스만 받는다. 메뉴 권한(import) 검사는 아직 서버에서 하지 않는다(`checkExcelImportPermission()`, TODO 2장).
+> **현재 상태** — 화면 진입, 헤더 대체 경로, 서버 행 검증, 헤더 이름 기준 열 매핑, 재저장 시 중복 방지가 동작한다. 서버는 route 설정에 `excel` 메서드가 있는 클래스만 받고, 메뉴의 import 권한을 화면·블록·API 가 저마다 본다. 화면은 블록 `block.excel-import` 하나라 다른 화면의 `widgets` 에도 놓을 수 있다([components.md](components.md) 7-9).
 
 이 부분은 **가져오기(업로드)** 화면만 다룬다. Excel/CSV **내보내기(export)**(`exports.csv/excel`, `MY_Builder_API::getExportsConfig()`, `prepareExcel()`, `setExcelValue()`)는 [list-filter.md](list-filter.md)를 참고한다.
 
@@ -137,6 +137,7 @@
 | `category` | `'excel'` | `setJSVariables()`에 excel 분기가 없음(공통 URI와 IDENTIFIER만 설정됨) | `MY_Builder_WEB::setJSVariables()` |
 | `mode` | `'import'` | baseMethod가 list인 클래스에서 메뉴 권한의 I(6번째 자리) 검사 | `MY_Builder_WEB::setupPlatformPage()`, `builder_auth_helper.php` `auth_char_map()` |
 | `resourceConfig` | `''` | `excel_{resourceConfig}_config` 후보 | `getExcelHeaders()` |
+| `layout.allowed` | `['page', 'fragment']` | 모달·오프캔버스 틀에는 담지 않는다([components.md](components.md) 7-9) | `getFragmentRequest()` |
 | `actions.list` | `true` | `PAGE_LIST_URI` 생성 여부(`excel.php`에는 목록 버튼 없음) | `setJSVariables()` |
 | `properties.templateDownload`, `preview`, `validateBeforeImport` | `true` | **미구현** — 읽는 코드 없음. 샘플 다운로드·미리보기·사전검증은 항상 켜져 있음 | – |
 
@@ -155,14 +156,14 @@
 3. `excel_{class}_config`
 4. `excel_excel_config`
 
-항목 키(`getExcelHeaders()`가 정리하고 `excel.php`, `app-page-excel.js`가 사용):
+항목 키(`getExcelHeaders()`가 정리하고 `block_excel.php`, `class/BuilderExcelImport.js`가 사용):
 
 | 키 | 타입 | 기본값 | 설명 | 사용 위치 |
 |---|---|---|---|---|
-| `field` | string | 필수(없으면 항목을 건너뜀) | 업로드 JSON의 키(DB 컬럼) | `getExcelHeaders()`, `excel.php`, `#excelFormSubmit` 클릭 핸들러 |
-| `label` | string | `field` | `lang()`으로 번역. **엑셀 1행 헤더 텍스트와 정확히 같아야 함** | `getExcelHeaders()`, `#excelFile` change 핸들러 |
-| `required` | bool | `false` | 샘플 헤더를 빨간 굵은 글씨로 표시. 빈 셀이면 `edit-required` 표시 후 저장 비활성화 | `getExcelHeaders()`, `getExcelSample()`, `#excelFile` change 핸들러 |
-| 그 밖의 키 | – | – | 그대로 `excelHeaders` JSON에 포함(사용하지 않음) | `excel.php` |
+| `field` | string | 필수(없으면 항목을 건너뜀) | 업로드 JSON의 키(DB 컬럼) | `getExcelHeaders()`, `block_excel.php`, `submit()` |
+| `label` | string | `field` | `lang()`으로 번역. **엑셀 1행 헤더 텍스트와 정확히 같아야 함** | `getExcelHeaders()`, `load()` |
+| `required` | bool | `false` | 샘플 헤더를 빨간 굵은 글씨로 표시. 빈 셀이면 `edit-required` 표시 후 저장 비활성화 | `getExcelHeaders()`, `getExcelSample()`, `createCell()` |
+| 그 밖의 키 | – | – | 그대로 `EXCEL_HEADERS` JSON에 포함(사용하지 않음) | `addExcelWidget()` |
 
 설정이 없으면(`getExcelHeaders()`의 else 분기) form 설정(`properties.formConfig` 또는 form 찾는 순서)에서 고른다: `form=true`, hidden·common·file·password 아님, 시스템 컬럼(created/updated/del_yn/use_yn/recent_dt) 아님, `matches[...]` 규칙 없음. `required`는 rules에 `required` 또는 `required_mod[...create...]`(예전 `add` 도)가 있으면 true. 서버(`MY_Builder_API::getExcelImportFields()`)도 같은 규칙으로 받을 필드를 정한다.
 
@@ -175,22 +176,22 @@
 - 경로: `public/sample/{class}_upload_sample.xlsx`. 파일이 이미 있으면 다시 만들지 않는다(캐시).
 - `Excel_lib`(PhpSpreadsheet 또는 PHPExcel, `.env EXCEL_ENGINE`)로 1행에 라벨을 쓴다. required는 빨간 굵은 글씨, 열 너비 24, 헤더는 노란 배경 + 가운데 정렬, `A1:{마지막열}5`에 얇은 테두리. 열 문자는 `excel_helper.php` `number_to_alphabet()`로 만든다.
 - 폴더가 없으면 `make_directory()`로 생성한다.
-- 헤더 설정을 바꾼 뒤에는 화면의 "샘플 파일 리셋"을 눌러야 새로 만들어진다. `resetExcelFile()`이 `PATCH {API_URI}/deleteExcelFile`(`class=body[data-class]`)을 보내고 → `MY_Builder_API::deleteExcelFile_patch()`가 `unlink` → 새로고침한다. `class` 값은 클래스 이름 형식(`^[A-Za-z][A-Za-z0-9_]*$`)만 받는다.
+- 헤더 설정을 바꾼 뒤에는 화면의 "샘플 파일 리셋"을 눌러야 새로 만들어진다. `BuilderExcelImport.resetSample()`이 `PATCH {API_URI}/deleteExcelFile`을 보내고 → `MY_Builder_API::deleteExcelFile_patch()`가 `unlink` → 새로고침한다. 지우는 것은 그 API 클래스의 샘플뿐이다.
 
 ### 4. 화면과 업로드 흐름
 
-**WEB** `MY_Builder_WEB::excel()`: head에 `jquery.tabledit.js`, `app-page-excel.js`, `xlsx.full.min.js@0.18.5`(cdnjs)를 넣고 → `excelHeaders`와 `sampleFile`을 뷰에 전달 → `builder/layout/excel.php`. 이 뷰는 `<script>const excelHeaders = {JSON};</script>`(JSON_HEX_* 처리)로 헤더를 JS에 넘긴다.
+**WEB** `MY_Builder_WEB::excel()`: `addExcelWidget()`이 헤더를 `common.WIDGETS['excel-import'].EXCEL_HEADERS`로 내리고 → `prepareExcelData()`가 샘플 파일을 만들고 `xlsx.full.min.js@0.18.5`(cdnjs)와 `class/BuilderExcelImport.js`를 싣는다 → `builder/layout/excel.php`(화면 틀) → `block_excel.php`(블록).
 
-**브라우저** (`app-page-excel.js`, 문서 ready 블록의 핸들러들)
+**브라우저** (`class/BuilderExcelImport.js`, 요소는 블록 안의 `[data-excel="…"]`)
 
-1. 파일 선택(`#excelFile` change 핸들러): `.xls`/`.xlsx`만 허용. SheetJS로 **첫 시트**를 `header:1` 배열로 읽는다.
-2. 헤더 검사: 1행의 헤더 이름으로 열을 찾는다(열 순서는 샘플과 달라도 됨). 모르는 컬럼이 있거나 필수 컬럼이 없으면 업로드 전에 알린다.
-3. 2행부터 빈 행을 빼고 표(thead = `excelHeaders` 순서)로 출력한다. 행마다 `data-row`(엑셀 행 번호)를 붙인다. required 빈 셀 수를 세고, 오류가 있으면 저장을 막고 "오류 바로가기"를 켠다.
-4. Tabledit로 셀을 바로 수정한다(AJAX 저장은 막아 둠). 수정할 때마다 required를 다시 검사한다.
-5. 저장(`#excelFormSubmit` 클릭 핸들러): 저장되지 않은 행(`submit-completed` 아님)을 `{_row: 엑셀 행 번호, {th data-field}: 셀 텍스트}`로 만든 뒤
-   - `validateData()`: 50행씩 `POST {API_URI}/validateExcel` (JSON, `Authorization` 헤더)
-   - 모두 통과하면 `submitData()`: 50행씩 `POST {API_URI}/uploadExcel`. 저장된 청크의 행에 `submit-completed`를 붙여, 중간에 실패해도 다시 저장할 때 보내지 않는다. 끝나면 성공 알림과 새로고침
-   - 422 응답이면 `emitExcelErrors()`가 `errors[]`의 행(`value`)·필드(`param`) 셀을 강조하고 앞의 5건을 알림에 보여 준다
+1. 파일 선택(`readFile()`): `.xls`/`.xlsx`만 허용. SheetJS로 **첫 시트**를 `header:1` 배열로 읽는다.
+2. 헤더 검사(`load()`): 1행의 헤더 이름으로 열을 찾는다(열 순서는 샘플과 달라도 됨). 모르는 컬럼이 있거나 필수 컬럼이 없으면 업로드 전에 알린다.
+3. 2행부터 빈 행을 빼고 표(thead = `EXCEL_HEADERS` 순서)로 출력한다. 값은 글자로만 넣는다. 행마다 `data-row`(엑셀 행 번호)를 붙인다. required 빈 셀 수를 세고, 오류가 있으면 저장을 막고 "오류 바로가기"를 켠다.
+4. 셀을 눌러 바로 수정한다(Enter·Tab 확정, Esc·바깥 누르기 되돌리기. 저장 전에는 아무것도 보내지 않는다). 수정할 때마다 required를 다시 검사한다.
+5. 저장(`submit()`): 저장되지 않은 행(`submit-completed` 아님)을 `{_row: 엑셀 행 번호, {th data-field}: 셀 텍스트}`로 만든 뒤
+   - `send('validateExcel')`: 50행씩 `POST {API_URI}/validateExcel` (JSON, `Authorization` 헤더)
+   - 모두 통과하면 `send('uploadExcel')`: 50행씩 `POST {API_URI}/uploadExcel`. 저장된 청크의 행에 `submit-completed`를 붙여, 중간에 실패해도 다시 저장할 때 보내지 않는다. 끝나면 성공 알림과 새로고침
+   - 422 응답이면 `showErrors()`가 `errors[]`의 행(`value`)·필드(`param`) 셀을 강조하고 앞의 5건을 알림에 보여 준다
 
 **API** (`MY_Builder_API`)
 
@@ -201,7 +202,7 @@
 | `beforeExcelUpload()` | `checkExcelImportPermission()` → Model 확인 → `raw_input_stream` JSON 디코드 → `validateExcelData()` |
 | `validateExcelData()` | 행마다 검사하고 오류가 있으면 422(아래). 통과한 값만 돌려준다 |
 | `getExcelImportFields()` | 받을 필드: `excel_{class}_config`의 field, 없으면 form 설정에서 화면과 같은 규칙 |
-| `checkExcelImportPermission()` | route 설정에 `excel` 메서드가 없으면 403. 메뉴 import 권한 검사는 TODO 2장 |
+| `checkExcelImportPermission()` | route 설정에 `excel` 메서드가 없으면 403. 메뉴 import 권한은 그 전에 `checkApiPermission()`이 본다 |
 | `deleteExcelFile_patch()` | 샘플 파일 삭제 |
 
 `validateExcelData()` 검사:

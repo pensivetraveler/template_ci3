@@ -180,6 +180,7 @@ BuilderFieldTypes.register('field.rating', {
 | 폼 화면 | `{메서드}-form` — `add-form`·`edit-form`·`sys-cfg-form`·`menu-list-form`·`login-form` | `block.form` · `BuilderForm` | `FORM_*` |
 | 상세 화면 | `view-detail` | `block.view` · `BuilderView` | `VIEW_*`, `READ_API_URI` |
 | 상세의 댓글(`isComments`) | `view-detail-comments` | `block.comments` · `BuilderComments` | `COMMENT_*`, `owner`(상세 `view-detail`) — 7-7 |
+| 엑셀 가져오기 화면 | `excel-import` | `block.excel-import` · `BuilderExcelImport` | `EXCEL_HEADERS` — 7-9 |
 | 메뉴 관리 | `menu-list` (옆 폼은 `menu-list-form`) | `block.menu-list` · `BuilderMenuList` | `form`(옆 폼 widget id) |
 | 시스템 설정 | `sys-cfg` (폼은 `sys-cfg-form`·`big-cfg-form`) | `block.system-config` · `BuilderSystemConfig` | `form`·`big`(폼 widget id), `DISABLED_OPTIONS` — 7-8 |
 | 시스템 코드 | `sys-code` (목록·폼은 `list-table`·`list-form`·`big-cd-form`) | `block.system-code` · `BuilderSystemCode` | `list`·`big`(widget id) — 7-8 |
@@ -233,7 +234,7 @@ $(function () {                                      // 마운트 뒤에 돈다.
 | 항목 키 | 뜻 |
 |---|---|
 | `id` | 화면 안에서 하나뿐인 이름. 새로 적을 때는 영소문자·숫자 7자. 없으면 로더가 위치 id(`list-1`)를 붙이고 검사기가 경고한다 — 순서를 바꾸면 id 도 바뀌므로 적어 두는 것이 좋다 |
-| `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view`·`block.modal-trigger`(7-3)·`block.log-list`(7-5)·`block.menu-list`·`block.menu-auth`(7-6)·`block.comments`(7-7)·`block.system-config`·`block.system-code`(7-8) |
+| `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view`·`block.modal-trigger`(7-3)·`block.log-list`(7-5)·`block.menu-list`·`block.menu-auth`(7-6)·`block.comments`(7-7)·`block.system-config`·`block.system-code`(7-8)·`block.excel-import`(7-9) |
 | `colspan` | 1~12, 기본 12 (`col-md-*`) |
 | `settings` | 컴포넌트의 props. 아래 공통 + `components/block.{이름}.php` |
 
@@ -244,7 +245,7 @@ $(function () {                                      // 마운트 뒤에 돈다.
 - **목록**: `limit` 은 한 쪽의 행 수이고, `paging: false` 와 같이 쓰면 앞의 그만큼만 보여 준다. 옆 폼·모달 상세는 목록에 딸려 `{id}-side`·`{id}-modal` 이 된다(이 이름은 다른 블록에 쓰지 않는다).
 - **검색 폼**: 목록의 `filter` 에 검색 폼의 id 를 적어 잇는다. 하나는 한 목록에만 잇는다. 검색 폼에 `resource` 를 적지 않으면 그 목록의 리소스를 쓴다.
 - **폼**: 레코드가 있으면 수정, 없으면 등록이다. 자기 리소스 폼은 화면이 연 레코드, 다른 리소스 폼은 `key` 의 레코드. `block.view` 도 같고, 레코드가 없으면 그리지 않는다. 저장 뒤에는 그 리소스의 목록 화면으로 가고, `actions.list: false` 면 화면에 남는다.
-- **권한**: 다른 리소스의 블록은 그 메뉴의 권한을 서버가 따로 본다 — 목록·검색 폼·상세 `read`, 폼 `create`/`update`. 없으면 HTML 도 `common.WIDGETS` 도 만들지 않는다. 기준(시스템 관리자, `isSuper`, 숨긴 메뉴, 메뉴 없는 리소스는 관리자만)은 API 권한 검사와 같고, API 는 요청마다 다시 본다. 한 가지가 다르다: API 는 목록 조회에 메뉴 표시만 보지만 다른 화면에 놓은 목록 블록은 `read` 가 있어야 보인다.
+- **권한**: 다른 리소스의 블록은 그 메뉴의 권한을 서버가 따로 본다 — 목록·검색 폼·상세 `read`, 폼 `create`/`update`, 엑셀 가져오기 `import`. 없으면 HTML 도 `common.WIDGETS` 도 만들지 않는다. 기준(시스템 관리자, `isSuper`, 숨긴 메뉴, 메뉴 없는 리소스는 관리자만)은 API 권한 검사와 같고, API 는 요청마다 다시 본다. 한 가지가 다르다: API 는 목록 조회에 메뉴 표시만 보지만 다른 화면에 놓은 목록 블록은 `read` 가 있어야 보인다.
 - **틀린 설정**(겹치는 id, 모르는 블록, 리소스 없음)은 그 블록만 빼고 error 로그를 남긴다. `resource_check` 가 미리 잡는다([resources.md](resources.md) 6장).
 - **화면 값**: 블록 설정의 `CONTEXT` 에 자기 `API_URI`·`API_PARAMS`·`IDENTIFIER`·`KEY`·`PAGE_*_URI`·`CURRENT_URI` 가 있다. 자기 리소스 블록은 `IDENTIFIER`·`PAGE_*_URI` 만 갖고 나머지는 `common` 의 지금 값을 읽는다. 셀을 그리는 화면별 함수에서는 `getListColumnContext(column)`.
 - 다른 리소스의 블록에는 그 리소스 화면에만 싣는 스크립트(`renderColumn{Field}`·`appPlugins` 훅 등)가 없다. 필요하면 이 화면의 컨트롤러에서 `addJS` 로 싣는다.
@@ -263,7 +264,7 @@ GET /{플랫폼}/{class}/fragment/{method}[/{widget id}]?layout=&mode=&key=&m=
 
 | 값 | 뜻 |
 |---|---|
-| `{method}/{widget id}` | 서버 설정에 있는 화면과 블록. id 를 빼면 첫 블록. `widgets` 가 없는 화면은 고정 id(`list-table`·`list-filter`·`list-form`·`list-view`·`{메서드}-form`·`view-detail`), 목록에 딸린 옆 폼·상세는 `{id}-side`·`{id}-modal` |
+| `{method}/{widget id}` | 서버 설정에 있는 화면과 블록. id 를 빼면 첫 블록. `widgets` 가 없는 화면은 고정 id(`list-table`·`list-filter`·`list-form`·`list-view`·`{메서드}-form`·`view-detail`·`excel-import`), 목록에 딸린 옆 폼·상세는 `{id}-side`·`{id}-modal` |
 | `layout` | 틀. `fragment`(기본, 틀 없음)·`modal`·`offcanvas`. 메서드 설정 `layout.allowed` 에 없으면 403 |
 | `mode` | 목록의 동작. `pick`(고르기만)·`browse`(상세 보기만)·`manage`(등록·수정·삭제까지). 틀이 있으면 기본 `browse`, 없으면 화면에 놓은 그대로 |
 | `key` | 수정·상세의 레코드. 복합키는 `key[필드]=값`. 화면 주소의 키와 같은 글자만 |
@@ -400,6 +401,27 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 - 탭과 환경값은 서버가 그리므로 저장·삭제 뒤에는 지금처럼 화면 전체를 다시 연다. 시스템 설정은 보던 탭을 블록마다 기억한다(`sessionStorage` 의 `{id}-tab`).
 - 화면을 준비하는 코드는 `BuilderWebSystemBlockTrait` 하나이고 원래 화면과 블록이 함께 쓴다.
 
+### 7-9. 엑셀 가져오기 (`block.excel-import`)
+
+```php
+['id' => 'x7k2p9d', 'component' => 'block.excel-import', 'settings' => ['resource' => 'products', 'title' => 'lang:Import products']],
+```
+
+샘플 내려받기·파일 고르기·미리보기(칸 수정)·검증·저장이 한 블록이다. 엑셀 화면(`{class}/excel`)도 이 블록 하나이고, 헤더 설정과 흐름은 [view-excel.md](view-excel.md) Part 2.
+
+| settings | 뜻 |
+|---|---|
+| `resource`·`method` | 어느 리소스의 엑셀 화면인지. `method` 를 비우면 그 리소스의 첫 엑셀 메서드(이름이 `excel` 이거나 `category: excel`). 없으면 그리지 않는다 |
+| `title` | 카드 제목. 비우면 "{메뉴 이름} 엑셀 업로드" |
+| `api` | API 이름이 클래스 이름과 다를 때 |
+
+- **헤더 설정(`config`)은 고를 수 없다.** 받을 필드는 API 가 `excel_{class}_config`(없으면 form 설정)로 정하고 샘플 파일도 class 마다 하나라, 블록만 다른 헤더를 쓰면 그 열이 말없이 버려진다.
+- **권한**: 그 리소스 메뉴의 `import` 자리가 있어야 한다. 자기 리소스의 다른 화면에 놓아도, fragment 로 불러도 같고, 없으면 HTML·설정·스크립트·샘플 주소가 모두 없다. 엑셀 화면을 가리키는 메뉴가 따로 있으면 그 메뉴로 본다. 그 화면이나 기준 화면을 가리키는 메뉴 없이 같은 class 의 다른 메뉴만 있으면 시스템 관리자만이다. 저장·검증·샘플 지우기 API 는 요청마다 `import` 를 다시 본다.
+- **fragment**: `{class}/fragment/excel`. 엑셀 메서드의 `layout.allowed` 기본값은 `page`·`fragment` 뿐이다(모달 403) — 저장하면 화면을 다시 열고, 파일을 읽는 SheetJS(`XLSX`, cdnjs)는 외부 주소라 fragment 의 `assets` 에 실리지 않는다. 끼울 화면이 SheetJS 를 싣고 있어야 하고, 없으면 파일을 고를 때 오류로 알린다. `widgets` 로 놓은 화면은 저절로 싣는다.
+- **파일 내용은 사용자가 쓴 글자다**: 표는 `textContent`·`value` 로만 만들고, 오류 알림은 이스케이프한다. 값이 맞는지와 에디터 칸의 HTML 정화는 저장할 때 API 가 한다.
+- 칸 수정은 `jquery.tabledit` 대신 블록이 직접 한다(누르면 입력 칸, Enter·Tab 확정, Esc·바깥 누르기 되돌리기 — 전과 같음). 그 라이브러리는 칸의 글자를 HTML 로 다시 넣고, 확정할 때마다 표 내용을 지금 화면 주소로 POST 하고, 문서에 건 이벤트를 지울 수 없었다. 파일은 남아 있다.
+- 요소는 `data-excel="…"` 로 찾는다. 옛 id(`#inline-editable`·`#excelFile`·`#excelFormSubmit` 등), 전역 `excelHeaders`·`resetExcelFile()`·`validateData()` 등은 없다 → `BuilderWidgets.get('excel-import')`. 스타일은 `[data-method="excel"]` 대신 `.builder-excel-import` 에 건다.
+
 ## 8. 지금 상태
 
 1단계(빌더-122)에서 옮긴 것:
@@ -461,3 +483,4 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 - (빌더-168) 메뉴 관리·메뉴 권한(7-6). 화면 HTML 은 메뉴 관리의 id·`data-*` 와 메뉴 권한의 component 이름만 바뀌었다. `system_menu_list_onload.js`(하위 메뉴가 있는 메뉴의 주소 칸 잠금)는 `BuilderMenuList` 로 옮기고 지웠다. 다시 조회할 때마다 끌기(Sortable)를 하나씩 더 걸던 것이 한 번만 걸린다. 시험: `MenuBlockTest`(권한 거부·다른 화면·fragment), `ResourceCheckerTest::testScreenBlocks`, `tests/js/menu-list.test.js`·`menu-auth.test.js`.
 - 글 상세와 댓글(빌더-172, 7-7): `app-page-comment.js` → `block.comments`(`BuilderComments`), `app-page-article.js` 의 조회수 기록 → `block.view` 의 `readApi`, `articles_view_onload.js` 의 본문 표시 → `VIEW_HTML`. `Articles::view()` 는 할 일이 없어져 지웠고, 그래서 글 상세도 fragment 로 띄울 수 있다. 화면 HTML 은 댓글 요소의 id 가 widget id·`data-comment` 로 바뀐 것 말고 같다. 시험: `CommentBlockTest`(권한·fragment·다른 리소스), `WidgetIdTest`, `ResourceCheckerTest`, `tests/js/comments.test.js`(이스케이프·정리).
 - (빌더-170) 시스템 설정·시스템 코드(7-8). 화면 HTML 은 블록 요소의 `data-widget`·클래스, 탭·환경값 칸의 id, 시스템 설정 버튼의 `data-config-action` 만 바뀌었다. `common.CFG_DISABLED_OPTIONS` 는 블록 설정 `DISABLED_OPTIONS` 로 옮겼다. 시험: `SystemBlockTest`(권한 거부·가려 보이는 값·다른 화면·fragment), `ResourceCheckerTest::testScreenBlocks`, `tests/js/system-blocks.test.js`.
+- 엑셀 가져오기(빌더-173, 7-9): `app-page-excel.js` → `block.excel-import`(`BuilderExcelImport`). 화면 HTML 은 id 가 `data-excel` 로 바뀐 것과 설정이 `common.WIDGETS` 로 옮겨진 것 말고 같다. 고친 옛 문제: 파일의 글자가 미리보기에서 HTML 로 실행되던 것, 칸을 고칠 때마다 표 내용을 화면 주소로 POST 하던 것, 파일을 다시 고를 때마다 문서 이벤트가 쌓이던 것. 시험: `ExcelBlockTest`(권한·fragment·API), `ResourceCheckerTest::testExcelImport`, `tests/js/excel-import.test.js`(이스케이프·칸 수정·정리).
