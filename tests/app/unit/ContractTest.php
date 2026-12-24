@@ -151,4 +151,51 @@ class ContractTest extends TestCase
         $this->assertSame($doc['hash'], Page_draft::hashValue($read));
         $this->assertStringNotContainsString(FCPATH, $json);
     }
+
+    /** 계약 문서(docs/builder/contract.md)의 한 장(## N.)에서 첫 칸이 `이름` 하나인 표의 줄 @return array [이름 => 둘째 칸] */
+    private static function documented(int $chapter): array
+    {
+        preg_match("/^## {$chapter}\\. .*?(?=^## |\\z)/ms", file_get_contents(FCPATH.'docs/builder/contract.md'), $text);
+        preg_match_all('/^\| `([a-z_]+)` \| (.+?) \|/m', $text[0] ?? '', $rows);
+        self::assertSame(array_unique($rows[1]), $rows[1], "contract.md {$chapter}장에 두 번 적은 이름이 있다");
+        $list = array_combine($rows[1], $rows[2]);
+        ksort($list);
+        return $list;
+    }
+
+    /** 정의 하나와 그 안의 정의가 쓰는 키를 모은다 */
+    private static function collectKeys($schema, array &$keys): void
+    {
+        if(!is_array($schema)) return;
+        $keys += array_fill_keys(array_keys($schema), true);
+        foreach ($schema['props'] ?? [] as $prop) self::collectKeys($prop, $keys);
+        foreach (['items', 'values'] as $name) self::collectKeys($schema[$name] ?? null, $keys);
+    }
+
+    /** 계약 문서의 이름이 schema 의 키, 자료의 규칙과 하나씩 맞는다. 다르면 docs/builder/contract.md 를 고친다 */
+    public function testDocument(): void
+    {
+        $keys = [];
+        $doc = Builder_contract::export();
+        foreach (array_merge(array_values($doc['schemas']), ...array_values(array_map('array_values', $doc['components']))) as $definition) {
+            self::collectKeys($definition['root'] ?? null, $keys);
+            foreach (array_merge(array_values($definition['definitions'] ?? []), array_values($definition['props'] ?? [])) as $schema) self::collectKeys($schema, $keys);
+        }
+        ksort($keys);
+        $this->assertSame(array_keys($keys), array_keys(self::documented(2)), 'schema 의 키');
+
+        $levels = [];
+        foreach (self::read('check')['cases'] as $case) foreach ($case['expect'] as [$level]) $levels[$case['rule']][$level] = $level;
+        foreach ($levels as &$level) { sort($level); $level = implode('·', $level); }
+        unset($level);
+        ksort($levels);
+        $this->assertSame($levels, self::documented(3), 'check.json 의 규칙과 수준');
+
+        $drafts = array_filter(array_column(self::read('draft')['bad'], 'rule'), function (string $rule): bool { return strpos($rule, 'draft_') === 0; });
+        foreach ([4 => $drafts, 5 => array_column(self::read('access')['cases'], 'rule'), 6 => array_column(self::read('rules')['cases'], 'rule')] as $chapter => $rules) {
+            $rules = array_values(array_unique($rules));
+            sort($rules);
+            $this->assertSame($rules, array_keys(self::documented($chapter)), "{$chapter}장의 규칙");
+        }
+    }
 }
