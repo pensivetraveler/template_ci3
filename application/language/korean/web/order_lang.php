@@ -1,5 +1,5 @@
 <?php
-// 회원의 주문서와 주문한 뒤의 화면 (web/Order)
+// 회원의 주문서와 주문한 뒤의 화면(web/Order), 내 주문(web/Orders)
 $lang['order'] = [
     'title' => '주문서',
     'complete_title' => '주문 내용',
@@ -23,7 +23,18 @@ $lang['order'] = [
     'order_no' => '주문 번호',
     'status' => '상태',
     'created' => '주문한 때',
-    'pay_until' => '주문을 받았습니다. %s까지 결제하지 않으면 주문이 자동으로 취소됩니다.',
+    'received' => '주문을 받았습니다.',
+    'pay_until' => '%s까지 결제하지 않으면 주문이 자동으로 취소됩니다.',
+    'list_title' => '내 주문',
+    'list_empty' => '주문한 것이 없습니다.',
+    'name_others' => '%s 외 %s건',
+    'cancel' => '주문 취소',
+    'cancel_confirm' => '이 주문을 취소할까요? 취소한 주문은 되돌릴 수 없습니다.',
+    'cancel_done' => '주문을 취소했습니다.',
+    'cancel_late' => '그 사이에 주문 상태가 바뀌어 취소하지 못했습니다. 바뀐 상태를 확인해 주세요.',
+    'cancel_failed' => '취소되었는지 확인하지 못했습니다. 화면을 새로 고쳐 상태를 확인해 주세요.',
+    'cancel_needs_script' => '주문을 취소하려면 브라우저의 자바스크립트를 켜 주세요.',
+    'not_found' => '주문을 찾을 수 없습니다.',
     'status_pending' => '결제 대기',
     'status_paid' => '결제 완료',
     'status_preparing' => '상품 준비 중',

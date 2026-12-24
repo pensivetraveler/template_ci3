@@ -11,7 +11,7 @@ class MemberOrderTest extends ApiTestCase
     private const RECEIVER = ['receiver_name' => '받는이비밀', 'receiver_tel' => '010-9876-1234', 'zipcode' => '04524', 'address' => '서울 비밀로 77', 'address_detail' => '9층 <b>', 'order_memo' => '문앞비밀'];
     /** 회원에게 나가지 않는 값 */
     private const SECRETS = ['SKU-SECRET', '7654321', '메모비밀', 'user_id', 'order_id', 'stock_', 'A PHP Error', '<b>'];
-    private const TABLES = ['tbl_order_item', 'tbl_order', 'tbl_cart_item', 'tbl_product_image', 'tbl_product_variant', 'tbl_product'];
+    private const TABLES = ['tbl_order_log', 'tbl_order_item', 'tbl_order', 'tbl_cart_item', 'tbl_product_image', 'tbl_product_variant', 'tbl_product'];
 
     /** @var resource[] 동시 요청용 서버 (시험 서버는 한 번에 하나만 처리한다) */
     private static array $servers = [];
@@ -123,6 +123,13 @@ class MemberOrderTest extends ApiTestCase
     private static function status(string $orderNo): string
     {
         return (string)TestDb::value("SELECT status FROM tbl_order WHERE order_no = '$orderNo'");
+    }
+
+    /** @return array [[전, 뒤, 바꾼 쪽, 바꾼 사람], …] */
+    private static function logs(string $orderNo): array
+    {
+        return array_map(function (array $row): array { return [$row[0], $row[1], $row[2], $row[3] === null ? null : (int)$row[3]]; },
+            TestDb::conn()->query("SELECT from_status, to_status, actor, l.user_id FROM tbl_order_log l JOIN tbl_order o ON o.order_id = l.order_id WHERE order_no = '$orderNo' ORDER BY order_log_id")->fetch_all());
     }
 
     /** @return array [종료 코드, 출력] */
@@ -476,6 +483,8 @@ class MemberOrderTest extends ApiTestCase
         $this->assertSame([0, 'expired: 0, failed: 0'], self::expire());
         $this->assertSame([3, 7, 5], [self::stock($counted), self::stock($endless), self::stock($deleted)]);
         $this->assertSame(['expired', 'pending', 'paid'], array_map([self::class, 'status'], [$old, $new, $paid]));
+        // 되돌린 시도의 기록은 남지 않는다
+        $this->assertSame([[['pending', 'expired', 'system', null]], []], [self::logs($old), self::logs($new)]);
         $page = $this->open("/order/complete/$old", $client);
         $this->assertStringContainsString('결제 시간이 지나 취소됨', $page->body);
         $this->assertStringNotContainsString('까지 결제하지 않으면', $page->body);
@@ -500,6 +509,39 @@ class MemberOrderTest extends ApiTestCase
             $this->assertStringContainsString('expired: 0, failed: 0', stream_get_contents($pipes[1]));
             proc_close($process);
             $this->assertSame([$status, $stock], [self::status($orderNo), self::stock($variantId)]);
+        }
+    }
+
+    /** 회원의 취소, 관리자의 취소, 만료가 정말 동시에 와도 하나만 되고 재고와 기록은 한 번이다 */
+    public function testCancelsAtTheSameTime(): void
+    {
+        $ports = self::servers(3);
+        $admin = $this->systemAdmin();
+        [, $variantId] = self::product('겹친 취소');
+        for ($round = 0; $round < 6; $round++) {
+            [$client, $userId] = $this->member();
+            self::fill($userId, [$variantId => 2]);
+            $orderNo = $this->order($client);
+            self::makeOverdue($orderNo);
+            $orderId = TestDb::value("SELECT order_id FROM tbl_order WHERE order_no = '$orderNo'");
+            $jobs = [
+                [$client, 'POST', '/api/memberOrders/cancel', ['order_no' => $orderNo], $ports[0]],
+                [$admin, 'PATCH', "/admin/api/orders/move/$orderId", ['from' => 'pending', 'to' => 'cancelled'], $ports[1]],
+            ];
+            if ($round % 2) $jobs = array_reverse($jobs);
+            // 주문 행을 잡아 두어 모두 같은 자리에서 기다리게 한다
+            TestDb::exec('START TRANSACTION');
+            TestDb::exec("SELECT 1 FROM tbl_order WHERE order_id = $orderId FOR UPDATE");
+            $sockets = array_map(function (array $job) { return self::send(...$job); }, $jobs);
+            $process = proc_open('cd '.escapeshellarg(FCPATH).' && DB_DATABASE='.escapeshellarg(TestDb::name()).' php index.php module/cli order_expire', [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+            foreach ($sockets as $socket) $this->assertWaits($socket);
+            TestDb::exec('COMMIT');
+            $codes = array_column(array_map([self::class, 'receive'], $sockets), 0);
+            $expired = strpos(stream_get_contents($pipes[1]), 'expired: 1') !== false ? 1 : 0;
+            proc_close($process);
+            $this->assertSame([], array_diff($codes, [200, 409]), json_encode($codes));
+            $this->assertSame(1, count(array_keys($codes, 200)) + $expired);
+            $this->assertSame([10, 1], [self::stock($variantId), count(self::logs($orderNo))]);
         }
     }
 
@@ -643,6 +685,7 @@ class MemberOrderTest extends ApiTestCase
         TestDb::exec("UPDATE tbl_order SET status = 'paid' WHERE order_no = '{$orders[0]}'");
         $this->assertSame(200, $client->request('POST', '/api/auth/withdraw', ['current_password' => self::PASSWORD], self::ENV)->status);
         $this->assertSame(['paid', 'cancelled', 'pending'], array_map([self::class, 'status'], $orders));
+        $this->assertSame([["pending", "cancelled", "member", $userId]], self::logs($orders[1]));
         $this->assertSame(8, self::stock($variantId));
 
         // 취소하지 못해도 탈퇴는 된다. 남은 주문은 만료로 처리된다
@@ -697,13 +740,20 @@ class MemberOrderTest extends ApiTestCase
         foreach (['', 'FALSE', 'on1'] as $value) $check(['WEB_ORDER' => $value]);
 
         [$leaver] = $this->member();
-        foreach (['tbl_order', 'tbl_order_item'] as $table) TestDb::exec("RENAME TABLE $table TO {$table}_off");
+        // 세 표가 다 있어야 열린다. 기록 표만 없어도 상태를 바꾸다 실패하는 대신 닫혀 있다
+        $off = [];
         try {
-            $check([]);
-            $this->assertSame([0, 'no order tables - nothing to do'], self::expire());
+            foreach ([['tbl_order_log'], ['tbl_order', 'tbl_order_item']] as $tables) {
+                foreach ($tables as $table) {
+                    TestDb::exec("RENAME TABLE $table TO {$table}_off");
+                    $off[] = $table;
+                }
+                $check([]);
+                $this->assertSame([0, 'no order tables - nothing to do'], self::expire());
+            }
             $this->assertSame(200, $leaver->request('POST', '/api/auth/withdraw', ['current_password' => self::PASSWORD], self::ENV)->status);
         } finally {
-            foreach (['tbl_order', 'tbl_order_item'] as $table) TestDb::exec("RENAME TABLE {$table}_off TO $table");
+            foreach ($off as $table) TestDb::exec("RENAME TABLE {$table}_off TO $table");
         }
         $this->assertSame(0, self::countRows('tbl_order', $userId));
     }
@@ -712,7 +762,7 @@ class MemberOrderTest extends ApiTestCase
     public function testMigration(): void
     {
         $create = function (): array {
-            return array_map(function (string $table): string { return preg_replace('/ AUTO_INCREMENT=\d+/', '', TestDb::row("SHOW CREATE TABLE $table")['Create Table']); }, ['tbl_order', 'tbl_order_item']);
+            return array_map(function (string $table): string { return preg_replace('/ AUTO_INCREMENT=\d+/', '', TestDb::row("SHOW CREATE TABLE $table")['Create Table']); }, ['tbl_order', 'tbl_order_item', 'tbl_order_log']);
         };
         $run = function (): void {
             TestDb::conn()->multi_query(file_get_contents(FCPATH.'docs/migrations/2026-12-25-order-tables.sql'));
@@ -723,7 +773,7 @@ class MemberOrderTest extends ApiTestCase
         $count = TestDb::value('SELECT COUNT(*) FROM tbl_order');
         $run();
         $this->assertSame($count, TestDb::value('SELECT COUNT(*) FROM tbl_order'), '다시 실행해도 자료가 남는다');
-        TestDb::exec('DROP TABLE tbl_order_item, tbl_order');
+        TestDb::exec('DROP TABLE tbl_order_log, tbl_order_item, tbl_order');
         $run();
         $this->assertSame($expected, $create());
     }

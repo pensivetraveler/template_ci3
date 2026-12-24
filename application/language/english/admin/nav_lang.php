@@ -26,6 +26,7 @@ $lang['nav']['Boards Management'] = 'Boards Management';
 $lang['nav']['Articles Management'] = 'Articles Management';
 $lang['nav']['Companies Management'] = 'Companies';
 $lang['nav']['Products Management'] = 'Products Management';
+$lang['nav']['Orders Management'] = 'Orders Management';
 
 $lang['nav']['Visitors'] = 'Visitors';
 $lang['nav']['Visitors Management'] = 'Visitors Management';

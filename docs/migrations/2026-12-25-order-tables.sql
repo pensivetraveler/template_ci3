@@ -1,10 +1,11 @@
--- 주문 표 2개(빌더-248): tbl_order(주문과 배송지), tbl_order_item(주문한 상품. 이름과 가격은 주문할 때의 값).
+-- 주문 표 3개(빌더-248, 252): tbl_order(주문과 배송지), tbl_order_item(주문한 상품. 이름과 가격은 주문할 때의 값),
+-- tbl_order_log(상태를 바꾼 기록). 셋이 다 있어야 주문이 열린다. 기록 없이 상태가 바뀌는 일이 없게 한 파일로 둔다.
 -- 코드를 올리기 전에 실행한다. 새 표를 더할 뿐이라 먼저 실행해도 옛 코드는 그대로 돈다.
 -- 상품 표(product-tables)와 장바구니 표(cart-item)도 있어야 주문이 열린다. 세 파일의 실행 순서는 상관없다.
 -- 표가 있어도 .env 의 WEB_ORDER 를 켜기 전에는 주문 화면과 API 가 404 다. 주문을 받지 않는 프로젝트는 실행하지 않아도 된다.
 -- 다시 실행해도 된다. 이미 있으면 건너뛴다(IF NOT EXISTS). 같은 이름의 표를 쓰던 프로젝트는 확인 쿼리로 구조를 먼저 본다.
 --
--- 되돌리기(옛 코드로 되돌린 뒤에. 주문 기록이 모두 사라진다): DROP TABLE tbl_order_item, tbl_order;
+-- 되돌리기(옛 코드로 되돌린 뒤에. 주문 기록이 모두 사라진다): DROP TABLE tbl_order_log, tbl_order_item, tbl_order;
 
 -- 확인
 SHOW TABLES LIKE 'tbl_order%';
@@ -31,7 +32,9 @@ CREATE TABLE IF NOT EXISTS `tbl_order` (
   UNIQUE KEY `uk_order_no` (`order_no`),
   UNIQUE KEY `uk_order_request_key` (`request_key`),
   KEY `idx_order_user` (`user_id`,`status`),
-  KEY `idx_order_expires` (`status`,`expires_dt`)
+  KEY `idx_order_expires` (`status`,`expires_dt`),
+  KEY `idx_order_receiver` (`receiver_name`),
+  KEY `idx_order_created` (`created_dt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE IF NOT EXISTS `tbl_order_item` (
@@ -50,5 +53,17 @@ CREATE TABLE IF NOT EXISTS `tbl_order_item` (
   KEY `idx_order_item_order` (`order_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- 확인: 2줄
+CREATE TABLE IF NOT EXISTS `tbl_order_log` (
+  `order_log_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT 'auto_increment',
+  `order_id` bigint(20) unsigned NOT NULL COMMENT '주문 (tbl_order.order_id)',
+  `from_status` varchar(20) NOT NULL COMMENT '바꾸기 전 상태',
+  `to_status` varchar(20) NOT NULL COMMENT '바꾼 상태',
+  `actor` varchar(10) NOT NULL COMMENT '바꾼 쪽: member, admin, system (libraries/Shop_order.php 의 BY_*)',
+  `user_id` bigint(20) unsigned DEFAULT NULL COMMENT '바꾼 사람 (tbl_user.user_id). system 이면 NULL',
+  `created_dt` datetime NOT NULL COMMENT '바꾼 일시',
+  PRIMARY KEY (`order_log_id`),
+  KEY `idx_order_log_order` (`order_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- 확인: 3줄
 SHOW TABLES LIKE 'tbl_order%';

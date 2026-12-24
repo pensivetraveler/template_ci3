@@ -859,13 +859,16 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 
 ### 7-21. 주문 (web)
 
-회원이 장바구니에서 주문서를 열어 배송지를 적고 주문을 만든다. 지금은 "결제 대기"까지다. 결제는 W22, 회원과 관리자의 주문 목록은 W21 이 더한다. **기본은 꺼짐**이고, 끄면 아래 주소가 모두 404 이고 장바구니에 버튼이 없다.
+회원이 장바구니에서 주문서를 열어 배송지를 적고 주문을 만든다. 지금은 "결제 대기"까지다. 결제는 W22 가 더한다. 관리자 화면은 7-22. **기본은 꺼짐**이다. 끄면 주문서와 주문 만들기가 404 이고 장바구니에 버튼이 없다. 이미 만든 주문은 끈 뒤에도 회원이 보고 취소할 수 있다(주문한 적이 없는 회원에게는 404). 주문 표가 없으면 아래 주소가 모두 404 다.
 
 | 주소 | 하는 일 |
 |---|---|
 | `/order` | 주문서. 장바구니의 상품, 합계, 배송비, 배송지 칸 |
 | `POST /api/memberOrders/add` | 주문 만들기. 응답은 주문 번호(`order_no`)뿐이다 |
-| `/order/complete/{주문 번호}` | 자기 주문의 내용. 남의 번호는 없는 번호와 같은 404 |
+| `/order/complete/{주문 번호}` | 주문한 뒤의 화면. 아래 상세와 같은 뷰(`views/web/order/detail.php`)를 쓴다 |
+| `/orders`, `/orders?page=2` | 내 주문. 최근 것부터 10개씩. 내 정보 화면에 링크가 있다 |
+| `/orders/detail/{주문 번호}` | 자기 주문의 내용과 취소 버튼(결제 대기일 때만). 남의 번호·없는 번호·틀린 번호는 모두 같은 404 |
+| `POST /api/memberOrders/cancel` | 결제 대기 주문의 취소. 받는 것은 `order_no` 뿐이다. 이미 결제했거나 끝난 주문이면 409 |
 
 **켜는 차례**
 
@@ -889,14 +892,36 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 - 한 줄이라도 살 수 없으면 아무것도 저장하지 않는다. 일부만 주문하지 않는다.
 - **두 번 보내기**: 주문서마다 `request_key` 가 하나다. 같은 값이 다시 오면 새로 만들지 않고 먼저 만든 주문 번호를 답한다.
 - 상품 이름·옵션 이름·SKU·단가는 주문할 때 베껴 적는다. 관리자가 상품을 고치거나 지워도 주문은 그대로다.
-- **상태**는 `Shop_order::move($orderId, $from, $to)` 로만 바꾼다. 지금 상태가 `$from` 이 아니면 바꾸지 않고 `false` 다. 되는 이동은 `Shop_order::MOVES` 에 있다. 상태와 재고는 한 트랜잭션으로 바뀐다.
+- **상태**는 `Shop_order::move($orderId, $from, $to, $by, $userId)` 로만 바꾼다. 지금 상태가 `$from` 이 아니면 바꾸지 않고 `false` 다. 상태와 재고와 기록(`tbl_order_log`)은 한 트랜잭션으로 저장된다.
+  - `Shop_order::MOVES` 는 상태가 갈 수 있는 길이고, `Shop_order::ALLOWED` 는 그중 지금 회원·관리자·시스템에게 열어 둔 것이다. 버튼과 API 가 모두 `ALLOWED` 를 본다. 다른 이동은 예외다.
+  - `tbl_order_log` 에는 바꾼 쪽(`member`·`admin`·`system`), 바꾼 사람의 번호, 전후 상태, 때가 남는다. 만료 CLI 는 `system`, 탈퇴로 취소된 것은 `member` 다.
 - **탈퇴**하면 결제 대기 주문을 취소하고 재고를 되돌린다. 주문 행과 배송지는 남는다.
 - **배송지**는 로그(`tbl_rest_logs`, 오류 로그)와 주소에 남지 않는다. 화면은 `no-store`·`noindex` 다. 우편번호 찾기 같은 외부 스크립트는 넣지 않았다.
 - 전화번호는 0 으로 시작하는 9~12자리다. 1588 같은 대표 번호는 받지 않는다.
 
-**주문을 받지 않는 프로젝트**는 할 일이 없다. 파일을 지우려면 `controllers/web/Order.php`, `controllers/api/MemberOrders.php`, `config/extra/web/resources/order.php`, `libraries/Member_order.php`, `views/web/order/`, `web/js/order.js`, `language/*/web/order_lang.php` 를 지운다. `libraries/Shop_order.php` 는 장바구니·탈퇴·CLI 가 읽으므로 둔다.
+**주문을 받지 않는 프로젝트**는 할 일이 없다. 파일을 지우려면 `controllers/web/Order.php`·`Orders.php`, `controllers/api/MemberOrders.php`, `config/extra/web/resources/order.php`·`orders.php`, `views/web/order/`, `web/js/order.js`·`orders.js` 를 지우고, 7-22 의 관리자 파일도 함께 지운다. `libraries/Shop_order.php`·`Member_order.php` 와 `language/*/web/order_lang.php` 는 장바구니·내 정보·탈퇴·CLI 가 읽으므로 둔다.
 
-시험은 `MemberOrderTest`·`ShopOrderTest`·`tests/js/member-order.test.js`.
+시험은 `MemberOrderTest`·`OrderManageTest`·`ShopOrderTest`·`tests/js/member-order.test.js`·`orders.test.js`.
+
+### 7-22. 주문 관리 (admin)
+
+`/admin/orders` 에서 주문을 찾아 보고 상태를 바꾼다. 목록·검색·상세는 빌더의 것이고, 주문 줄·기록·상태 버튼만 `admin/js/orders_view_preset.js` 가 그린다. `.env WEB_ORDER` 와 상관없이 주문 표가 있으면 열린다. 표가 없으면 화면에 안내가 나오고 API 는 404 다.
+
+| 주소 | 하는 일 | 메뉴 권한 |
+|---|---|---|
+| `GET /admin/api/orders` | 목록. 주문 번호·상태·기간·받는 사람으로 찾기. 전화와 주소는 나가지 않는다 | R(다른 목록과 달리 메뉴 표시만으로는 안 됨) |
+| `GET /admin/api/orders/{id}` | 상세, 주문 줄, 상태를 바꾼 기록, 지금 옮길 수 있는 상태 | R |
+| `PATCH /admin/api/orders/move/{id}` | 상태 바꾸기 `{from: 화면이 본 상태, to: 옮길 상태}`. 열어 두지 않은 이동은 422, 그 사이에 바뀌었으면 409 | U |
+
+- **관리자가 할 수 있는 이동**: 결제 대기 → 취소, 결제 완료 → 준비 → 배송 중 → 완료. 결제 완료로 옮기기와 결제한 주문의 취소는 열려 있지 않다(결제 승인과 환불이 함께 있어야 한다).
+- **고칠 수 없다**: 금액·주문 줄·회원·주문 번호·배송지를 고치는 곳과 주문을 지우는 곳이 없다. `api/Orders` 는 닫을 것이 아니라 열 것(`ENDPOINTS`)을 적으므로, 공통 엔드포인트가 늘어도 열리지 않는다.
+- **받는 사람 찾기**: 이름의 앞부분으로 찾는다(색인을 쓰려고). 이름은 주소가 아니라 요청 머리글 `X-Order-Receiver`(UTF-8 을 `encodeURIComponent` 한 것)로 보낸다. 목록은 GET 이라 주소에 넣으면 접근 로그와 `tbl_rest_logs` 에 남기 때문이다. 머리글도 `tbl_rest_logs` 에는 `***` 로 남는다(`is_sensitive_field`).
+- 탈퇴한 회원의 주문과 지운 상품의 주문도 주문할 때 베껴 둔 값으로 보인다.
+- 엑셀 내려받기는 없다. 배송지가 파일로 나가기 때문이다.
+
+**업그레이드하는 프로젝트**: 7-21 의 표를 만든 다음 `docs/migrations/2026-12-25-order-menu.sql` 을 실행하고 `application/cache/menu_done` 을 지운다. 메뉴는 맨 끝에 붙는다. 그다음 "메뉴 권한" 화면에서 등급마다 읽기(R)와 수정(U)을 준다. 주지 않았거나 메뉴 migration 을 실행하지 않았으면 시스템 관리자만 쓴다. 메뉴를 DB 에 넣지 않은 프로젝트(`tbl_menu` 가 빔)는 설정에서 메뉴가 만들어지므로 실행해도 바뀌는 것이 없다.
+
+**주문을 받지 않는 프로젝트**: 메뉴 migration 을 실행하지 않는다. 새로 설치했다면 메뉴 관리에서 주문 관리를 숨기거나 아래 파일을 지운다. `config/extra/admin/resources/orders.php`, `controllers/admin/Orders.php`, `controllers/api/Orders.php`, `models/Model_Order.php`, `views/admin/orders/`, `admin/js/orders_preset.js`·`orders_view_preset.js`, `language/*/admin/order_lang.php`.
 
 ## 8. 지금 상태
 

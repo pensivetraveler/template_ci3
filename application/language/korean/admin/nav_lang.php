@@ -26,6 +26,7 @@ $lang['nav']['Boards Management'] = '게시판 관리';
 $lang['nav']['Articles Management'] = '게시글 관리';
 $lang['nav']['Companies Management'] = '업체 관리';
 $lang['nav']['Products Management'] = '상품 관리';
+$lang['nav']['Orders Management'] = '주문 관리';
 
 $lang['nav']['Visitors'] = '접속자';
 $lang['nav']['Visitors Management'] = '접속자 관리';

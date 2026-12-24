@@ -41,6 +41,6 @@ class Order extends Common
     {
         $order = $this->memberOrder->getOwn((string)$this->session->userdata('user_id'), $orderNo);
         if($order === null) show_404();
-        $this->viewApp(['subPage' => 'web/order/complete', 'order' => $order]);
+        $this->viewApp(['subPage' => 'web/order/detail', 'order' => $order, 'isNew' => true, 'cancelUrl' => '']);
     }
 }

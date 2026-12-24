@@ -260,7 +260,7 @@ body > main { flex: 1 0 auto; }
 .web-cart-total { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin: 1.5rem 0; color: var(--bs-heading-color); }
 .web-cart-total strong { font-size: 1.375rem; }
 
-/* 주문서와 주문한 뒤의 화면 (views/web/order). 바탕은 장바구니와 같다 */
+/* 주문서, 주문한 뒤의 화면, 내 주문 (views/web/order). 바탕은 장바구니와 같다 */
 .web-order h2, .web-order legend { margin: 2rem 0 1rem; color: var(--bs-heading-color); font-size: 1.25rem; font-weight: 600; }
 .web-order li { grid-template-columns: 1fr auto; overflow-wrap: anywhere; }
 .web-order li strong, .web-order li > div:last-child { color: var(--bs-heading-color); }
@@ -271,4 +271,5 @@ body > main { flex: 1 0 auto; }
 .web-order-total dd { font-size: 1.375rem; }
 .web-order-info dt { flex: none; width: 7.5rem; }
 .web-order-info dd { min-width: 0; font-weight: 400; overflow-wrap: anywhere; }
+.web-order .web-order-name { margin: 0 0 0.25rem; font-size: 1.0625rem; }
 .web-order-alert { color: var(--bs-danger-text-emphasis); white-space: pre-line; }

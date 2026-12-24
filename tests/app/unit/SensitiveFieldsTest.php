@@ -11,7 +11,7 @@ class SensitiveFieldsTest extends TestCase
 
     public function sensitiveNames(): array
     {
-        return array_map(function ($n) { return [$n]; }, ['password', 'password_confirm', 'PASSWORD', 'new_password', 'user_password[password]', 'token', 'user_api_key', 'api_key', 'secret', 'client_secret', 'Authorization']);
+        return array_map(function ($n) { return [$n]; }, ['password', 'password_confirm', 'PASSWORD', 'new_password', 'user_password[password]', 'token', 'user_api_key', 'api_key', 'secret', 'client_secret', 'Authorization', 'X-Order-Receiver']);
     }
 
     /** @dataProvider ordinaryNames */
@@ -22,7 +22,7 @@ class SensitiveFieldsTest extends TestCase
 
     public function ordinaryNames(): array
     {
-        return array_map(function ($n) { return [$n]; }, ['id', 'name', 'email', 'tokens_used', 'secretary', '']);
+        return array_map(function ($n) { return [$n]; }, ['id', 'name', 'email', 'tokens_used', 'secretary', 'receiver_name', '']);
     }
 
     public function testMaskKeepsOtherValuesAndGoesDeep(): void

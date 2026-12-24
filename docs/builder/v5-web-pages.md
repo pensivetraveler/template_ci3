@@ -417,9 +417,18 @@ return [
       - 탈퇴는 먼저 저장하고 그 뒤에 주문을 취소한다. 한 트랜잭션에 넣으면 잠그는 차례가 만료와 어긋난다.
       - 배송지 INSERT 는 `simple_query()` 로 보낸다. `query()` 는 실패한 문장을 값째로 오류 로그에 남긴다. 배송지를 다루는 문장을 더할 때도 이렇게 한다.
     - W21 이 볼 것: 상태는 `Shop_order::move()` 로만 바꾼다(재고가 함께 움직인다). 회원에게는 내부 주문 번호와 SKU 를 내지 않는다(`Member_order::getOwn`). 메일·문자 알림을 넣는다면 `move()` 를 부른 쪽에서 커밋한 뒤다.
-    - W22 가 볼 것: 결제 버튼 자리는 `views/web/order/complete.php` 의 기한 안내 아래다. 승인할 금액은 `tbl_order.total_amount` 만 쓴다. `move(PENDING, PAID)` 는 기한을 보지 않으므로, 결제가 만료와 겹쳐 `false` 를 받으면 승인한 결제를 취소해야 한다. 결제 완료 주문을 취소하면 `move()` 가 재고도 되돌린다.
+    - W22 가 볼 것: 결제 버튼 자리는 `views/web/order/detail.php`(W21 에서 이름을 바꿈)의 기한 안내 아래다. 승인할 금액은 `tbl_order.total_amount` 만 쓴다. `move(PENDING, PAID)` 는 기한을 보지 않으므로, 결제가 만료와 겹쳐 `false` 를 받으면 승인한 결제를 취소해야 한다. 결제 완료 주문을 취소하면 `move()` 가 재고도 되돌린다.
     - 사용자가 정할 것: 취소·만료되거나 탈퇴한 회원의 주문에 남은 배송지를 언제 지울지. 지금은 지우지 않는다.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
+  - W21 (2026-12-25, 빌더-252): 내 주문 `/orders`, 회원의 취소, 관리자 주문 관리 `/admin/orders`, 상태를 바꾼 기록 `tbl_order_log`. 쓰는 법은 [components.md](components.md) 7-21·7-22, 시험은 `OrderManageTest`·`MemberOrderTest`·`ShopOrderTest`·`tests/js/orders.test.js`. DB 는 `order-tables`(기록 표와 색인을 더함)와 `2026-12-25-order-menu.sql`.
+    - 기록 표는 새 migration 이 아니라 `order-tables` 에 더했다. 아직 실행한 프로젝트가 없고, 표가 하나라도 없으면 주문을 닫아 두는 편이 상태를 기록 없이 바꾸거나 주문 도중에 실패하는 것보다 낫다.
+    - 갈 수 있는 길(`MOVES`)과 지금 열어 둔 것(`ALLOWED`)을 나눴다. `move()` 가 `ALLOWED` 를 보므로 화면이나 API 를 잘못 만들어도 닫힌 이동은 되지 않는다.
+    - 배송지 수정은 닫았다. 열면 고치기 전후의 배송지를 남겨야 하고 배송 시작과 겹칠 때를 정해야 한다. 엑셀 내려받기와 주문 삭제도 없다.
+    - `WEB_ORDER` 를 꺼도 이미 만든 주문은 보고 취소할 수 있다. 새 주문만 막힌다.
+    - 상태의 `UPDATE` 에 `FORCE INDEX (PRIMARY)` 를 적었다. 없으면 상태의 색인을 먼저 잠그는 때가 있어 겹친 취소와 만료가 교착으로 실패했다(`testCancelsAtTheSameTime`).
+    - `Model_Common` 의 `getList()`·`getCnt()`·`checkDuplicate()` 가 모델의 `getListPDO()`·`getCntPDO()` 를 부르게 했다. 전에는 `parent::` 로 불러 모델에서 다시 정해도 쓰이지 않았다. 주문 모델은 찾는 이름이 오류 로그에 남지 않게 이 둘을 다시 정한다.
+    - W22 가 볼 것: 결제 완료는 `ALLOWED[BY_SYSTEM][PENDING]` 에 `PAID` 를 더해 연다. 결제하는 동안 회원·관리자의 취소가 먼저 되면 `move()` 가 `false` 다. 그러면 승인한 결제를 취소해야 한다.
+    - W23 이 볼 것: 결제한 주문의 취소는 환불이 된 뒤에 `move()` 로 옮긴다. `ALLOWED` 의 `PAID` 에 `CANCELLED` 를 더하면 버튼도 함께 나오므로, 환불을 거치지 않는 지금의 `move_patch`·`cancel_post` 로는 되지 않게 먼저 나눈다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.
 

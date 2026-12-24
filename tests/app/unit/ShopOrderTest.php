@@ -29,18 +29,48 @@ class ShopOrderTest extends TestCase
         $this->assertSame($keys[0], $keys[1]);
     }
 
+    /** 사람과 자동 처리가 할 수 있는 이동. 결제 완료로 옮기기(W22)와 결제한 주문의 취소(W23)는 아무에게도 열려 있지 않다 */
+    public function testAllowed(): void
+    {
+        $this->assertSame([
+            'member' => ['pending' => ['cancelled']],
+            'admin' => ['pending' => ['cancelled'], 'paid' => ['preparing'], 'preparing' => ['shipped'], 'shipped' => ['completed']],
+            'system' => ['pending' => ['expired']],
+        ], Shop_order::ALLOWED);
+        foreach (Shop_order::ALLOWED as $moves) foreach ($moves as $from => $list) $this->assertSame([], array_diff($list, Shop_order::MOVES[$from]));
+        $this->assertSame(['cancelled'], Shop_order::getMoves('admin', 'pending'));
+        foreach ([['member', 'paid'], ['admin', 'cancelled'], ['admin', 'nothing'], ['nobody', 'pending']] as [$by, $from]) $this->assertSame([], Shop_order::getMoves($by, $from));
+    }
+
     /** DB 에 가기 전에 거절한다(여기에는 DB 가 없다) */
     public function testOtherMovesAreRefused(): void
     {
-        foreach (Shop_order::MOVES as $from => $allowed) foreach (array_merge(array_diff(array_keys(Shop_order::MOVES), $allowed), ['nothing']) as $to) {
+        $statuses = array_merge(array_keys(Shop_order::MOVES), ['nothing', '']);
+        foreach (['member', 'admin', 'system', 'nobody'] as $by) foreach ($statuses as $from) foreach (array_diff($statuses, Shop_order::ALLOWED[$by][$from] ?? []) as $to) {
             try {
-                self::make()->move('1', $from, $to);
-                $this->fail("$from -> $to");
+                self::make()->move('1', $from, $to, $by, '1');
+                $this->fail("$by $from -> $to");
             } catch (InvalidArgumentException $e) {
-                $this->assertStringContainsString($to, $e->getMessage());
+                $this->assertStringContainsString("from $from to $to", $e->getMessage());
             }
         }
-        $this->expectException(InvalidArgumentException::class);
-        self::make()->move('1', 'nothing', Shop_order::PAID);
+    }
+
+    /** 관리자 화면의 상태 이름은 회원 화면과 같고, 옮길 때마다 버튼과 확인 글이 있다 */
+    public function testAdminTexts(): void
+    {
+        foreach (['korean', 'english'] as $language) {
+            $texts = [];
+            foreach (['web', 'admin'] as $flag) {
+                $lang = [];
+                include APPPATH."language/$language/$flag/order_lang.php";
+                $texts[$flag] = $lang['order'];
+            }
+            foreach (array_keys(Shop_order::MOVES) as $status) $this->assertSame($texts['web']['status_'.$status], $texts['admin']['status_'.$status]);
+            foreach (Shop_order::ALLOWED['admin'] as $list) foreach ($list as $to) foreach (['', '_confirm'] as $end) $this->assertNotEmpty($texts['admin']["move_$to$end"]);
+            foreach (array_keys(Shop_order::ALLOWED) as $by) $this->assertNotEmpty($texts['admin']['actor_'.$by]);
+            $keys[] = array_keys($texts['admin']);
+        }
+        $this->assertSame($keys[0], $keys[1]);
     }
 }

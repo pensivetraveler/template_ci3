@@ -19,7 +19,7 @@ class Model_Common extends MY_Model
         if(empty($select)) $this->db->select($this->getSelectList());
         if(count($filter) > 0) $this->setFilter($this->table, $filter);
         $this->setCondition($this->table, $dto);
-        return parent::getListPDO($this->table, $select);
+        return $this->getListPDO($this->table, $select);
     }
 
     function getListWhere($select = [], $where = [])
@@ -44,7 +44,7 @@ class Model_Common extends MY_Model
     {
         if(count($filter) > 0) $this->setFilter($this->table, $filter);
         $this->setCondition($this->table, $dto, false);
-        return parent::getCntPDO($this->table);
+        return $this->getCntPDO($this->table);
     }
 
     function getCntWhere($where = [])
@@ -128,7 +128,7 @@ class Model_Common extends MY_Model
             $this->useUseYnAsBase = $useUseYnAsBase;
             if($this->isDelYn && $isIncludeDeleted === false) $this->db->where($this->table.".".DEL_YN_COLUMN_NAME, 'N');
             foreach ($whereNot as $key=>$val) $this->db->where_not_in($key, [$val]);
-            return parent::getCntPDO($this->table);
+            return $this->getCntPDO($this->table);
         }else{
             return false;
         }

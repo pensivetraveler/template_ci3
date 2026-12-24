@@ -19,6 +19,9 @@
 		<a class="btn btn-primary w-100" href="<?=html_escape(base_url('myinfo'))?>"><?=lang('member.myinfo')?></a>
 	</div>
 	<p class="mt-6 mb-0 text-center">
+<?php if($hasOrders): ?>
+		<a href="<?=html_escape(base_url('orders'))?>"><?=lang('order.list_title')?></a> <span aria-hidden="true">·</span>
+<?php endif; ?>
 		<a href="<?=html_escape(base_url('myinfo/password'))?>"><?=lang('member.change_password')?></a>
 <?php if($canWithdraw): ?>
 		<span aria-hidden="true">·</span> <a href="<?=html_escape(base_url('myinfo/withdraw'))?>"><?=lang('member.withdraw')?></a>

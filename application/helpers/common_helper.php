@@ -268,12 +268,14 @@ if ( ! function_usable('recursive_ksort')) {
 if ( ! function_exists('is_sensitive_field'))
 {
     /**
-     * 로그·오류 응답에 값을 남기면 안 되는 필드 (password 가 들어간 이름, 토큰·키류, 요청 헤더 Cookie — 세션 ID)
+     * 로그·오류 응답에 값을 남기면 안 되는 필드 (password 가 들어간 이름, 토큰·키류, 요청 헤더 Cookie — 세션 ID,
+     * X-Order-Receiver — 관리자가 찾는 받는 사람의 이름). rest_logs 는 요청 헤더도 저장한다
      */
     function is_sensitive_field($name): bool
     {
         $name = strtolower((string)$name);
         return strpos($name, 'password') !== false
+            || $name === 'x-order-receiver'
             || (bool)preg_match('/(^|[_\[])(token|secret|api_key|authorization|cookie)($|[_\]])/', $name);
     }
 }

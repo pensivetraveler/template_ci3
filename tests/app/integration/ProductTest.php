@@ -305,6 +305,7 @@ class ProductTest extends ApiTestCase
 
         // 규칙을 지나지 않는 입구와 사용자 페이지 쪽 API 는 닫혀 있다
         foreach (["/duplicate/$id", '/uploadExcel', '/validateExcel'] as $path) $this->assertSame(404, $this->send($path, ['x' => '1'])->status, $path);
+        $this->assertSame(404, $this->send('/deleteExcelFile', ['x' => '1'], [], 'PATCH')->status);
         foreach (['/api/products', "/api/products/$id"] as $path) $this->assertNotSame(200, (new ApiClient())->request('GET', $path)->status, $path);
     }
 

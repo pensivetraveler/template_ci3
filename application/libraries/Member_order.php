@@ -2,7 +2,7 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 /**
- * 회원의 주문 만들기와 자기 주문 읽기 (docs/builder/components.md 7-21). 화면(web/Order)과 API(api/MemberOrders)가 함께 쓴다.
+ * 회원의 주문 만들기, 자기 주문 읽기와 취소 (docs/builder/components.md 7-21). 화면(web/Order·web/Orders)과 API(api/MemberOrders)가 함께 쓴다.
  *  - 장바구니 전체를 주문한다. 한 줄이라도 살 수 없으면 아무것도 저장하지 않는다
  *  - 금액은 상품과 옵션을 잠근 뒤 Member_cart 로 다시 계산한다. 요청에서 금액·상품·회원을 받지 않는다
  *  - 상태와 재고 되돌리기는 Shop_order 가 한다
@@ -18,6 +18,8 @@ class Member_order
         'address_detail' => ['max' => 100, 'required' => false, 'type' => 'text', 'autocomplete' => 'shipping address-line2'],
         'order_memo' => ['max' => 200, 'required' => false, 'type' => 'text', 'autocomplete' => 'off'],
     ];
+    /** 내 주문 목록의 한 쪽 */
+    public const PAGE_SIZE = 10;
     /** 주문 번호에 쓰는 글자. 서로 헷갈리는 0·O·1·I·L 과 U 는 뺐다 */
     private const NO_LETTERS = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
 
@@ -137,12 +139,61 @@ class Member_order
     /** 자기 주문 하나와 줄. 없는 번호·남의 주문·틀린 모양은 모두 null. 내부 번호와 SKU 는 넣지 않는다 */
     public function getOwn(string $userId, $orderNo): ?array
     {
-        if(!is_string($orderNo) || !preg_match('/^\d{6}-['.self::NO_LETTERS.']{12}$/D', $orderNo)) return null;
+        if(!self::isOrderNo($orderNo)) return null;
         $order = $this->query("SELECT order_id, order_no, status, item_amount, shipping_fee, total_amount, receiver_name, receiver_tel, zipcode, address, address_detail, order_memo, expires_dt, created_dt FROM {$this->table('order')} WHERE order_no = ? AND user_id = ?", [$orderNo, $userId])[0] ?? null;
         if($order === null) return null;
         $order['items'] = $this->query("SELECT product_name, option_name, unit_price, quantity, amount FROM {$this->table('order_item')} WHERE order_id = ? ORDER BY order_item_id", [$order['order_id']]);
         unset($order['order_id']);
         return $order;
+    }
+
+    public function hasOrders(string $userId): bool
+    {
+        return count($this->query("SELECT order_id FROM {$this->table('order')} WHERE user_id = ? LIMIT 1", [$userId])) > 0;
+    }
+
+    /**
+     * 자기 주문의 한 쪽. 최근 것부터
+     * @param mixed $page 주소의 쪽 번호. 틀리거나 넘치면 있는 쪽으로
+     * @return array {count, page, pages, orders: [{order_no, status, total_amount, created_dt, name: 첫 상품의 이름, others: 나머지 줄 수}]}
+     */
+    public function getPage(string $userId, $page): array
+    {
+        $count = (int)$this->query("SELECT COUNT(*) AS cnt FROM {$this->table('order')} WHERE user_id = ?", [$userId])[0]['cnt'];
+        $pages = max(1, (int)ceil($count / self::PAGE_SIZE));
+        $page = min($pages, Public_reader::parsePage($page));
+        $orders = [];
+        foreach ($this->query("SELECT order_id, order_no, status, total_amount, created_dt FROM {$this->table('order')} WHERE user_id = ? ORDER BY order_id DESC LIMIT ".(($page - 1) * self::PAGE_SIZE).', '.self::PAGE_SIZE, [$userId]) as $row) {
+            $orders[$row['order_id']] = $row + ['name' => '', 'others' => -1];
+        }
+        if(count($orders)) {
+            foreach ($this->query("SELECT order_id, product_name FROM {$this->table('order_item')} WHERE order_id IN (".self::marks($orders).') ORDER BY order_item_id', array_keys($orders)) as $item) {
+                $order = &$orders[$item['order_id']];
+                if($order['others'] < 0) $order['name'] = $item['product_name'];
+                $order['others']++;
+                unset($order);
+            }
+        }
+        return ['count' => $count, 'page' => $page, 'pages' => $pages, 'orders' => array_map(function (array $order): array {
+            unset($order['order_id']);
+            return $order;
+        }, array_values($orders))];
+    }
+
+    /** 자기의 결제 대기 주문을 취소한다 @return bool|null 취소했는지. 결제 대기가 아니면 false, 없는 번호·남의 주문·틀린 모양은 null */
+    public function cancel(string $userId, $orderNo): ?bool
+    {
+        if(!self::isOrderNo($orderNo)) return null;
+        $order = $this->query("SELECT order_id FROM {$this->table('order')} WHERE order_no = ? AND user_id = ?", [$orderNo, $userId])[0] ?? null;
+        if($order === null) return null;
+        // 지금 상태는 move() 가 바꾸면서 본다. 먼저 읽고 정하면 그 사이의 결제나 만료를 놓친다
+        return $this->CI->shopOrder->move((string)$order['order_id'], Shop_order::PENDING, Shop_order::CANCELLED, Shop_order::BY_MEMBER, $userId);
+    }
+
+    /** DB 의 비교는 대소문자와 끝의 빈칸을 가리지 않으므로 모양을 먼저 본다 */
+    private static function isOrderNo($orderNo): bool
+    {
+        return is_string($orderNo) && preg_match('/^\d{6}-['.self::NO_LETTERS.']{12}$/D', $orderNo) === 1;
     }
 
     /** 장바구니 줄의 이름. 팔지 않는 상품은 이름을 내지 않는다 */
