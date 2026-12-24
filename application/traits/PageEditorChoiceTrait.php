@@ -53,7 +53,7 @@ trait PageEditorChoiceTrait
     /** 설정이나 표가 없어 404 인 화면을 뺀다. 템플릿 화면의 isEnabled() 와 화면마다의 조건을 옮겨 적은 것이라 그쪽을 고치면 여기도 고친다. 모르는 화면은 로그인을 쓰는 프로젝트에서만 넣는다 */
     private function isEnabledScreen(string $class, string $method): bool
     {
-        if($class === 'shop') return $this->db->table_exists('product');
+        if($class === 'shop') return Shop_product::hasTables();
         if(!web_auth_enabled()) return false;
         switch ($class) {
             case 'cart' : return Member_cart::isEnabled();

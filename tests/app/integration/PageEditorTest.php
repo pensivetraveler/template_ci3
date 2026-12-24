@@ -188,6 +188,15 @@ class PageEditorTest extends ApiTestCase
         foreach (['/auth/signup', '/auth/findId', '/auth/findPassword', '/shop'] as $path) {
             $this->assertSame(200, (new ApiClient())->request('GET', $path, [], $open, ['X-Requested-With: none'])->status, $path);
         }
+
+        // 상품 표가 하나라도 없으면 상품·장바구니·주문이 모두 닫히고 목록에서도 빠진다
+        TestDb::exec('RENAME TABLE tbl_product_image TO tbl_product_image_off');
+        try {
+            $paths = array_column(self::choices($admin, $open)['pages'], 'path');
+        } finally {
+            TestDb::exec('RENAME TABLE tbl_product_image_off TO tbl_product_image');
+        }
+        $this->assertSame([], array_values(array_intersect(['/shop', '/cart', '/order', '/orders'], $paths)));
     }
 
     /** 목록과 위 막대의 이름. 번역 이름('lang:…')이나 class/method 를 그대로 보이지 않는다 */
