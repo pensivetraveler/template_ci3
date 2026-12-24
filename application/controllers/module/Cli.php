@@ -578,6 +578,34 @@ class Cli extends Common
         foreach ($deletes as $file) if(file_exists($file)) unlink($file);
     }
 
+    /* --------------------------------------------------------------- */
+    /* 개발 문서의 표를 설정에서 채우기                                    */
+    /*   php index.php module/cli doc_sync docs/spec/boards.md          */
+    /*   php index.php module/cli doc_sync docs/spec/boards.md apply    */
+    /* --------------------------------------------------------------- */
+
+    /**
+     * 문서의 <!-- builder:종류 대상 --> 자리를 설정에서 만든 표와 견주고, apply 면 채운다 (docs/builder/resources.md 14장).
+     * 다르거나(dry run) 못 하면 종료 코드 1. 경로는 주소의 글자 검사를 지나지 않게 argv 에서 읽는다(core/MY_URI.php).
+     */
+    public function doc_sync()
+    {
+        $arguments = array_slice($_SERVER['argv'], 3);
+        if(!in_array(count($arguments), [1, 2], true) || ($arguments[1] ?? 'apply') !== 'apply') $this->cliFail('usage: php index.php module/cli doc_sync docs/{file}.md [apply]');
+        require_once APPPATH.'libraries/Doc_sync.php';
+        $sync = new Doc_sync(function (string $flag): void { $this->loadBuilderPlatform($flag); });
+        try {
+            $plan = $sync->plan($arguments[0]);
+            echo implode(PHP_EOL, array_merge(["doc_sync {$arguments[0]}"], $plan['report'])).PHP_EOL;
+            if($plan['before'] === $plan['after']) { echo (count($plan['report']) ? 'OK: 설정과 같다' : 'OK: 표시 자리가 없다').PHP_EOL; return; }
+            if(!isset($arguments[1])) { echo "dry run - 'apply'를 붙이면 채운다".PHP_EOL; exit(1); }
+            $sync->write($plan);
+        } catch (RuntimeException $e) {
+            $this->cliFail($e->getMessage());
+        }
+        echo 'done - next: git diff'.PHP_EOL;
+    }
+
     protected function cliFail(string $message): void
     {
         echo "ERROR: {$message}".PHP_EOL;
