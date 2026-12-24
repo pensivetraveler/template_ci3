@@ -238,7 +238,7 @@ function showSwalAlert(obj = {}) {
     const option = getSwalOption(obj);
     Swal.fire(option).then(function (result) {
         if(result.isConfirmed) {
-            if(option.callback !== undefined) {
+            if(option.callback !== undefined && option.callback !== null) {
                 if(Object.hasOwn(option, 'params') && option.params !== null){
                     option.params.result = result;
                     callUserFunc(option.callback, option.params);
