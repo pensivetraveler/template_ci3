@@ -17,7 +17,7 @@
 
 ## Part 1. View 설정과 상세보기 화면
 
-목록에서 행을 눌러 들어가는 **상세 보기 페이지**를 설정만으로 만든다. 모달형 상세(`BuilderList.openView()`)와 게시판형 상세(`view_article`, `view_comments`)는 아직 정리되지 않았다([TODO.md](../../TODO.md#6-빌더-설정-조사-2026-10-23)).
+목록에서 행을 눌러 들어가는 **상세 보기 페이지**를 설정만으로 만든다. 모달형 상세(`BuilderList.openView()`)와 게시판형 상세(`view_article`)는 아직 정리되지 않았다([TODO.md](../../TODO.md#6-빌더-설정-조사-2026-10-23)).
 
 ### 1. 관련 파일
 
@@ -80,7 +80,9 @@
 | `actions` | `list`·`edit`·`delete` true | 화면 아래 버튼. `edit`은 route에 `edit` 메서드가 있고 수정 권한이 있을 때, `delete`는 삭제 권한이 있을 때만 표시 |
 | `properties.formConfig` | `''` | view 설정이 없을 때 필드를 가져올 form 설정 이름 |
 | `properties.checkOwner` | (없음, false) | true면 작성자(`isMyData`)일 때만 수정·삭제 버튼 표시 — 게시판처럼 본인 글만 고치는 화면용. **버튼만 숨긴다** — 서버에서도 막으려면 그 엔티티 API 에 `protected bool $checkOwner = true;` (시스템 관리자 외에는 created_id 가 자기인 행만 수정·삭제·파일 삭제, 아니면 403) |
-| `properties.isComments` | `false` | 댓글 영역(`view_comments`)과 `app-page-comment.js` |
+| `properties.isComments` | `false` | 상세 아래에 댓글 블록(`block.comments`) — [components.md](components.md) 7-7 |
+| `properties.commentApi` | `''` | 댓글 API 이름. 비우면 게시글 댓글(`comments`)이고 식별자가 `article_id` 여야 한다 |
+| `properties.readApi` | `''` | 상세를 열 때 `{식별자: 키}` 를 PUT 할 API (조회수·읽음 기록) |
 
 ### 6. 값 표시 (`class/BuilderView.js`, `app-page-view.js`)
 
@@ -88,7 +90,7 @@
 
 1. `GET {API_URI}/{식별자}?_mode=view`로 단건을 받는다. 응답에서 `password`는 항상 빠진다([api-hooks.md](api-hooks.md)).
 2. `VIEW_COLUMNS`의 필드마다 그 상세 블록 안의 `#{widget id}-{필드}` 요소에 값을 넣는다. 그다음 `VIEW_COLUMNS`에 없지만 그 id 의 요소가 있는 응답 값도 넣는다(전용 뷰용 — 뷰에서는 `id="<?=$viewWidgetId?>-{필드}"`).
-   - 값은 `textContent`로 넣는다(HTML로 해석하지 않음). 빈 값은 `-`.
+   - 값은 `textContent`로 넣는다(HTML로 해석하지 않음). 빈 값은 `-`. 예외: 게시글 틀(`subtype: article`)에서 form 설정의 `quill` 칸은 저장 때 서버가 정화한 HTML 이라 HTML 로 넣는다.
    - 컬럼에 `options`(form의 `option_attributes`로 만든 선택지)가 있으면 값 대신 라벨을 보여 준다. 다중 값은 `option_attributes.seperator`(기본 `,`)로 나눠 각각 바꾼다.
    - 값이 파일 목록(`file_id`가 있는 객체)이면 `{CURRENT_URI}/downloader/{file_id}` 링크 목록으로 보여 준다. `thumbnail` 필드는 배경 이미지.
    - 입력 위젯(span이 아닌 요소)은 `.value`에 넣는다.

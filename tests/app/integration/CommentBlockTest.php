@@ -3,7 +3,7 @@ require_once __DIR__.'/../support/ApiTestCase.php';
 require_once __DIR__.'/../support/DemoResource.php';
 
 /**
- * 글 상세의 댓글 블록 block.comments 와 상세 블록의 열람 기록·본문 HTML (빌더-172, docs/builder/components.md 7-6):
+ * 글 상세의 댓글 블록 block.comments 와 상세 블록의 열람 기록·본문 HTML (빌더-172, docs/builder/components.md 7-7):
  * 그 글의 화면을 볼 수 없으면 어디에 놓아도 HTML·설정이 나가지 않고, 다른 리소스에 게시글 댓글이 붙지 않는다
  */
 class CommentBlockTest extends ApiTestCase

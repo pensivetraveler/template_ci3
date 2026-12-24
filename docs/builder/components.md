@@ -178,7 +178,8 @@ BuilderFieldTypes.register('field.rating', {
 | 로그 목록(`type: log`) | `list-log` | `block.log-list` · `BuilderLogList` | `LOG_*`, `filter`(검색 폼 `list-filter`) — 7-5 |
 | 목록 모달 상세 | `list-view` | `block.view` · `BuilderView` | `VIEW_*` |
 | 폼 화면 | `{메서드}-form` — `add-form`·`edit-form`·`sys-cfg-form`·`menu-list-form`·`login-form` | `block.form` · `BuilderForm` | `FORM_*` |
-| 상세 화면 | `view-detail` | `block.view` · `BuilderView` | `VIEW_*` |
+| 상세 화면 | `view-detail` | `block.view` · `BuilderView` | `VIEW_*`, `READ_API_URI` |
+| 상세의 댓글(`isComments`) | `view-detail-comments` | `block.comments` · `BuilderComments` | `COMMENT_*`, `owner`(상세 `view-detail`) — 7-7 |
 | 메뉴 관리 | `menu-list` (옆 폼은 `menu-list-form`) | `block.menu-list` · `BuilderMenuList` | `form`(옆 폼 widget id) |
 
 메뉴 권한 화면의 표는 `list-table` 그대로이고 component 만 `block.menu-auth` 다(7-6).
@@ -230,7 +231,7 @@ $(function () {                                      // 마운트 뒤에 돈다.
 | 항목 키 | 뜻 |
 |---|---|
 | `id` | 화면 안에서 하나뿐인 이름. 새로 적을 때는 영소문자·숫자 7자. 없으면 로더가 위치 id(`list-1`)를 붙이고 검사기가 경고한다 — 순서를 바꾸면 id 도 바뀌므로 적어 두는 것이 좋다 |
-| `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view`·`block.modal-trigger`(7-3)·`block.log-list`(7-5)·`block.menu-list`·`block.menu-auth`(7-6) |
+| `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view`·`block.modal-trigger`(7-3)·`block.log-list`(7-5)·`block.menu-list`·`block.menu-auth`(7-6)·`block.comments`(7-7) |
 | `colspan` | 1~12, 기본 12 (`col-md-*`) |
 | `settings` | 컴포넌트의 props. 아래 공통 + `components/block.{이름}.php` |
 
@@ -245,7 +246,7 @@ $(function () {                                      // 마운트 뒤에 돈다.
 - **틀린 설정**(겹치는 id, 모르는 블록, 리소스 없음)은 그 블록만 빼고 error 로그를 남긴다. `resource_check` 가 미리 잡는다([resources.md](resources.md) 6장).
 - **화면 값**: 블록 설정의 `CONTEXT` 에 자기 `API_URI`·`API_PARAMS`·`IDENTIFIER`·`KEY`·`PAGE_*_URI`·`CURRENT_URI` 가 있다. 자기 리소스 블록은 `IDENTIFIER`·`PAGE_*_URI` 만 갖고 나머지는 `common` 의 지금 값을 읽는다. 셀을 그리는 화면별 함수에서는 `getListColumnContext(column)`.
 - 다른 리소스의 블록에는 그 리소스 화면에만 싣는 스크립트(`renderColumn{Field}`·`appPlugins` 훅 등)가 없다. 필요하면 이 화면의 컨트롤러에서 `addJS` 로 싣는다.
-- 아직 없는 것: 댓글이 있는 상세(블록에서는 댓글을 뺀다), 통계·차트(8단계), 화면 레코드의 키가 아닌 값을 조건으로 넘기는 하위 목록(레코드 값은 브라우저가 API 로 받아 서버가 화면을 그릴 때 모른다).
+- 아직 없는 것: 통계·차트(8단계), 화면 레코드의 키가 아닌 값을 조건으로 넘기는 하위 목록(레코드 값은 브라우저가 API 로 받아 서버가 화면을 그릴 때 모른다).
 
 첫 사용처는 관리자 대시보드(`admin_route_config.php` 의 `dashboard`)다.
 
@@ -268,7 +269,7 @@ GET /{플랫폼}/{class}/fragment/{method}[/{widget id}]?layout=&mode=&key=&m=
 
 - **권한은 화면과 같은 코드**로 본다: 로그인·토큰(`checkLoggedIn`) → 메뉴 표시·화면 mode(`setupPlatformPage`) → 블록 리소스(`resolveBlock`). 하나라도 막히면 HTML 도 설정도 없이 `{msg}` 만 준다. 화면을 돌려보내는 자리는 `denyScreen()` 이 화면이면 이동, fragment 면 오류로 답한다 — 플랫폼 컨트롤러에서 접근을 막을 때도 `redirect()` 대신 이것을 쓴다.
 - 요청으로 고르는 것은 위 값뿐이다. 컴포넌트·설정·뷰 이름은 받지 않는다.
-- **컨트롤러가 그 화면의 함수를 직접 만들었으면 404** 다(`Articles::view()` 처럼 함수 안에서 하는 검사·준비를 지나지 않으므로). 그 함수가 하는 일이 블록에 필요 없으면 컨트롤러에 `protected array $fragmentMethods = ['view'];` 로 허용한다. 생성자에서 하는 검사는 fragment 에서도 돈다.
+- **컨트롤러가 그 화면의 함수를 직접 만들었으면 404** 다(함수 안에서 하는 검사·준비를 지나지 않으므로). 그 함수가 하는 일이 블록에 필요 없으면 컨트롤러에 `protected array $fragmentMethods = ['view'];` 로 허용한다. 생성자에서 하는 검사는 fragment 에서도 돈다.
 - `fragment` 는 메서드 이름으로 쓰지 않는다. 컨트롤러에 `fragment()` 가 있으면 그쪽이 이긴다.
 - 틀 뷰는 `layout/frame_modal.php`·`frame_offcanvas.php` 이고 목록의 옆 폼·모달 상세도 같은 것을 쓴다. 틀 안의 폼·상세에는 화면을 옮기는 버튼(목록·삭제 등)을 그리지 않는다.
 - 블록의 `CONTEXT` 에는 화면 값이 모두 들어 있어 여는 화면의 `common` 을 읽지 않는다.
@@ -356,6 +357,27 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 - 권한 목록의 버튼 함수(`fillDefaultAuth`·`resetMenuAuthDB`)는 누른 목록을 인자로 받는다. 파트너 권한 화면(`block.list`)도 같은 함수를 쓴다.
 - 화면을 준비하는 코드는 `BuilderWebMenuBlockTrait` 하나이고 원래 화면과 블록이 함께 쓴다.
 
+### 7-7. 댓글 (`block.comments`)과 글 상세
+
+레코드 하나의 댓글·답글 목록과 입력 폼이다. 글 상세는 따로 블록을 두지 않고 `block.view` 의 틀 `subtype: article` 이다 — 레코드 하나를 읽어 보여 주는 일이 다른 상세와 같고, 게시글만의 일은 아래 props 로 나타난다.
+
+상세 화면에 딸려 그리기 (메서드 `properties`, `widgets` 의 `block.view` 는 `settings`):
+
+| 키 | 뜻 | 기본 |
+|---|---|---|
+| `isComments` | 상세 아래에 댓글 블록을 붙인다. id 는 `{상세 id}-comments` | `false` |
+| `commentApi` | 댓글 API 이름. 비우면 `comments`(게시글 댓글) | `''` |
+| `readApi` | 상세를 열 때 `{식별자: 키}` 를 PUT 할 API (게시글은 `articleRead` — 조회수·읽음) | `''` |
+
+혼자 놓기: `['id' => 'c5m2t8n', 'component' => 'block.comments', 'settings' => ['resource' => 'articles', 'key' => 7]]`. `key` 를 비우면 그 화면이 연 레코드다. 공통 settings 와 `commentApi` 를 쓰고, `title` 은 "댓글" 글자를 대신한다.
+
+- **물려받지 않는 것**: `widgets` 에 놓은 상세와 목록의 모달 상세는 화면 메서드의 `isComments`·`readApi` 를 물려받지 않는다. 댓글이나 열람 기록이 필요하면 그 블록의 settings 에 적는다. 화면 자체의 fragment(`articles/fragment/view`)는 화면과 같다.
+- **권한**: 댓글이 달린 레코드의 상세를 볼 수 있어야 한다 — `block.view` 와 같은 검사(다른 리소스면 그 메뉴의 `read`). 볼 수 없으면 HTML 도 설정도 없다. **댓글 API 의 권한은 따로다**: `api/Comments` 는 메뉴에 없는 class 라 관리자 등급이면 통과하고, 글의 메뉴 권한은 보지 않는다([api-hooks.md](api-hooks.md)). 블록을 숨기는 것이 API 를 막지는 않는다.
+- **다른 리소스에 붙이기**: 댓글 API 는 `{식별자}={키}` 로 조회하고 같은 이름의 칸으로 저장한다(예: `products` 는 `product_id`). 그래서 식별자가 하나인 리소스만 되고, 기본 `comments` 는 식별자가 `article_id` 일 때만 쓴다. 아니면 댓글을 그리지 않고 error 로그를 남긴다(검사기도 error). 새 댓글 API 의 목록은 그 조건이 없으면 거절하게 만든다 — 목록 API 는 모르는 조건을 버리고 전체를 준다.
+- 응답 모양은 `api/Comments` 와 같아야 한다: `comment_id`·`content`·`created_dt`·`creater{name, id}`·`mine_yn`·`is_admin`·`reply_list`.
+- 댓글 내용·작성자는 사용자가 쓴 글자라 이스케이프해 넣는다. 글 본문은 틀이 `article` 이고 form 설정의 `subtype` 이 `quill` 인 칸(저장 때 서버가 정화)만 HTML 로 넣고(`VIEW_HTML`), 나머지는 글자다.
+- 요소는 `data-comment="…"` 로 찾는다. 옛 id(`#formComment`·`#comment-container`·`#comment-list` 등)와 전역 함수(`getCommentList()`·`setCommentList()` 등)는 없다 → `BuilderWidgets.get('view-detail-comments').reload()`.
+
 ## 8. 지금 상태
 
 1단계(빌더-122)에서 옮긴 것:
@@ -415,3 +437,4 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 
 - 로그 화면(빌더-169, 7-5): 두 화면의 뷰(`views/builder/logs/`)와 화면별 스크립트(`logs_*_onload.js`)를 `block.log-list` 하나로. 화면 HTML 은 요소 id 가 `data-log` 로 바뀐 것 말고 같다. 시험: `LogBlockTest`(권한·fragment·읽는 파일), `ResourceCheckerTest`, `tests/js/log-list.test.js`(이스케이프·정리).
 - (빌더-168) 메뉴 관리·메뉴 권한(7-6). 화면 HTML 은 메뉴 관리의 id·`data-*` 와 메뉴 권한의 component 이름만 바뀌었다. `system_menu_list_onload.js`(하위 메뉴가 있는 메뉴의 주소 칸 잠금)는 `BuilderMenuList` 로 옮기고 지웠다. 다시 조회할 때마다 끌기(Sortable)를 하나씩 더 걸던 것이 한 번만 걸린다. 시험: `MenuBlockTest`(권한 거부·다른 화면·fragment), `ResourceCheckerTest::testScreenBlocks`, `tests/js/menu-list.test.js`·`menu-auth.test.js`.
+- 글 상세와 댓글(빌더-172, 7-7): `app-page-comment.js` → `block.comments`(`BuilderComments`), `app-page-article.js` 의 조회수 기록 → `block.view` 의 `readApi`, `articles_view_onload.js` 의 본문 표시 → `VIEW_HTML`. `Articles::view()` 는 할 일이 없어져 지웠고, 그래서 글 상세도 fragment 로 띄울 수 있다. 화면 HTML 은 댓글 요소의 id 가 widget id·`data-comment` 로 바뀐 것 말고 같다. 시험: `CommentBlockTest`(권한·fragment·다른 리소스), `WidgetIdTest`, `ResourceCheckerTest`, `tests/js/comments.test.js`(이스케이프·정리).

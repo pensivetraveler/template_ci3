@@ -1,6 +1,6 @@
 <?php
 /**
- * 댓글 (BuilderComments): 레코드 하나에 달린 댓글·답글과 입력 폼. docs/builder/components.md 7-6
+ * 댓글 (BuilderComments): 레코드 하나에 달린 댓글·답글과 입력 폼. docs/builder/components.md 7-7
  * 볼 수 있는지는 대상 레코드의 화면(resource·method)을 볼 수 있는지로 정한다 — 상세(block.view)와 같은 기준.
  * 상세에 딸려 그려질 때(properties.isComments)는 상세 블록이 이 블록을 {id}-comments 로 품는다.
  */

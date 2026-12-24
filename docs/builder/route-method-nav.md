@@ -233,7 +233,7 @@ category/type/subtype이 없으면 각각 `'base'`로 본다. 각 단계는 해�
 | `method_form_auth_login_config` | cat_type_sub | form/auth/**login** | `resourceConfig='login'` |
 | `method_form_auth_find_id_config` | cat_type_sub | form/auth/**find_id** | `resourceConfig='find_id'` |
 | `method_form_auth_find_password_config` | cat_type_sub | form/auth/**find_password** | `resourceConfig='find_password'` |
-| `method_view_base_config` | category | view/base/base/read | `actions{list,edit,delete: true}`, `properties{formConfig:'', formType:'', isComments:false}` |
+| `method_view_base_config` | category | view/base/base/read | `actions{list,edit,delete: true}`, `properties{formConfig:'', formType:'', isComments:false, commentApi:'', readApi:''}` |
 | `method_excel_base_config` | category | excel/base/base/**import** | `actions{list:true}`, `properties{templateDownload, preview, validateBeforeImport}` — **미구현**(읽는 코드 없음) |
 
 admin에서 실제로 쓰는 조합: `list/table/datatable`(administrators 등), `list/log/access|error`(logs, cat_type 단계까지만 매칭), `form/auth/login|find_id|find_password`(auth), `form/base/base`(myinfo), `form/base/grid`(projects add/edit), `form/base/side`(system.sysCfg, 전용 config 없음 → form_base), `form/menu/menu_list`(system.menuList, 전용 config 없음 → form_base), `blank/base/base`(dashboard).
@@ -263,7 +263,8 @@ admin에서 실제로 쓰는 조합: `list/table/datatable`(administrators 등),
 | `properties.filterConfig` | string | `''` | `filter_{x}_config`. 비면 `filter_{class}_{method}_config` 등 → JS `FILTER_COLUMNS`. 상세: [list-filter.md](list-filter.md) |
 | `properties.viewConfig` | bool\|string | (정의 없음) | list에서 값이 있으면 모달 상세를 켠다: `PAGE_VIEW_URI`를 비우고 `VIEW_COLUMNS`(요소 id `list-view-{필드}`)·`view_modal.php`·app-page-view.js 를 붙인다. 문자열이면 `view_{값}_config`를 먼저 찾는다. [view-excel.md](view-excel.md) "목록에서 모달로 보기" |
 | `properties.checkOwner` | bool | (정의 없음) | list 모달 상세에서 true 면 내가 만든 데이터일 때만 수정·삭제 버튼. 화면만 — 서버 검사는 API 의 `$checkOwner` (view-excel.md) |
-| `properties.isComments` | bool | `false` | view 페이지에서 `app-page-comment.js`와 댓글 뷰 로드(`prepareViewData()`) |
+| `properties.isComments` | bool | `false` | view 페이지에 댓글 블록 `block.comments` ([components.md](components.md) 7-7) |
+| `properties.commentApi`·`properties.readApi` | string | `''` | 댓글 API 이름, 상세를 열 때 PUT 할 열람 기록 API 이름 (components.md 7-7) |
 | `properties.perform` | string | – | 컨트롤러에 해당 PHP 메서드가 **없을 때** 대신 실행할 메서드명(`_remap()`) |
 | `properties.redirectUri` | string | – | 컨트롤러에 해당 메서드가 없을 때 `perform` 뒤 `base_url(redirectUri)`로 이동(`_remap()`) |
 | `layout` | assoc | `{default:'base', allowed:[base, page, modal, offcanvas, fragment]}` | `allowed`: 이 화면의 블록을 fragment 주소로 줄 때 쓸 수 있는 틀([components.md](components.md) 7-2). 빼면 그 틀은 403. `default` 는 **미구현** — 읽는 코드 없음 |
