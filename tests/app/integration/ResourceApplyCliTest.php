@@ -373,4 +373,72 @@ PHP;
         $this->assertSame(1, $code);
         $this->assertStringContainsString('nav can be written only in a merged file', $output);
     }
+
+    /** 사이트 공통 모양(_site, 빌더-232): 바뀐 값만 두 파일에. 주석과 나머지는 바이트까지 그대로다 */
+    public function testSiteLook(): void
+    {
+        $files = ['theme' => APPPATH.'config/extra/web/web_theme_config.php', 'nav' => APPPATH.'config/extra/web/web_nav_config.php'];
+        $codes = array_map('file_get_contents', $files);
+        $read = function () use ($files): array { return array_map('file_get_contents', $files); };
+        $doc = self::export('web _site');
+        $this->assertSame(['format', 'platform', 'base_hash', 'site'], array_keys($doc));
+        [$code, $output] = self::apply('web _site apply', $doc);
+        $this->assertSame([0, true, $codes], [$code, strpos($output, 'nothing to change') !== false, $read()], $output);
+
+        $doc['site']['theme']['color']['primary'] = '#aa3300';
+        $doc['site']['nav']['menu']['align'] = 'start';
+        [$code, $output] = self::apply('web _site', $doc);
+        $this->assertSame([0, $codes], [$code, $read()], $output);
+        $this->assertStringContainsString('theme.color.primary: "#5055d8" -> "#aa3300"', $output);
+        [$code, $output] = self::apply('web _site apply', $doc);
+        $this->assertSame(0, $code, $output);
+        $this->assertSame(['theme' => str_replace("'primary' => '#5055d8'", "'primary' => '#aa3300'", $codes['theme']), 'nav' => str_replace("'align' => 'end'", "'align' => 'start'", $codes['nav'])], $read());
+
+        // 파일이 그 뒤에 바뀌었다
+        $doc['site']['theme']['color']['text'] = '#111111';
+        [$code, $output] = self::apply('web _site apply', $doc);
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('base_hash does not match', $output);
+
+        // 한 설정만 받으면 다른 것은 두고, 대비가 모자라면 알리기만 한다
+        $doc = self::export('web _site');
+        unset($doc['site']['nav']);
+        $doc['site']['theme']['color']['text'] = '#cccccc';
+        [$code, $output] = self::apply('web _site apply', $doc);
+        $this->assertSame(0, $code, $output);
+        $this->assertStringContainsString('new warning: theme.color.text: contrast', $output);
+        $this->assertStringContainsString("'align' => 'start'", $read()['nav']);
+    }
+
+    public function testSiteLookRefusals(): void
+    {
+        $file = APPPATH.'config/extra/web/web_nav_config.php';
+        $code = str_replace("['text' => '소개', 'url' => '/about'],\n            ['text' => '로그인'", "['text' => '소개', 'url' => '/about', 'access' => 'member'],\n            ['text' => '로그인'", file_get_contents($file));
+        file_put_contents($file, $code);
+        $doc = self::export('web _site');
+        $change = function (callable $edit) use ($doc): array { $edit($doc); return $doc; };
+        foreach ([
+            'theme.color.primary' => $change(function (&$d) { $d['site']['theme']['color']['primary'] = '#fff;}</style>'; }),
+            'nav.menu.links[1]: access' => $change(function (&$d) { unset($d['site']['nav']['menu']['links'][1]['access']); }),
+            'theme.color.text: required key is missing' => $change(function (&$d) { unset($d['site']['theme']['color']['text']); }),
+            'route: a site draft holds only' => $change(function (&$d) { $d['site']['route'] = []; }),
+            'class: unknown key' => $change(function (&$d) { $d['class'] = 'home'; }),
+        ] as $message => $bad) {
+            [$status, $output] = self::apply('web _site apply', $bad);
+            $this->assertSame([1, $code], [$status, file_get_contents($file)], $message);
+            $this->assertStringContainsString($message, $output);
+        }
+        $this->assertSame(1, self::apply('web home apply', $doc)[0], '다른 이름으로 적용');
+        $this->assertSame(1, self::cli('resource_apply web _site apply', json_encode($doc), 'production')[0]);
+
+        // 계산하는 설정: 내보내기에서 빠지고, 보내면 자리와 함께 거부한다. 토큰은 된다
+        file_put_contents($file, $code = "<?php\n\$config['web_nav_config'] = ['menu' => ['logo' => getenv('X') ?: '']];\n");
+        [$status, $output] = self::apply('web _site apply', $doc);
+        $this->assertSame([1, $code], [$status, file_get_contents($file)]);
+        $this->assertStringContainsString('web_nav_config.php:2: web_nav_config has a computed value', $output);
+        $doc = self::export('web _site');
+        $this->assertSame(['theme'], array_keys($doc['site']));
+        $doc['site']['theme']['color']['primary'] = '#aa3300';
+        $this->assertSame([0, $code], [self::apply('web _site apply', $doc)[0], file_get_contents($file)]);
+    }
 }

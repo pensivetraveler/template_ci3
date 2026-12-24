@@ -243,10 +243,11 @@ class Cli extends Common
     /* JSON 으로 내보내기                                                */
     /*   php index.php module/cli resource_export web home               */
     /*   php index.php module/cli resource_export web home index         */
+    /*   php index.php module/cli resource_export web _site              */
     /* --------------------------------------------------------------- */
 
     /**
-     * 리소스 설정 전체, 메서드를 주면 그 화면의 {seo, sections, widgets} 를 JSON 으로 표준 출력에 낸다 (docs/builder/resources.md 10장).
+     * 리소스 설정 전체, 메서드를 주면 그 화면의 {seo, sections, widgets}, class 가 _site 면 토큰과 위 메뉴·바닥글을 JSON 으로 표준 출력에 낸다 (docs/builder/resources.md 10장).
      * 그 밖의 글(값이 적힌 파일, 오류, PHP 경고)은 표준 오류로 낸다. 내보내지 못하면 표준 출력은 비고 종료 코드 1.
      */
     public function resource_export($flag = '', $class = '', $method = '')
@@ -260,7 +261,9 @@ class Cli extends Common
         require_once APPPATH.'libraries/Resource_exporter.php';
         $exporter = new Resource_exporter($this->resourceLoader, $this->resourceConverter, $this->config->config);
         try {
-            $json = $exporter->toJson($method === '' ? $exporter->exportResource($flag, $class) : $exporter->exportScreen($flag, $class, $method));
+            if($class === Site_draft::NAME && $method === '') $doc = $exporter->exportSite($flag);
+            else $doc = $method === '' ? $exporter->exportResource($flag, $class) : $exporter->exportScreen($flag, $class, $method);
+            $json = $exporter->toJson($doc);
         } catch (RuntimeException | JsonException $e) {
             $this->cliFail($e->getMessage());
         }
@@ -272,6 +275,8 @@ class Cli extends Common
     protected function requireResourceName(string $flag, string $class): void
     {
         if(!preg_match('/^[a-z]+$/D', $flag) || !is_dir(APPPATH."controllers/{$flag}") || !is_dir(APPPATH."config/extra/{$flag}")) $this->cliFail("no such platform: {$flag}");
+        require_once APPPATH.'libraries/Site_draft.php';
+        if([$flag, $class] === [Site_draft::PLACE['platform'], Site_draft::NAME]) return;
         if(!preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $class)) $this->cliFail("invalid class name: {$class}");
     }
 
@@ -279,10 +284,11 @@ class Cli extends Common
     /* JSON 을 설정 파일에 적용                                           */
     /*   php index.php module/cli resource_apply web home < home.json    */
     /*   php index.php module/cli resource_apply web home apply < home.json */
+    /*   php index.php module/cli resource_apply web _site < web-site.json */
     /* --------------------------------------------------------------- */
 
     /**
-     * resource_export 의 JSON(리소스 전체나 화면 하나)을 표준 입력으로 받아 바뀐 값만 설정 파일에 쓴다 (docs/builder/resources.md 11장).
+     * resource_export 의 JSON(리소스 전체, 화면 하나, 사이트 공통 모양 _site)을 표준 입력으로 받아 바뀐 값만 설정 파일에 쓴다 (docs/builder/resources.md 11장).
      * 마지막 인자가 apply 가 아니면 바꿀 내용만 출력한다. 못 하면 종료 코드 1 이고 파일은 그대로다.
      */
     public function resource_apply($flag = '', $class = '', $mode = 'dry')
@@ -301,7 +307,8 @@ class Cli extends Common
         try {
             $doc = Resource_applier::readDoc(stream_get_contents(STDIN));
             // 받은 파일이 다른 리소스를 바꾸지 않게 명령에 적은 이름과 견준다
-            if([$doc['platform'], $doc['class']] !== [$flag, $class]) throw new RuntimeException("the JSON is for {$doc['platform']} {$doc['class']}, not {$flag} {$class}");
+            $name = $doc['class'] ?? Site_draft::NAME;
+            if([$doc['platform'], $name] !== [$flag, $class]) throw new RuntimeException("the JSON is for {$doc['platform']} {$name}, not {$flag} {$class}");
             $plan = $applier->plan($doc);
 
             echo "resource_apply {$flag} {$class}".(isset($doc['method']) ? " {$doc['method']}" : '').PHP_EOL;

@@ -31,7 +31,7 @@ class Resource_applier
     /* JSON                                                             */
     /* --------------------------------------------------------------- */
 
-    /** JSON 을 읽고 겉모양을 본다. 화면 하나면 screen, 리소스 전체면 resource 가 있다 */
+    /** JSON 을 읽고 겉모양을 본다. 화면 하나면 screen, 리소스 전체면 resource, 사이트 공통 모양이면 site 가 있다 */
     public static function readDoc(string $json): array
     {
         try {
@@ -41,7 +41,8 @@ class Resource_applier
         }
         if(!is_array($doc)) throw new RuntimeException('the JSON must be an object');
 
-        $keys = array_key_exists('screen', $doc) || array_key_exists('method', $doc)
+        if(array_key_exists('site', $doc)) $keys = ['format', 'platform', 'base_hash', 'site'];
+        else $keys = array_key_exists('screen', $doc) || array_key_exists('method', $doc)
             ? ['format', 'platform', 'class', 'method', 'base_hash', 'screen'] : ['format', 'platform', 'class', 'base_hash', 'resource'];
         $problems = [];
         foreach (array_diff(array_map('strval', array_keys($doc)), $keys) as $key) $problems[] = self::printable($key).': unknown key';
@@ -50,7 +51,7 @@ class Resource_applier
 
         if($doc['format'] !== Resource_exporter::FORMAT) $problems[] = 'format: must be '.Resource_exporter::FORMAT;
         if(!self::isName($doc['platform'], '/^[a-z]+$/D')) $problems[] = 'platform: invalid name';
-        if(!self::isName($doc['class'])) $problems[] = 'class: invalid name';
+        if(isset($keys[4]) && !self::isName($doc['class'])) $problems[] = 'class: invalid name';
         if(isset($keys[5]) && !self::isName($doc['method'])) $problems[] = 'method: invalid name';
         if(!self::isName($doc['base_hash'], '/^[0-9a-f]{64}$/D')) $problems[] = 'base_hash: must be the SHA-256 from resource_export';
         if(!is_array($doc[end($keys)])) $problems[] = end($keys).': must be an object';
@@ -74,6 +75,7 @@ class Resource_applier
     public function plan(array $doc): array
     {
         self::requireDeveloperCli();
+        if(isset($doc['site'])) return $this->planSite($doc);
         $flag = $doc['platform'];
         $class = $doc['class'];
         if(!is_dir(APPPATH."controllers/{$flag}") || !is_dir(APPPATH."config/extra/{$flag}")) throw new RuntimeException("no such platform: {$flag}");
@@ -93,8 +95,7 @@ class Resource_applier
 
             if($doc['base_hash'] !== $current['base_hash']) {
                 $name = isset($doc['screen']) ? 'screen' : 'resource';
-                $lines = self::differences($current[$name], $doc[$name]);
-                throw new RuntimeException("the file has changed since this JSON was exported (base_hash does not match). Export it again and redo the change.\n  difference between the file and the JSON:\n  ".implode("\n  ", array_slice($lines, 0, 50)));
+                self::stopOnChangedFile(self::differences($current[$name], $doc[$name]));
             }
 
             foreach ($wanted as [$path, $old, $new]) $plan['changes'] = array_merge($plan['changes'], $old === null ? [self::pathName($path).': added '.self::short($new)] : self::differences($old, $new, $path));
@@ -104,6 +105,61 @@ class Resource_applier
         } finally {
             $this->config->config = $original;
         }
+    }
+
+    /** 사이트 공통 모양(토큰, 위 메뉴·바닥글). JSON 에 있는 설정만 바꾸고, 초안을 저장할 때와 같은 검사를 지난다 */
+    private function planSite(array $doc): array
+    {
+        $original = $this->config->config;
+        if($doc['platform'] !== Site_draft::PLACE['platform']) throw new RuntimeException('no site look in this platform: '.self::printable($doc['platform']));
+        $parts = (new Resource_exporter($this->loader, $this->converter, $original))->findSite($doc['platform']);
+        $current = Site_draft::fromParts($parts);
+        $received = $doc['site'];
+        // 계산하는 설정은 다른 까닭보다 먼저, 그 자리와 함께 알린다
+        self::stopOn('cannot change values that are not written in the file', array_merge([], ...array_column(array_intersect_key($parts, $received), 'problems')));
+        self::stopOn('wrong site', self::issueLines(Site_draft::refuse($received, $current, true)));
+        if(strlen(json_encode($received, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) > Page_draft::MAX_BYTES) throw new RuntimeException('the site is larger than '.Page_draft::MAX_BYTES.' bytes');
+
+        $plan = ['changes' => [], 'access' => [], 'comments' => [], 'notes' => [], 'warnings' => [], 'files' => []];
+        $new = Site_draft::clean($received);
+        foreach (array_keys(SITE_BLOCKS) as $block) {
+            $html = $received['nav'][$block]['html'] ?? null;
+            if(!is_string($html) || $html === $new['nav'][$block]['html']) continue;
+            // 파일에 이미 있던 HTML 은 다시 정화해 고치지 않는다. 그릴 때 정화한다
+            if($html === ($current['nav'][$block]['html'] ?? null)) $new['nav'][$block]['html'] = $html;
+            else $plan['notes'][] = "nav.{$block}.html: not allowed HTML was removed";
+        }
+        // 링크가 가리키는 화면은 통합형 파일에도 있다
+        $this->loader->loadMergedResources($doc['platform']);
+        $config = $this->config->config;
+        $this->config->config = $original;
+        $issues = Site_draft::check($new, $current, $config);
+        self::stopOn('wrong site', self::issueLines(array_filter($issues, function ($issue) { return $issue['level'] === 'error'; })));
+
+        // 이름 있는 값의 순서만 다른 것은 바뀐 것이 아니다 (base_hash 와 같은 기준)
+        $wanted = array_filter($new, function (array $value, string $key) use ($current): bool { return Page_draft::hashValue($value) !== Page_draft::hashValue($current[$key]); }, ARRAY_FILTER_USE_BOTH);
+        if(!count($wanted)) return $plan;
+        foreach ($wanted as $key => $value) $plan['changes'] = array_merge($plan['changes'], self::differences($current[$key], $value, [$key]));
+        if($doc['base_hash'] !== Page_draft::hashValue($current)) self::stopOnChangedFile($plan['changes']);
+
+        $edits = [];
+        foreach ($wanted as $key => $value) {
+            ['file' => $file, 'code' => $code, 'range' => $range, 'path' => $path] = $parts[$key];
+            $edits[$file] = array_merge($edits[$file] ?? [], $this->converter->findEdits($code, $range, $current[$key], $value, [$key]));
+            $plan['files'][$file] = ['before' => $code, 'after' => '', 'sets' => array_merge($plan['files'][$file]['sets'] ?? [], [[$path, $value]])];
+        }
+        foreach ($edits as $file => $list) {
+            foreach ($list as $edit) $this->noteComments($file, $edit, $plan);
+            $plan['files'][$file]['after'] = $this->converter->applyEdits($plan['files'][$file]['before'], $list);
+        }
+        ksort($plan['comments'], SORT_NATURAL);
+        $plan['warnings'] = array_values(array_diff(self::warningLines($issues), self::warningLines(Site_draft::check($current, $current, $config))));
+        return $plan;
+    }
+
+    private static function warningLines(array $issues): array
+    {
+        return array_map(function ($line) { return "warning: {$line}"; }, self::issueLines(array_filter($issues, function ($issue) { return $issue['level'] !== 'error'; })));
     }
 
     /** 웹 요청과 운영 환경에서는 파일을 바꾸지 않는다. 명령이 아닌 곳에서 불러도 막히게 여기서 본다 */
@@ -315,7 +371,7 @@ class Resource_applier
             foreach ($edits[$file] ?? [] as [$setting, $new]) $found = array_merge($found, $this->converter->findEdits($code, $setting['range'], $setting['value'], $new, $setting['path']));
             foreach ($found as $edit) {
                 $this->requireWantedPath($edit['path'], $wanted, $file);
-                foreach ($edit['comments'] as $comment) $plan['comments'][$file.$comment['line']] = self::relative($file).":{$comment['line']}: ".self::printable(preg_replace('/\s+/', ' ', $comment['text']));
+                $this->noteComments($file, $edit, $plan);
             }
             $code = $this->converter->applyEdits($code, $found);
             if(isset($change['append'])) $code = $this->append($code, $change['append'], $class, $file);
@@ -575,6 +631,18 @@ class Resource_applier
     private static function issueLines(array $issues): array
     {
         return array_map(function ($issue) { return self::printable("{$issue['path']}: {$issue['message']}"); }, array_values($issues));
+    }
+
+    /** @param string[] $lines 파일과 JSON 의 차이 */
+    private static function stopOnChangedFile(array $lines): void
+    {
+        throw new RuntimeException("the file has changed since this JSON was exported (base_hash does not match). Export it again and redo the change.\n  difference between the file and the JSON:\n  ".implode("\n  ", array_slice($lines, 0, 50)));
+    }
+
+    /** 새로 적는 자리에 있어 사라지는 주석 */
+    private function noteComments(string $file, array $edit, array &$plan): void
+    {
+        foreach ($edit['comments'] as $comment) $plan['comments'][$file.$comment['line']] = self::relative($file).":{$comment['line']}: ".self::printable(preg_replace('/\s+/', ' ', $comment['text']));
     }
 
     /** @param string[] $problems */
