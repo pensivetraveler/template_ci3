@@ -112,6 +112,8 @@ scripts/test.sh all          # 시험 DB 를 새로 만들어 단위·통합 시
 
 ## 템플릿 변경 받기 (core 동기화)
 
+v4.0 에서 v5 로 올릴 때는 [upgrade-v5.md](upgrade-v5.md) 의 순서를 따른다(DB 변경과 켜는 법).
+
 ```bash
 git fetch upstream
 git merge upstream/v3        # 충돌은 프로젝트 쪽 변경을 살려 푼다
