@@ -2,6 +2,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once APPPATH.'traits/BuilderWebPublicBlockTrait.php';
+require_once APPPATH.'traits/BuilderWebDraftTrait.php';
 
 /**
  * 사용자 페이지(web) 바탕 클래스 (docs/builder/v5-web-pages.md 2-4)
@@ -11,6 +12,7 @@ require_once APPPATH.'traits/BuilderWebPublicBlockTrait.php';
 class Common extends MY_Builder_WEB
 {
     use BuilderWebPublicBlockTrait;
+    use BuilderWebDraftTrait;
 
     /** 컨트롤러가 다시 만들지 않아도 methods 에 적으면 열리는 빌더의 화면 함수 */
     private const BUILDER_SCREENS = ['blank', 'list', 'view', 'add', 'edit'];
@@ -78,7 +80,9 @@ class Common extends MY_Builder_WEB
         if(empty($this->routeConfig) || !isset($this->routeConfig['methods'][$this->blockScreenMethod()])) $this->denyUnknownScreen();
 
         if($this->fragment === null) {
-            $method = static::findScreenFunction($method, $this->router->class, $this->routeConfig['properties'], $this->methodConfig);
+            // 블록이 하나도 없는 초안도 widgets 로 그리는 화면이다
+            $config = $this->draftId === null ? $this->methodConfig : ['widgets' => [[]]] + $this->methodConfig;
+            $method = static::findScreenFunction($method, $this->router->class, $this->routeConfig['properties'], $config);
             if($method === '') $this->denyUnknownScreen();
             $this->canonicalPath = $this->getCanonicalPath($method, $params);
         }
@@ -134,10 +138,21 @@ class Common extends MY_Builder_WEB
     {
         parent::checkLoggedIn();
 
+        // 초안은 access 대신 편집 권한으로 연다 (applyDraft 가 보았다)
+        if($this->draftId !== null) return;
         if(is_route_access_allowed($this->access, $this->getUserCd())) return;
 
         // 비로그인 전용 화면(로그인 등)에 온 회원은 안내 없이 옮긴다
         $this->denyScreen($this->access === 'guest' ? '' : lang('Not Authorized'), base_url($this->loggedInRedirect), 403);
+    }
+
+    /** 이 access 로 여는 화면을 지금 보는 사람이 열 수 있는지. 초안에서는 편집자가 아니라 그 화면의 방문자로 본다 */
+    private function isOpenToViewer($access): bool
+    {
+        foreach ($this->draftId === null ? [$this->getUserCd()] : $this->getDraftViewers() as $userCd) {
+            if(!is_route_access_allowed($access, $userCd)) return false;
+        }
+        return true;
     }
 
     private function getUserCd(): ?string
@@ -239,7 +254,8 @@ class Common extends MY_Builder_WEB
         }
 
         $seo = $this->methodConfig['seo'] ?? [];
-        $data['meta'] = get_page_meta(array_merge(is_array($seo) ? $seo : [], $this->seo), $this->getSiteName(), get_site_url(), $this->canonicalPath, $this->access === 'public');
+        $data['meta'] = get_page_meta(array_merge(is_array($seo) ? $seo : [], $this->seo), $this->getSiteName(), get_site_url(), $this->canonicalPath, $this->access === 'public' && $this->draftId === null);
+        $data['isDraft'] = $this->draftId !== null;
 
         $data['hasBuilderScripts'] = $this->needsBuilderScripts();
         if(!$data['hasBuilderScripts']) {
@@ -268,7 +284,7 @@ class Common extends MY_Builder_WEB
     protected function prepareBlockSiteLinks(array $settings): array
     {
         $links = get_site_links($settings['links'] ?? [], $this->config->item('route_config') ?: [], function ($access): bool {
-            return is_route_access_allowed($access, $this->getUserCd());
+            return $this->isOpenToViewer($access);
         }, $this->canonicalPath);
         return ['links' => $links, 'siteName' => $this->getSiteName()];
     }
@@ -310,7 +326,7 @@ class Common extends MY_Builder_WEB
 
     private function canOpen(string $class, string $method): bool
     {
-        return is_route_access_allowed(get_route_access($this->resourceLoader->routeEntry($class), $method), $this->getUserCd());
+        return $this->isOpenToViewer(get_route_access($this->resourceLoader->routeEntry($class), $method));
     }
 
     /** 목록의 버튼·옆 폼 권한: 등록은 add, 수정·삭제는 edit 화면의 access. 적지 않은 화면은 회원만 */

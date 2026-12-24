@@ -30,7 +30,10 @@ trait BuilderWebPublicBlockTrait
         $list = $this->publicReader->getList($settings['resource'], $request, is_int($settings['limit'] ?? null) ? $settings['limit'] : null);
         if($list === null) return $this->skipBlock("widget '{$id}' : resource '{$settings['resource']}' is not public");
         // 끝을 넘은 쪽은 없는 화면이다. 첫 쪽은 비어 있어도 화면이 있다
-        if($list['page'] > max(1, $list['pages'])) $this->denyUnknownScreen();
+        if($list['page'] > max(1, $list['pages'])) {
+            if($this->draftId !== null) return $this->skipBlock("widget '{$id}' : there is no page {$list['page']}");
+            $this->denyUnknownScreen();
+        }
 
         $bind = $settings['bind'];
         $items = array_map(function (array $row) use ($bind, $settings): array {
@@ -46,19 +49,24 @@ trait BuilderWebPublicBlockTrait
         // 검색 결과와 순서만 바꾼 것은 검색 엔진에 내지 않는다. 2쪽부터는 내용이 달라 쪽마다 대표 주소가 있다
         if(count($query)) $this->setSeo(['noindex' => true]);
         elseif($list['page'] > 1) $this->canonicalPath .= "?page={$list['page']}";
+        // 초안의 쪽·검색도 초안으로 이어진다
+        if($this->draftId !== null) $query['draft'] = (string)$this->draftId;
 
         return ['items' => $items, 'list' => array_intersect_key($list, ['page' => 1, 'pages' => 1, 'search' => 1]) + [
             'url' => base_url($this->uri->uri_string()), 'query' => $query, 'hasSearch' => !empty($section['search']),
         ]];
     }
 
-    /** 정의의 prepare: 주소의 키로 찾은 레코드 하나. 없는 행·닫힌 행·틀린 키·공개하지 않은 리소스·틀린 bind 는 모두 같은 404 */
-    protected function prepareBlockRecord(array $settings, string $id): array
+    /** 정의의 prepare: 주소의 키로 찾은 레코드 하나. 없는 행·닫힌 행·틀린 키·공개하지 않은 리소스·틀린 bind 는 모두 같은 404. 초안에서는 자리 표시 */
+    protected function prepareBlockRecord(array $settings, string $id): ?array
     {
         // 화면 주소의 마지막 값(/products/item/12, /products/12). CI 는 주소의 값을 풀지 않고 준다
         $key = $this->fragment === null ? rawurldecode((string)$this->uri->rsegment(3, '')) : $this->input->get('key');
         $row = $this->getBoundSection($settings, $id) === null ? null : $this->publicReader->getRecord($settings['resource'], $key);
-        if($row === null) $this->denyUnknownScreen();
+        if($row === null) {
+            if($this->draftId !== null) return $this->skipBlock("widget '{$id}' : no public record for the key of this address");
+            $this->denyUnknownScreen();
+        }
 
         $this->setRecordSeo($row);
         $bind = $settings['bind'];

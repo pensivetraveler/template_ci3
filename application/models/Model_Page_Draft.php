@@ -31,6 +31,13 @@ class Model_Page_Draft extends Model_Common
         return $row && $row->class === $class && $row->method === $method ? $row : null;
     }
 
+    /** 번호로 찾되 이 화면의 초안일 때만 */
+    public function findDraft(int $draftId, string $platform, string $class, string $method): ?object
+    {
+        $row = $this->findScreen($platform, $class, $method);
+        return $row && (int)$row->draft_id === $draftId ? $row : null;
+    }
+
     /** 화면의 첫 초안. 다른 사람이 먼저 만들었으면 덮지 않고 false */
     public function insertDraft(array $screen, string $doc, string $baseHash, int $userId): bool
     {

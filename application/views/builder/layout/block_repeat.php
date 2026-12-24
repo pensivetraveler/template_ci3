@@ -20,9 +20,9 @@ $pageUrl = function (int $page) use ($list): string {
 <form class="builder-list-search mb-6" method="get" action="<?=html_escape($list['url'])?>" role="search">
 	<label class="visually-hidden" for="<?=$blockId?>-search"><?=html_escape(lang('Search'))?></label>
 	<input class="form-control" type="search" id="<?=$blockId?>-search" name="search" value="<?=html_escape($list['search'])?>" maxlength="<?=Public_reader::MAX_SEARCH_LENGTH?>">
-<?php if(isset($list['query']['sort'])): ?>
-	<input type="hidden" name="sort" value="<?=html_escape($list['query']['sort'])?>">
-<?php endif; ?>
+<?php foreach (array_intersect_key($list['query'], ['sort' => 1, 'draft' => 1]) as $name => $value): ?>
+	<input type="hidden" name="<?=$name?>" value="<?=html_escape($value)?>">
+<?php endforeach; ?>
 	<button class="btn btn-primary flex-shrink-0" type="submit"><?=html_escape(lang('Search'))?></button>
 </form>
 <?php endif; ?>

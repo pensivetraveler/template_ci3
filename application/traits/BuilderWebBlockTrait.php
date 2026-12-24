@@ -698,7 +698,7 @@ trait BuilderWebBlockTrait
             $this->blocks[$id] = $this->withBlock($block, function () use ($block, &$html) {
                 $html = $this->renderBlock($block);
             });
-            $blocks[$block['section']][] = ['class' => $block['columnClass'], 'html' => $html];
+            $blocks[$block['section']][] = ['id' => $id, 'class' => $block['columnClass'], 'html' => $html];
         }
 
         // 남은 블록이 없는 구역은 배경만 남지 않게 그리지 않는다

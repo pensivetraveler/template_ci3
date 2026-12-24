@@ -137,7 +137,7 @@ SortableJS 에는 키보드 조작이 없다(README 에 언급이 없고, 요청
 
 ### 3-3. 초안을 서버가 그리는 규칙
 
-초안은 **믿지 않는 자료**다. 서버의 초안 층 한 곳이 설정을 읽은 직후(`loadConfigs()` 끝, 덮어쓰기 다음)에 바꿔 끼우고, 화면과 fragment 가 같은 길을 지난다.
+초안은 **믿지 않는 자료**다. 서버의 초안 층 한 곳이 설정을 읽은 직후(V2 가 `setRouteConfig()` 로 정함, 9장)에 바꿔 끼우고, 화면과 fragment 가 같은 길을 지난다.
 
 | 규칙 | 까닭 |
 |---|---|
@@ -313,7 +313,7 @@ CREATE TABLE `tbl_page_publish` (
 | W25 | `resource_apply` (v5 문서 3장 + 3-5 의 조건 2~5) | W24 | L | 주석·다른 키 보존, 해시가 다르면 멈춤, 계산하는 파일 거부 | **예** |
 | **첫 편집기** | | | | | |
 | V1 | `tbl_page_draft`(migration), 초안 API(열기·저장·버리기), `canEditPage()`, `PAGE_EDITOR` | – | M | 회원·관리자·비로그인 거부, 나쁜 초안 422, 버전이 다르면 409, `access` 를 넣으면 422 (끝남, 9장) | **예** |
-| V2 | 초안으로 그리기: 화면·fragment 의 `?draft=`, 편집용 표시 | V1 | M | 3-3 의 표 전부. `draft` 없는 요청은 표를 읽지 않음 | **예** |
+| V2 | 초안으로 그리기: 화면·fragment 의 `?draft=`, 편집용 표시 | V1 | M | 3-3 의 표 전부. `draft` 없는 요청은 표를 읽지 않음 (끝남, 9장) | **예** |
 | V3 | **편집 화면 첫 판**: 트리(버튼·키보드로 옮기기·넣기·지우기), 미리보기, 기본 입력(글·선택·스위치·숫자), 저절로 저장, 되돌리기, 기기 폭, JSON 받기 | V2 | L | 정적 블록 네 개로 `/about` 을 키보드만으로 고침. 실제 브라우저 | – |
 | **쓸 만하게** | | | | | |
 | V4 | `controls`·한국어 이름·견본 값, 검사기 규칙. 블록 패널 | V3 | M | `controls` 가 없는 prop 을 가리키면 error. JSON 왕복 | – |
@@ -360,7 +360,6 @@ CREATE TABLE `tbl_page_publish` (
 ## 8. 확인하지 못한 것
 
 - Safari·Firefox·터치 화면에서의 iframe 끌기와 click 가로채기. 끌기는 자동 조작으로 몇 번 해 본 것이다.
-- 회원 전용·비로그인 전용 화면의 초안 그리기. 3-3 의 규칙은 코드(`web/Common::checkLoggedIn`)를 읽고 정했다.
 - quill 이 만드는 마크업과 `sanitize_rich_html()` 의 결과가 편집·저장을 되풀이해도 같은지(V6 에서 본다).
 - 파일을 S3 에 두는 프로젝트에서 이미지 주소가 어떤 모양으로 저장돼야 하는지(V5 에서 본다).
 - 블록이 많은 화면(50개 이상)에서 iframe 을 다시 읽는 시간.
@@ -437,3 +436,49 @@ CREATE TABLE `tbl_page_publish` (
 - `[]` 와 없는 키의 해시가 같다. 파일에 없던 `seo`·`sections` 가 빈 값으로 오면 적지 않아도 된다.
 
 **V9 가 볼 것**: `canEditPage()` 에 `publish` 와 화면별 권한을 더한다. 덮어쓰기 공급자가 켜지면 API 가 읽는 설정에 덮은 값이 섞이므로 `base_hash` 는 덮기 전 값으로 계산해야 한다.
+
+### V2 초안으로 그리기 (빌더-216)
+
+**한 것**
+
+| 자리 | 내용 |
+|---|---|
+| `traits/BuilderWebDraftTrait.php` (`web/Common` 이 씀) | `?draft=` 를 보고 초안을 끼우는 한 곳(`applyDraft`)과 자리 표시. `draft` 가 없으면 바탕 함수를 부르기만 한다 |
+| `web/Common.php` | 초안은 `access` 대신 편집 권한으로 연다. 링크·버튼이 열리는지는 편집자가 아니라 방문자로 본다(`isOpenToViewer`). canonical·공유 정보 없음 |
+| `BuilderWebPublicBlockTrait.php`, `block_repeat.php` | 초안에서 없는 레코드·끝을 넘은 쪽은 404 대신 자리 표시. 쪽 링크와 검색 폼이 `draft` 를 이어 간다 |
+| `widgets.php` | 초안 화면만 칸에 `data-block-id` |
+| `Model_Page_Draft::findDraft()` | 번호와 화면이 모두 맞는 초안만 |
+| `tests/app/integration/PageDraftViewTest.php` | 아래 규칙 전부 |
+
+**정한 것**
+
+- **끼우는 자리는 `loadConfigs()` 끝이 아니라 `setRouteConfig()` 다.** `loadConfigs()` 때는 fragment 요청이 가리키는 메서드를 아직 모른다. 화면과 fragment 가 여기서 만난다.
+- **404 가 먼저다.** `draft` 가 붙은 요청은 로그인 화면으로 옮기지 않고(회원 화면도) 그 자리에서 404 로 끝난다. 본문은 없는 화면·없는 블록의 404 와 같다. 빈 값(`?draft=`)도 404 다. 운영과 편집기를 닫은 곳에서도 같다. 그래서 **사용자 페이지는 `draft` 를 다른 뜻의 쿼리 이름으로 쓸 수 없다.** `/` 만은 전처럼 쿼리를 붙여 첫 화면으로 옮긴다.
+- **초안이라도 열리지 않는 화면**: 지금 파일에 `widgets` 가 없는 화면. 초안 API 의 422 `no_widgets` 와 같은 기준이다.
+- **그릴 때 저장 때와 같은 검사(`Page_draft::check`)를 다시 한다.** 막는 문제가 있는 블록은 그리지 않고 그 자리에 까닭을 적는다. 예외·PHP 경고·DB 오류도 그 블록에서 멈추고 내용은 로그에만 남긴다.
+- **자료를 브라우저가 읽는 블록(목록·검색 폼·폼·상세·댓글·달력·차트·통계 카드)은 자리만 보인다.** API 가 편집자의 로그인으로 답해 방문자는 못 볼 행이 나오기 때문이다. 정의의 `kind` 가 `static`·`trigger` 인 것만 그린다. `block.repeat`·`block.record` 는 누가 보든 같은 `public` 섹션만 읽으므로 그대로 그린다.
+- **모달 버튼과 메뉴 링크는 그 화면의 방문자 모두가 열 수 있을 때만 그린다.** `public`·`guest` 화면은 비로그인, `member` 화면은 등급을 모르는 회원, 등급을 적은 화면은 그 등급 전부로 본다. 위 메뉴·바닥글도 방문자의 것으로 나온다.
+- **헤더**: `X-Frame-Options: SAMEORIGIN` 과 `frame-ancestors 'self'` 가 이미 같은 출처의 iframe 을 허용해 바꾸지 않았다. 초안 요청에만 `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow` 를 더한다(404 포함). 초안을 넣는 서버 캐시는 없다(사이트맵은 파일 설정만 읽는다).
+- `noIndex` 화면의 클래스 주소는 기준 메서드로 옮기지 않고 그 자리에서 그린다. 옮기면 `draft` 가 떨어져 파일 화면이 나온다.
+
+**자리 표시** `<div data-draft-notice="종류">`
+
+| 종류 | 언제 |
+|---|---|
+| `error` | 검사 error, 없는 구역, 공개하지 않은 리소스, 레코드를 못 찾음, 그리다가 오류. 까닭을 괄호에 적는다 |
+| `data` | 방문자의 권한으로 읽는 블록 |
+| `hidden` | 방문자 모두에게 열리지는 않는 화면을 가리키는 버튼 |
+| `empty` | 보일 글자·이미지가 없음 |
+
+**V3 가 볼 것**
+
+- 미리보기 주소는 `/{class}/{method}?draft={draft_id}`, 블록은 `/{class}/fragment/{method}/{id}?draft={draft_id}`. 응답은 전과 같은 `{main, title, html, widgets, assets}` 이다. 저장해야 `draft_id` 가 생기므로 첫 저장 전에는 `draft` 없는 화면을 띄운다. 그 화면에는 `data-block-id` 가 없다.
+- 갈아 끼울 곳은 `[data-block-id="{id}"]` **의 안쪽**이다. `data-widget` 은 자리 표시에 없다. 칸의 폭·숨김·구역은 이 요소와 구역에 있으므로 바뀌면 다시 읽는다. 겹치거나 쓸 수 없는 id 는 `unusable-{순서}` 로 나오는데 API 로 저장한 초안에서는 생기지 않는다.
+- 자리 표시도 200 이다. 404 는 초안을 못 보거나, 초안에 없는 블록이거나, 컨트롤러가 화면 함수를 직접 만든 화면이다. 마지막은 다시 읽기로 된다.
+- `BuilderFragment` 는 이미 화면에 있는 id 를 겹친 것으로 보고 거절한다. 갈아 끼우기에는 `fetch` 로 받아 직접 넣는다. V3 의 정적 블록은 스크립트가 없다.
+- 블록이 없는 구역은 방문자 화면처럼 그리지 않는다. 구역은 트리에서 고른다. 블록이 하나도 없으면 `[data-widgets-empty]` 가 나온다.
+- 레코드 화면은 주소에 키가 있어야 한다(`/products/item/12?draft=`, fragment 는 `?key=12&draft=`). 없으면 그 블록만 `error` 다.
+- 화면 안의 링크와 모달 버튼은 `draft` 를 이어 가지 않는다. 부모가 click·submit 을 막는다(3-2).
+- `seo`·`sections` 자체의 문제는 자리 표시로 알리지 않는다. 개발 환경의 설정 검사 표시(화면 위)와 저장 응답의 `warnings`·`errors` 로 본다.
+
+**V9 가 볼 것**: 고객사 단계의 편집자도 같은 길을 지난다. 권한은 `canEditPage()` 만 넓히면 된다. 새 정적 블록의 `prepareBlock…()` 이 로그인한 사람에 따라 다른 값을 만들면 미리보기에도 편집자의 값이 나오므로, 그런 블록은 `isOpenToViewer()` 처럼 방문자로 보게 만든다.
