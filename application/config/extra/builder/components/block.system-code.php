@@ -10,7 +10,7 @@ return [
     'category' => 'system',
     'version' => 1,
     'props' => [
-        'title' => ['type' => 'lang', 'description' => 'Card title.'],
+        'title' => ['type' => 'lang', 'overridable' => true, 'description' => 'Card title.'],
     ],
     'screen' => ['id' => 'sys-code', 'resource' => 'system', 'method' => 'sysCode', 'api' => 'sysCode'],
     // list 코드 목록(BuilderList), side 그 목록의 옆 폼, big 대분류 폼

@@ -10,7 +10,7 @@ return [
     'category' => 'system',
     'version' => 1,
     'props' => [
-        'title' => ['type' => 'lang', 'description' => 'Card title.'],
+        'title' => ['type' => 'lang', 'overridable' => true, 'description' => 'Card title.'],
     ],
     'screen' => ['id' => 'menu-list', 'resource' => 'system', 'method' => 'menuList', 'api' => 'menuList'],
     'children' => ['form'],

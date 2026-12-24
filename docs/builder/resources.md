@@ -11,6 +11,7 @@
 5. [규칙](#5-규칙)
 6. [확인 명령](#6-확인-명령)
 7. [형식 변환 명령](#7-형식-변환-명령)
+8. [덮어쓰기 층 (꺼져 있음)](#8-덮어쓰기-층-꺼져-있음)
 
 ---
 
@@ -162,3 +163,15 @@ php index.php module/cli resource_to_split admin administrators apply
 **안전장치**
 - 쓴 파일마다 `php -l`로 문법을 확인하고, 하나라도 실패하면 이번에 바꾼 파일을 모두 원래대로 되돌린다.
 - 변환 결과는 git diff로 확인한 뒤 커밋한다.
+
+## 8. 덮어쓰기 층 (꺼져 있음)
+
+v6 의 "개발자 화면은 파일(git), 고객사가 고친 것은 DB 에 따로 저장해 파일 위에 덮는다"를 위한 **읽는 자리**다(v4 8단계, 빌더-180). 템플릿에는 공급자가 없어 아무것도 덮지 않는다. DB 테이블·편집 화면·저장 API 도 없다.
+
+- **자리**: `BuilderCommonTrait::loadConfigs()` 끝의 `Resource_loader::applyOverrides()`. 컨트롤러의 `resourceOverrideProvider()` 가 `Resource_override_provider`(메서드 하나)를 돌려주면 켜진다. 기본은 `null`.
+- **모양**: `overrides($flag)` 는 `[클래스 => [메서드 => [widget id => [settings 키 => 값]]]]`. 요청마다 한 번 부른다. 예: `['dashboard' => ['view' => ['r4m8t2q' => ['title' => '새 글', 'limit' => 10]]]]`.
+- **찾기**: 메서드 설정에 `widgets` 를 적은 화면만 된다. 메서드는 `index` 가 아니라 `methods` 의 이름으로 적는다. 위치 id(`list-1`)는 순서가 바뀌면 다른 블록을 가리키므로, 덮을 블록에는 파일에 `id` 를 적어 둔다.
+- **바꿀 수 있는 키**: 컴포넌트 props 에 `overridable` 로 적힌 것만 — `title`·`label`·`layout`(모달 버튼)·`limit`·`paging`·`isRowNumber`·`display`·`interval`. 구조 값과 다른 설정을 가리키는 값(`resource`·`api`·`method`·`config` 등)은 `overridable` 을 적어도 막힌다. 위젯 추가·삭제·순서와 `colspan` 은 다루지 않는다.
+- **검사**: 값은 props schema 를 통과해야 한다. 막힌 키·틀린 값은 **그 키만** 버리고, 없는 화면·widget id 는 통째로 무시한다. 모두 error 로그(`Resource override skipped - …`)를 남기고 파일 값으로 그린다.
+- `resource_check`·`resource_dump`·형식 변환 명령은 파일 값만 본다.
+- 정하지 않은 것(v6): 파일 원본이 바뀌었을 때 누가 이기는지, 되돌리는 방법([componentization-review.md](componentization-review.md) 8장 9).

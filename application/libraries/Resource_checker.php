@@ -139,6 +139,37 @@ class Resource_checker
         return $this->issues;
     }
 
+    /**
+     * 덮어쓰기 층(Resource_loader::applyOverrides)의 settings 가운데 쓸 수 없는 키: [키 => 이유]
+     * overridable 로 적힌 단순 값만 받는다. 구조 값이나 다른 설정을 가리키는 prop 은 overridable 이어도 받지 않는다(권한·데이터 출처가 바뀐다).
+     */
+    public function checkWidgetOverride($component, array $settings): array
+    {
+        $props = is_string($component) ? ($this->resolve(['type' => 'object', 'extends' => $component])['props'] ?? []) : [];
+        $rejected = [];
+        foreach ($settings as $key => $value) {
+            if(!isset($props[$key])) {
+                $rejected[$key] = 'unknown key';
+            }elseif(!$this->isOverridable($props[$key])) {
+                $rejected[$key] = 'this key cannot be overridden';
+            }else{
+                $this->issues = [];
+                $this->context = [];
+                $this->checkValue($value, $props[$key], (string)$key);
+                if(count($this->issues)) $rejected[$key] = implode(', ', array_column($this->issues, 'message'));
+            }
+        }
+        return $rejected;
+    }
+
+    protected function isOverridable(array $prop): bool
+    {
+        if(empty($prop['overridable']) || !empty($prop['structure'])) return false;
+        if(!in_array($prop['type'] ?? 'mixed', ['string', 'lang', 'int', 'bool'], true)) return false;
+        // ref·route_ref·config_ref·widget_ref …
+        return !count(preg_grep('/ref$/', array_keys($prop)));
+    }
+
     /** 검사할 엔티티 설정 키면 kind, 아니면 '' (builder_* 기본값·*_loaded 는 제외) */
     public function entityKind(string $name): string
     {

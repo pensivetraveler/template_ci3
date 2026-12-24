@@ -13,7 +13,7 @@ return [
     'props' => [
         'resource' => ['type' => 'string', 'ref' => 'url_name', 'route_ref' => true, 'description' => 'route_config class with an excel method. Empty: the resource of the screen. Checked against the import permission of its menu.'],
         'method' => ['type' => 'string', 'ref' => 'url_name', 'description' => 'Excel method of the resource. Empty: first excel method.'],
-        'title' => ['type' => 'lang', 'description' => 'Card title.'],
+        'title' => ['type' => 'lang', 'overridable' => true, 'description' => 'Card title.'],
         'api' => ['type' => 'string', 'pattern' => '^[A-Za-z][A-Za-z0-9_/]*$', 'structure' => true, 'description' => 'API path when it differs from the class name.'],
     ],
     'render' => ['path' => 'block', 'view' => 'block_excel'],

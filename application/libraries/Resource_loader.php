@@ -2,6 +2,19 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 /**
+ * 파일 설정 위에 덮을 값을 돌려주는 공급자 (v6 "파일 원본 + DB 덮어쓰기" 자리, 빌더-180, docs/builder/resources.md 8장).
+ * 템플릿에는 구현이 없다. BuilderCommonTrait::resourceOverrideProvider() 가 돌려주는 것을 쓴다.
+ */
+interface Resource_override_provider
+{
+    /**
+     * 이 플랫폼의 덮어쓰기 전부: [클래스 => [메서드 => [widget id => [settings 키 => 값]]]]. 없으면 [].
+     * 요청마다 한 번 부른다. 값은 믿지 않고 로더가 검사한다.
+     */
+    public function overrides(string $flag): array;
+}
+
+/**
  * 빌더 리소스(엔티티) 설정을 찾는 곳.
  *
  * WEB(MY_Builder_WEB)과 API(MY_Builder_API)가 엔티티별 설정을 찾을 때 모두 이 클래스를 거친다.
@@ -370,6 +383,74 @@ class Resource_loader
         $name = is_string($widget['component'] ?? null) ? preg_replace('/^block\./', '', $widget['component']) : 'widget';
         $name = preg_replace('/[^a-z0-9-]+/', '-', strtolower($name)) ?: 'widget';
         return $name.'-'.($index + 1);
+    }
+
+    /* --------------------------------------------------------------- */
+    /* 덮어쓰기 층 (v4 8단계, 빌더-180) — 지금은 자리만 있고 꺼져 있다       */
+    /* --------------------------------------------------------------- */
+
+    /** 이번 요청에서 버린 덮어쓰기와 이유 (error 로그에도 남긴다) */
+    public array $overrideIssues = [];
+
+    /**
+     * 공급자가 준 값을 route_config 의 widgets settings 위에 덮는다. 공급자가 없으면 아무것도 하지 않는다.
+     * 화면(클래스·메서드)과 widget id 로 찾아, 컴포넌트 props 에 overridable 로 적힌 키만, props schema 를 통과한 값만 쓴다.
+     * 나머지는 그 키만 버리고 파일 값으로 그린다. widget 추가·삭제·순서는 다루지 않는다(v6).
+     * 위치 id 까지 붙은 normalizeConfigs() 뒤에 부른다. CLI(검사·형식 변환)는 파일 값만 봐야 하므로 부르지 않는다.
+     */
+    public function applyOverrides(string $flag, ?Resource_override_provider $provider): void
+    {
+        $overrides = $provider === null ? [] : $provider->overrides($flag);
+        if(!count($overrides)) return;
+
+        require_once __DIR__.'/Resource_checker.php';
+        $checker = new Resource_checker(null, null, $flag);
+        $routes = $this->CI->config->item('route_config') ?: [];
+
+        foreach ($overrides as $class => $methods) {
+            $key = $this->routeKey((string)$class);
+            foreach ((array)$methods as $method => $widgets) {
+                foreach ((array)$widgets as $id => $settings) {
+                    $path = "{$class}/{$method}/{$id}";
+                    $index = $this->findWidgetIndex($routes[$key]['methods'][$method]['widgets'] ?? null, (string)$id);
+                    if($index === null) {
+                        $this->skipOverride($path, 'no such widget');
+                        continue;
+                    }
+                    if(!is_array($settings)) {
+                        $this->skipOverride($path, 'settings must be an array');
+                        continue;
+                    }
+
+                    $widget = $routes[$key]['methods'][$method]['widgets'][$index];
+                    $rejected = $checker->checkWidgetOverride($widget['component'] ?? '', $settings);
+                    foreach ($rejected as $name => $reason) $this->skipOverride("{$path}.{$name}", $reason);
+
+                    $settings = array_diff_key($settings, $rejected);
+                    if(count($settings)) {
+                        $fileSettings = is_array($widget['settings'] ?? null) ? $widget['settings'] : [];
+                        $routes[$key]['methods'][$method]['widgets'][$index]['settings'] = array_merge($fileSettings, $settings);
+                    }
+                }
+            }
+        }
+        $this->CI->config->set_item('route_config', $routes);
+    }
+
+    protected function findWidgetIndex($widgets, string $id): ?int
+    {
+        foreach (is_array($widgets) ? $widgets : [] as $index => $widget) {
+            if(is_array($widget) && ($widget['id'] ?? null) === $id) return $index;
+        }
+        return null;
+    }
+
+    /** 덮어쓰기 값은 파일 밖에서 오므로 로그 한 줄을 나누는 글자를 지운다 */
+    protected function skipOverride(string $path, string $reason): void
+    {
+        $message = preg_replace('/[\x00-\x1F\x7F]+/', ' ', "{$path}: {$reason}");
+        $this->overrideIssues[] = $message;
+        log_message('error', "Resource override skipped - {$message}");
     }
 
     /**

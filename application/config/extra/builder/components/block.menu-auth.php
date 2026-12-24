@@ -10,7 +10,7 @@ return [
     'category' => 'system',
     'version' => 1,
     'props' => [
-        'title' => ['type' => 'lang', 'description' => 'Card title.'],
+        'title' => ['type' => 'lang', 'overridable' => true, 'description' => 'Card title.'],
         'buttons' => ['type' => 'object', 'accepts' => ['object', 'bool'], 'key_ref' => 'url_name', 'values' => 'method_button', 'description' => 'fillDefault, resetDB. false hides a button of the screen.'],
     ],
     // params: 처음 조회할 등급

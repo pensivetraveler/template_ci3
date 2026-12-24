@@ -10,10 +10,10 @@ return [
     'category' => 'action',
     'version' => 1,
     'props' => [
-        'label' => ['type' => 'lang', 'required' => true],
+        'label' => ['type' => 'lang', 'overridable' => true, 'required' => true],
         'source' => ['type' => 'string', 'pattern' => '^[A-Za-z][A-Za-z0-9_]*/[A-Za-z][A-Za-z0-9_]*(/[a-z0-9][a-z0-9-]*)?$', 'structure' => true, 'required' => true, 'source_ref' => true, 'description' => '{class}/{method} or {class}/{method}/{widget id} of an existing screen.'],
         'mode' => ['type' => 'string', 'enum' => ['browse', 'pick', 'manage'], 'default' => 'browse', 'description' => 'For a list. browse: look only. pick: choose one row, the result is {id, text}. manage: add, edit and delete too.'],
-        'layout' => ['type' => 'string', 'enum' => ['modal', 'offcanvas'], 'default' => 'modal'],
+        'layout' => ['type' => 'string', 'overridable' => true, 'enum' => ['modal', 'offcanvas'], 'default' => 'modal'],
         'text' => ['type' => 'field', 'description' => 'pick: field of the row used as text.'],
         'params' => [
             'type' => 'object',

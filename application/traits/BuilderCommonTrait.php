@@ -67,6 +67,16 @@ trait BuilderCommonTrait
         $this->resourceLoader->loadMergedResources($this->flag);
         // 읽은 값 정리: 예전 칸 mode add·edit → create·update, id 없는 widget 에 위치 id (설정 파일은 그대로, resource_check 가 경고)
         $this->resourceLoader->normalizeConfigs();
+        // 파일 설정 위에 덮어쓰기 (꺼져 있음)
+        $this->resourceLoader->applyOverrides($this->flag, $this->resourceOverrideProvider());
+    }
+
+    /**
+     * 화면 블록 설정을 파일 위에 덮을 공급자. 기본은 없음 — v6 에서 채울 자리다 (docs/builder/resources.md 8장).
+     */
+    protected function resourceOverrideProvider(): ?Resource_override_provider
+    {
+        return null;
     }
 
     protected function fillRouteConfigProperties($className, $config = [], $base = []): array

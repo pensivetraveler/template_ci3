@@ -10,7 +10,7 @@ return [
     'category' => 'system',
     'version' => 1,
     'props' => [
-        'title' => ['type' => 'lang', 'description' => 'Card title.'],
+        'title' => ['type' => 'lang', 'overridable' => true, 'description' => 'Card title.'],
     ],
     'screen' => ['id' => 'sys-cfg', 'resource' => 'system', 'method' => 'sysCfg', 'api' => 'sysCfg'],
     // form 환경값 폼, big 카테고리 폼

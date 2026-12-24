@@ -13,7 +13,7 @@ return [
     'props' => [
         'resource' => ['type' => 'string', 'ref' => 'url_name', 'route_ref' => true, 'description' => 'route_config class. Empty: the resource of the screen. Another resource is checked against its own menu permission.'],
         'method' => ['type' => 'string', 'ref' => 'url_name', 'description' => 'Method of the resource whose config is the base. Empty: first matching method.'],
-        'title' => ['type' => 'lang', 'description' => 'Card title.'],
+        'title' => ['type' => 'lang', 'overridable' => true, 'description' => 'Card title.'],
         'config' => ['type' => 'string', 'ref' => 'config_name', 'description' => 'Entity config name used before {class} (resourceConfig).'],
         'api' => ['type' => 'string', 'pattern' => '^[A-Za-z][A-Za-z0-9_/]*$', 'structure' => true, 'description' => 'API path when it differs from the class name.'],
     ],
