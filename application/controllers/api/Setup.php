@@ -41,6 +41,12 @@ class Setup extends Common
             $this->response([
                 'code' => BAD_REQUEST,
             ]);
+        }elseif(!is_string($this->input->post('password')) || trim($this->input->post('password')) === '') {
+            // 로그인은 빈칸 비밀번호를 거부하고, 관리자가 생기면 설치 화면도 닫혀 다시 만들 수 없다 (빌더-276)
+            $this->response([
+                'code' => BAD_REQUEST,
+                'msg' => '비밀번호를 입력해 주세요.',
+            ]);
         }else{
             $columns = $this->getSystemUserColumn();
 

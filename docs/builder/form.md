@@ -352,7 +352,7 @@ JS 가 직접 읽는 attributes:
 - 대상: `type`이 `select`·`radio`·`checkbox`이고, 요청에 값이 있고, 기본 그룹(`group`이 없거나 `base`)인 필드. 빈 값은 `required` 규칙이 맡는다. 다중 값은 배열이나 `seperator` 문자열을 하나씩 본다.
 - 제외(서버가 선택지를 알 수 없거나 믿을 수 없음): `option_attributes`가 비었거나 `option_type`이 `''`·`none`·`blank`·`api`·`script`, 옵션 설정이 없어 더미(Option 1/2)가 되는 `field`·`static`, 선택지가 빈 필드.
 - `option_attributes.validate => false`: 그 필드는 검사하지 않는다(직접 입력도 받는 select 등).
-- 수정(PUT·PATCH)은 지금 저장된 값이면 통과한다 — 선택지가 "사용 중인 것만"이라 그 사이 빠진 값 때문에 저장이 막히지 않게.
+- 수정(식별자가 있는 POST·PUT, PATCH)은 지금 저장된 값이면 통과한다 — 선택지가 "사용 중인 것만"이라 그 사이 빠진 값 때문에 저장이 막히지 않게.
 - 선택지에 없는 값만 막는다. 그 밖의 엔티티 규칙(예: 게시판의 BRD000 제외, 게시글의 게시판 존재)은 엔티티 API 훅에서 따로 확인한다.
 
 ### 6-4. 동적 옵션 (JS, `app-page-form.js`)
@@ -536,7 +536,7 @@ $config['tabs_frames_config'] = [
 |---|---|---|
 | `required` | `notEmpty` | errors.required 필요 |
 | `exact_length[n]` / `min_length[n]` / `max_length[n]` | `stringLength` | 같은 키라 옵션이 합쳐짐 |
-| `min[n]` / `max[n]` | `greaterThan` / `lessThan` | 정수만 |
+| `min[n]` / `max[n]` | `greaterThan` / `lessThan` | n 은 0 이상의 정수만(그 밖은 화면이 무시). 경계 포함, 빈 값 통과 |
 | `matches[f]` | `identical` | |
 | `password_matches[f]` | `identical` | **주의** — compare 함수의 변수 참조 오류로 실행 시 ReferenceError |
 | `required_if_value[f\|v]` | `requiredIfValue` | |
@@ -572,7 +572,8 @@ $config['tabs_frames_config'] = [
 > - **폼 mode 대조**: 화면이 보낸 `_mode`(create·update)가 서버의 판단(식별자 유무)과 다르면 저장하지 않고 422 `mode_mismatch`(param `_mode`)로 답한다(`MY_Builder_API::decideValidationMode()`). 수정 화면에서 식별자가 빠져 새 행이 생기는 것을 막는다. `_mode` 를 보내지 않는 요청(엑셀 가져오기·외부 호출)과 예전 값 `add`·`edit` 는 대조하지 않는다.
 > - `checkUniqueExist()` 는 `_mode=add` 이거나 수정 대상 식별자가 없으면 등록으로 본다. 수정일 때 `editable=true` 가 아닌 고유키는 중복검사를 생략한다.
 > - `required_mod`·`password_matches`·`required_if_empty_data` 의 등록·수정 구분은 빌더 API 에서 식별자 유무로 서버가 정한다(`validationMode`). 요청의 `_mode` 는 빌더 API 밖(인증 화면 등)에서만 쓴다.
-> - CI3 는 빈 값에 `required/isset/matches` 외 규칙을 실행하지 않는다. 서버의 `required_mod`, `required_if_value`, `required_if_empty_data`, `password_matches` 는 빈 값에서 동작하지 않으므로 필수 검사는 클라이언트와 `validateManually()`(notNullList)에 의존한다.
+> - CI3 는 빈 값에 `required/isset/matches` 외 규칙을 실행하지 않는다. `MY_Form_validation::$emptyAwareRules`(`required_mod`, `required_if_value`, `required_if_empty_data`, `password_matches`, `concat`)는 빈 값에도 실행한다. 빈 값인지는 앞 규칙이 바꾼 값으로 보므로 `trim|required_mod[add]` 에 빈칸만 보내면 실패한다.
+> - 수정에서 `password` 칸이 비었거나 빈칸뿐이면 비밀번호를 바꾸지 않는다(`setData()`).
 
 ### 9-3. 커스텀 규칙 (`application/libraries/MY_Form_validation.php`)
 
@@ -587,6 +588,7 @@ $config['tabs_frames_config'] = [
 | `required_if_empty_data[t.f.id]` | add 면 필수, 아니면 DB 값도 비었을 때 필수 |
 | `required_if_empty_file[name\|t.f.id]` | add 면 파일 필수, 아니면 DB 값이 없을 때 파일 필수 |
 | `is_numeric` | PHP is_numeric |
+| `min[n]` / `max[n]` | 숫자이고 n 이상 / 이하(경계 포함). 빈 값은 보지 않는다. 메서드가 없던 때는 PHP 의 `min()`·`max()` 가 불려 범위를 보지 않고 값을 바꿨다 |
 | `is_unique[t.f.key]` | key 값 제외, `del_yn='N'` 만 대상 |
 | `valid_youtube` | Youtube 라이브러리 검증 |
 | `max_files[n\|t.f.id]` | add: 파일 존재, 그 외: DB 개수 < n |
