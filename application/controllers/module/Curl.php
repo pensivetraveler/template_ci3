@@ -23,7 +23,7 @@ class Curl extends Common
 
         parent::__construct();
 
-        if (!$this->session->userdata('token') || !$this->session->userdata('is_admin')) {
+        if (!$this->isSessionTokenCurrent() || !$this->session->userdata('is_admin')) {
             $this->json_response(false, 'Login Needed', [], 401);
         }
 
