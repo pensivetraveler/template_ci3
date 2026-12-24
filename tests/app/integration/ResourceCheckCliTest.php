@@ -3,13 +3,13 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * 템플릿 자체 설정이 schema 검사를 통과한다 (빌더-131, docs/builder/resources.md 6장).
- * CLI 를 그대로 부른다 — 화면 요청과 같은 순서로 분할형·통합형 설정을 읽는다. warning 은 통과(종료 0)다.
+ * CLI 를 그대로 부르되 DB 이름만 시험 DB 로 준다(.env 보다 환경 변수가 먼저다) — 화면 요청과 같은 순서로 분할형·통합형 설정을 읽는다. warning 은 통과(종료 0)다.
  */
 class ResourceCheckCliTest extends TestCase
 {
     private function runCheck(string $flag): array
     {
-        exec('cd '.escapeshellarg(FCPATH).' && php index.php module/cli resource_check '.escapeshellarg($flag).' 2>&1', $output, $code);
+        exec('cd '.escapeshellarg(FCPATH).' && DB_DATABASE='.escapeshellarg(TestDb::name()).' php index.php module/cli resource_check '.escapeshellarg($flag).' 2>&1', $output, $code);
         return [$code, $output];
     }
 

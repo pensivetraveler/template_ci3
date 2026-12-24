@@ -108,7 +108,9 @@ trait BuilderWebBlockTrait
         // 전용 관리 화면의 블록은 화면이 정해져 있다. 설정이 리소스·메서드를 바꿀 수 없다
         $definition = $this->getBlockDefinition($component);
         $screen = $definition['screen'] ?? null;
-        if($screen !== null) $settings = array_merge(array_intersect_key($settings, $definition['props']), ['resource' => $screen['resource'], 'method' => $screen['method'], 'api' => $screen['api'], 'key' => '']);
+        // 정의(props)에 없는 설정은 쓰지 않는다. 검사기는 unknown key 로 알린다
+        $settings = array_intersect_key($settings, $definition['props'] + (($definition['extends'] ?? '') === 'block._base' ? $this->getBlockDefinition('block._base')['props'] : []));
+        if($screen !== null) $settings = array_merge($settings, ['resource' => $screen['resource'], 'method' => $screen['method'], 'api' => $screen['api'], 'key' => '']);
 
         $screenClass = $this->resourceLoader->routeKey($this->router->class);
         $resource = $settings['resource'] ?? '';
@@ -133,7 +135,8 @@ trait BuilderWebBlockTrait
 
         // 로그는 같은 class 라도 화면마다 메뉴가 다르다(오류 로그는 시스템 관리자만) → 지금 화면의 로그가 아니면 그 메뉴로 본다
         // 엑셀 가져오기도 자기를 가리키는 메뉴가 따로 있을 수 있다
-        $ownAuth = $own && (!in_array($kind, ['log', 'excel'], true) || $method === $this->blockScreenMethod());
+        // 그 밖의 블록도 가리키는 화면의 메뉴가 지금 화면의 메뉴와 다르면 그 메뉴로 본다
+        $ownAuth = $own && ($method === $this->blockScreenMethod() || (!in_array($kind, ['log', 'excel'], true) && $this->hasSameMenu($class, $method, $route['properties']['baseMethod'])));
         if($kind === 'log' && !$ownAuth && !$this->hasLogMenu($class, $method, $route['properties']['baseMethod'])) return null;
         $auth = $ownAuth ? $this->pageAuth : $this->getResourceAuth($class, $method, $route['properties']['baseMethod']);
         if($auth === null) return null;
@@ -354,6 +357,15 @@ trait BuilderWebBlockTrait
         if(!count($find($this->fullMenuList))) return !empty($this->sessionData['is_admin']) && !$this->hasClassMenu($this->fullMenuList, $class) ? INIT_AUTH_CHAR : null;
         $visible = $find($this->menuList);
         return count($visible) ? ($visible[0]['menuAuth'] ?? INIT_AUTH_CHAR) : null;
+    }
+
+    /** 같은 class 의 다른 화면이 지금 화면과 같은 메뉴로 열리는지 (자기 메뉴가 없는 화면은 기준 화면의 메뉴로 연다) */
+    protected function hasSameMenu(string $class, string $method, string $baseMethod): bool
+    {
+        $find = function (string $name) use ($class, $baseMethod): array {
+            return $this->findPageMenus($this->fullMenuList, $name, $baseMethod, $class) ?: $this->findPageMenus($this->fullMenuList, $baseMethod, $baseMethod, $class);
+        };
+        return $find($method) === $find($this->blockScreenMethod());
     }
 
     protected function hasClassMenu(array $menus, string $class): bool

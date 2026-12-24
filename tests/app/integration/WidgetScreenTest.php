@@ -49,6 +49,13 @@ class WidgetScreenTest extends ApiTestCase
                         $form('v1', ['resource' => 'articles', 'key' => 1], 'block.view'),
                         ['component' => 'block.list', 'settings' => ['resource' => 'companies', 'formExist' => false, 'buttons' => false, 'actions' => false]],
                     ]),
+                    // 제목을 적은 검색 폼·상세, 정의에 없는 설정
+                    'titled' => $blank([
+                        $list('l1', ['resource' => 'articles', 'filter' => 'f1']),
+                        ['id' => 'f1', 'component' => 'block.filter', 'settings' => ['title' => 'Filter <b>title</b>']],
+                        $form('v1', ['resource' => 'articles', 'key' => 1, 'title' => 'View <b>title</b>'], 'block.view'),
+                        $form('w1', ['resource' => 'categories', 'formStyle' => 'side', 'formConfig' => 'companies']),
+                    ]),
                     // 틀린 설정: 겹치는 id, 모르는 블록, 리소스 없음, 옆 폼 이름과 겹침
                     'broken' => $blank([
                         $list('l1', ['resource' => 'companies']),
@@ -191,6 +198,14 @@ class WidgetScreenTest extends ApiTestCase
             foreach (['main', 'more'] as $tab) $this->assertSame(1, $xpath->query("//*[@id='{$id}-tab-{$tab}']")->length, "$id $tab");
         }
         $this->assertSame(0, $xpath->query('//*[starts-with(@id,"form-tab-")]')->length);
+    }
+
+    public function testTitlesAndUnknownSettings(): void
+    {
+        [$body, , $widgets] = $this->open($this->systemAdmin(), '/admin/widgetdemo/titled');
+        foreach (['Filter', 'View'] as $name) $this->assertStringContainsString("$name &lt;b&gt;title&lt;/b&gt;", $body);
+        [, , $board] = $this->open($this->systemAdmin(), '/admin/widgetdemo/board');
+        $this->assertSame($board['w1']['FORM_DATA'], $widgets['w1']['FORM_DATA'], '정의에 없는 formConfig 는 쓰지 않는다');
     }
 
     public function testBrokenWidgetsAreSkipped(): void

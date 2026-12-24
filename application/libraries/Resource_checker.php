@@ -46,7 +46,10 @@ class Resource_checker
      */
     public function __construct(?array $components = null, ?array $schemas = null, string $platform = '')
     {
-        $this->components = $components ?? self::readDefinitionFiles(self::componentDirs($platform));
+        // 이름이 틀린 정의 파일은 화면(get_builder_components)도 쓰지 않는다
+        $this->components = $components ?? array_filter(self::readDefinitionFiles(self::componentDirs($platform)), function ($definition, $name) {
+            return preg_match('/^(field|block)\.[a-z0-9_][a-z0-9_-]*$/D', $name) && ($definition['name'] ?? null) === $name;
+        }, ARRAY_FILTER_USE_BOTH);
         $this->schemas = $schemas ?? self::readDefinitionFiles([APPPATH.'config/extra/builder/schemas/']);
 
         foreach (array_merge(array_values($this->components), array_values($this->schemas)) as $definition) {
@@ -373,7 +376,7 @@ class Resource_checker
             return;
         }
 
-        if(isset($schema['pattern']) && $value !== '' && !preg_match('~'.$schema['pattern'].'~', $value)) {
+        if(isset($schema['pattern']) && $value !== '' && !preg_match('~'.$schema['pattern'].'~D', $value)) {
             $this->addIssue('error', $path, (!empty($schema['structure']) ? 'structure value' : 'value')." '{$value}' does not match {$schema['pattern']}");
         }
 
@@ -456,6 +459,7 @@ class Resource_checker
         // 메서드 설정 안의 값(widgets)은 그 메서드의 category 에 따라 달라진다
         if(($prop['ref'] ?? '') === 'method_entry') {
             $this->context['method'] = is_array($value) ? $value : [];
+            $this->context['methodName'] = $key;
             $properties = $this->context['method']['properties'] ?? [];
             if(is_array($properties) && !empty($properties['isComments'])) $this->checkCommentTarget($this->context['routeClass'], $properties['commentApi'] ?? '', $this->join($path, 'properties.commentApi'));
         }
@@ -466,7 +470,7 @@ class Resource_checker
     {
         $pattern = $schema['key_pattern'] ?? null;
         if(isset($schema['key_ref'])) $pattern = $this->definitions[$schema['key_ref']]['pattern'] ?? $pattern;
-        if($pattern !== null && !preg_match('~'.$pattern.'~', $key)) {
+        if($pattern !== null && !preg_match('~'.$pattern.'~D', $key)) {
             $this->addIssue('error', $path, "key '{$key}' does not match {$pattern}");
         }
         if(isset($schema['deny_key_pattern']) && preg_match('~'.$schema['deny_key_pattern'].'~i', $key)) {

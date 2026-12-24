@@ -151,16 +151,23 @@ trait ResourceWidgetCheckTrait
 
         $category = $config['category'] ?? '';
         if($category === 'list' && ($config['type'] ?? '') === 'log') $category = 'log';
+        $child = null;
         $widgets = array_filter($config['widgets'] ?? [], 'is_array');
         $screens = array_filter(array_column($this->components, 'screen', 'name'), function ($screen) use ($m, $method) {
             return strcasecmp($screen['resource'], $m[1]) === 0 && $screen['method'] === $method;
         });
         if($widgets) {
-            $ids = array_column(Resource_loader::fillWidgetIds(array_values($widgets)), 'component', 'id');
-            $id = $m[3] ?? array_key_first($ids);
-            $component = $ids[$id] ?? null;
+            $byId = array_column(Resource_loader::fillWidgetIds(array_values($widgets)), null, 'id');
+            $id = $m[3] ?? array_key_first($byId);
+            $component = $byId[$id]['component'] ?? null;
             // 목록에 딸린 옆 폼·상세
-            if($component === null && preg_match('/^(.+)-(side|modal)$/', $id, $child) && in_array($child[2], ['block.list' => ['side', 'modal'], 'block.calendar' => ['modal']][$ids[$child[1]] ?? ''] ?? [], true)) $component = $child[2] === 'side' ? 'block.form' : 'block.view';
+            if($component === null && preg_match('/^(.+)-(side|modal)$/D', $id, $name)) {
+                $owner = $byId[$name[1]] ?? [];
+                if(in_array($name[2], ['block.list' => ['side', 'modal'], 'block.calendar' => ['modal']][$owner['component'] ?? ''] ?? [], true)) {
+                    $child = [$name[2], is_array($owner['settings'] ?? null) ? $owner['settings'] : []];
+                    $component = $name[2] === 'side' ? 'block.form' : 'block.view';
+                }
+            }
         }elseif($screens) {
             // 전용 관리 화면은 그 블록 하나
             $component = in_array($m[3] ?? '', ['', reset($screens)['id']], true) ? key($screens) : null;
@@ -173,13 +180,50 @@ trait ResourceWidgetCheckTrait
                 'excel' => ['excel-import' => 'block.excel-import'],
             ][$category] ?? [];
             $component = $preset[$m[3] ?? array_key_first($preset) ?? ''] ?? null;
+            if($category === 'list' && in_array($m[3] ?? '', ['list-form', 'list-view'], true)) $child = [$m[3] === 'list-form' ? 'side' : 'modal', []];
         }
+        if($child !== null && !$this->hasListChild($child[0], $child[1], $route, $method)) $component = null;
 
         if($component === null) {
             $this->addIssue('error', $path, "'{$source}' has no such block");
         }elseif($needsList && $component !== 'block.list') {
             $this->addIssue('error', $path, "pick needs a block.list, '{$source}' is {$component}");
         }
+    }
+
+    /** 그 목록에 딸린 옆 폼(side)·상세(modal)가 있는지. 화면과 같은 기준이다 (BuilderWebFragmentTrait::hasListChild) */
+    protected function hasListChild(string $role, array $settings, array $route, string $method): bool
+    {
+        $name = $method;
+        $resource = $settings['resource'] ?? '';
+        if($resource !== '') {
+            $routes = $this->config['route_config'] ?? [];
+            $target = is_string($resource) ? ($routes[$resource] ?? $routes[strtolower($resource)] ?? null) : null;
+            // 없는 리소스는 그 블록에서 알린다
+            if(!is_array($target)) return true;
+            if($target !== $route) $name = '';
+            $route = $target;
+        }
+        $methods = array_filter($route['methods'] ?? [], 'is_array');
+        $isList = function (string $key) use ($methods): bool { return ($methods[$key]['category'] ?? '') === 'list' && ($methods[$key]['type'] ?? '') !== 'log'; };
+        if(is_string($settings['method'] ?? null) && $settings['method'] !== '') $name = $settings['method'];
+        elseif(!$isList($name)) $name = (string)(array_values(array_filter(array_map('strval', array_keys($methods)), $isList))[0] ?? '');
+
+        $properties = array_intersect_key($settings, ['viewConfig' => 1, 'formExist' => 1]) + ($methods[$name]['properties'] ?? []);
+        $names = array_map('strval', array_keys($route['methods'] ?? []));
+        $allows = $route['properties']['allows'] ?? [];
+        if(is_array($allows) && count($allows)) $names = array_intersect($names, $allows);
+        if($role === 'modal') return !empty($properties['viewConfig']) || in_array('view', $names, true);
+        return !empty($properties['formExist']) || in_array('add', $names, true) || in_array('edit', $names, true);
+    }
+
+    /** 이 화면이 레코드 하나를 열었는지: 상세, 수정 폼 (BuilderWebBlockTrait::isRecordScreen) */
+    protected function isRecordScreen(): bool
+    {
+        $method = $this->context['method'] ?? [];
+        $category = $method['category'] ?? '';
+        $mode = ($method['mode'] ?? '') ?: (($this->context['methodName'] ?? '') === 'edit' ? 'update' : '');
+        return $category === 'view' || ($category === 'form' && in_array($mode, ['update', 'edit'], true));
     }
 
     /** 댓글 API 를 적지 않으면 게시글 댓글(comments)이라 식별자가 article_id 인 리소스만 된다 (BuilderWebFormTrait::getCommentTarget). 식별자를 알 수 없으면 넘어간다 */
@@ -216,7 +260,7 @@ trait ResourceWidgetCheckTrait
             return;
         }
         $isForeign = $resource !== '' && strcasecmp($resource, $this->context['routeClass']) !== 0;
-        if(in_array($component, ['block.view', 'block.comments'], true) && ($settings['key'] ?? '') === '' && ($isForeign || in_array($category, ['list', 'blank'], true))) {
+        if(in_array($component, ['block.view', 'block.comments'], true) && ($settings['key'] ?? '') === '' && ($isForeign || !$this->isRecordScreen())) {
             $this->addIssue('error', $this->join($path, 'key'), "required - this screen has no record for {$component}");
         }
         if($component === 'block.comments' || ($component === 'block.view' && !empty($settings['isComments']))) {

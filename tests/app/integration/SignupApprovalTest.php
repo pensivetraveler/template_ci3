@@ -90,6 +90,25 @@ class SignupApprovalTest extends ApiTestCase
         $this->assertSame(404, $this->systemAdmin()->request('PATCH', '/admin/api/userApprovals/approve/99999999')->status);
     }
 
+    /** 목록 API 에 회원 번호를 주어도 회원 하나를 주지 않는다 (v4.0 감사: 대기와 상관없는 회원의 행이 나왔다) */
+    public function testListDoesNotGiveOneMember(): void
+    {
+        [$admin] = self::makeUser('USR001');
+        [$member, $userId] = self::makeUser('USR003');
+        [$pending, $pendingId] = self::makeUser('USR003', ['approve_yn' => 'N']);
+        foreach ([$this->login($admin), $this->systemAdmin()] as $client) {
+            foreach (["user_id=$userId", 'user_id=1', "user_id=$pendingId", "user_id[]=$userId", 'user_id='] as $query) {
+                $response = $client->request('GET', "/admin/api/userApprovals?$query");
+                $this->assertSame(403, $response->status, $query);
+                $this->assertStringNotContainsString($member, $response->body, $query);
+            }
+            $list = $client->request('GET', '/admin/api/userApprovals');
+            $this->assertSame(200, $list->status);
+            $this->assertStringContainsString($pending, $list->body);
+            $this->assertStringNotContainsString($member, $list->body);
+        }
+    }
+
     public function testExistingAndAdminMadeAccountsAreNotBlocked(): void
     {
         $this->setUserCfg(['APPROVE_YN' => 'Y']);

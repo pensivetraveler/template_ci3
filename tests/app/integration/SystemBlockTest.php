@@ -91,10 +91,10 @@ class SystemBlockTest extends ApiTestCase
         return $response->body;
     }
 
-    /** 개발 환경의 설정 경고(일부러 틀리게 적은 시험 설정)를 뺀 화면 */
+    /** 개발 환경의 설정 경고(일부러 틀리게 적은 시험 설정)와 요청마다 바뀌는 nonce(찾는 글자와 우연히 겹칠 수 있음)를 뺀 화면 */
     private function output(string $body): string
     {
-        return str_replace('\/', '/', preg_replace('/<h6[^>]*>Builder config check.*?<\/ul>/s', '', $body));
+        return str_replace('\/', '/', preg_replace(['/<h6[^>]*>Builder config check.*?<\/ul>/s', '/ nonce="[^"]*"/'], '', $body));
     }
 
     private function assertNoSystemBlocks(string $body): void

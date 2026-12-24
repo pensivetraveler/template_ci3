@@ -178,10 +178,10 @@ class ResourceCheckerTest extends TestCase
     }
 
     /** 화면 하나의 widgets 를 검사한 결과 */
-    private function checkWidgets(array $widgets, string $category = 'blank'): array
+    private function checkWidgets(array $widgets, string $category = 'blank', array $methods = []): array
     {
         $route = $this->base()['route_config'];
-        $route['items']['methods']['board'] = ['category' => $category, 'widgets' => $widgets];
+        $route['items']['methods'] += $methods + ['board' => ['category' => $category, 'widgets' => $widgets]];
         return $this->check(['route_config' => $route]);
     }
 
@@ -313,7 +313,7 @@ class ResourceCheckerTest extends TestCase
         // 달력에 딸린 상세의 이름, 그것을 가리키는 주소
         $items = ['id' => 'cal0001', 'component' => 'block.calendar', 'settings' => ['resource' => 'items', 'start' => 'created_dt', 'title_field' => 'name']];
         $open = function (string $id): array { return ['id' => 'btn0001', 'component' => 'block.modal-trigger', 'settings' => ['label' => 'a', 'source' => "items/board/$id"]]; };
-        $this->assertSame([], $this->checkWidgets([$items, $open('cal0001-modal')], 'blank'));
+        $this->assertSame([], $this->checkWidgets([$items, $open('cal0001-modal')], 'blank', ['view' => ['category' => 'view', 'type' => 'page', 'subtype' => 'base']]));
         $this->assertStringContainsString('has no such block', implode("\n", $this->lines($this->checkWidgets([$items, $open('cal0001-side')]), 'error')));
         $this->assertStringContainsString("is taken by the modal block of calendar 'cal0001'", implode("\n", $this->lines($this->checkWidgets([$items, ['id' => 'cal0001-modal'] + $items]), 'error')));
 
@@ -478,6 +478,46 @@ class ResourceCheckerTest extends TestCase
         $this->assertStringContainsString('pick needs a block.list', $check(['picker' => ['source' => 'items/list/list-form'] + $picker]));
         $this->assertStringContainsString('not supported in a group', $check(['picker' => $picker, 'group' => 'g1']));
         $this->assertStringContainsString('picker: unknown key', $check(['picker' => $picker, 'subtype' => 'base']));
+    }
+
+    /** 검사기가 화면보다 느슨하지 않다 (v4.0 감사) */
+    public function testCheckerFollowsTheScreenRules(): void
+    {
+        $errors = function (array $methods, array $properties = []): string {
+            $route = $this->base()['route_config'];
+            $route['items']['properties'] += $properties;
+            $route['items']['methods'] = $methods + $route['items']['methods'];
+            return implode("\n", $this->lines($this->check(['route_config' => $route]), 'error'));
+        };
+        $board = function (string $source, array $settings = []): array {
+            return ['board' => ['category' => 'blank', 'widgets' => [
+                ['id' => 'list001', 'component' => 'block.list', 'settings' => ['resource' => 'items'] + $settings],
+                ['id' => 'btn0001', 'component' => 'block.modal-trigger', 'settings' => ['label' => 'Open', 'source' => $source]],
+            ]]];
+        };
+        $plain = ['list' => ['category' => 'list', 'type' => 'table', 'subtype' => 'datatable']];
+        $view = ['view' => ['category' => 'view', 'type' => 'page', 'subtype' => 'base']];
+
+        // 딸린 폼·상세가 없는 목록
+        foreach (['items/list/list-form', 'items/list/list-view', 'items/board/list001-side', 'items/board/list001-modal'] as $source) {
+            $this->assertStringContainsString("'{$source}' has no such block", $errors($plain + $board($source)), $source);
+        }
+        $this->assertSame('', $errors($board('items/list/list-form')));
+        $this->assertSame('', $errors($plain + $board('items/board/list001-side', ['formExist' => true])));
+        $this->assertStringContainsString('has no such block', $errors($board('items/board/list001-side', ['formExist' => false])));
+        $this->assertSame('', $errors($plain + $view + $board('items/list/list-view')));
+        $this->assertStringContainsString('has no such block', $errors($plain + $view + $board('items/list/list-view'), ['allows' => ['list', 'board']]));
+
+        // 레코드를 연 화면은 상세와 수정 폼뿐이다
+        $block = [['id' => 'x', 'component' => 'block.view']];
+        $form = ['category' => 'form', 'type' => 'base', 'widgets' => $block];
+        foreach ([['add' => $form], ['write' => $form], ['write' => ['mode' => 'create'] + $form], ['write' => ['category' => 'base', 'widgets' => $block]]] as $methods) {
+            $this->assertStringContainsString('settings.key: required', $errors($methods), json_encode($methods));
+        }
+        foreach ([['edit' => $form], ['write' => ['mode' => 'update'] + $form]] as $methods) $this->assertStringNotContainsString('settings.key', $errors($methods), json_encode($methods));
+
+        // 끝의 줄바꿈
+        $this->assertStringContainsString('does not match', $errors(['board' => ['category' => 'blank', 'widgets' => [['id' => "list001\n", 'component' => 'block.list', 'settings' => ['resource' => 'items']]]]]));
     }
 
     public function testPositionIdsAvoidWrittenIds(): void

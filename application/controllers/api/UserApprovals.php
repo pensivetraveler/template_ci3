@@ -31,6 +31,8 @@ class UserApprovals extends Common
 
         $isApprove = $http === 'patch' && $object === 'approve';
         if(!$isApprove && !($http === 'get' && $object === 'index' && !count($arguments))) $this->denyApiPermission('endpoint');
+        // ?user_id= 를 주면 빌더가 목록 대신 회원 하나를 대기 조건 없이 준다
+        if(!$isApprove && $this->input->get($this->Model->identifier) !== null) $this->denyApiPermission('endpoint');
     }
 
     protected function beforeList($data): array

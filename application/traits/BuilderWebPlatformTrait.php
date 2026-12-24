@@ -83,6 +83,8 @@ trait BuilderWebPlatformTrait
                     $valid = true;
                 }
             }else{
+                // 부모가 권한을 보지 않아도 하위 메뉴는 자기 권한으로 거른다
+                if($item['isSubMenu']) $item['subMenu'] = $this->setupPlatformMenuAuth($item['subMenu'], $authList);
                 $valid = true;
             }
 

@@ -4,7 +4,7 @@
 #  - DB: 개발 DB(template)를 복사한 template_preview. 업로드 파일도 복사본이라 저장·삭제해 봐도 개발 자료는 바뀌지 않는다. 로그인 계정은 개발 DB 와 같다
 #  - up 을 다시 하면 복사부터 새로 한다(전에 입력한 것은 사라짐). down 은 컨테이너와 복사본을 지운다
 #  - 주소는 127.0.0.1 로 연다: localhost 로 열면 8080 과 쿠키를 같이 써서 서로 로그아웃된다
-#  - 메일은 보내지 않는다(MAIL_HOST 비움)
+#  - 메일·문자·S3·결제 등 바깥 서비스 값은 비운다. 여기 없는 이름의 키를 더 쓰는 프로젝트는 아래 sed 에 더한다
 #  - 비밀번호 없이 보기: http://127.0.0.1:8090/preview-login 을 열면 시스템 관리자로 로그인된다. 이 컨테이너에만 있는 주소다(preview-login.php)
 set -eu
 cd "$(dirname "$0")/.."
@@ -33,10 +33,10 @@ SRC=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/www/html"}}
 [ "$SRC" = "$MAIN" ] || { echo "$WEB 가 다른 폴더를 마운트하고 있습니다: $SRC"; exit 2; }
 
 down
-dbroot 'set -e; export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"
+dbroot 'set -e; trap "rm -f /tmp/preview.sql" EXIT; export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"
     mariadb -uroot -e "CREATE DATABASE '"$DBNAME"' CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci; GRANT ALL ON '"$DBNAME"'.* TO \"$MARIADB_USER\"@\"%\""
     mariadb-dump -uroot --single-transaction "$MARIADB_DATABASE" > /tmp/preview.sql
-    mariadb -uroot '"$DBNAME"' < /tmp/preview.sql; rm -f /tmp/preview.sql'
+    mariadb -uroot '"$DBNAME"' < /tmp/preview.sql'
 
 # vendor·.env.development 는 작업 트리에서 ../../../ 링크라 컨테이너 안에서는 /vendor·/.env.development 를 가리킨다
 mkdir -p public/uploads
@@ -45,7 +45,8 @@ docker run -d --name "$NAME" --network "$(docker inspect -f '{{range $k, $v := .
     -v "$PWD:/var/www/html" -v "$MAIN/vendor:/vendor:ro" -v "$MAIN/docker/.env.docker:/src/env:ro" -v "$PWD/scripts/preview-login.php:/src/preview-login.php:ro" ${UPLOADS[@]+"${UPLOADS[@]}"} \
     -v /var/www/html/public/uploads -v /var/www/html/application/cache \
     "$(docker inspect -f '{{.Config.Image}}' "$WEB")" sh -c '
-        sed "s/^DB_DATABASE=.*/DB_DATABASE='"$DBNAME"'/; s/^MAIL_HOST=.*/MAIL_HOST=/" /src/env > /.env.development
+        sed "s/^DB_DATABASE=.*/DB_DATABASE='"$DBNAME"'/; s/^\(MAIL_\|AWS_\|NCLOUD_\|SMS_\|KCP_\|IMPORT_\|NAVER_PAY_\|CHANNELTALK_\|MIX_PUSHER_\)\([A-Z0-9_]*\)=.*/\1\2=/" /src/env > /.env.development
+        grep -q "^DB_DATABASE='"$DBNAME"'\$" /.env.development || { echo "env 에 DB_DATABASE 줄이 없습니다 - 개발 DB 를 쓰지 않도록 멈춥니다"; exit 1; }
         printf "Alias /preview-login /src/preview-login.php\n<Files preview-login.php>\nRequire all granted\n</Files>\n" > /etc/apache2/conf-enabled/preview-login.conf
         [ -d /src/uploads ] && cp -R /src/uploads/. /var/www/html/public/uploads/
         chown -R www-data:www-data /var/www/html/public/uploads /var/www/html/application/cache

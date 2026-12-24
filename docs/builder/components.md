@@ -242,6 +242,8 @@ $(function () {                                      // 마운트 뒤에 돈다.
 
 공통 settings (`block._base`): `resource`(route 클래스. 없으면 이 화면의 리소스), `method`(바탕으로 삼을 그 리소스의 메서드. 없으면 종류가 맞는 첫 메서드), `title`, `config`(`resourceConfig` 대신), `api`(API 이름이 클래스 이름과 다를 때).
 
+정의 파일의 `props`(와 `extends` 한 `block._base`)에 없는 settings 는 검사기가 `unknown key` 로 알리고 화면도 쓰지 않는다. 같은 class 의 다른 화면(`method`)을 가리키는 블록은 그 화면을 가리키는 메뉴가 따로 있으면 그 메뉴의 권한으로 본다.
+
 - **바탕 설정**: 블록은 그 리소스 메서드의 설정을 그대로 쓰고 `settings` 가 덮는다. 폼·상세 메서드가 없는 리소스(목록 옆 폼만 있음)는 그 목록의 `formConfig`·`viewConfig` 로 만든다.
 - **이동 버튼**: `actions`·`buttons` 는 블록의 settings 다. 화면 설정의 같은 키는 자기 리소스 블록의 바탕값으로 읽는다(호환용).
 - **목록**: `limit` 은 한 쪽의 행 수이고, `paging: false` 와 같이 쓰면 앞의 그만큼만 보여 준다. 옆 폼·모달 상세는 목록에 딸려 `{id}-side`·`{id}-modal` 이 된다(이 이름은 다른 블록에 쓰지 않는다).

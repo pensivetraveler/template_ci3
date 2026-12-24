@@ -3,14 +3,15 @@
  * 미리보기 서버(scripts/preview.sh)에 비밀번호 없이 로그인: http://127.0.0.1:8090/preview-login
  * preview.sh 가 그 컨테이너의 Apache 에만 이 주소를 연결한다. 앱에는 로그인을 건너뛰는 코드가 없다.
  * 앱의 자동 로그인(config/extra/autologin_config.php)에 쓰는 키를 복사본 DB 에 만들어 쿠키로 준다.
- * 복사본 DB(template_preview)와 127.0.0.1:8090 이 아니면 404.
+ * 복사본 DB(template_preview)와 127.0.0.1:8090 이 아니면 404. 다른 사이트가 이 주소로 보낸 것도 404(주소창에 직접 연 것만).
  */
 $env = [];
 if (is_file('/.env.development') && is_file('/vendor/autoload.php')) {
     require '/vendor/autoload.php';
     $env = (new Symfony\Component\Dotenv\Dotenv())->parse(file_get_contents('/.env.development'));
 }
-if (($env['DB_DATABASE'] ?? '') !== 'template_preview' || ($_SERVER['HTTP_HOST'] ?? '') !== '127.0.0.1:8090') {
+if (($env['DB_DATABASE'] ?? '') !== 'template_preview' || ($_SERVER['HTTP_HOST'] ?? '') !== '127.0.0.1:8090'
+    || !in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '', ['none', 'same-origin'], true)) {
     http_response_code(404);
     exit('Not Found');
 }

@@ -41,20 +41,24 @@ trait DemoResource
         self::$demoFiles[] = $file;
     }
 
-    private static function addDemoMenu(string $class): void
+    /** @param bool $underOpenParent 권한을 보지 않는(isAuth false) 상위 메뉴 아래에 둔다 */
+    private static function addDemoMenu(string $class, string $method = 'index', bool $underOpenParent = false): void
     {
-        if (self::menuExists($class)) return;
+        if (self::menuExists($class, $method)) return;
         $row = array_diff_key(TestDb::row("SELECT * FROM tbl_menu WHERE class = 'articles' LIMIT 1"), ['menu_id' => 1]);
         $row['class'] = $class;
+        $row['method'] = $method;
         $values = array_map(function ($value) { return $value === null ? 'NULL' : "'".TestDb::esc((string)$value)."'"; }, $row);
         TestDb::exec('INSERT INTO tbl_menu (`'.implode('`,`', array_keys($row)).'`) VALUES ('.implode(',', $values).')');
 
         // 화면은 메뉴를 파일 캐시에서 읽는다. 캐시를 지우면 메뉴 행이 모두 새로 만들어져 다른 시험의 menu_id 가 바뀌므로 항목만 더한다
-        self::$demoMenuCache = file_get_contents(APPPATH.'cache/menu_done');
-        $cache = unserialize(self::$demoMenuCache);
-        $cache['data'][] = array_merge($cache['data'][0], [
-            'menuId' => self::menuId($class), 'title' => 'Demo', 'class' => $class, 'method' => 'index', 'isAuth' => 1, 'isSubMenu' => 0, 'subMenu' => [],
+        $content = file_get_contents(APPPATH.'cache/menu_done');
+        self::$demoMenuCache = self::$demoMenuCache ?? $content;
+        $cache = unserialize($content);
+        $menu = array_merge($cache['data'][0], [
+            'menuId' => self::menuId($class, $method), 'title' => 'Demo', 'class' => $class, 'method' => $method, 'isAuth' => 1, 'isSubMenu' => 0, 'subMenu' => [],
         ]);
+        $cache['data'][] = $underOpenParent ? array_merge($menu, ['menuId' => 0, 'class' => '', 'method' => '', 'isAuth' => 0, 'isSubMenu' => 1, 'subMenu' => [$menu]]) : $menu;
         file_put_contents(APPPATH.'cache/menu_done', serialize($cache));
     }
 }

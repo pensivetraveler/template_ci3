@@ -75,5 +75,5 @@ stash 는 작업 트리끼리 같이 쓰므로 맨 `git stash`/`git stash pop`�
 
 - 컨테이너(`template-ci3-web-1`)는 원래 체크아웃을 `/var/www/html` 로 마운트한다. 작업 트리는 그 아래 `.claude/worktrees/<이슈>` 로 보인다. 그래서 작업 트리는 반드시 원래 체크아웃의 `.claude/worktrees/` 아래에 만든다.
 - `scripts/test.sh` 는 실행한 작업 트리의 코드로 시험한다(코드를 컨테이너 안에 복사해 개발·운영 환경을 동시에 돌린다, [tests/app/README.md](../tests/app/README.md)). 작업 트리끼리는 잠금(`/tmp/template_ci3_test.lock`)으로 한 번에 하나만 돈다.
-- `scripts/preview.sh`(v4 에 있음)는 실행한 작업 트리를 http://127.0.0.1:8090/admin 에 띄운다. 개발 DB 와 업로드 파일의 복사본을 써서 저장·삭제해 봐도 개발 자료는 그대로다. 로그인 계정은 개발 DB 와 같고, http://127.0.0.1:8090/preview-login 을 열면 비밀번호 없이 시스템 관리자로 들어간다(미리보기 컨테이너에만 있는 주소, `scripts/preview-login.php`). 한 번에 한 작업 트리만 뜨고, 다시 실행하면 복사부터 새로 한다. 끝나면 `scripts/preview.sh down`.
+- `scripts/preview.sh`(v4 에 있음)는 실행한 작업 트리를 http://127.0.0.1:8090/admin 에 띄운다. 개발 DB 와 업로드 파일의 복사본을 써서 저장·삭제해 봐도 개발 자료는 그대로다. 로그인 계정은 개발 DB 와 같고, http://127.0.0.1:8090/preview-login 을 열면 비밀번호 없이 시스템 관리자로 들어간다(미리보기 컨테이너에만 있는 주소, `scripts/preview-login.php`). 이 주소는 주소창에 직접 열 때만 동작하고 다른 사이트에서 넘어오면 404 다. 메일·문자·S3·결제 등 바깥 서비스 값은 비워 둔다. 한 번에 한 작업 트리만 뜨고, 다시 실행하면 복사부터 새로 한다. 끝나면 `scripts/preview.sh down`.
 - `scripts/worktree-setup.sh` 는 커밋하지 않는 `vendor`·`.dev-vendor`·`node_modules`·`.env.development` 를 원래 체크아웃에 상대 경로 링크로 잇는다. 호스트와 컨테이너 양쪽에서 같은 곳을 가리킨다. 의존성을 바꾸는 이슈(composer·npm)는 상위 세션과 먼저 정한다.
