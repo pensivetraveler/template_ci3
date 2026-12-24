@@ -379,7 +379,7 @@ class PageDraftViewTest extends ApiTestCase
     public function testRefusedShapesStillOpen(): void
     {
         $this->needsOpenEditor();
-        foreach (json_decode(file_get_contents(FCPATH.'tests/app/fixtures/page_draft/examples.json'), true)['bad'] as $case) {
+        foreach (json_decode(file_get_contents(FCPATH.'tests/contract/draft.json'), true)['bad'] as $case) {
             TestDb::exec('DELETE FROM tbl_page_draft');
             $id = self::draft($case['screen']);
             $page = $this->open("/about?draft=$id");

@@ -387,7 +387,7 @@ CREATE TABLE `tbl_page_publish` (
 | `canEditPage($platform, $class, $method)` (`BuilderCommonTrait`) | 화면과 API 가 함께 쓴다. `file` 에서는 `web` 만, 지금 토큰인 세션의 `USR000` 만. 등급·삭제·탈퇴는 DB 에서 다시 본다 |
 | `libraries/Page_draft.php` | 초안의 거절·정리·검사·해시·JSON. DB 와 권한은 모른다 |
 | `controllers/api/PageDrafts.php`, `Model_Page_Draft` | 아래 API |
-| `tests/app/fixtures/page_draft/examples.json` | 좋은 JSON·나쁜 JSON(알려야 할 칸)·해시 예제. v7 의 다른 언어 구현도 쓴다 |
+| `tests/contract/draft.json` | 좋은 JSON·나쁜 JSON(알려야 할 칸)·해시 예제. v7 의 다른 언어 구현도 쓴다 |
 
 **API** `/api/pageDrafts?class=about&method=index`. 화면은 번호가 아니라 이름으로 가리킨다. 첫 저장 전에는 번호가 없고, 권한을 볼 때 화면을 먼저 알아야 하기 때문이다.
 

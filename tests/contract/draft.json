@@ -1,5 +1,5 @@
 {
-  "about": "Page draft examples for docs/builder/v6-visual-builder.md 3-4, 3-5. good: saved without errors. bad: errors are the paths that must be reported (others may be). hash: base_hash of the screen.",
+  "about": "Page draft (the screen {seo, sections, widgets} an editor saves), for editors and checkers in any language. How to read it: docs/builder/v7-docs-and-languages.md 3-4; the rules: v6-visual-builder.md 3-4, 3-5. good: saved without errors. bad: errors are the paths that must be reported (others may be), rule is a rule of check.json, or draft_* for what is refused before the check. hash: base_hash of the screen.",
   "good": [
     {
       "name": "empty screen",
@@ -114,6 +114,7 @@
   "bad": [
     {
       "name": "access",
+      "rule": "draft_key",
       "errors": [
         "access"
       ],
@@ -148,6 +149,7 @@
     },
     {
       "name": "category",
+      "rule": "draft_key",
       "errors": [
         "category"
       ],
@@ -182,6 +184,7 @@
     },
     {
       "name": "public",
+      "rule": "draft_key",
       "errors": [
         "public"
       ],
@@ -220,6 +223,7 @@
     },
     {
       "name": "route",
+      "rule": "draft_key",
       "errors": [
         "route"
       ],
@@ -254,6 +258,7 @@
     },
     {
       "name": "versions is written by the server",
+      "rule": "draft_key",
       "errors": [
         "versions"
       ],
@@ -288,6 +293,7 @@
     },
     {
       "name": "missing keys",
+      "rule": "draft_required",
       "errors": [
         "sections",
         "widgets"
@@ -298,6 +304,7 @@
     },
     {
       "name": "wrong types",
+      "rule": "draft_type",
       "errors": [
         "seo",
         "sections",
@@ -311,6 +318,7 @@
     },
     {
       "name": "widgets is an object",
+      "rule": "type",
       "errors": [
         "widgets"
       ],
@@ -344,6 +352,7 @@
     },
     {
       "name": "unknown seo key",
+      "rule": "unknown_key",
       "errors": [
         "seo.robots"
       ],
@@ -379,6 +388,7 @@
     },
     {
       "name": "share image address",
+      "rule": "pattern",
       "errors": [
         "seo.image"
       ],
@@ -414,6 +424,7 @@
     },
     {
       "name": "seo.bind without a record",
+      "rule": "seo_bind",
       "errors": [
         "seo.bind"
       ],
@@ -451,6 +462,7 @@
     },
     {
       "name": "unknown section key",
+      "rule": "unknown_key",
       "errors": [
         "sections[0].style"
       ],
@@ -476,6 +488,7 @@
     },
     {
       "name": "section color code",
+      "rule": "enum",
       "errors": [
         "sections[0].background"
       ],
@@ -501,6 +514,7 @@
     },
     {
       "name": "section id twice",
+      "rule": "section_id",
       "errors": [
         "sections[1].id"
       ],
@@ -528,6 +542,7 @@
     },
     {
       "name": "empty section id",
+      "rule": "section_id",
       "errors": [
         "sections[1].id"
       ],
@@ -555,6 +570,7 @@
     },
     {
       "name": "unknown section",
+      "rule": "section_ref",
       "errors": [
         "widgets[0].section"
       ],
@@ -588,6 +604,7 @@
     },
     {
       "name": "widget is not an object",
+      "rule": "type",
       "errors": [
         "widgets[0]"
       ],
@@ -614,6 +631,7 @@
     },
     {
       "name": "unknown widget key",
+      "rule": "unknown_key",
       "errors": [
         "widgets[0].access"
       ],
@@ -648,6 +666,7 @@
     },
     {
       "name": "widget id shape",
+      "rule": "pattern",
       "errors": [
         "widgets[0].id"
       ],
@@ -681,6 +700,7 @@
     },
     {
       "name": "widget id twice",
+      "rule": "widget_id",
       "errors": [
         "widgets[1].id"
       ],
@@ -722,6 +742,7 @@
     },
     {
       "name": "component missing",
+      "rule": "required",
       "errors": [
         "widgets[0].component"
       ],
@@ -750,6 +771,7 @@
     },
     {
       "name": "component empty",
+      "rule": "widget_component",
       "errors": [
         "widgets[0].component"
       ],
@@ -783,6 +805,7 @@
     },
     {
       "name": "component unknown",
+      "rule": "component_ref",
       "errors": [
         "widgets[0].component"
       ],
@@ -816,6 +839,7 @@
     },
     {
       "name": "component path",
+      "rule": "pattern",
       "errors": [
         "widgets[0].component"
       ],
@@ -849,6 +873,7 @@
     },
     {
       "name": "component of the admin platform",
+      "rule": "block_definition",
       "errors": [
         "widgets[0].component"
       ],
@@ -879,6 +904,7 @@
     },
     {
       "name": "colspan out of range",
+      "rule": "range",
       "errors": [
         "widgets[0].colspan"
       ],
@@ -913,6 +939,7 @@
     },
     {
       "name": "setting unknown",
+      "rule": "unknown_key",
       "errors": [
         "widgets[0].settings.onclick"
       ],
@@ -945,6 +972,7 @@
     },
     {
       "name": "setting type",
+      "rule": "type",
       "errors": [
         "widgets[0].settings.title"
       ],
@@ -979,6 +1007,7 @@
     },
     {
       "name": "setting enum",
+      "rule": "enum",
       "errors": [
         "widgets[0].settings.level"
       ],
@@ -1011,6 +1040,7 @@
     },
     {
       "name": "javascript link",
+      "rule": "url_ref",
       "errors": [
         "widgets[0].settings.url"
       ],
@@ -1044,6 +1074,7 @@
     },
     {
       "name": "image without alt",
+      "rule": "required",
       "errors": [
         "widgets[0].settings.alt"
       ],
@@ -1076,6 +1107,7 @@
     },
     {
       "name": "data image",
+      "rule": "url_ref",
       "errors": [
         "widgets[0].settings.src"
       ],
@@ -1109,6 +1141,7 @@
     },
     {
       "name": "card without title",
+      "rule": "required",
       "errors": [
         "widgets[0].settings.items[1].title"
       ],
@@ -1148,6 +1181,7 @@
     },
     {
       "name": "resource that is not public",
+      "rule": "public_resource",
       "errors": [
         "widgets[0].settings.resource"
       ],
@@ -1247,6 +1281,42 @@
         ]
       },
       "hash": "eec318cb6b4a93946e275eb72979c15234269b0f8099ea4c0abcd89d55492cb8"
+    },
+    {
+      "name": "number keys are sorted as text: 10 before 9",
+      "screen": {
+        "seo": {},
+        "sections": [],
+        "widgets": [
+          {
+            "id": "c5k1t9w",
+            "component": "block.calendar",
+            "settings": {
+              "color": "kind",
+              "colors": {
+                "9": "info",
+                "10": "danger"
+              }
+            }
+          }
+        ]
+      },
+      "hash": "57ffcb9d1590ff60be069f784057ecd9eecffa839b3ad90c99fcdc0112ae57da"
+    },
+    {
+      "name": "an empty object is written as []",
+      "screen": {
+        "seo": {},
+        "sections": [],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "settings": {}
+          }
+        ]
+      },
+      "hash": "dc93fddcb95970ec39f2e8fc2f087468d47ea065b1e24c8f9f26c5d755ca99b8"
     }
   ]
 }

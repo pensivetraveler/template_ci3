@@ -57,7 +57,7 @@ class ResourceExportTest extends TestCase
         $this->assertNull($find("<?php if(X) { return ['a' => 1]; } return ['a' => 1];", ['a']));
     }
 
-    /** 해시 값은 v6 의 Page_draft(빌더-213, tests/app/fixtures/page_draft/examples.json)와 같은 예제다 */
+    /** 해시 값은 v6 의 Page_draft(빌더-213, tests/contract/draft.json)와 같은 예제다 */
     public function testHashRule(): void
     {
         $method = ['access' => 'public', 'seo' => ['title' => '소개/About', 'description' => "\u{2028}"], 'sections' => [['id' => 'intro', 'width' => 'narrow']],

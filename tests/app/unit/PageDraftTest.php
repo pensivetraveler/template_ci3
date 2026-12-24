@@ -6,13 +6,13 @@ require_once APPPATH.'helpers/builder/builder_api_helper.php';
 
 /**
  * 화면 초안의 검사·정리·해시 (빌더-213, docs/builder/v6-visual-builder.md 3-3·3-4).
- * 예제는 fixtures/page_draft/examples.json — 다른 언어 구현(v7)도 같은 파일로 견준다. API 와 권한은 integration/PageDraftApiTest
+ * 예제는 tests/contract/draft.json — 다른 언어 구현(v7)도 같은 파일로 견준다. API 와 권한은 integration/PageDraftApiTest
  */
 class PageDraftTest extends TestCase
 {
     private static function examples(string $kind): array
     {
-        return json_decode(file_get_contents(FCPATH.'tests/app/fixtures/page_draft/examples.json'), true)[$kind];
+        return json_decode(file_get_contents(FCPATH.'tests/contract/draft.json'), true)[$kind];
     }
 
     /** @param array $method 화면의 다른 설정 */

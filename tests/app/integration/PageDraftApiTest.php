@@ -225,7 +225,7 @@ class PageDraftApiTest extends ApiTestCase
         $this->needsOpenEditor();
         $admin = $this->systemAdmin();
         $opened = $this->open($admin);
-        foreach (json_decode(file_get_contents(FCPATH.'tests/app/fixtures/page_draft/examples.json'), true)['bad'] as $case) {
+        foreach (json_decode(file_get_contents(FCPATH.'tests/contract/draft.json'), true)['bad'] as $case) {
             $response = self::call($admin, 'PUT', self::ABOUT, ['screen' => $case['screen']] + self::body($opened));
             $this->assertSame(422, $response->status, $case['name'].$response->body);
             $this->assertSame([], array_diff($case['errors'], array_column($response->json['errors'], 'param')), $case['name']);

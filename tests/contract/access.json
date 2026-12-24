@@ -1,0 +1,21 @@
+{
+  "about": "Who opens a screen of the web platform. route is a route_config entry before defaults, open says for each visitor whether the screen opens: anonymous is not logged in, the others are grade codes.",
+  "cases": [
+    {"rule":"public","name":"everyone","route":{"methods":{"index":{"access":"public"}}},"method":"index","open":{"anonymous":true,"USR010":true,"USR000":true}},
+    {"rule":"guest","name":"only before login","route":{"methods":{"index":{"access":"guest"}}},"method":"index","open":{"anonymous":true,"USR010":false,"USR000":false}},
+    {"rule":"member","name":"every grade","route":{"methods":{"index":{"access":"member"}}},"method":"index","open":{"anonymous":false,"USR010":true,"USR000":true}},
+    {"rule":"grades","name":"only the listed grades","route":{"methods":{"index":{"access":["USR010"]}}},"method":"index","open":{"anonymous":false,"USR010":true,"USR000":false}},
+    {"rule":"grades","name":"an empty list is nobody","route":{"methods":{"index":{"access":[]}}},"method":"index","open":{"anonymous":false,"USR010":false,"USR000":false}},
+    {"rule":"grades","name":"parts that are not strings are dropped","route":{"methods":{"index":{"access":["USR010",5]}}},"method":"index","open":{"anonymous":false,"USR010":true,"USR000":false}},
+    {"rule":"missing","name":"no access is member","route":{"methods":{"index":{"category":"blank"}}},"method":"index","open":{"anonymous":false,"USR010":true,"USR000":true}},
+    {"rule":"missing","name":"a method that is not in the route is member","route":{"methods":{}},"method":"index","open":{"anonymous":false,"USR010":true,"USR000":true}},
+    {"rule":"unknown_value","name":"a misspelled word is nobody","route":{"methods":{"index":{"access":"publik"}}},"method":"index","open":{"anonymous":false,"USR010":false,"USR000":false}},
+    {"rule":"unknown_value","name":"a word in capitals is nobody","route":{"methods":{"index":{"access":"Public"}}},"method":"index","open":{"anonymous":false,"USR010":false,"USR000":false}},
+    {"rule":"unknown_value","name":"a grade that is not in a list is nobody","route":{"methods":{"index":{"access":"USR010"}}},"method":"index","open":{"anonymous":false,"USR010":false,"USR000":false}},
+    {"rule":"unknown_value","name":"null is nobody","route":{"methods":{"index":{"access":null}}},"method":"index","open":{"anonymous":false,"USR010":false,"USR000":false}},
+    {"rule":"legacy_allow_no_login","name":"opens a method without access","route":{"properties":{"allowNoLogin":true},"methods":{"index":{"category":"blank"}}},"method":"index","open":{"anonymous":true,"USR010":true,"USR000":true}},
+    {"rule":"legacy_allow_no_login","name":"only the value true","route":{"properties":{"allowNoLogin":"Y"},"methods":{"index":{"category":"blank"}}},"method":"index","open":{"anonymous":false,"USR010":true,"USR000":true}},
+    {"rule":"legacy_allow_no_login","name":"access wins","route":{"properties":{"allowNoLogin":true},"methods":{"index":{"access":"member"}}},"method":"index","open":{"anonymous":false,"USR010":true,"USR000":true}},
+    {"rule":"legacy_allow_no_login","name":"a wrong access is not opened","route":{"properties":{"allowNoLogin":true},"methods":{"index":{"access":"publik"}}},"method":"index","open":{"anonymous":false,"USR010":false,"USR000":false}}
+  ]
+}
