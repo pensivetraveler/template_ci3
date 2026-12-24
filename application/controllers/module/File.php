@@ -57,7 +57,7 @@ class File extends Common
 
         $this->output->set_content_type('application/json', 'utf-8');
 
-        if (!$this->session->userdata('token')) {
+        if (!$this->isSessionTokenCurrent()) {
             $this->json_response(false, 'Login Needed', [], 401);
         }
 

@@ -672,7 +672,8 @@ class MY_Controller extends CI_Controller
     }
 
     /**
-     * 세션 토큰 상태: none(세션에 없음) | replaced(다른 곳 로그인으로 바뀜) | expired(token_lifetime() 지남) | unapproved(가입 승인 전) | current
+     * 세션 토큰 상태: none(세션에 없음) | replaced(다른 곳 로그인으로 바뀜) | unapproved(가입 승인 전) | current
+     * | expired(token_lifetime() 지남, 또는 로그인한 뒤 등급이 바뀌거나 삭제·탈퇴됨 — 권한을 세션의 등급으로 보므로 다시 로그인해야 한다)
      */
     protected function getSessionTokenState(): string
     {
@@ -684,8 +685,11 @@ class MY_Controller extends CI_Controller
         if(!is_object($row) || (string)$row->token !== (string)$token) return 'replaced';
         if(is_token_expired($row->created_dt ?? null)) return 'expired';
 
-        // 로그인한 뒤에 승인을 켰거나 approve_yn 이 N 으로 바뀐 회원의 열린 세션도 막는다. 승인을 쓰지 않으면 회원을 읽지 않는다
-        if(signup_approval_enabled() && is_approval_pending($this->Model_User->getDataWhere([], ['user_id' => $userId]))) return 'unapproved';
+        $user = $this->Model_User->getDataWhere([], ['user_id' => $userId]);
+        if(!is_object($user) || $user->user_cd !== $this->session->userdata('user_cd')
+            || ($user->del_yn ?? 'N') === 'Y' || ($user->withdraw_yn ?? 'N') === 'Y') return 'expired';
+        // 로그인한 뒤에 승인을 켰거나 approve_yn 이 N 으로 바뀐 회원의 열린 세션도 막는다
+        if(signup_approval_enabled() && is_approval_pending($user)) return 'unapproved';
 
         return 'current';
     }
