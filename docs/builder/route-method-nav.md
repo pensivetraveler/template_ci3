@@ -182,7 +182,7 @@ route_config[class]                    (가장 우선)
 
 > **주의**
 > - `route_config`에 없는 클래스로 접근하면 `trigger_error` 후 빈 키로 계속 진행해 에러가 연쇄된다(예: 컨트롤러만 있는 `EmailLogs`, `Company`). 반대로 `projects`는 route·메뉴만 있고 컨트롤러가 없다.
-> - `methods`가 없는 route(예: `web_route_config.php`)에 레이어링을 적용하면 E_USER_ERROR.
+> - `methods`가 없는 route에 레이어링을 적용하면 E_USER_ERROR.
 > - `baseMethod`가 없는 route(`visitors`, `logs`)는 API `getMethodList()` / `MenuList::options_get()`에서 undefined index.
 > - `route_page_auth_config`, `route_modal_base_config`, `builder_route_helper.php`의 `normalize_route_config()` / `get_route_method_base_config()`는 사용되지 않는다.
 > - `admin_page_config.php`, `web_page_config.php`(`page_config`), `formProperties` 키는 읽는 코드가 없는 레거시다.

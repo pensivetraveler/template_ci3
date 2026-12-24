@@ -24,6 +24,23 @@ class ResourceCheckCliTest extends TestCase
         $this->assertSame([], array_values(preg_grep('/legacy value/', $output)));
     }
 
+    /** 사용자 페이지(web) 설정도 error 가 없고, 로그인 전후에 보내는 곳은 있는 화면이다 (빌더-190) */
+    public function testWebConfigPasses(): void
+    {
+        [$code, $output] = $this->runCheck('web');
+        $this->assertSame([], array_values(preg_grep('/^error /', $output)), implode("\n", $output));
+        $this->assertSame(0, $code, implode("\n", $output));
+
+        $config = [];
+        include APPPATH.'config/extra/web/web_base_config.php';
+        include APPPATH.'config/extra/web/web_route_config.php';
+        foreach (['loggedInRedirect', 'noLoginRedirect'] as $key) {
+            $class = explode('/', $config['platform_config'][$key])[0];
+            $this->assertArrayHasKey($class, $config['route_config'], $key);
+            $this->assertFileExists(APPPATH.'controllers/web/'.ucfirst($class).'.php', $key);
+        }
+    }
+
     /**
      * 개발 환경 화면 경고(MY_Builder_WEB::checkScreenConfig): 템플릿 화면은 설정이 맞으므로 알림이 없다.
      * 운영에서는 검사하지 않는다. (틀린 설정에서 알림이 뜨는 것은 빌더-131 작업 때 손으로 확인)
