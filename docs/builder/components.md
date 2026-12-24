@@ -20,8 +20,8 @@ v4 컴포넌트화([componentization-review.md](componentization-review.md) 방�
 | 층 | 이름 | 예 |
 |---|---|---|
 | 칸 컴포넌트 | `field.{이름}` | `field.cleave`, `field.select2`, `field.textarea` |
-| 블록 컴포넌트 | `block.{이름}` | `block.list`, `block.form` (5단계부터) |
-| 공통 props (직접 쓰지 않음) | `{층}._base` | `field._base` |
+| 블록 컴포넌트 | `block.{이름}` | `block.list`, `block.form` |
+| 공통 props (직접 쓰지 않음) | `{층}._base` | `field._base`, `block._base` |
 
 - 이름은 `^(field|block)\.[a-z0-9_][a-z0-9_-]*$`. 밑줄로 시작하는 이름은 공통 정의다.
 - **한 번 정한 이름은 바꾸지 않는다.** 이름은 저장 id 다 — 화면 설정의 `widgets`·시각 빌더(v6)·PMS(v8)가 이 이름으로 가리킨다. 다른 동작이 필요하면 새 이름을 더하고 옛 이름은 남긴다(Elementor 의 "id 를 바꾸지 말고 더한다"와 같은 관례).
@@ -166,7 +166,7 @@ BuilderFieldTypes.register('field.rating', {
 
 ## 7. 블록 인스턴스 (widget)
 
-화면의 목록·필터·폼·상세는 각각 **widget 하나**다. 서버가 요소에 `data-widget="{id}"` 를 붙이고 설정을 `common.WIDGETS[{id}]` 로 내려 주면, `BuilderWidgets`(`public/assets/builder/js/class/BuilderWidgets.js`)가 화면이 준비됐을 때 컴포넌트 이름으로 인스턴스를 만든다. 지금은 한 화면에 역할마다 하나이고, 여러 개를 놓는 `widgets` 설정은 5단계다.
+화면의 목록·필터·폼·상세는 각각 **widget 하나**다. 서버가 요소에 `data-widget="{id}"` 를 붙이고 설정을 `common.WIDGETS[{id}]` 로 내려 주면, `BuilderWidgets`(`public/assets/builder/js/class/BuilderWidgets.js`)가 화면이 준비됐을 때 컴포넌트 이름으로 인스턴스를 만든다. 메서드 설정에 `widgets` 를 적지 않은 화면은 역할마다 하나이고 id 는 아래 표처럼 고정이다. 여러 개를 놓는 방법은 7-1.
 
 | 역할 | 고정 id | component · 클래스 | 설정 키 |
 |---|---|---|---|
@@ -181,7 +181,7 @@ BuilderFieldTypes.register('field.rating', {
 
 - **id 형식**은 `^[a-z0-9][a-z0-9-]*$` 이고 서버(`addWidgetVars()`)와 화면(`BuilderWidgets.isValidId()`)이 검사한다.
 - **DOM id 는 widget id 를 접두로** 쓴다: 폼 `{id}-form`, 칸 `{id}-{필드}`(필드의 `.` 은 `_`), 옆 폼 틀 `{id}-offcanvas`·`{id}-offcanvas-label`, 모달 상세 `{id}-modal`. 옛 id(`formRecord`·`formFilter`·`offcanvasRecord`·`form_side-…`·`form_page-…`)는 없다.
-- **화면에 하나인 값**(`LOCALE`·`API_URI`·`API_PARAMS`·`IDENTIFIER`·`KEY`·`PAGE_*_URI`·`FIELD_JS`)은 `common.*` 그대로다.
+- **화면에 하나인 값**(`LOCALE`·`API_URI`·`API_PARAMS`·`IDENTIFIER`·`KEY`·`PAGE_*_URI`·`FIELD_JS`)은 `common.*` 그대로다. 블록 코드는 이 값을 `common` 에서 바로 읽지 않고 `BuilderWidgets.context(id)`(요소에서는 `contextOf(node)`)로 읽는다 — 7-1 의 화면에서는 블록마다 다르다.
 
 컨트롤러에서 블록 설정을 더하거나 바꿀 때:
 
@@ -204,6 +204,44 @@ $(function () {                                      // 마운트 뒤에 돈다.
 - 필드 이름 훅은 마지막 인자로 인스턴스를 받는다: `applyFrmValuesCustom{Field}(form, value, instance)`, `applyFrmValues{Group}(…, instance)`, `renderColumn{Field}(data, type, full, meta, column, list)`, `appPlugins.view[필드](element, value, data, column, view)`.
 - 클래스에는 상태와 생애주기만 둔다. 상태 없는 함수(`initSelect2`·`preparePlugins`·`escapeHtml` 등)는 함수로 남긴다.
 - 새 블록은 `BuilderWidgets.register('block.{이름}', (element, id, config) => new …)` 로 등록한다. 만든 뒤 `init()` 이 불린다.
+
+### 7-1. 한 화면에 여러 블록 (`widgets`)
+
+메서드 설정에 `widgets` 를 적으면 그 화면의 기본 구성(목록·폼·상세) 대신 적은 블록을 칸 배치로 그린다(`BuilderWebBlockTrait`, 뷰 `layout/widgets.php`). 적지 않은 화면은 이 코드를 지나지 않아 전과 같다. 전용 뷰 파일(`{flag}/{class}/{method}.php`)이 있어도 `widgets` 가 이긴다.
+
+```php
+'view' => [
+    'category' => 'blank',           // 화면이 리소스·레코드를 주지 않음 (대시보드)
+    'widgets' => [
+        ['id' => 'r4m8t2q', 'component' => 'block.list', 'colspan' => 8, 'settings' => [
+            'resource' => 'articles', 'limit' => 5, 'filter' => 'f7k2m9x', 'buttons' => false,
+        ]],
+        ['id' => 'f7k2m9x', 'component' => 'block.filter', 'colspan' => 4],
+    ],
+],
+```
+
+| 항목 키 | 뜻 |
+|---|---|
+| `id` | 화면 안에서 하나뿐인 이름. 새로 적을 때는 영소문자·숫자 7자. 없으면 로더가 위치 id(`list-1`)를 붙이고 검사기가 경고한다 — 순서를 바꾸면 id 도 바뀌므로 적어 두는 것이 좋다 |
+| `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view` |
+| `colspan` | 1~12, 기본 12 (`col-md-*`) |
+| `settings` | 컴포넌트의 props. 아래 공통 + `components/block.{이름}.php` |
+
+공통 settings (`block._base`): `resource`(route 클래스. 없으면 이 화면의 리소스), `method`(바탕으로 삼을 그 리소스의 메서드. 없으면 종류가 맞는 첫 메서드), `title`, `config`(`resourceConfig` 대신), `api`(API 이름이 클래스 이름과 다를 때).
+
+- **바탕 설정**: 블록은 그 리소스 메서드의 설정을 그대로 쓰고 `settings` 가 덮는다. 폼·상세 메서드가 없는 리소스(목록 옆 폼만 있음)는 그 목록의 `formConfig`·`viewConfig` 로 만든다.
+- **이동 버튼**: `actions`·`buttons` 는 블록의 settings 다. 화면 설정의 같은 키는 자기 리소스 블록의 바탕값으로 읽는다(호환용).
+- **목록**: `limit` 은 한 쪽의 행 수이고, `paging: false` 와 같이 쓰면 앞의 그만큼만 보여 준다. 옆 폼·모달 상세는 목록에 딸려 `{id}-side`·`{id}-modal` 이 된다(이 이름은 다른 블록에 쓰지 않는다).
+- **검색 폼**: 목록의 `filter` 에 검색 폼의 id 를 적어 잇는다. 하나는 한 목록에만 잇는다. 검색 폼에 `resource` 를 적지 않으면 그 목록의 리소스를 쓴다.
+- **폼**: 레코드가 있으면 수정, 없으면 등록이다. 자기 리소스 폼은 화면이 연 레코드, 다른 리소스 폼은 `key` 의 레코드. `block.view` 도 같고, 레코드가 없으면 그리지 않는다. 저장 뒤에는 그 리소스의 목록 화면으로 가고, `actions.list: false` 면 화면에 남는다.
+- **권한**: 다른 리소스의 블록은 그 메뉴의 권한을 서버가 따로 본다 — 목록·검색 폼·상세 `read`, 폼 `create`/`update`. 없으면 HTML 도 `common.WIDGETS` 도 만들지 않는다. 기준(시스템 관리자, `isSuper`, 숨긴 메뉴, 메뉴 없는 리소스는 관리자만)은 API 권한 검사와 같고, API 는 요청마다 다시 본다. 한 가지가 다르다: API 는 목록 조회에 메뉴 표시만 보지만 다른 화면에 놓은 목록 블록은 `read` 가 있어야 보인다.
+- **틀린 설정**(겹치는 id, 모르는 블록, 리소스 없음)은 그 블록만 빼고 error 로그를 남긴다. `resource_check` 가 미리 잡는다([resources.md](resources.md) 6장).
+- **화면 값**: 블록 설정의 `CONTEXT` 에 자기 `API_URI`·`API_PARAMS`·`IDENTIFIER`·`KEY`·`PAGE_*_URI`·`CURRENT_URI` 가 있다. 자기 리소스 블록은 `IDENTIFIER`·`PAGE_*_URI` 만 갖고 나머지는 `common` 의 지금 값을 읽는다. 셀을 그리는 화면별 함수에서는 `getListColumnContext(column)`.
+- 다른 리소스의 블록에는 그 리소스 화면에만 싣는 스크립트(`renderColumn{Field}`·`appPlugins` 훅 등)가 없다. 필요하면 이 화면의 컨트롤러에서 `addJS` 로 싣는다.
+- 아직 없는 것: 댓글이 있는 상세(블록에서는 댓글을 뺀다), 모달·조각 안의 블록(6단계), 통계·차트(8단계), 화면 레코드 값을 조건으로 넘기는 하위 목록.
+
+첫 사용처는 관리자 대시보드(`admin_route_config.php` 의 `dashboard`)다.
 
 ## 8. 지금 상태
 

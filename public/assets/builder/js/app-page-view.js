@@ -4,7 +4,7 @@
  * - 선택형 필드(options 가 있는 필드)는 값 대신 라벨을, 파일 필드는 다운로드 링크를 보여 준다
  */
 
-function createViewFileLink(item) {
+function createViewFileLink(item, context = common) {
 	const wrap = document.createElement('div');
 	wrap.className = 'form-list-item d-flex align-items-center';
 
@@ -12,7 +12,7 @@ function createViewFileLink(item) {
 	badge.className = 'badge text-body text-truncate';
 
 	const link = document.createElement('a');
-	link.href = `${common.CURRENT_URI}/downloader/${encodeURIComponent(item.file_id)}`;
+	link.href = `${context.CURRENT_URI}/downloader/${encodeURIComponent(item.file_id)}`;
 
 	const icon = document.createElement('i');
 	icon.className = 'ri-file-download-fill ri-16px align-middle';
@@ -57,7 +57,8 @@ function formatViewValue(column, value) {
 
 function renderViewValue(element, column, value) {
 	if(isViewFileList(value)) {
-		element.replaceChildren(...(isArray(value) ? value : [value]).map(createViewFileLink));
+		const context = BuilderWidgets.contextOf(element);
+		element.replaceChildren(...(isArray(value) ? value : [value]).map((item) => createViewFileLink(item, context)));
 		element.classList.remove('d-none');
 		return;
 	}
@@ -79,6 +80,7 @@ function renderViewThumbnail(element, value) {
 }
 
 $(function() {
-	// 상세 화면에서만 (목록의 모달 상세는 BuilderList.openView 가 연다)
-	BuilderWidgets.get('view-detail')?.openPage();
+	// 상세 화면에서만 (목록의 모달 상세는 BuilderList.openView, widgets 화면은 app-page-widgets.js 가 연다)
+	const view = BuilderWidgets.get('view-detail');
+	if(view && !view.config.CONTEXT) view.openPage();
 });

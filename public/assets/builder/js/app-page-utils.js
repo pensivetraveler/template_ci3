@@ -690,8 +690,9 @@ function setDropzoneExistingFile(inst, item, fieldName) {
         // Dropzone 기본 삭제(미리보기만 뺌) 대신 서버에서 지운 뒤 뺀다
         e.preventDefault();
         e.stopImmediatePropagation();
+        const context = BuilderWidgets.contextOf(inst.element);
         executeAjax({
-            url : getUrlWithIdentifiers(common.API_URI + '/deleteFile', common.KEY, {type: fieldName}),
+            url : getUrlWithIdentifiers(context.API_URI + '/deleteFile', context.KEY, {type: fieldName}),
             method : 'patch',
             data : {
                 file_id : mockFile.file_id,
@@ -923,5 +924,5 @@ function onChangeTriggerSelect(node, params)
 }
 
 function onChangeTriggerAPIParams(node, params) {
-    common.API_PARAMS[params.target] = node.value;
+    BuilderWidgets.contextOf(node).API_PARAMS[params.target] = node.value;
 }

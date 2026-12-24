@@ -309,10 +309,7 @@ class Resource_loader
             foreach ($routes as $class => $route) {
                 foreach (($route['methods'] ?? []) as $method => $methodConfig) {
                     if(empty($methodConfig['widgets']) || !is_array($methodConfig['widgets'])) continue;
-                    foreach (array_values($methodConfig['widgets']) as $index => $widget) {
-                        if(is_array($widget) && !isset($widget['id'])) $widget['id'] = self::widgetPositionId($widget, $index);
-                        $routes[$class]['methods'][$method]['widgets'][$index] = $widget;
-                    }
+                    $routes[$class]['methods'][$method]['widgets'] = self::fillWidgetIds(array_values($methodConfig['widgets']));
                 }
             }
             $config->set_item('route_config', $routes);
@@ -349,6 +346,19 @@ class Resource_loader
     {
         $mode = trim($mode);
         return self::LEGACY_MODES[$mode] ?? $mode;
+    }
+
+    /** id 없는 widget 에 위치 id 를 붙인다. 그 이름을 다른 widget 이 적어 쓰고 있으면 뒤에 -x 를 더한다 */
+    public static function fillWidgetIds(array $widgets): array
+    {
+        $used = array_column(array_filter($widgets, 'is_array'), 'id');
+        foreach ($widgets as $index => $widget) {
+            if(!is_array($widget) || isset($widget['id'])) continue;
+            $id = self::widgetPositionId($widget, $index);
+            while(in_array($id, $used, true)) $id .= '-x';
+            $used[] = $widgets[$index]['id'] = $id;
+        }
+        return $widgets;
     }
 
     /**

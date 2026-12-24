@@ -9,6 +9,7 @@ require_once APPPATH . 'traits/BuilderWebFormTrait.php';
 require_once APPPATH . 'traits/BuilderWebExcelTrait.php';
 require_once APPPATH . 'traits/BuilderWebPlatformTrait.php';
 require_once APPPATH . 'traits/BuilderWebWidgetTrait.php';
+require_once APPPATH . 'traits/BuilderWebBlockTrait.php';
 
 class MY_Builder_WEB extends MY_Controller_WEB
 {
@@ -20,6 +21,7 @@ class MY_Builder_WEB extends MY_Controller_WEB
     use BuilderWebExcelTrait;
     use BuilderWebPlatformTrait;
     use BuilderWebWidgetTrait;
+    use BuilderWebBlockTrait;
 
     public string $flag = '';
     public string $apiFlag = '';
@@ -140,6 +142,10 @@ class MY_Builder_WEB extends MY_Controller_WEB
 
     public function blank()
     {
+        if($this->hasWidgets()) {
+            $this->viewWidgets();
+            return;
+        }
         $this->viewApp();
     }
 
@@ -148,6 +154,10 @@ class MY_Builder_WEB extends MY_Controller_WEB
         $this->titleList[] = 'List';
 
         $data['mode'] = 'list';
+        if($this->hasWidgets()) {
+            $this->viewWidgets($data);
+            return;
+        }
         $data['backLink'] = WEB_HISTORY_BACK;
         $data = $this->prepareListData($data);
 
@@ -165,6 +175,10 @@ class MY_Builder_WEB extends MY_Controller_WEB
         $this->titleList[] = 'View';
 
         $data['mode'] = 'view';
+        if($this->hasWidgets()) {
+            $this->viewWidgets($data);
+            return;
+        }
         if($this->isDetailView()) {
             $data['backLink'] = WEB_HISTORY_BACK;
             $data = $this->prepareViewData($data);
@@ -184,6 +198,10 @@ class MY_Builder_WEB extends MY_Controller_WEB
         $this->titleList[] = 'Add';
 
         $data['mode'] = 'add';
+        if($this->hasWidgets()) {
+            $this->viewWidgets($data);
+            return;
+        }
         $data['backLink'] = WEB_HISTORY_BACK;
         $data = $this->prepareFormData($data);
 
@@ -203,6 +221,10 @@ class MY_Builder_WEB extends MY_Controller_WEB
         $this->titleList[] = 'Edit';
 
         $data['mode'] = 'edit';
+        if($this->hasWidgets()) {
+            $this->viewWidgets($data);
+            return;
+        }
         $data['backLink'] = WEB_HISTORY_BACK;
         $data = $this->prepareFormData($data);
 
@@ -242,6 +264,9 @@ class MY_Builder_WEB extends MY_Controller_WEB
 
     protected function checkIdentifierExist($key = 0)
     {
+        // blank 문맥은 레코드가 없다
+        if($this->methodConfig['category'] === 'blank') return;
+
         if( !($this->routeConfig['properties']['noIdentifier'] || $this->methodConfig['properties']['noIdentifier']) ) {
             $idData = $this->getIdentifierData($key, $this->jsVars['IDENTIFIER']);
 
@@ -253,13 +278,7 @@ class MY_Builder_WEB extends MY_Controller_WEB
 
     protected function beforeViewApp($data = []): array
     {
-        if($this->formExist) {
-            // field.dropzone 은 정의의 assets 로 붙는다. 컴포넌트가 없는 dropzone-* subtype(파생 프로젝트 전용 뷰)도 같은 에셋을 쓰게 접두로 한 번 더 본다
-            $usesDropzone = count(array_filter(array_column($this->formColumns, 'subtype'), function ($subtype) {
-                return is_string($subtype) && strpos($subtype, 'dropzone') === 0;
-            })) > 0;
-            if($usesDropzone) $this->addFormAssets('dropzone');
-        }
+        $this->addDropzoneAssets();
 
         // common
         $data['userData'] = $this->userData;
@@ -483,88 +502,34 @@ class MY_Builder_WEB extends MY_Controller_WEB
 
         $methodConfig = $this->methodConfig;
 
-        // method 별.
-        switch ($methodConfig['category']) {
-            case 'list' :
-                $listId = $this->presetWidgetId('list');
-                $filterId = $this->presetWidgetId('filter');
-                if($methodConfig['type'] === 'table') {
-                    $listActions = $this->setListActions($methodConfig['actions']);
-                    $this->addWidgetVars($listId, [
-                        'component' => 'block.list',
-                        'filter' => $filterId,
-                        'LIST_BUTTONS' => $this->setListButtons($methodConfig['buttons']),
-                        'LIST_ACTIONS' => $listActions,
-                        'LIST_EXPORTS' => $this->setListExports($methodConfig['exports']),
-                        'LIST_COLUMNS' => $this->setListColumns($methodConfig['properties']['isRowNumber'], count($listActions) > 0),
-                        'LIST_PLUGIN' => $methodConfig['properties']['plugin'],
-                        'LIST_OPTIONS' => $methodConfig['properties'],
-                        'LIST_CHEKBOX' => $methodConfig['properties']['isCheckbox'],
-                        'LIST_PAGING' => ($methodConfig['properties']['paging'] ?? true) !== false,
-                    ]);
-                }
-
-                $this->addWidgetVars($filterId, [
-                    'component' => 'block.filter',
-                    'FILTER_COLUMNS' => $this->setFilterColumns(),
-                ]);
-
-                if($methodConfig['properties']['formExist']) {
-                    $this->formExist = true;
-                    $this->listForm = true;
-                    $this->formColumns = $this->setFormColumns($methodConfig['properties']['formConfig']);
-                    $formId = $this->presetWidgetId('side');
-                    $this->addWidgetVars($listId, ['form' => $formId]);
-                    $this->addWidgetVars($formId, [
-                        'component' => 'block.form',
-                        'FORM_DATA' => $this->setFormData(),
-                        'FORM_REGEXP' => $this->config->item('regexp'),
-                        'FORM_TYPE' => $methodConfig['properties']['formType'],
-                        'FORM_STYLE' => $methodConfig['properties']['formStyle'],
-                    ]);
-                }
-
-                // 목록에서 모달로 상세 보기: properties.viewConfig 가 true 면 기본 view 설정, 문자열이면 view_{값}_config 를 먼저 찾는다
-                if(!empty($methodConfig['properties']['viewConfig'])) {
-                    $viewConfig = $methodConfig['properties']['viewConfig'];
-                    $viewId = $this->presetWidgetId('modal');
-                    $this->addWidgetVars($listId, ['view' => $viewId]);
-                    $this->addWidgetVars($viewId, [
-                        'component' => 'block.view',
-                        'VIEW_COLUMNS' => $this->setViewColumns($viewId, null, is_string($viewConfig) ? $viewConfig : null),
-                        'VIEW_TYPE' => 'modal',
-                        'VIEW_CHECK_OWNER' => (bool)($methodConfig['properties']['checkOwner'] ?? false),
-                    ]);
-                }
-                break;
-            case 'view' :
-                if($this->isDetailView()) {
-                    $viewId = $this->presetWidgetId('view');
-                    $this->addWidgetVars($viewId, [
-                        'component' => 'block.view',
-                        'VIEW_COLUMNS' => $this->setViewColumns($viewId),
-                        'VIEW_TYPE' => $methodConfig['subtype'],
-                        // true 면 내가 만든 데이터일 때만 수정·삭제 버튼 표시 (게시판 등)
-                        'VIEW_CHECK_OWNER' => (bool)($methodConfig['properties']['checkOwner'] ?? false),
-                    ]);
-                }
-                break;
-            case 'form' :
-                $this->formExist = true;
-                $this->formColumns = $this->setFormColumns($methodConfig['resourceConfig']);
-                $this->addWidgetVars($this->presetWidgetId('form'), [
-                    'component' => 'block.form',
-                    'FORM_DATA' => $this->skipHiddenTabValidation($this->setFormData()),
-                    'FORM_REGEXP' => $this->config->item('regexp'),
-                    'FORM_TYPE' => $methodConfig['subtype']??'base',
-                ]);
-                break;
+        if($this->hasWidgets()) {
+            $this->setupBlocks();
+        }else{
+            switch ($methodConfig['category']) {
+                case 'list' :
+                    $this->addListWidget($methodConfig);
+                    $this->addFilterWidget();
+                    $this->addListSideWidgets($methodConfig);
+                    break;
+                case 'view' :
+                    if($this->isDetailView()) $this->addViewWidget($methodConfig);
+                    break;
+                case 'form' :
+                    $this->addFormWidget($methodConfig);
+                    break;
+            }
         }
 
         $this->addJsVars([
-            'IDENTIFIER' => $this->setIdentifier(),
+            'IDENTIFIER' => $this->hasWidgets() ? $this->getBlockScreenIdentifier() : $this->setIdentifier(),
         ]);
 
+        $this->addJsVars(array_merge($this->getPageUris($methodConfig), $data));
+    }
+
+    /** 화면·블록에서 갈 수 있는 화면 주소 PAGE_*_URI. 끈 버튼·동작이나 route allows 에 없는 화면은 '' */
+    protected function getPageUris(array $methodConfig): array
+    {
         $uris = [];
         $methodButtons = array_merge($methodConfig['actions'], $methodConfig['buttons']);
         foreach (['list','add','edit','view','excel',] as $action) {
@@ -596,7 +561,7 @@ class MY_Builder_WEB extends MY_Controller_WEB
             }
         }
 
-        $this->addJsVars(array_merge($uris, $data));
+        return $uris;
     }
 
     protected function setIdentifier(): array
@@ -647,6 +612,12 @@ class MY_Builder_WEB extends MY_Controller_WEB
             // 3) 본래 메소드 실행
             if (method_exists($this, $method)) {
                 return call_user_func_array([$this, $method], $params);
+            }
+
+            // widgets 만 적은 메서드는 컨트롤러 함수가 없어도 그린다
+            if($this->hasWidgets()) {
+                $this->viewWidgets();
+                return;
             }
 
             trigger_error(__METHOD__." : Couldn't find the page you are looking for");

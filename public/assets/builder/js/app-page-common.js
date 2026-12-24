@@ -95,7 +95,7 @@ function checkDuplicate(button) {
         BuilderForm.of(form).fv.revalidateField(input.name).then((status) => {
             if(status === 'Valid') {
                 executeAjax({
-                    url: common.API_URI + '/checkDuplicate',
+                    url: BuilderWidgets.contextOf(form).API_URI + '/checkDuplicate',
                     data: {
                         field: fieldName,
                         value: input.value,
@@ -120,13 +120,14 @@ function checkDuplicate(button) {
 }
 
 // 다운로드는 화면 주소(CURRENT_URI)의 downloader (수정·상세 페이지 주소 뒤에 붙이면 그 화면의 하위 경로가 됨)
-function downloadFile(fileId) {
-    location.href = `${common.CURRENT_URI}/downloader/${encodeURIComponent(fileId)}`;
+function downloadFile(fileId, context = common) {
+    location.href = `${context.CURRENT_URI}/downloader/${encodeURIComponent(fileId)}`;
 }
 
 function deleteFile(btn, type = '') {
     const form = btn.closest('form');
-    const identifier = form[common.IDENTIFIER].value;
+    const context = BuilderWidgets.contextOf(form);
+    const identifier = form[context.IDENTIFIER].value;
 
     const listWrap = btn.closest('ul');
     const itemWrap = btn.closest('.form-list-item');
@@ -135,7 +136,7 @@ function deleteFile(btn, type = '') {
     const item = JSON.parse(itemWrap.getAttribute('data-full-item'));
 
     executeAjax({
-        url : common.API_URI + '/deleteFile/' + encodeURIComponent(identifier) + (type ? '?type='+encodeURIComponent(type) : ''),
+        url : context.API_URI + '/deleteFile/' + encodeURIComponent(identifier) + (type ? '?type='+encodeURIComponent(type) : ''),
         method : 'patch',
         data : item,
         success: function(response) {
@@ -155,7 +156,8 @@ function deleteFile(btn, type = '') {
 function deleteRepeater(repeater, deleteElement) {
     // 식별자는 리피터가 속한 폼에서 읽는다 (선언되지 않은 identifier 를 써서 ReferenceError 로 요청이 나가지 않았음)
     const form = $(repeater).closest('form')[0];
-    const identifier = form && form[common.IDENTIFIER] ? form[common.IDENTIFIER].value : '';
+    const context = BuilderWidgets.contextOf(form);
+    const identifier = form && form[context.IDENTIFIER] ? form[context.IDENTIFIER].value : '';
     if(!identifier) {
         // 아직 저장하지 않은 행(등록 화면)은 화면에서만 지운다
         $(repeater).slideUp(deleteElement);
@@ -169,7 +171,7 @@ function deleteRepeater(repeater, deleteElement) {
     });
 
     executeAjax({
-        url : common.API_URI + '/deleteRepeater/' + encodeURIComponent(identifier),
+        url : context.API_URI + '/deleteRepeater/' + encodeURIComponent(identifier),
         method : 'patch',
         data : data,
         success: function(response) {
@@ -185,20 +187,21 @@ function deleteRepeater(repeater, deleteElement) {
     });
 }
 
-function getData(key = null, params = {}) {
+/** context: 블록의 화면 값(BuilderWidgets.context). 생략하면 화면의 common — 아래 deleteData·isMyData·prepareExports·downloadExports 도 같다 */
+function getData(key = null, params = {}, context = common) {
     if(!key) throw new Error(`key is not defined`);
 
     let dataParams;
-    if(Object.keys(common.API_PARAMS).length === 0){
+    if(Object.keys(context.API_PARAMS).length === 0){
         dataParams = params;
     }else{
-        dataParams = { ...common.API_PARAMS, ...params };
+        dataParams = { ...context.API_PARAMS, ...params };
     }
 
     let data = null;
     executeAjax({
         async: false,
-        url : getUrlWithIdentifiers(common.API_URI, key, dataParams),
+        url : getUrlWithIdentifiers(context.API_URI, key, dataParams),
         dataType: 'json',
         success: function (response, textStatus, jqXHR) {
             data = response.data[0];
@@ -210,7 +213,7 @@ function getData(key = null, params = {}) {
     return data;
 }
 
-function deleteData(dataId = null, callback = {}) {
+function deleteData(dataId = null, callback = {}, context = common) {
     if(!dataId) throw new Error(`dataId is not defined`);
 
     Swal.fire({
@@ -228,16 +231,16 @@ function deleteData(dataId = null, callback = {}) {
     }).then(function (result) {
         if (result.isConfirmed) {
             if(Object.keys(callback).length === 0) {
-                if(location.origin+location.pathname === common.PAGE_LIST_URI) {
+                if(location.origin+location.pathname === context.PAGE_LIST_URI) {
                     callback.callback = reload;
                 }else{
                     callback.callback = redirect;
-                    callback.params = common.PAGE_LIST_URI;
+                    callback.params = context.PAGE_LIST_URI;
                 }
             }
 
             executeAjax({
-                url: getUrlWithIdentifiers(common.API_URI, dataId, common.API_PARAMS),
+                url: getUrlWithIdentifiers(context.API_URI, dataId, context.API_PARAMS),
                 method: 'delete',
                 after : {
                     callback: showAlert,
@@ -253,11 +256,11 @@ function deleteData(dataId = null, callback = {}) {
     });
 }
 
-function isMyData(dataId, showError = true) {
+function isMyData(dataId, showError = true, context = common) {
     let result = false;
     executeAjax({
         async: false,
-        url: getUrlWithIdentifiers(common.API_URI + '/isMyData', dataId),
+        url: getUrlWithIdentifiers(context.API_URI + '/isMyData', dataId),
         dataType: 'json',
         success: function (response, textStatus, jqXHR) {
             result = true;
@@ -352,24 +355,24 @@ function getRedirectActionUrl(button, url, identifiers = []) {
     return getUrlWithIdentifiers(url, getRedirectActionData(button, identifiers));
 }
 
-function prepareExports(kind, filterData = null) {
+function prepareExports(kind, filterData = null, context = common) {
     executeAjax({
         data : {
             exportType: kind !== 'csv' ? 'xlsx' : kind,
             filters: filterData
         },
-        url : getUrlWithIdentifiers(common.API_URI+'/prepareExports', {}, common.API_PARAMS),
+        url : getUrlWithIdentifiers(context.API_URI+'/prepareExports', {}, context.API_PARAMS),
         success: function(response, textStatus, jqXHR) {
-            downloadExports(response.data[0].filename);
+            downloadExports(response.data[0].filename, context);
         },
     });
 }
 
 // API 는 AJAX·인증 헤더가 있어야 하므로(운영) 주소를 바로 열지 않고 요청으로 받아 저장한다
-function downloadExports(filename) {
+function downloadExports(filename, context = common) {
     executeAjax({
         data : {filename: filename},
-        url : common.API_URI+'/downloadExports',
+        url : context.API_URI+'/downloadExports',
         dataType : 'binary',
         xhrFields : {responseType: 'blob'},
         responseFields : {binary: 'responseBlob'},

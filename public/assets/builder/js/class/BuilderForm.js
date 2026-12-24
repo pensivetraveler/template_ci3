@@ -25,6 +25,8 @@ class BuilderForm {
         this.form = form;
         this.id = id;
         this.config = config;
+        /** 이 폼의 API_URI·IDENTIFIER·KEY 등 (BuilderWidgets.context) */
+        this.context = BuilderWidgets.context(id);
         this.fields = config.FORM_DATA ?? config.FILTER_COLUMNS ?? [];
         this.mode = null;
         this.fv = null;
@@ -89,7 +91,7 @@ class BuilderForm {
         this.ready(mode);
         if(mode === 'update') {
             // 프로젝트 onload 스크립트가 첫 로드 때 record 를 바로 읽는다
-            this.fetch(common.KEY, {}, {async: false});
+            this.fetch(this.context.KEY, {}, {async: false});
             this.apply(this.record);
         }
         this.refresh(this.record);
@@ -113,13 +115,13 @@ class BuilderForm {
             onInvalid: () => showInvalidFieldTab(this.form),
         });
 
-        if(common.PAGE_LIST_URI === undefined) $('.btn-list').addClass('d-none');
+        if(this.context.PAGE_LIST_URI === undefined) $(BuilderWidgets.scope(this.id)).find('.btn-list').addClass('d-none');
     }
 
     /** 저장 뒤 갈 곳: 응답의 redirect_to > 목록 > 새로 고침 */
     getPageMove(data) {
         if(data && Object.hasOwn(data, 'redirect_to')) return { callback: redirect, params: data.redirect_to };
-        if(common.PAGE_LIST_URI) return { callback: redirect, params: common.PAGE_LIST_URI };
+        if(this.context.PAGE_LIST_URI) return { callback: redirect, params: this.context.PAGE_LIST_URI };
         return { callback: reload };
     }
 
@@ -259,4 +261,6 @@ class BuilderForm {
 }
 
 BuilderWidgets.register('block.form', (element) => BuilderForm.of(element));
+// 탭 폼도 같은 인스턴스다 (탭은 서버가 그리고, 오류 난 칸의 탭 열기는 showInvalidFieldTab)
+BuilderWidgets.register('block.tabs', (element) => BuilderForm.of(element));
 BuilderWidgets.register('block.filter', (element) => BuilderForm.of(element));

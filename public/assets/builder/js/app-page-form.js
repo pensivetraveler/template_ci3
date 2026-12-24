@@ -125,7 +125,7 @@ function preparePlugins(form) {
                 hide: function (deleteElement) {
                     const repeater = this;
                     const form = repeater.closest('form');
-                    const identifier = form[common.IDENTIFIER].value;
+                    const identifier = form[BuilderWidgets.contextOf(form).IDENTIFIER].value;
                     if(!identifier) {
                         $(this).slideUp(deleteElement);
                     }else{
@@ -169,10 +169,11 @@ function preparePlugins(form) {
                     const field = BuilderForm.of(form).fields.find((item) => `${item.id}-list` === wrap.id);
                     const type = field?.form_attributes?.list_delete || field?.field;
                     const fileIds = [...wrap.querySelectorAll('[data-file-id]')].map((item) => item.getAttribute('data-file-id'));
-                    if(!type || !fileIds.length || !common.KEY) return;
+                    const context = BuilderWidgets.contextOf(form);
+                    if(!type || !fileIds.length || !context.KEY) return;
 
                     executeAjax({
-                        url : getUrlWithIdentifiers(common.API_URI + '/reorder', common.KEY, {type: type}),
+                        url : getUrlWithIdentifiers(context.API_URI + '/reorder', context.KEY, {type: type}),
                         method : 'patch',
                         data : {
                             file_ids : fileIds,
@@ -447,10 +448,11 @@ function readyFrmInputs(form, mode = null, fields = []) {
  */
 function fetchFrmValues(form = null, key = {}, params = {}, options = {}) {
     let data;
+    const context = BuilderWidgets.contextOf(form);
 
     executeAjax({
         async: options.async ?? true,
-        url : getUrlWithIdentifiers(common.API_URI, key, common.API_PARAMS),
+        url : getUrlWithIdentifiers(context.API_URI, key, context.API_PARAMS),
         data: {
             _mode : 'form',
             ...params,
@@ -498,6 +500,7 @@ function applyFrmValues(form, data, fields = [], triggerEvent = true) {
     // 단순 복제로 원본 fields object(FORM_DATA)에 대해서도
     // 변경이 반영되는 것을 방지하기 위해 깊은 복제 실행.
     const cloneFields = structuredClone(fields);
+    const identifier = BuilderWidgets.contextOf(form).IDENTIFIER;
 
     const initGroupProperties = () => {
         return {
@@ -591,12 +594,12 @@ function applyFrmValues(form, data, fields = [], triggerEvent = true) {
                                 for(let dataIndex = 0; dataIndex < frmData.length; dataIndex++) {
                                     Object.keys(frmData[dataIndex]).map((fieldName) => {
                                         if(!dto[category].includes(fieldName)) return;
-                                        if(common.IDENTIFIER) frmData[dataIndex][common.IDENTIFIER] = data[common.IDENTIFIER];
+                                        if(identifier) frmData[dataIndex][identifier] = data[identifier];
                                         applyFrmValuesByCategory(category, groupAttrs[groupName], fieldName, cloneFields, form, frmData[dataIndex], dataIndex);
                                     });
                                 }
                             }else{
-                                if(common.IDENTIFIER) frmData[common.IDENTIFIER] = data[common.IDENTIFIER];
+                                if(identifier) frmData[identifier] = data[identifier];
                                 dto[category].forEach((fieldName) => {
                                     applyFrmValuesByCategory(category, groupAttrs[groupName], fieldName, cloneFields, form, frmData);
                                 });
@@ -849,16 +852,17 @@ function setFormListItem(selector, data, field) {
     if(!isValidSelector(selector) || document.querySelector(selector) === null) return;
 
     let html = '';
+    const context = BuilderWidgets.contextOf(document.querySelector(selector));
     const key = field.form_attributes.list_field ?? field.field;
     if(!isEmpty(data[key])) {
         let list = [];
         isArray(data[key]) ? list = data[key] : list.push(data[key]);
         list.forEach((item) => {
-            if(common.IDENTIFIER && Object.hasOwn(data, common.IDENTIFIER)) item[common.IDENTIFIER] = data[common.IDENTIFIER];
-            const identifier = common.IDENTIFIER?data[common.IDENTIFIER]:null;
+            if(context.IDENTIFIER && Object.hasOwn(data, context.IDENTIFIER)) item[context.IDENTIFIER] = data[context.IDENTIFIER];
+            const identifier = context.IDENTIFIER?data[context.IDENTIFIER]:null;
             switch (field.form_attributes.list_type ?? field.subtype) {
                 case 'thumbnail' :
-                    html += setFormListItemThumbnail(field, item, identifier);
+                    html += setFormListItemThumbnail(field, item, identifier, context);
                     break;
                 case 'youtube' :
                     html += setFormListItemYoutube(field, item, identifier);
@@ -867,7 +871,7 @@ function setFormListItem(selector, data, field) {
                     html += setFormListItemReplyList(field, item, identifier);
                     break;
                 default :
-                    html += setFormListItemFile(field, item, identifier);
+                    html += setFormListItemFile(field, item, identifier, context);
                     break;
             }
         });
@@ -881,7 +885,7 @@ function setFormListItem(selector, data, field) {
     document.querySelector(selector).innerHTML = html;
 }
 
-function setFormListItemFile(field, item, identifier = '') {
+function setFormListItemFile(field, item, identifier = '', context = common) {
     const fullItem = escapeHtml(JSON.stringify(item));
     const articleId = item.article_id ?? '';
     const fileId = item.file_id;
@@ -910,7 +914,7 @@ function setFormListItemFile(field, item, identifier = '') {
         `;
         return output;
     }else{
-        const url = common.CURRENT_URI;
+        const url = context.CURRENT_URI;
         return `
         <div class="form-list-item d-flex align-items-center" data-identifier-val="${escapeHtml(identifier)}" data-full-item="${fullItem}">
             <div class="badge text-body text-truncate">
@@ -924,8 +928,8 @@ function setFormListItemFile(field, item, identifier = '') {
     }
 }
 
-function setFormListItemThumbnail(field, item, identifier = '') {
-    const url = common.CURRENT_URI;
+function setFormListItemThumbnail(field, item, identifier = '', context = common) {
+    const url = context.CURRENT_URI;
     const fullItem = escapeHtml(JSON.stringify(item));
     return `
         <div class="form-list-item d-flex align-items-start flex-column justify-content-center" data-identifier-val="${escapeHtml(identifier)}" data-full-item="${fullItem}">
@@ -947,8 +951,8 @@ function setFormListItemThumbnail(field, item, identifier = '') {
     `;
 }
 
-function setFormListItemPreview(field, item, identifier = '') {
-    const url = common.CURRENT_URI;
+function setFormListItemPreview(field, item, identifier = '', context = common) {
+    const url = context.CURRENT_URI;
     const fullItem = escapeHtml(JSON.stringify(item));
     return `
         <div class="form-list-item d-flex align-items-center" data-identifier-val="${escapeHtml(identifier)}" data-full-item="${fullItem}">
@@ -1175,7 +1179,7 @@ function setDynamicSelectOptions(selector, params) {
     }else if(Object.hasOwn(params, 'add_uri')){
         url = common.BASE_URI.replace(/\/+$/, '') + '/' + String(params.add_uri).replace(/^\/+/, '');
     }else{
-        url = common.API_URI + '/options';
+        url = BuilderWidgets.contextOf(node).API_URI + '/options';
     }
 
     // 2) AJAX로 method 리스트를 가져온다
@@ -1462,7 +1466,8 @@ function removeManualRepeaterRow(row) {
 
     // 저장된 행(수정 화면이고 repeater_id 값이 있음)은 확인 후 서버 삭제(deleteRepeater), 아니면 화면에서만
     const form = row.closest('form');
-    const identifier = form && form[common.IDENTIFIER] ? form[common.IDENTIFIER].value : '';
+    const identifierName = BuilderWidgets.contextOf(form).IDENTIFIER;
+    const identifier = form && form[identifierName] ? form[identifierName].value : '';
     const repeaterId = wrap ? wrap.getAttribute('data-repeater-id') : '';
     const idInput = repeaterId ? row.querySelector(`[data-group-field="${repeaterId}"]`) : null;
     if(!identifier || !idInput || idInput.value === '') {
@@ -1541,7 +1546,7 @@ function loadOptionSources(form) {
             try { render = JSON.parse(node.getAttribute('data-option-render') || '{}') || {}; } catch (e) { render = {}; }
             const path = String(node.getAttribute('data-option-url') || '');
             const url = path === ''
-                ? common.API_URI + '/options'
+                ? BuilderWidgets.contextOf(form).API_URI + '/options'
                 : (/^https?:\/\//.test(path) ? path : common.BASE_URI.replace(/\/+$/, '') + '/' + path.replace(/^\/+/, ''));
             executeAjax({
                 url: url,

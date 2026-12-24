@@ -151,13 +151,14 @@ trait BuilderWebPlatformTrait
 
     /**
      * 메뉴 목록에서 지금 class 의 이 화면을 가리키는 항목 (메뉴 method 가 비었거나 index 면 기준 화면)
+     * $class 를 주면 그 class 의 메뉴 (route 키와 대소문자가 다를 수 있다: myInfo ↔ myinfo)
      */
-    protected function findPageMenus(array $menus, string $method, string $baseMethod): array
+    protected function findPageMenus(array $menus, string $method, string $baseMethod, ?string $class = null): array
     {
         $found = [];
         foreach ($menus as $menu) {
-            if(!empty($menu['subMenu'])) $found = array_merge($found, $this->findPageMenus($menu['subMenu'], $method, $baseMethod));
-            if(($menu['class'] ?? '') !== $this->router->class) continue;
+            if(!empty($menu['subMenu'])) $found = array_merge($found, $this->findPageMenus($menu['subMenu'], $method, $baseMethod, $class));
+            if($class === null ? ($menu['class'] ?? '') !== $this->router->class : strcasecmp($menu['class'] ?? '', $class) !== 0) continue;
             $menuMethod = $menu['method'] ?? '';
             if(($menuMethod === '' || $menuMethod === 'index' ? $baseMethod : $menuMethod) === $method) $found[] = $menu;
         }

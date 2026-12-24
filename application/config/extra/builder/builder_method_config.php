@@ -20,6 +20,18 @@ $config['method_base_config'] = [
     'widgets' => [],
 ];
 
+// 빈 화면: 화면이 리소스·레코드를 주지 않고 widgets 의 블록이 저마다 고른다 (대시보드 등)
+$config['method_blank_base_config'] = [
+    'category' => 'blank',
+    'type' => 'base',
+    'subtype' => 'base',
+    'mode' => 'read',
+    'properties' => [
+        'noIdentifier' => true,
+    ],
+    'widgets' => [],
+];
+
 $config['method_list_base_config'] = [
     'category' => 'list',
     'type' => 'table',

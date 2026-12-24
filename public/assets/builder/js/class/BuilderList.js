@@ -3,13 +3,16 @@
  * 셀·버튼을 그리는 함수는 상태가 없으므로 app-page-list.js 에 둔다. 목록이 필요한 함수는 인스턴스를 인자로 받는다.
  *
  * 설정(common.WIDGETS[id]): LIST_COLUMNS·LIST_BUTTONS·LIST_EXPORTS·LIST_ACTIONS·LIST_CHEKBOX·LIST_PAGING 과
- *   filter·form·view = 연결된 widget id (없을 수 있음)
+ *   LIST_LIMIT(처음 한 쪽의 행 수), filter·form·view = 연결된 widget id (없을 수 있음)
  */
 class BuilderList {
 	constructor(element, id, config) {
 		this.element = element;
 		this.id = id;
 		this.config = config;
+		/** 이 목록의 API_URI·IDENTIFIER·PAGE_*_URI 등 (BuilderWidgets.context) */
+		this.context = BuilderWidgets.context(id);
+		(config.LIST_COLUMNS ?? []).forEach((column) => setListColumnContext(column, this.context));
 		this.isFirstDraw = true;
 		/** DataTables API (init 뒤) */
 		this.table = null;
@@ -25,6 +28,27 @@ class BuilderList {
 	/** 검색 폼 요소. 없으면 null */
 	get filterElement() {
 		return BuilderWidgets.element(this.config.filter);
+	}
+
+	/**
+	 * 셀·행 버튼이 이 목록의 것인지. 이벤트를 document 에 걸므로 목록이 둘 이상이면 가려야 한다.
+	 * 반응형 상세 모달은 body 에 그려져 data-list-widget 으로 표시해 둔다
+	 */
+	owns(node) {
+		const lists = [...BuilderWidgets.instances.values()].filter((instance) => instance instanceof BuilderList);
+		if(lists.length < 2) return true;
+		const element = node.closest('[data-list-widget], [data-widget]');
+		if(element === null) return false;
+		const id = element.dataset.listWidget ?? element.dataset.widget;
+		return id === this.id || id === this.config.view;
+	}
+
+	/** document 에 거는 이벤트. 이 목록의 요소일 때만 handler 를 부른다 */
+	on(event, selector, handler) {
+		const list = this;
+		$(document).on(event, selector, function (...args) {
+			if(list.owns(this)) return handler.apply(this, args);
+		});
 	}
 
 	init() {
@@ -73,8 +97,9 @@ class BuilderList {
 				processing: true,
 				serverSide: true,
 				paging: this.config.LIST_PAGING,
+				...this.getLimitOptions(),
 				ajax: getAjaxOptions({
-					url: common.API_URI,
+					url: this.context.API_URI,
 					data: (data) => this.getRequestData(data),
 					complete: function(jqXHR) {
 						// 세션 만료·HTML 오류 화면처럼 JSON 이 아닌 응답도 안내한다 (v3.0 감사 영역 5)
@@ -121,7 +146,10 @@ class BuilderList {
 							}
 						}),
 						type: 'column',
-						renderer: renderResponsiveDetails,
+						renderer: (...args) => {
+							const $details = renderResponsiveDetails(...args);
+							return $details ? $details.attr('data-list-widget', this.id) : $details;
+						},
 					}
 				},
 				preDrawCallback: function(settings) {
@@ -147,11 +175,22 @@ class BuilderList {
 			});
 	}
 
+	/** 한 쪽의 행 수를 정한 목록(settings.limit). 페이징을 끄면 앞의 LIST_LIMIT 행만 보여 주므로 개수 안내도 뺀다 */
+	getLimitOptions() {
+		const limit = this.config.LIST_LIMIT;
+		if(!limit) return {};
+		if(!this.config.LIST_PAGING) return { info: false };
+		return {
+			pageLength: limit,
+			lengthMenu: [...new Set([limit, 10, 25, 50, 100])].sort((a, b) => a - b),
+		};
+	}
+
 	/** DataTable 요청 → 빌더 API 목록 요청 */
 	getRequestData(data) {
 		const req = {
 			_mode : 'list',
-			...common.API_PARAMS,
+			...this.context.API_PARAMS,
 			format: 'datatable',
 			draw: data.draw,
 			pageNo: Math.floor(data.start / data.length) ,
@@ -160,6 +199,11 @@ class BuilderList {
 			searchCategory: data.search.category || '',
 			filters : {},
 		};
+
+		if(this.config.LIST_LIMIT && !this.config.LIST_PAGING) {
+			req.pageNo = 0;
+			req.limit = this.config.LIST_LIMIT;
+		}
 
 		// 서버 정렬: 사용자가 고른 컬럼만 보낸다 (서버가 목록 설정·실제 컬럼인지 다시 확인)
 		const order = (data.order || [])[0];
@@ -214,7 +258,7 @@ class BuilderList {
 							targets: offset + columns.length - 1,
 							searchable: false,
 							orderable: false,
-							render: (data, type, full) => getListActions(this.config.LIST_ACTIONS, full, common.IDENTIFIER),
+							render: (data, type, full) => getListActions(this.config.LIST_ACTIONS, full, this.context.IDENTIFIER),
 						};
 					case 'select' :
 						return {
@@ -250,12 +294,12 @@ class BuilderList {
 
 	/**
 	 * 셀 클릭·체크박스·select 변경 (data-* + 위임 이벤트).
-	 * 반응형 상세 모달은 목록 요소 밖(body)에 그려지므로 document 에 건다 — 행 버튼도 같다
+	 * 반응형 상세 모달은 목록 요소 밖(body)에 그려지므로 document 에 건다 (on) — 행 버튼도 같다
 	 */
 	bindCellEvents() {
 		const list = this;
 
-		$(document).on('click', '[data-cell-click]', function() {
+		this.on('click', '[data-cell-click]', function() {
 			let action;
 			try { action = JSON.parse(this.getAttribute('data-cell-click')); } catch (error) { return; }
 			if(!action) return;
@@ -278,7 +322,7 @@ class BuilderList {
 			}
 		});
 
-		$(document).on('change', 'input.list-cell-checkbox[data-onchange], select.datatable-selectpicker[data-onchange]', function() {
+		this.on('change', 'input.list-cell-checkbox[data-onchange], select.datatable-selectpicker[data-onchange]', function() {
 			if(this.disabled) return;
 			const func = this.getAttribute('data-onchange');
 			if(typeof window[func] !== 'function') return;
@@ -292,43 +336,43 @@ class BuilderList {
 	bindRowEvents() {
 		const list = this;
 		const getRowKey = (button) => {
-			if(!common.IDENTIFIER.length) throw new Error(`Identifier is not defined`);
-			return getRedirectActionData(button, common.IDENTIFIER);
+			if(!list.context.IDENTIFIER.length) throw new Error(`Identifier is not defined`);
+			return getRedirectActionData(button, list.context.IDENTIFIER);
 		};
 
 		// 모달 안의 버튼을 누르면 모달을 먼저 닫는다 (사이드 폼을 가리거나 지운 행이 남지 않도록). 모달 상세(.view-modal)도 같다
-		$(document).on('click', '.dtr-bs-modal .view-record, .dtr-bs-modal .edit-record, .dtr-bs-modal .delete-record, .dtr-bs-modal .duplicate-record, .view-modal .edit-record, .view-modal .delete-record', function() {
+		this.on('click', '.dtr-bs-modal .view-record, .dtr-bs-modal .edit-record, .dtr-bs-modal .delete-record, .dtr-bs-modal .duplicate-record, .view-modal .edit-record, .view-modal .delete-record', function() {
 			const modalEl = this.closest('.modal');
 			if(modalEl && window.bootstrap && bootstrap.Modal.getInstance(modalEl)) bootstrap.Modal.getInstance(modalEl).hide();
 			else if(modalEl) $(modalEl).modal('hide');
 		});
 
-		$(document).on('click', '.view-record', function() {
+		this.on('click', '.view-record', function() {
 			const key = getRowKey(this);
-			if(common.PAGE_VIEW_URI) location.href = getRedirectActionUrl(this, common.PAGE_VIEW_URI, common.IDENTIFIER);
+			if(list.context.PAGE_VIEW_URI) location.href = getRedirectActionUrl(this, list.context.PAGE_VIEW_URI, list.context.IDENTIFIER);
 			else list.openView(key);
 		});
 
-		$(document).on('click', '.edit-record', function() {
+		this.on('click', '.edit-record', function() {
 			const key = getRowKey(this);
 			if(list.form) {
 				list.form.ready('update');
 				list.form.fetch(key);
 				return;
 			}
-			if(!common.PAGE_EDIT_URI.length) throw new Error(`PAGE_EDIT_URI is not defined`);
-			location.href = getRedirectActionUrl(this, common.PAGE_EDIT_URI, common.IDENTIFIER);
+			if(!list.context.PAGE_EDIT_URI.length) throw new Error(`PAGE_EDIT_URI is not defined`);
+			location.href = getRedirectActionUrl(this, list.context.PAGE_EDIT_URI, list.context.IDENTIFIER);
 		});
 
-		$(document).on('click', '.delete-record', function () {
+		this.on('click', '.delete-record', function () {
 			deleteData(getRowKey(this), {
 				callback: () => list.reload(),
-			});
+			}, list.context);
 		});
 
-		$(document).on('click', '.duplicate-record', function() {
+		this.on('click', '.duplicate-record', function() {
 			executeAjax({
-				url: getUrlWithIdentifiers(common.API_URI + '/' + 'duplicate', getRowKey(this)),
+				url: getUrlWithIdentifiers(list.context.API_URI + '/' + 'duplicate', getRowKey(this)),
 				method: 'post',
 				success: function(response) {
 					showAlert({
@@ -378,7 +422,7 @@ class BuilderList {
 	/** 등록 버튼: 옆 폼 또는 등록 화면 */
 	openAdd() {
 		if(this.form) this.form.ready('create');
-		else if(common.PAGE_ADD_URI && common.PAGE_ADD_URI.length) location.href = common.PAGE_ADD_URI;
+		else if(this.context.PAGE_ADD_URI && this.context.PAGE_ADD_URI.length) location.href = this.context.PAGE_ADD_URI;
 		else console.warn('PAGE_ADD_URI is not defined');
 	}
 
@@ -393,12 +437,14 @@ class BuilderList {
 			console.warn('BuilderList.openView : view modal is not defined (list properties.viewConfig)');
 			return;
 		}
+		// 다른 모달을 쓸 때도 그 안의 수정·삭제 버튼은 이 목록의 것
+		modalEl.dataset.listWidget = this.id;
 		const view = modalId ? new BuilderView(modalEl, modalId, BuilderWidgets.config(this.config.view)) : BuilderWidgets.mountElement(modalEl);
-		if(dataId === null || typeof dataId !== 'object') dataId = {[common.IDENTIFIER[0]]: dataId};
+		if(dataId === null || typeof dataId !== 'object') dataId = {[this.context.IDENTIFIER[0]]: dataId};
 
 		const actions = Array.isArray(this.config.LIST_ACTIONS) ? this.config.LIST_ACTIONS : [];
 		view.open(dataId, {
-			canEdit: actions.includes('edit') && !!(this.form || common.PAGE_EDIT_URI),
+			canEdit: actions.includes('edit') && !!(this.form || this.context.PAGE_EDIT_URI),
 			canDelete: actions.includes('delete'),
 		});
 	}

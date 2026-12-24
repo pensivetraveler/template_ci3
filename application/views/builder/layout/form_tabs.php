@@ -30,8 +30,10 @@
 	foreach ($tabs as $tab) {
 		if($tab['visible']) { $activeKey = $tab['key']; break; }
 	}
-	$tabId = function ($key) {
-		return 'form-tab-'.preg_replace('/[^A-Za-z0-9_-]/', '_', (string)$key);
+	// 한 화면에 탭 폼이 여럿일 수 있는 widgets 화면은 widget id 를 접두로 넘긴다
+	$tabIdPrefix = $tabIdPrefix ?? 'form-tab-';
+	$tabId = function ($key) use ($tabIdPrefix) {
+		return $tabIdPrefix.preg_replace('/[^A-Za-z0-9_-]/', '_', (string)$key);
 	};
 ?>
 <div class="row">

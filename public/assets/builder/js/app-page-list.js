@@ -6,6 +6,20 @@
  */
 $.fn.dataTable.ext.errMode = 'throw';
 
+/**
+ * 컬럼 설정 → 그 목록의 화면 값(BuilderList.context). 셀을 그리는 함수는 컬럼만 받고 화면별 js 도 직접 부르므로 인자를 늘리지 않고 여기서 찾는다.
+ * 목록의 컬럼이 아니면(화면별 js 가 만든 것) common
+ */
+const listColumnContexts = new WeakMap();
+
+function setListColumnContext(column, context) {
+	listColumnContexts.set(column, context);
+}
+
+function getListColumnContext(column) {
+	return listColumnContexts.get(column) ?? common;
+}
+
 /** 좁은 화면에서 접힌 열을 보여 주는 모달의 내용 */
 function renderResponsiveDetails(api, rowIdx, columns) {
 	const data = $.map(columns, function (col) {
@@ -151,13 +165,14 @@ function createListImage(src) {
  *   data-identifiers : 식별자 JSON, data-field : 필드명, data-onchange : 호출할 함수명(기본 afterCheckboxColumnChange)
  */
 function createListCheckbox(full, column, checked, disabled = false, funcName = 'afterCheckboxColumnChange') {
+	const context = getListColumnContext(column);
 	const input = document.createElement('input');
 	input.type = 'checkbox';
 	input.value = '1';
 	input.className = 'form-check-input list-cell-checkbox';
 	if(checked) input.setAttribute('checked', 'checked');
 	if(disabled) input.setAttribute('disabled', 'disabled');
-	input.setAttribute('data-identifiers', getIdentifiersData(full, common.IDENTIFIER, true));
+	input.setAttribute('data-identifiers', getIdentifiersData(full, context.IDENTIFIER, true));
 	input.setAttribute('data-field', column.field);
 	input.setAttribute('data-onchange', funcName);
 	return input;
@@ -168,6 +183,7 @@ function createListCheckbox(full, column, checked, disabled = false, funcName = 
  * 서버 값을 문자열로 넘기지 말고 노드로 만들어 넘길 것.
  */
 function renderColumnHTML(data, full, column, wrap, inner) {
+	const context = getListColumnContext(column);
 	// attrs
 	let value;
 	if(data === null || data === undefined) {
@@ -179,7 +195,7 @@ function renderColumnHTML(data, full, column, wrap, inner) {
 	const attrs = {
 		...Object.fromEntries(
 			Object.entries({
-				identifiers : getIdentifiersData(full, common.IDENTIFIER, true),
+				identifiers : getIdentifiersData(full, context.IDENTIFIER, true),
 				value : value,
 			}).map(([key, value]) => [`data-${key}`, value])
 		)
@@ -224,6 +240,7 @@ function renderColumnHTML(data, full, column, wrap, inner) {
 }
 
 function renderSelectColumn(data, type, full, meta, column) {
+	const context = getListColumnContext(column);
 	const wrap = document.createElement('div');
 	wrap.classList.add('bootstrap-select', 'w-px-100')
 	const select = document.createElement('select');
@@ -245,7 +262,7 @@ function renderSelectColumn(data, type, full, meta, column) {
 		funcName = column[key];
 	}
 	// 변경은 위임 이벤트(BuilderList.bindCellEvents)로 처리 (inline onchange 금지)
-	select.setAttribute('data-identifiers', getIdentifiersData(full, common.IDENTIFIER, true));
+	select.setAttribute('data-identifiers', getIdentifiersData(full, context.IDENTIFIER, true));
 	select.setAttribute('data-field', column.field);
 	select.setAttribute('data-onchange', funcName);
 
@@ -297,17 +314,18 @@ function isSafeListUrl(url) {
  *   {type:'url', url, target} | {type:'modal', ids, target} | {type:'popup', url, title} | {type:'func', func, params}
  */
 function getColumnClickAction(data, full, column) {
+	const context = getListColumnContext(column);
 	const key = Object.hasOwn(column, 'onClick')?'onClick':'onclick';
 	if(!Object.hasOwn(column, key)) return null;
 	const onclick = column[key];
 	if(!onclick.kind) throw new Error(`getColumnClickAction : onclick kind is not defined. (${column.field})`);
 
-	const ids = () => getIdentifiersData(full, onclick.params??common.IDENTIFIER);
+	const ids = () => getIdentifiersData(full, onclick.params??context.IDENTIFIER);
 	switch (onclick.kind) {
 		case 'view' : {
 			let uri;
 			if(onclick.attrs && Object.hasOwn(onclick.attrs, 'href')) uri = onclick.attrs.href;
-			else if(common.PAGE_VIEW_URI) uri = common.PAGE_VIEW_URI;
+			else if(context.PAGE_VIEW_URI) uri = context.PAGE_VIEW_URI;
 
 			const target = onclick.attrs?.target ?? '_self';
 			if(uri && ['_self', '_blank'].includes(target)) {
@@ -319,7 +337,7 @@ function getColumnClickAction(data, full, column) {
 			return {type: 'url', url: data, target: onclick.attrs?.target === '_blank' ? '_blank' : '_self'};
 		case 'download' :
 			if(data === null || data === undefined || !data.file_id) return null;
-			return {type: 'url', url: `${common.CURRENT_URI}/downloader/${encodeURIComponent(data.file_id)}`, target: '_self'};
+			return {type: 'url', url: `${context.CURRENT_URI}/downloader/${encodeURIComponent(data.file_id)}`, target: '_self'};
 		case 'popup' : {
 			// 셀 값(링크) 또는 attrs.href + 행 식별자를 화면 전체 모달의 iframe 으로 연다
 			const url = onclick.attrs?.href ? getUrlWithIdentifiers(onclick.attrs.href, ids()) : data;
@@ -389,8 +407,8 @@ function getListButtons(list) {
 				text: '<i class="ri-add-line ri-16px me-0 me-sm-2 align-baseline"></i><span class="d-none d-sm-inline-block">' + getLocale('Upload Excel', common.LOCALE) + '</span>',
 				className: 'btn btn-primary waves-effect waves-light me-4',
 				action: function () {
-					if (common.PAGE_EXCEL_URI.length) {
-						location.href = common.PAGE_EXCEL_URI;
+					if (list.context.PAGE_EXCEL_URI.length) {
+						location.href = list.context.PAGE_EXCEL_URI;
 					}else{
 						console.warn('PAGE_EXCEL_URI is not defined')
 					}
@@ -421,7 +439,7 @@ function deleteSelectedRecords(list) {
 	const targets = [];
 	$(list.element).find('.datatables-records tbody input.dt-checkboxes:checked').each(function() {
 		const full = list.table.row($(this).closest('tr')).data();
-		if(full) targets.push(getIdentifiersData(full, common.IDENTIFIER));
+		if(full) targets.push(getIdentifiersData(full, list.context.IDENTIFIER));
 	});
 
 	if(!targets.length) {
@@ -454,7 +472,7 @@ function deleteSelectedRecords(list) {
 			}
 			const idData = targets[index];
 			executeAjax({
-				url: getUrlWithIdentifiers(common.API_URI, Object.keys(idData).length === 1 ? Object.values(idData)[0] : idData, common.API_PARAMS),
+				url: getUrlWithIdentifiers(list.context.API_URI, Object.keys(idData).length === 1 ? Object.values(idData)[0] : idData, list.context.API_PARAMS),
 				method: 'delete',
 				success: function() { done++; },
 				error: function() { failed++; },
@@ -533,7 +551,7 @@ function getListExports(list) {
 						: `<i class="ri-file-excel-line me-1"></i>${getLocale('Excel', common.LOCALE)}`,
 					className: 'dropdown-item',
 					action: function (e, dt, node, config) {
-                        prepareExports(kind, list.getFilters());
+                        prepareExports(kind, list.getFilters(), list.context);
 					},
 				})
 				break;
@@ -647,7 +665,7 @@ function getListActions(btns, full, identifiers = []) {
 
 function afterSelectColumnChange(idData, field, value, list) {
     executeAjax({
-		url: getUrlWithIdentifiers(common.API_URI, idData),
+		url: getUrlWithIdentifiers(list.context.API_URI, idData),
 		method: 'patch',
 		data: { [field]: value },
 		success: function (response) {
@@ -731,7 +749,7 @@ function openPopupModal(url, title = '') {
 
 function afterCheckboxColumnChange(idData, field, value, list) {
     executeAjax({
-		url: getUrlWithIdentifiers(common.API_URI, idData),
+		url: getUrlWithIdentifiers(list.context.API_URI, idData),
 		method: 'patch',
 		data: { [field]: value },
 		success: function (response) {

@@ -62,10 +62,11 @@ class FieldComponentSchemaTest extends TestCase
         foreach (self::definitions() as $file => $def) {
             foreach (array_merge([$def['render'] ?? []], array_column($def['variants'] ?? [], 'render')) as $render) {
                 $this->assertSame([], array_diff(array_keys($render), ['path', 'view', 'form_types']), $file);
-                $this->assertContains($render['path'] ?? 'input', ['input', 'view'], $file);
+                $this->assertContains($render['path'] ?? 'input', ['input', 'view', 'block'], $file);
                 if (!isset($render['view'])) continue;
                 $this->assertMatchesRegularExpression('/^[a-z0-9_-]+$/', $render['view'], $file);
-                $this->assertFileExists(APPPATH."views/builder/fields/{$render['view']}.php", $file);
+                $folder = ($render['path'] ?? '') === 'block' ? 'layout' : 'fields';
+                $this->assertFileExists(APPPATH."views/builder/{$folder}/{$render['view']}.php", $file);
                 if (($render['path'] ?? '') === 'view') $this->assertSame([], array_diff($render['form_types'], ['base', 'grid', 'side']), $file);
             }
         }

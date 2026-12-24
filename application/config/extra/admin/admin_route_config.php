@@ -53,9 +53,39 @@ $config['route_config'] = [
 		],
         'methods' => [
             'view' => [
-                'category' => 'view',
-                'type' => 'dashboard',
-                'subtype' => 'base',
+                'category' => 'blank',
+                // 볼 권한이 없는 블록은 서버가 뺀다 (docs/builder/components.md 7장)
+                'widgets' => [
+                    [
+                        'id' => 'r4m8t2q',
+                        'component' => 'block.list',
+                        'colspan' => 7,
+                        'settings' => [
+                            'resource' => 'articles',
+                            'title' => 'lang:Recent Articles',
+                            'limit' => 5,
+                            'paging' => false,
+                            'isCheckbox' => false,
+                            'buttons' => false,
+                            'actions' => ['view' => true, 'edit' => false, 'delete' => false],
+                        ],
+                    ],
+                    [
+                        'id' => 'c9w3k6p',
+                        'component' => 'block.list',
+                        'colspan' => 5,
+                        'settings' => [
+                            'resource' => 'companies',
+                            'title' => 'lang:Recent Companies',
+                            'limit' => 5,
+                            'paging' => false,
+                            'isCheckbox' => false,
+                            'formExist' => false,
+                            'buttons' => false,
+                            'actions' => false,
+                        ],
+                    ],
+                ],
             ],
         ]
 	],

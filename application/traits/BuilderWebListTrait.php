@@ -6,6 +6,74 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  */
 trait BuilderWebListTrait
 {
+    /** 목록 표 블록의 설정 */
+    protected function addListWidget(array $methodConfig): void
+    {
+        if($methodConfig['type'] !== 'table') return;
+
+        $listActions = $this->setListActions($methodConfig['actions']);
+        $vars = [
+            'component' => 'block.list',
+            'filter' => $this->presetWidgetId('filter'),
+            'LIST_BUTTONS' => $this->setListButtons($methodConfig['buttons']),
+            'LIST_ACTIONS' => $listActions,
+            'LIST_EXPORTS' => $this->setListExports($methodConfig['exports']),
+            'LIST_COLUMNS' => $this->setListColumns($methodConfig['properties']['isRowNumber'], count($listActions) > 0),
+            'LIST_PLUGIN' => $methodConfig['properties']['plugin'],
+            'LIST_OPTIONS' => $methodConfig['properties'],
+            'LIST_CHEKBOX' => $methodConfig['properties']['isCheckbox'],
+            'LIST_PAGING' => ($methodConfig['properties']['paging'] ?? true) !== false,
+        ];
+        // widgets 화면의 검색 폼은 따로 놓는 블록이다 (setupBlocks 가 잇는다)
+        if($this->currentBlock !== null) unset($vars['filter']);
+        $this->addWidgetVars($this->presetWidgetId('list'), $vars);
+    }
+
+    /** 검색 폼 블록의 설정 */
+    protected function addFilterWidget(): void
+    {
+        $this->addWidgetVars($this->presetWidgetId('filter'), [
+            'component' => 'block.filter',
+            'FILTER_COLUMNS' => $this->setFilterColumns(),
+        ]);
+    }
+
+    /** 목록에 딸린 옆 폼(properties.formExist)·모달 상세(properties.viewConfig)의 설정 */
+    protected function addListSideWidgets(array $methodConfig): void
+    {
+        $listId = $this->presetWidgetId('list');
+
+        if($methodConfig['properties']['formExist']) {
+            $this->formExist = true;
+            $this->listForm = true;
+            $this->formColumns = $this->setFormColumns($methodConfig['properties']['formConfig']);
+            $formId = $this->presetWidgetId('side');
+            $this->addWidgetVars($listId, ['form' => $formId]);
+            if($this->currentBlock !== null) $this->addWidgetVars($formId, ['owner' => $listId]);
+            $this->addWidgetVars($formId, [
+                'component' => 'block.form',
+                'FORM_DATA' => $this->setFormData(),
+                'FORM_REGEXP' => $this->config->item('regexp'),
+                'FORM_TYPE' => $methodConfig['properties']['formType'],
+                'FORM_STYLE' => $methodConfig['properties']['formStyle'],
+            ]);
+        }
+
+        // 목록에서 모달로 상세 보기: properties.viewConfig 가 true 면 기본 view 설정, 문자열이면 view_{값}_config 를 먼저 찾는다
+        if(!empty($methodConfig['properties']['viewConfig'])) {
+            $viewConfig = $methodConfig['properties']['viewConfig'];
+            $viewId = $this->presetWidgetId('modal');
+            $this->addWidgetVars($listId, ['view' => $viewId]);
+            if($this->currentBlock !== null) $this->addWidgetVars($viewId, ['owner' => $listId]);
+            $this->addWidgetVars($viewId, [
+                'component' => 'block.view',
+                'VIEW_COLUMNS' => $this->setViewColumns($viewId, null, is_string($viewConfig) ? $viewConfig : null),
+                'VIEW_TYPE' => 'modal',
+                'VIEW_CHECK_OWNER' => (bool)($methodConfig['properties']['checkOwner'] ?? false),
+            ]);
+        }
+    }
+
     protected function prepareListData($data): array
     {
         $listId = $data['listWidgetId'] = $this->presetWidgetId('list');

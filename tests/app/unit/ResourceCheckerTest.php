@@ -173,9 +173,59 @@ class ResourceCheckerTest extends TestCase
         ];
         $issues = $this->check(['route_config' => $route]);
         $this->assertIssue($issues, 'warning', 'widgets[0]: widget has no id - the loader uses the position id list-1');
-        $this->assertIssue($issues, 'warning', "widgets[0].component: component 'block.list' is not registered");
         $this->assertIssue($issues, 'error', "widgets[1].id: structure value 'Ab-1' does not match");
         $this->assertIssue($issues, 'error', "widgets[2].component: structure value 'list' does not match");
+    }
+
+    /** 화면 하나의 widgets 를 검사한 결과 */
+    private function checkWidgets(array $widgets, string $category = 'blank'): array
+    {
+        $route = $this->base()['route_config'];
+        $route['items']['methods']['board'] = ['category' => $category, 'widgets' => $widgets];
+        return $this->check(['route_config' => $route]);
+    }
+
+    public function testWidgets(): void
+    {
+        $list = ['id' => 'list001', 'component' => 'block.list', 'colspan' => 8, 'settings' => ['resource' => 'items', 'limit' => 5, 'filter' => 'filt001', 'actions' => ['edit' => false], 'buttons' => false]];
+        $filter = ['id' => 'filt001', 'component' => 'block.filter', 'colspan' => 4];
+        $view = ['id' => 'view001', 'component' => 'block.view', 'settings' => ['resource' => 'items', 'key' => 3]];
+        $this->assertSame([], $this->checkWidgets([$list, $filter, $view]), '맞는 설정');
+
+        $with = function (array $settings, array $more = []) use ($list) {
+            return array_merge($list, $more, ['settings' => $settings + ['resource' => 'items']]);
+        };
+        $cases = [
+            '겹치는 id' => [[$with([]), $with([])], "widgets[1].id: widget id 'list001' is used twice"],
+            '옆 폼이 쓰는 id' => [[$with([]), ['id' => 'list001-side', 'component' => 'block.form', 'settings' => ['resource' => 'items']]], "is taken by the side block of list 'list001'"],
+            '없는 컴포넌트' => [[['id' => 'x', 'component' => 'block.nothing']], "component 'block.nothing' is not registered"],
+            '놓을 수 없는 컴포넌트' => [[['id' => 'x', 'component' => 'block._base']], 'cannot be placed on a screen'],
+            '컴포넌트 없음' => [[['id' => 'x']], 'component: required key is missing'],
+            '모르는 키' => [[$with([], ['colspn' => 4])], 'widgets[0].colspn: unknown key'],
+            '칸 수' => [[$with([], ['colspan' => 13])], 'colspan: value 13 is out of range'],
+            '모르는 settings' => [[$with(['limt' => 5])], 'settings.limt: unknown key'],
+            'settings 타입' => [[$with(['limit' => 'five'])], 'settings.limit: expected int'],
+            'settings 범위' => [[$with(['limit' => 0])], 'settings.limit: value 0 is out of range'],
+            '없는 리소스' => [[$with(['resource' => 'nothing'])], "class 'nothing' has no route_config entry"],
+            '리소스 없음' => [[['id' => 'x', 'component' => 'block.form']], 'settings.resource: required on a blank screen'],
+            '없는 메서드' => [[$with(['method' => 'table'])], "method 'table' is not in methods of 'items'"],
+            '레코드 없는 상세' => [[['id' => 'x', 'component' => 'block.view', 'settings' => ['resource' => 'items']]], 'settings.key: required'],
+            '검색 폼이 아님' => [[$with(['filter' => 'view001']), $view], "widget 'view001' is not a block.filter"],
+            '검색 폼을 둘이 씀' => [[$with(['filter' => 'filt001']), $with(['filter' => 'filt001'], ['id' => 'list002']), $filter], "filter 'filt001' already belongs to another list"],
+        ];
+        foreach ($cases as $name => [$widgets, $message]) {
+            $this->assertStringContainsString($message, implode("\n", $this->lines($this->checkWidgets($widgets), 'error')), $name);
+        }
+
+        // 화면이 리소스·레코드를 주는 문맥에서는 적지 않아도 된다
+        $this->assertSame([], $this->lines($this->checkWidgets([['id' => 'x', 'component' => 'block.view']], 'view'), 'error'));
+        $this->assertIssue($this->checkWidgets([array_merge($filter, ['settings' => ['resource' => 'items']])]), 'warning', 'no block.list points to this filter');
+    }
+
+    public function testPositionIdsAvoidWrittenIds(): void
+    {
+        $widgets = Resource_loader::fillWidgetIds([['component' => 'block.list'], ['id' => 'list-1', 'component' => 'block.list'], ['component' => 'block.list']]);
+        $this->assertSame(['list-1-x', 'list-1', 'list-3'], array_column($widgets, 'id'));
     }
 
     public function testMergedFileAndResourceCheck(): void

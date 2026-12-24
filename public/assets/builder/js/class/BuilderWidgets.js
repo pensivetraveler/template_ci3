@@ -3,11 +3,13 @@
  * [data-widget="{id}"] 요소마다 컴포넌트 이름으로 인스턴스를 만든다. 칸은 BuilderFieldTypes 가 맡는다.
  *
  * - 화면이 준비되면 저절로 마운트한다. 화면 스크립트($addJS['tail'])의 $(function(){…}) 보다 먼저 돌아 BuilderWidgets.get(id) 로 꺼내 쓴다
+ * - API_URI·IDENTIFIER·PAGE_*_URI 처럼 화면에 하나뿐인 common 값은 context(id) 로 읽는다. widgets 화면의 블록은 자기 값(설정 CONTEXT)이 있다
  * - 만든 뒤 init() 을 부른다. 등록하지 않은 컴포넌트는 건너뛴다
  */
 const BuilderWidgets = {
     components: {},
     instances: new Map(),
+    contexts: new Map(),
 
     /** create(요소, id, 설정) 은 인스턴스를 돌려준다 */
     register(component, create) {
@@ -21,6 +23,34 @@ const BuilderWidgets = {
 
     config(id) {
         return common.WIDGETS?.[id] ?? {};
+    },
+
+    /**
+     * 블록이 쓰는 화면 값. 설정 CONTEXT 에 있는 것은 그 값, 없는 것은 common 의 지금 값이다. CONTEXT 가 없는 화면은 common 그대로.
+     * 목록에 딸린 옆 폼·모달 상세(설정 owner)는 그 목록의 값을 쓴다
+     */
+    context(id) {
+        const config = this.config(id);
+        if(!config.CONTEXT) return config.owner ? this.context(config.owner) : common;
+
+        if(!this.contexts.has(id)) {
+            const context = Object.assign(Object.create(common), config.CONTEXT);
+            // PHP 의 빈 배열
+            if(Array.isArray(context.API_PARAMS)) context.API_PARAMS = {};
+            this.contexts.set(id, context);
+        }
+        return this.contexts.get(id);
+    },
+
+    /** 요소가 들어 있는 블록의 화면 값 */
+    contextOf(node) {
+        const element = node?.closest?.('[data-widget]');
+        return element ? this.context(element.dataset.widget) : common;
+    },
+
+    /** 블록의 버튼을 찾을 범위. widgets 화면은 그 블록 안, 아니면 화면 전체(전용 뷰가 블록 밖에 버튼을 둘 수 있다) */
+    scope(id) {
+        return this.config(id).CONTEXT ? this.element(id) : document;
     },
 
     /** 블록 요소. 없으면 null */

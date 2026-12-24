@@ -6,6 +6,32 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  */
 trait BuilderWebFormTrait
 {
+    /** 폼 화면 블록의 설정 */
+    protected function addFormWidget(array $methodConfig): void
+    {
+        $this->formExist = true;
+        $this->formColumns = $this->setFormColumns($methodConfig['resourceConfig']);
+        $this->addWidgetVars($this->presetWidgetId('form'), [
+            'component' => 'block.form',
+            'FORM_DATA' => $this->skipHiddenTabValidation($this->setFormData()),
+            'FORM_REGEXP' => $this->config->item('regexp'),
+            'FORM_TYPE' => $methodConfig['subtype']??'base',
+        ]);
+    }
+
+    /** 상세 화면 블록의 설정 */
+    protected function addViewWidget(array $methodConfig): void
+    {
+        $viewId = $this->presetWidgetId('view');
+        $this->addWidgetVars($viewId, [
+            'component' => 'block.view',
+            'VIEW_COLUMNS' => $this->setViewColumns($viewId),
+            'VIEW_TYPE' => $methodConfig['subtype'],
+            // true 면 내가 만든 데이터일 때만 수정·삭제 버튼 표시 (게시판 등)
+            'VIEW_CHECK_OWNER' => (bool)($methodConfig['properties']['checkOwner'] ?? false),
+        ]);
+    }
+
     /**
      * 설정만으로 그리는 상세 보기 화면인지: category view + type base.
      * type 이 dashboard·statistics 처럼 다르면 컨트롤러·전용 뷰가 그리는 화면이라 이 경로를 타지 않는다.
@@ -129,8 +155,10 @@ trait BuilderWebFormTrait
             if (!$item['form']) continue;
 
             if ($item['subtype'] === 'identifier' && !in_array($this->router->method, ['index', 'list'])){
-                // page type form 에 identifier default 값 부여
-                if(end($this->uri->segments) !== $this->router->method)
+                // page type form 에 identifier default 값 부여. widgets 블록은 화면 주소와 상관없으므로 settings.key 만
+                if($this->currentBlock !== null)
+                    $item['default'] = $this->currentBlock['key'];
+                elseif(end($this->uri->segments) !== $this->router->method)
                     $item['default'] = end($this->uri->segments);
             }
 
@@ -244,6 +272,16 @@ trait BuilderWebFormTrait
         }
 
         return $this->viewColumns = $config;
+    }
+
+    /** field.dropzone 은 정의의 assets 로 붙는다. 컴포넌트가 없는 dropzone-* subtype(파생 프로젝트 전용 뷰)도 같은 에셋을 쓰게 접두로 한 번 더 본다 */
+    protected function addDropzoneAssets(): void
+    {
+        if(!$this->formExist) return;
+        $usesDropzone = count(array_filter(array_column($this->formColumns, 'subtype'), function ($subtype) {
+            return is_string($subtype) && strpos($subtype, 'dropzone') === 0;
+        })) > 0;
+        if($usesDropzone) $this->addFormAssets('dropzone');
     }
 
     protected function addFormScripts()

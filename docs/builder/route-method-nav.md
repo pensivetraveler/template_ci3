@@ -220,6 +220,7 @@ category/type/subtype이 없으면 각각 `'base'`로 본다. 각 단계는 해�
 | config 키 | 매칭 단계 | category/type/subtype/mode | 주요 기본값 |
 |---|---|---|---|
 | `method_base_config` | 최하위 | base/base/base/read | `resourceConfig=''`, `layout{default,allowed}`, `actions=[]`, `buttons=[]`, `properties{noIdentifier:false, identifier:[]}`, `widgets=[]` |
+| `method_blank_base_config` | category | blank/base/base/read | `properties{noIdentifier:true}`, `widgets=[]` |
 | `method_list_base_config` | category | list/table/base/read | `buttons{add:true, excel:true}`, `actions{duplicate:false, edit:true, view:false, delete:true}`, `exports{print,csv,excel,pdf,copy: 모두 false}`, `properties{plugin:'', isCheckbox:false, formExist:false, formConfig:'', formType:'side', formSubType:'base', formStyle:'base', filterConfig:'', isRowNumber:true, …}` |
 | `method_list_table_datatable_config` | cat_type_sub | list/table/**datatable** | `properties.plugin='datatable'` |
 | `method_list_log_config` | cat_type | list/**log**/base/read | `isRowNumber:false`, `isCheckbox:false`, `formExist:false`. `actions=[]`, `buttons=[]`도 적혀 있지만 **주의** — 빈 배열이라 list_base의 add/excel/edit/delete가 그대로 채워짐 |
@@ -233,13 +234,13 @@ category/type/subtype이 없으면 각각 `'base'`로 본다. 각 단계는 해�
 | `method_view_base_config` | category | view/base/base/read | `actions{list,edit,delete: true}`, `properties{formConfig:'', formType:'', isComments:false}` |
 | `method_excel_base_config` | category | excel/base/base/**import** | `actions{list:true}`, `properties{templateDownload, preview, validateBeforeImport}` — **미구현**(읽는 코드 없음) |
 
-admin에서 실제로 쓰는 조합: `list/table/datatable`(administrators 등), `list/log/access|error`(logs, cat_type 단계까지만 매칭), `form/auth/login|find_id|find_password`(auth), `form/base/base`(myinfo), `form/base/grid`(projects add/edit), `form/base/side`(system.sysCfg, 전용 config 없음 → form_base), `form/menu/menu_list`(system.menuList, 전용 config 없음 → form_base), `view/dashboard/base`(dashboard → view_base).
+admin에서 실제로 쓰는 조합: `list/table/datatable`(administrators 등), `list/log/access|error`(logs, cat_type 단계까지만 매칭), `form/auth/login|find_id|find_password`(auth), `form/base/base`(myinfo), `form/base/grid`(projects add/edit), `form/base/side`(system.sysCfg, 전용 config 없음 → form_base), `form/menu/menu_list`(system.menuList, 전용 config 없음 → form_base), `blank/base/base`(dashboard).
 
 ### Method 항목 키
 
 | 키 | 타입 | 값/기본값 | 설명 |
 |---|---|---|---|
-| `category` | string | `list` / `form` / `view` / `excel` / `action` / (`base`) | 레이어링 1단계, `setJSVariables()` 분기. `make_base_auth_from_method()`는 list와 action만 계산 |
+| `category` | string | `list` / `form` / `view` / `excel` / `action` / `blank`(리소스·레코드 없는 화면, `widgets` 의 블록이 저마다 고름) / (`base`) | 레이어링 1단계, `setJSVariables()` 분기. `make_base_auth_from_method()`는 list와 action만 계산 |
 | `type` | string | `'base'` | 레이어링 2단계. list는 `'table'`일 때만 `LIST_*` JS 변수를 만든다. form(add/edit)에서는 `$formType`이 되어 `layout/form_{type}.php`를 include(`prepareFormData()`, `layout/form.php`) |
 | `subtype` | string | `'base'` | 레이어링 3단계. list: `addListScripts(subtype)`(datatable일 때만 asset 로드). form: JS `FORM_TYPE`, `$formSubType` → `form_base.php`가 `base`/`grid`로 분기. view: **`'view'`일 때만** view 데이터·`VIEW_COLUMNS` 준비 |
 | `mode` | string | `read`/`create`/`update`/`delete`/`export`/`import`(권한 비트), `authenticate`/`process`/`''`(항상 허용) | 아래 [mode와 메뉴 권한](#mode와-메뉴-권한) 참고 |
@@ -264,7 +265,7 @@ admin에서 실제로 쓰는 조합: `list/table/datatable`(administrators 등),
 | `properties.perform` | string | – | 컨트롤러에 해당 PHP 메서드가 **없을 때** 대신 실행할 메서드명(`_remap()`) |
 | `properties.redirectUri` | string | – | 컨트롤러에 해당 메서드가 없을 때 `perform` 뒤 `base_url(redirectUri)`로 이동(`_remap()`) |
 | `layout` | assoc | `{default:'base', allowed:[…]}` | **미구현** — 읽는 코드 없음 |
-| `widgets` | list | `[]` | **미구현** — 읽는 코드 없음 |
+| `widgets` | list | `[]` | 적으면 기본 구성 대신 여러 블록을 칸 배치로 그린다. 항목 `{id, component, colspan, settings}` — [components.md](components.md) 7-1. 컨트롤러에 PHP 메서드가 없어도 그려진다 |
 
 ### category별 처리 (JS 변수 / 뷰 / asset)
 

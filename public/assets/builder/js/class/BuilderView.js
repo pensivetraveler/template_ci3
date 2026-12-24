@@ -10,6 +10,8 @@ class BuilderView {
 		this.element = element;
 		this.id = id;
 		this.config = config;
+		/** 이 상세의 API_URI·KEY·PAGE_*_URI 등 (BuilderWidgets.context) */
+		this.context = BuilderWidgets.context(id);
 		/** 지금 표시한 행 */
 		this.record = null;
 	}
@@ -22,7 +24,7 @@ class BuilderView {
 	init() {}
 
 	openPage() {
-		this.load(common.KEY);
+		this.load(this.context.KEY);
 		this.bindPage();
 	}
 
@@ -30,7 +32,7 @@ class BuilderView {
 	load(dataId) {
 		const data = getData(dataId, {
 			_mode : 'view',
-		});
+		}, this.context);
 		if(!data) return null;
 
 		this.record = data;
@@ -96,29 +98,31 @@ class BuilderView {
 
 	/** 작성자만 수정·삭제할 수 있는 화면(method properties.checkOwner)인데 내 데이터가 아님 */
 	isLocked(dataId) {
-		return !!this.config.VIEW_CHECK_OWNER && !isMyData(dataId, false);
+		return !!this.config.VIEW_CHECK_OWNER && !isMyData(dataId, false, this.context);
 	}
 
 	/** 상세 화면의 목록·수정·삭제 버튼 */
 	bindPage() {
 		// 수정 화면이 없으면(사이드 폼으로 수정하는 화면 등) 수정 버튼을 숨김
-		if(!common.PAGE_EDIT_URI) $('.btn-view-edit').remove();
-		if(this.isLocked(common.KEY)) $('.btn-view-edit, .btn-view-delete').remove();
+		const context = this.context;
+		const $scope = $(BuilderWidgets.scope(this.id));
+		if(!context.PAGE_EDIT_URI) $scope.find('.btn-view-edit').remove();
+		if(this.isLocked(context.KEY)) $scope.find('.btn-view-edit, .btn-view-delete').remove();
 
-		$('.btn-view-list').on('click', function() {
-			location.href = common.PAGE_LIST_URI;
+		$scope.find('.btn-view-list').on('click', function() {
+			location.href = context.PAGE_LIST_URI;
 		});
 
-		$('.btn-view-edit').on('click', function() {
-			if(common.PAGE_EDIT_URI) location.href = getUrlWithIdentifiers(common.PAGE_EDIT_URI, common.KEY);
+		$scope.find('.btn-view-edit').on('click', function() {
+			if(context.PAGE_EDIT_URI) location.href = getUrlWithIdentifiers(context.PAGE_EDIT_URI, context.KEY);
 		});
 
-		$('.btn-view-delete').on('click', function() {
-			if(!common.KEY) throw new Error(`KEY is not defined`);
-			deleteData(common.KEY, {
+		$scope.find('.btn-view-delete').on('click', function() {
+			if(!context.KEY) throw new Error(`KEY is not defined`);
+			deleteData(context.KEY, {
 				callback: redirect,
-				params: common.PAGE_LIST_URI,
-			});
+				params: context.PAGE_LIST_URI,
+			}, context);
 		});
 	}
 

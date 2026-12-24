@@ -1,0 +1,449 @@
+<?php
+defined('BASEPATH') OR exit('No direct script access allowed');
+
+/**
+ * 메서드 설정의 widgets: 여러 블록을 칸 배치로 그린다 (MY_Builder_WEB, docs/builder/components.md 7장)
+ *
+ *   'widgets' => [
+ *       ['id' => 'k3f9a2x', 'component' => 'block.list', 'colspan' => 8, 'settings' => ['resource' => 'articles', 'limit' => 5]],
+ *   ]
+ *
+ * 블록 하나는 "그 리소스 화면의 설정"으로 준비한다. withBlock() 이 router 의 class·method 와 routeConfig·methodConfig·pageAuth 등을
+ * 그 블록의 값으로 바꾸고 목록·폼·상세의 기존 준비 함수를 부른 뒤 되돌린다. widgets 가 없는 화면은 이 코드를 지나지 않는다.
+ *
+ * 권한: 다른 리소스(settings.resource)의 블록은 그 리소스 메뉴의 권한을 여기서 따로 본다. 없으면 HTML 도 common.WIDGETS 도 만들지 않는다.
+ * API 쪽 권한 검사(BuilderApiPermissionTrait)는 이것과 상관없이 요청마다 한다.
+ */
+trait BuilderWebBlockTrait
+{
+    /** 컴포넌트 → 블록 종류. 종류가 메서드 설정의 category 와 준비 함수를 정한다 */
+    protected array $blockKinds = [
+        'block.list' => 'list', 'block.filter' => 'filter', 'block.form' => 'form', 'block.tabs' => 'form', 'block.view' => 'view',
+    ];
+
+    /** settings 에서 메서드 설정 properties 로 넘기는 키 */
+    protected array $blockPropertyKeys = [
+        'paging', 'limit', 'isCheckbox', 'isRowNumber', 'formExist', 'formConfig', 'formSubType', 'formStyle', 'viewConfig', 'tabsConfig', 'checkOwner',
+    ];
+
+    /** 블록마다 따로 갖는 컨트롤러 값 (withBlock) */
+    protected array $blockStateKeys = [
+        'routeConfig', 'methodConfig', 'allowedMethods', 'href', 'pageAuth', 'formExist', 'listForm',
+        'listColumns', 'filterConfig', 'formColumns', 'viewColumns',
+    ];
+
+    /** 이 화면에 그릴 블록 [id => 블록] (권한이 없거나 설정이 틀린 것은 빠져 있음) */
+    protected array $blocks = [];
+
+    protected function hasWidgets(): bool
+    {
+        return !empty($this->methodConfig['widgets']) && is_array($this->methodConfig['widgets']);
+    }
+
+    /** 블록을 골라 설정(common.WIDGETS)을 만든다. setJSVariables() 가 부른다 */
+    protected function setupBlocks(): void
+    {
+        $widgets = array_values(array_filter($this->methodConfig['widgets'], 'is_array'));
+
+        $ids = array_column($widgets, 'component', 'id');
+        foreach ($widgets as $widget) {
+            // 목록의 옆 폼·모달 상세가 쓰는 이름 (blockWidgetId)
+            if(preg_match('/^(.+)-(side|modal)$/', (string)($widget['id'] ?? ''), $m) && ($ids[$m[1]] ?? '') === 'block.list') {
+                $this->skipBlock("widget id '{$widget['id']}' is taken by list '{$m[1]}'");
+                continue;
+            }
+            $block = $this->resolveBlock($this->inheritListResource($widget, $widgets));
+            if($block === null) continue;
+            $this->blocks[$block['id']] = $this->withBlock($block, function () use ($block) {
+                $this->addBlockVars($block);
+            });
+        }
+
+        // 목록 ↔ 검색 폼: 그려지는 검색 폼만 잇는다
+        foreach ($this->blocks as $id => $block) {
+            $filter = $block['settings']['filter'] ?? '';
+            if($block['kind'] === 'list' && is_string($filter) && ($this->blocks[$filter]['kind'] ?? '') === 'filter') {
+                $this->jsVars['WIDGETS'][$id]['filter'] = $filter;
+            }
+        }
+        if(count($this->blocks)) $this->addJsVars(['WIDGETS' => $this->jsVars['WIDGETS']]);
+    }
+
+    /** resource 를 적지 않은 검색 폼은 자기를 가리키는 목록의 리소스를 쓴다 */
+    protected function inheritListResource(array $widget, array $widgets): array
+    {
+        if(($widget['component'] ?? '') !== 'block.filter' || isset($widget['settings']['resource'])) return $widget;
+        foreach ($widgets as $other) {
+            if(($other['component'] ?? '') !== 'block.list' || ($other['settings']['filter'] ?? '') !== ($widget['id'] ?? null)) continue;
+            $widget['settings'] = array_merge(array_intersect_key($other['settings'], array_flip(['resource', 'method'])), $widget['settings'] ?? []);
+        }
+        return $widget;
+    }
+
+    /**
+     * widgets 항목 하나 → 준비할 블록. 설정이 틀리면 로그를 남기고, 권한이 없으면 조용히 null
+     */
+    protected function resolveBlock(array $widget): ?array
+    {
+        $id = $widget['id'] ?? '';
+        $component = $widget['component'] ?? '';
+        $settings = is_array($widget['settings'] ?? null) ? $widget['settings'] : [];
+
+        if(!$this->isWidgetId($id)) return $this->skipBlock('invalid widget id');
+        if(isset($this->blocks[$id])) return $this->skipBlock("widget id '{$id}' is used twice");
+        $kind = is_string($component) ? ($this->blockKinds[$component] ?? '') : '';
+        if($kind === '') return $this->skipBlock("widget '{$id}' has no renderable component");
+
+        $screenClass = $this->resourceLoader->routeKey($this->router->class);
+        $resource = $settings['resource'] ?? '';
+        if($resource === '' && $this->methodConfig['category'] === 'blank') return $this->skipBlock("widget '{$id}' needs settings.resource on a blank screen");
+        $class = is_string($resource) && $resource !== '' ? $this->resourceLoader->routeKey($resource) : $screenClass;
+        if($class === '') return $this->skipBlock("widget '{$id}' resource has no route_config entry");
+        $own = $class === $screenClass;
+
+        $route = $own ? $this->routeConfig : $this->getBlockRoute($class);
+        if($route === null) return $this->skipBlock("widget '{$id}' resource '{$class}' has no methods");
+
+        // 레코드 키가 있으면 수정, 없으면 등록 (componentization-review.md 5-5). 자기 리소스는 화면이 연 레코드를 쓴다
+        $key = $settings['key'] ?? '';
+        $hasRecord = $key !== '' || ($own && $this->isRecordScreen());
+        if($kind === 'view' && !$hasRecord) return $this->skipBlock("widget '{$id}' (block.view) needs settings.key on this screen");
+
+        $target = $this->findBlockMethod($kind, $component, $settings, $route, $own, $hasRecord ? 'update' : 'create');
+        if($target === null) return $this->skipBlock("widget '{$id}' finds no '{$kind}' method in '{$class}'");
+        [$method, $config] = $target;
+
+        $auth = $own ? $this->pageAuth : $this->getResourceAuth($class, $method, $route['properties']['baseMethod']);
+        if($auth === null || !$this->isBlockAllowed($kind, $own, $hasRecord, $auth)) return null;
+
+        return [
+            'id' => $id,
+            'component' => $component,
+            'kind' => $kind,
+            'colspan' => min(12, max(1, (int)($widget['colspan'] ?? 12))),
+            'settings' => $settings,
+            'own' => $own,
+            'key' => $key,
+            'mode' => $hasRecord ? 'update' : 'create',
+            'class' => $own ? $this->router->class : $class,
+            'method' => $method,
+            'state' => [
+                'routeConfig' => $route,
+                'methodConfig' => $this->applyBlockSettings($config, $settings, $component),
+                'allowedMethods' => $route['properties']['allows'],
+                'href' => $own ? $this->href : base_url("$this->baseUri/{$class}"),
+                'pageAuth' => $auth,
+                'formExist' => false,
+                'listForm' => false,
+                'listColumns' => [],
+                'filterConfig' => [],
+                'formColumns' => [],
+                'viewColumns' => [],
+            ],
+            'identifier' => [],
+        ];
+    }
+
+    protected function skipBlock(string $reason): ?array
+    {
+        log_message('error', "widgets of '{$this->router->class}/{$this->router->method}' : {$reason}");
+        return null;
+    }
+
+    /** 이 화면이 레코드 하나를 열었는지 (수정·상세 화면) */
+    protected function isRecordScreen(): bool
+    {
+        $category = $this->methodConfig['category'] ?? '';
+        if($category === 'view') return true;
+        return $category === 'form' && $this->getBlockMethodMode($this->blockScreenMethod(), $this->methodConfig) === 'update';
+    }
+
+    protected function blockScreenMethod(): string
+    {
+        return $this->router->method === 'index' ? $this->routeConfig['properties']['baseMethod'] : $this->router->method;
+    }
+
+    protected function getBlockMethodMode(string $method, array $config): string
+    {
+        return (string)(($config['mode'] ?? '') ?: ($this->pageAuthMethodModes[$method] ?? ''));
+    }
+
+    /** 다른 리소스의 route 설정 (기본값을 채운 것). 채우는 함수가 바꾸는 allowedMethods 는 되돌린다 */
+    protected function getBlockRoute(string $class): ?array
+    {
+        $entry = $this->resourceLoader->routeEntry($class);
+        if(empty($entry['methods']) || !is_array($entry['methods'])) return null;
+
+        $allowedMethods = $this->allowedMethods;
+        $route = $this->fillRouteConfigProperties($class, $entry);
+        $this->allowedMethods = $allowedMethods;
+        return $route;
+    }
+
+    /**
+     * 블록이 바탕으로 삼을 화면 메서드 [이름, 기본값을 채운 설정]
+     *   settings.method → (자기 리소스) 지금 화면 → 기준 메서드 → 나머지 중 종류가 맞는 첫째.
+     *   폼·상세 화면이 없는 리소스(목록 옆 폼·모달 상세만 있음)는 그 목록이 쓰는 설정으로 만든다
+     */
+    protected function findBlockMethod(string $kind, string $component, array $settings, array $route, bool $own, string $mode): ?array
+    {
+        $category = $kind === 'filter' ? 'list' : $kind;
+        $methods = $route['methods'];
+        $fits = function (string $name, array $config) use ($category, $mode) {
+            if(($config['category'] ?? '') !== $category) return false;
+            if($category === 'list') return ($config['type'] ?? 'table') === 'table';
+            if($category === 'view') return ($config['type'] ?? 'base') === 'base';
+            return $this->getBlockMethodMode($name, $config) === $mode;
+        };
+
+        if(!empty($settings['method'])) {
+            $names = [$settings['method']];
+        }else{
+            $names = array_merge($own ? [$this->blockScreenMethod()] : [], [$route['properties']['baseMethod']], array_keys($methods));
+        }
+        foreach ($names as $name) {
+            if(isset($methods[$name]) && $fits((string)$name, $methods[$name])) return [(string)$name, $this->fillMethodConfigProperties($methods[$name])];
+        }
+        if(!empty($settings['method']) || $category === 'list') return null;
+
+        $config = ['category' => $category, 'type' => $component === 'block.tabs' ? 'tabs' : 'base', 'subtype' => 'base'];
+        foreach ($methods as $list) {
+            if(($list['category'] ?? '') !== 'list') continue;
+            $formConfig = ($list['properties']['formConfig'] ?? '') ?: ($list['resourceConfig'] ?? '');
+            $viewConfig = $list['properties']['viewConfig'] ?? '';
+            if($category === 'form') $config['resourceConfig'] = $formConfig;
+            else $config += ['resourceConfig' => is_string($viewConfig) ? $viewConfig : '', 'properties' => ['formConfig' => $formConfig]];
+            break;
+        }
+        return [$category === 'view' ? 'view' : ($mode === 'update' ? 'edit' : 'add'), $this->fillMethodConfigProperties($config)];
+    }
+
+    /** 블록 props(settings)를 그 화면 메서드 설정 위에 덮는다. 적지 않은 것은 화면 설정의 값(actions·buttons 등)을 그대로 쓴다 */
+    protected function applyBlockSettings(array $config, array $settings, string $component): array
+    {
+        $config['widgets'] = [];
+        $config = fill_config_properties(array_intersect_key($settings, array_flip(['actions', 'buttons', 'exports'])), $config);
+        foreach ($this->blockPropertyKeys as $name) {
+            if(array_key_exists($name, $settings)) $config['properties'][$name] = $settings[$name];
+        }
+        if(!empty($settings['config'])) $config['resourceConfig'] = $settings['config'];
+        if(!empty($settings['subtype'])) $config['subtype'] = $settings['subtype'];
+
+        switch ($component) {
+            case 'block.list' :
+                $config['subtype'] = $config['properties']['plugin'] = 'datatable';
+                break;
+            case 'block.filter' :
+                if(!empty($settings['config'])) $config['properties']['filterConfig'] = $settings['config'];
+                break;
+            case 'block.tabs' :
+                $config['type'] = 'tabs';
+                // form_inputs.php 는 grid 로 나눈 행만 그린다
+                $config['subtype'] = 'grid';
+                break;
+            case 'block.form' :
+                $config['type'] = 'base';
+                break;
+            case 'block.view' :
+                // 댓글(view_comments)은 화면에 하나뿐인 id 를 쓴다 — 블록이 되는 것은 7단계
+                $config['properties']['isComments'] = false;
+                break;
+        }
+        return $config;
+    }
+
+    /* --------------------------------------------------------------- */
+    /* 권한                                                              */
+    /* --------------------------------------------------------------- */
+
+    /**
+     * 화면 밖 리소스의 메뉴 권한(6자리). 볼 수 없으면 null. 기준은 API(checkApiPermission)와 같다:
+     * 시스템 관리자 전부, isSuper 메뉴는 시스템 관리자만, 메뉴가 없으면 관리자 등급만, CACHING_MENU=false·isAuth=false 는 전부
+     */
+    protected function getResourceAuth(string $class, string $method, string $baseMethod): ?string
+    {
+        if(!$this->isLoggedIn) return null;
+        if($this->isSystemAdmin) return INIT_AUTH_CHAR;
+
+        // 이 화면을 가리키는 메뉴가 따로 있으면 그 메뉴로만 본다 (숨긴 메뉴를 같은 class 의 다른 메뉴로 대신하지 않음, setupPlatformPage 와 같음)
+        $menuMethod = count($this->findPageMenus($this->fullMenuList, $method, $baseMethod, $class)) ? $method : $baseMethod;
+        $find = function (array $menus) use ($class, $menuMethod, $baseMethod): array {
+            return $this->findPageMenus($menus, $menuMethod, $baseMethod, $class);
+        };
+
+        // isSuper 는 저장된 메뉴(DB)에 없으므로 nav 설정에서 본다
+        foreach ($find($this->config->item("{$this->flag}_nav_menu") ?: []) as $menu) {
+            if(!empty($menu['isSuper'])) return null;
+        }
+
+        if(!count($find($this->fullMenuList))) return !empty($this->sessionData['is_admin']) ? INIT_AUTH_CHAR : null;
+        $visible = $find($this->menuList);
+        return count($visible) ? ($visible[0]['menuAuth'] ?? INIT_AUTH_CHAR) : null;
+    }
+
+    /** 목록·검색 폼·상세 read, 폼 create|update. 자기 리소스는 화면과 같은 기준(목록은 화면을 연 것으로 충분, 상세는 read|update) */
+    protected function isBlockAllowed(string $kind, bool $own, bool $hasRecord, string $auth): bool
+    {
+        if($kind === 'form') return is_auth_avaliable($hasRecord ? 'update' : 'create', $auth);
+        if(!$own) return is_auth_avaliable('read', $auth);
+        return $kind !== 'view' || is_auth_avaliable('read', $auth) || is_auth_avaliable('update', $auth);
+    }
+
+    /* --------------------------------------------------------------- */
+    /* 준비·출력                                                         */
+    /* --------------------------------------------------------------- */
+
+    /**
+     * 블록의 값으로 바꿔 놓고 $callback 을 부른 뒤 화면 값을 되돌린다. 바뀐 블록 값을 담아 돌려준다
+     */
+    protected function withBlock(array $block, callable $callback): array
+    {
+        $screen = [];
+        foreach ($this->blockStateKeys as $name) $screen[$name] = $this->$name;
+        $class = $this->router->class;
+        $method = $this->router->method;
+        $identifier = $this->jsVars['IDENTIFIER'] ?? [];
+
+        try {
+            foreach ($this->blockStateKeys as $name) $this->$name = $block['state'][$name];
+            $this->router->class = $block['class'];
+            $this->router->method = $block['method'];
+            $this->jsVars['IDENTIFIER'] = $block['identifier'];
+            $this->currentBlock = $block;
+
+            $callback();
+
+            foreach ($this->blockStateKeys as $name) $block['state'][$name] = $this->$name;
+            $block['identifier'] = $this->jsVars['IDENTIFIER'];
+        } finally {
+            foreach ($screen as $name => $value) $this->$name = $value;
+            $this->router->class = $class;
+            $this->router->method = $method;
+            $this->jsVars['IDENTIFIER'] = $identifier;
+            $this->currentBlock = null;
+        }
+        return $block;
+    }
+
+    /** withBlock 안에서: 블록 설정(common.WIDGETS[id]) */
+    protected function addBlockVars(array $block): void
+    {
+        switch ($block['kind']) {
+            case 'list' :
+                $this->dropBlockSideForm();
+                $this->addListWidget($this->methodConfig);
+                $this->addListSideWidgets($this->methodConfig);
+                if(!empty($this->methodConfig['properties']['limit'])) {
+                    $this->addWidgetVars($block['id'], ['LIST_LIMIT' => (int)$this->methodConfig['properties']['limit']]);
+                }
+                break;
+            case 'filter' :
+                $this->addFilterWidget();
+                break;
+            case 'form' :
+                $this->addFormWidget($this->methodConfig);
+                $this->addWidgetVars($block['id'], ['component' => $block['component'], 'FORM_MODE' => $block['mode']]);
+                break;
+            case 'view' :
+                $this->addViewWidget($this->methodConfig);
+                break;
+        }
+
+        // 화면 키를 바꾸지 않도록 addJsVars 를 쓰지 않는다
+        $this->jsVars['IDENTIFIER'] = array_values($this->setIdentifier());
+        $this->addWidgetVars($block['id'], ['CONTEXT' => $this->getBlockContext($block)]);
+    }
+
+    /** 옆 폼을 쓰지 않는 목록(settings.formExist false, 또는 등록·수정 권한 없음): 등록·수정 화면이 있으면 그리로 가고, 없으면 그 버튼을 뺀다 */
+    protected function dropBlockSideForm(): void
+    {
+        $config = &$this->methodConfig;
+        if(!is_auth_avaliable('create', $this->pageAuth) && !is_auth_avaliable('update', $this->pageAuth)) $config['properties']['formExist'] = false;
+        if($config['properties']['formExist']) return;
+
+        $config['properties']['formConfig'] = '';
+        if(!in_array('add', $this->routeConfig['properties']['allows'], true)) $config['buttons']['add'] = false;
+        if(!in_array('edit', $this->routeConfig['properties']['allows'], true)) $config['actions']['edit'] = false;
+    }
+
+    /**
+     * 블록이 common 대신 쓰는 값. 없는 키는 화면 값(common.*)을 그대로 읽는다 (BuilderWidgets.context)
+     */
+    protected function getBlockContext(array $block): array
+    {
+        $context = array_merge(['IDENTIFIER' => $this->jsVars['IDENTIFIER']], $this->getPageUris($this->methodConfig));
+        if($block['key'] !== '') $context['KEY'] = $block['key'];
+        if($block['own']) return $context;
+
+        return array_merge($context, [
+            'API_URI' => $this->apiUri.(($block['settings']['api'] ?? '') ?: $block['class']),
+            'API_URI_ADD' => '',
+            'API_PARAMS' => [],
+            'CURRENT_URI' => $this->href,
+            'KEY' => $block['key'],
+        ]);
+    }
+
+    /** 화면의 IDENTIFIER: 자기 리소스 블록의 것, 없으면(하위 목록만 있는 상세 등) 폼 설정에서 */
+    protected function getBlockScreenIdentifier(): array
+    {
+        $identifiers = $this->setIdentifier();
+        if(count($identifiers)) return $identifiers;
+        foreach ($this->blocks as $block) {
+            if($block['own'] && count($block['identifier'])) return $block['identifier'];
+        }
+        if(!in_array($this->methodConfig['category'], ['form', 'view'], true) || $this->methodConfig['properties']['noIdentifier']) return [];
+        return array_values(array_column(array_filter($this->setFormColumns($this->methodConfig['resourceConfig']), function ($item) {
+            return ($item['subtype'] ?? '') === 'identifier';
+        }), 'field'));
+    }
+
+    /** widgets 화면을 그린다 */
+    protected function viewWidgets(array $data = []): void
+    {
+        $data['blocks'] = [];
+        foreach ($this->blocks as $id => $block) {
+            $html = '';
+            $this->blocks[$id] = $this->withBlock($block, function () use ($block, &$html) {
+                $html = $this->renderBlock($block);
+            });
+            $data['blocks'][] = ['colspan' => $block['colspan'], 'html' => $html];
+        }
+
+        $data['backLink'] = WEB_HISTORY_BACK;
+        $data['subPage'] = BUILDER_FLAGNAME.'/layout/widgets';
+        $this->addJS['tail'][] = [base_url('public/assets/builder/js/app-page-widgets.js')];
+        $this->viewApp($data);
+    }
+
+    /** withBlock 안에서: 블록 하나의 HTML */
+    protected function renderBlock(array $block): string
+    {
+        $data = ['platformName' => PLATFORM_NAME, 'titleList' => $this->titleList, 'subPage' => '', 'blockTitle' => $block['settings']['title'] ?? ''];
+        switch ($block['kind']) {
+            case 'list' :
+                $data = $this->prepareListData($data);
+                break;
+            case 'filter' :
+                $data['filterWidgetId'] = $block['id'];
+                $data['filters'] = reformat_filter_data($this->widgetVar($block['id'], 'FILTER_COLUMNS', []), $this->filterConfig);
+                $data['filterHelpBlock'] = $this->filterConfig['help_block'] ?? [];
+                $this->addFormScripts();
+                break;
+            case 'form' :
+                $data = $this->prepareFormData($data);
+                $data['tabIdPrefix'] = $block['id'].'-tab-';
+                break;
+            case 'view' :
+                $data = $this->prepareViewData($data);
+                $this->addJS['tail'][] = [base_url('public/assets/builder/js/app-page-view.js')];
+                break;
+        }
+        $this->addDropzoneAssets();
+
+        $html = (string)builder_view(PLATFORM_NAME."/layout/block_{$block['kind']}", $data, true);
+        // CI 는 뷰에 넘긴 값을 다음 뷰에도 남긴다 — 앞 블록의 값이 섞이지 않게 비운다
+        $this->load->clear_vars();
+        return $html;
+    }
+}

@@ -46,7 +46,7 @@ return [
         'method_entry' => [
             'type' => 'object',
             'props' => [
-                'category' => ['type' => 'string', 'enum' => ['base', 'list', 'form', 'view', 'excel', 'action']],
+                'category' => ['type' => 'string', 'enum' => ['base', 'list', 'form', 'view', 'excel', 'action', 'blank'], 'description' => 'blank: no resource or record, every widget picks its own.'],
                 'type' => ['type' => 'string', 'ref' => 'structure_name', 'description' => 'form: layout/form_{type}.php.'],
                 'subtype' => ['type' => 'string', 'ref' => 'structure_name', 'description' => 'view: layout/view_{subtype}.php.'],
                 // 화면 권한 자리 (route-method-nav.md "mode와 메뉴 권한"). 칸 규칙 mode(field._base)와 다른 enum
@@ -101,7 +101,7 @@ return [
                         'validateBeforeImport' => ['type' => 'bool'],
                     ],
                 ],
-                'widgets' => ['type' => 'list', 'items' => 'widget', 'description' => 'Not rendered yet (v4 step 5).'],
+                'widgets' => ['type' => 'list', 'items' => 'widget', 'description' => 'Blocks drawn instead of the preset screen (components.md section 7).'],
             ],
         ],
 
@@ -124,14 +124,15 @@ return [
         ],
         'css_class' => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_:/.-]+$'],
 
-        // 화면 위 블록 (componentization-review.md 5-2·5-3). id 는 영소문자·숫자 7자, 없으면 로더가 위치 id 를 붙이고 경고
+        // 화면 위 블록 (componentization-review.md 5-2·5-3). id 는 영소문자·숫자·- (새로 적을 때는 영소문자·숫자 7자), 없으면 로더가 위치 id 를 붙이고 경고.
+        // settings 는 컴포넌트의 props 로 본다 (ResourceWidgetCheckTrait)
         'widget' => [
             'type' => 'object',
-            'open' => true,
             'props' => [
-                'id' => ['type' => 'string', 'pattern' => '^[a-z0-9]{7}$', 'structure' => true, 'widget_id' => true],
-                'component' => ['type' => 'string', 'pattern' => '^block\.[a-z0-9_][a-z0-9_-]*$', 'structure' => true, 'component_ref' => true],
-                'props' => ['type' => 'object', 'open' => true],
+                'id' => ['type' => 'string', 'pattern' => '^[a-z0-9][a-z0-9-]*$', 'structure' => true, 'widget_id' => true],
+                'component' => ['type' => 'string', 'pattern' => '^block\.[a-z0-9_][a-z0-9_-]*$', 'structure' => true, 'component_ref' => true, 'required' => true],
+                'colspan' => ['type' => 'int', 'min' => 1, 'max' => 12, 'description' => 'Bootstrap columns (md and up). Default 12.'],
+                'settings' => ['type' => 'object'],
             ],
         ],
     ],

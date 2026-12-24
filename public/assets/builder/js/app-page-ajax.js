@@ -130,14 +130,15 @@ function submitAjax(target, options = {}, queryString = false, test = false) {
 
 	let url;
 	if(!Object.hasOwn(options, 'url')) {
-		url = common.API_URI;
-		if(Object.hasOwn(common, 'API_URI_ADD')&&common.API_URI_ADD.length>0) url += '/'+common.API_URI_ADD;
+		const context = BuilderWidgets.contextOf(form);
+		url = context.API_URI;
+		if(context.API_URI_ADD?.length>0) url += '/'+context.API_URI_ADD;
 		url = getUrlWithIdentifiers(url
 			, getIdentifiersDataFromForm(form
-				, common.IDENTIFIER
+				, context.IDENTIFIER
 				, false
 				, Object.hasOwn(form, '_mode')?formModeName(form._mode.value) === 'create':false)
-			, common.API_PARAMS)
+			, context.API_PARAMS)
 	}else{
 		url = options.url;
 	}

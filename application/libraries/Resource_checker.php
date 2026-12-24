@@ -2,6 +2,7 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 require_once __DIR__.'/Resource_loader.php';
+require_once APPPATH.'traits/ResourceWidgetCheckTrait.php';
 
 /**
  * 빌더 설정 schema 검사 (v4 2단계, 빌더-131, docs/builder/resources.md 6장).
@@ -11,7 +12,7 @@ require_once __DIR__.'/Resource_loader.php';
  *   - 모르는 키, 타입, enum (예전 mode 값 add·edit 는 경고 — 로더가 create·update 로 바꿔 넣는다)
  *   - 구조 값(경로·함수·뷰·태그 이름이 되는 값)의 허용 목록·패턴 (componentization-review.md 6장)
  *   - 없는 설정·필드 참조 (formConfig 가 가리키는 form 설정, show_if_field, 탭 이름, 메뉴의 route·method)
- *   - widget id (없으면 경고 — 로더가 위치 id 를 붙인다. PHP 설정 파일은 고쳐 쓰지 않는다)
+ *   - 화면 블록 widgets (ResourceWidgetCheckTrait): 겹치는 id, 블록 settings, 리소스·검색 폼 연결. id 가 없으면 경고 — 로더가 위치 id 를 붙인다. PHP 설정 파일은 고쳐 쓰지 않는다
  * 결과는 [['level' => error|warning, 'config' => 설정 키, 'path' => 위치, 'message' => …], …].
  *
  * CI 에 기대지 않는 클래스다(단위 시험이 설정 배열만 넣어 부른다). CLI 는 module/cli resource_check,
@@ -19,6 +20,8 @@ require_once __DIR__.'/Resource_loader.php';
  */
 class Resource_checker
 {
+    use ResourceWidgetCheckTrait;
+
     /** 검사하는 엔티티 설정: {kind}_{이름}_config → schema 이름 */
     public const ENTITY_SCHEMAS = [
         'form' => 'form', 'list' => 'list', 'filter' => 'filter', 'view' => 'view', 'tabs' => 'tabs', 'excel' => 'excel',
@@ -301,6 +304,8 @@ class Resource_checker
 
         if($shape === 'string') {
             $this->checkString($value, $schema, $path);
+        }elseif($shape === 'int') {
+            $this->checkRange($value, $schema, $path);
         }elseif($shape === 'object' || $shape === 'empty') {
             if(isset($schema['props']) || isset($schema['values']) || isset($schema['key_ref']) || isset($schema['key_pattern'])) {
                 $this->checkObject($value, $schema, $path);
@@ -356,7 +361,7 @@ class Resource_checker
             if(!isset($routes[$value]) && !isset($routes[strtolower($value)])) $this->addIssue('error', $path, "class '{$value}' has no route_config entry");
         }
         if(!empty($schema['component_ref']) && $value !== '' && !isset($this->components[$value])) {
-            $this->addIssue('warning', $path, "component '{$value}' is not registered");
+            $this->addIssue('error', $path, "component '{$value}' is not registered");
         }
     }
 
@@ -417,6 +422,8 @@ class Resource_checker
 
     protected function checkPropValue($value, array $prop, string $path, string $key): void
     {
+        // 메서드 설정 안의 값(widgets)은 그 메서드의 category 에 따라 달라진다
+        if(($prop['ref'] ?? '') === 'method_entry') $this->context['method'] = is_array($value) ? $value : [];
         $this->checkValue($value, $prop, $path);
     }
 
@@ -432,6 +439,14 @@ class Resource_checker
         }
     }
 
+    /** 숫자 범위 min·max */
+    protected function checkRange(int $value, array $schema, string $path): void
+    {
+        if($value < ($schema['min'] ?? $value) || $value > ($schema['max'] ?? $value)) {
+            $this->addIssue('error', $path, "value {$value} is out of range (".($schema['min'] ?? '').'..'.($schema['max'] ?? '').')');
+        }
+    }
+
     protected function checkList(array $value, array $schema, string $path): void
     {
         $items = is_array($schema['items']) ? $schema['items'] : ['ref' => $schema['items']];
@@ -443,14 +458,11 @@ class Resource_checker
             }
         }
 
-        $isWidgets = ($schema['items'] ?? null) === 'widget';
         foreach (array_values($value) as $index => $item) {
             $itemPath = "{$path}[{$index}]";
             $this->checkValue($item, $items, $itemPath);
-            if($isWidgets && is_array($item) && !isset($item['id'])) {
-                $this->addIssue('warning', $itemPath, 'widget has no id - the loader uses the position id '.Resource_loader::widgetPositionId($item, $index).' (write a 7-character id: a-z, 0-9)');
-            }
         }
+        if(($schema['items'] ?? null) === 'widget') $this->checkWidgets(array_values($value), $path);
 
         if(isset($schema['max_depth'])) $this->context['depth']--;
     }

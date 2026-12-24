@@ -9,13 +9,19 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  */
 trait BuilderWebWidgetTrait
 {
+    /** 지금 준비 중인 widgets 블록 (BuilderWebBlockTrait::withBlock). widgets 가 없는 화면은 늘 null */
+    protected ?array $currentBlock = null;
+
     /**
      * route 설정에 widgets 를 적지 않은 화면의 고정 id.
      *   list(표) list-table · filter(검색 폼) list-filter · side(목록 옆 폼) list-form · modal(목록 모달 상세) list-view
      *   form(폼 화면) {메서드}-form — add-form·edit-form·sys-cfg-form · view(상세 화면) view-detail
+     * widgets 블록을 준비하는 동안에는 그 블록의 id 다 (blockWidgetId)
      */
     protected function presetWidgetId(string $role): string
     {
+        if($this->currentBlock !== null) return $this->blockWidgetId($role);
+
         switch ($role) {
             case 'list' : return 'list-table';
             case 'filter' : return 'list-filter';
@@ -30,17 +36,33 @@ trait BuilderWebWidgetTrait
         throw new InvalidArgumentException("unknown widget role: {$role}");
     }
 
+    /** 목록 블록에 딸린 옆 폼·모달 상세는 {id}-side·{id}-modal, 나머지는 블록 id 그대로 */
+    protected function blockWidgetId(string $role): string
+    {
+        $id = $this->currentBlock['id'];
+        if($this->currentBlock['kind'] === 'list' && $role !== 'list') return "{$id}-{$role}";
+        return $id;
+    }
+
+    /** id 는 HTML 속성·선택자에 들어간다 */
+    protected function isWidgetId($id): bool
+    {
+        return is_string($id) && preg_match('/^[a-z0-9][a-z0-9-]*$/D', $id) === 1;
+    }
+
     /**
      * 블록 설정을 더한다. 같은 키는 나중 값이 이긴다 (컨트롤러가 기본 설정을 덮어쓸 때도 이것을 쓴다)
      */
     protected function addWidgetVars(string $id, array $vars): void
     {
-        // id 는 HTML 속성·선택자에 들어간다
-        if(!preg_match('/^[a-z0-9][a-z0-9-]*$/D', $id)) throw new InvalidArgumentException("invalid widget id: {$id}");
+        if(!$this->isWidgetId($id)) throw new InvalidArgumentException("invalid widget id: {$id}");
 
         $widgets = $this->jsVars['WIDGETS'] ?? [];
         $widgets[$id] = array_merge($widgets[$id] ?? [], $vars);
-        $this->addJsVars(['WIDGETS' => $widgets]);
+
+        // 화면에 내보낼 때마다 전체가 한 벌씩 붙는다. widgets 화면은 블록을 다 모은 뒤 한 번만 내보낸다 (setupBlocks)
+        if($this->currentBlock !== null) $this->jsVars['WIDGETS'] = $widgets;
+        else $this->addJsVars(['WIDGETS' => $widgets]);
     }
 
     protected function widgetVar(string $id, string $key, $default = null)

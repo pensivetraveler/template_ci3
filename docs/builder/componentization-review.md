@@ -287,7 +287,7 @@ return [
 | ③ 기본 구성 | list = 필터 + 표 + 사이드 폼, add·edit = 폼, view = 상세 | **widgets** |
 | ④ 화면 간 연결 | 목록 행 수정 → edit, 폼 저장 뒤 → list | **블록 props(버튼·동작)로 옮김** — v4 5단계(9차, 사용자 결정) |
 
-지금은 ③이 화면 종류에 고정돼 있어 빈 화면을 표현할 수 없다. 그래서 대시보드는 `view` 메서드에 `category => 'view', type => 'dashboard'` 를 빌려 쓰고(`admin_route_config.php`), 로그인처럼 엔티티 없는 화면은 `form/auth` 특례로 그린다.
+지금은 ③이 화면 종류에 고정돼 있어 빈 화면을 표현할 수 없다. 그래서 대시보드는 (5단계 전까지) `view` 메서드에 `category => 'view', type => 'dashboard'` 를 빌려 쓰고(`admin_route_config.php`), 로그인처럼 엔티티 없는 화면은 `form/auth` 특례로 그린다.
 
 **1. 화면 문맥(context)** — 화면이 무엇을 제공하는지만 정한다. 지금의 `category` + `mode` 가 이 역할을 한다.
 
@@ -310,7 +310,7 @@ $config['method_list_base_config'] = [
     'category' => 'list', 'mode' => 'read',             // 문맥
     'widgets' => [                                       // 프리셋 기본 구성
         ['id' => 'filter', 'component' => 'block.filter'],
-        ['id' => 'table',  'component' => 'block.table', 'settings' => ['sideForm' => true]],
+        ['id' => 'table',  'component' => 'block.list', 'settings' => ['sideForm' => true]],
     ],
     // actions·buttons 는 v4 5단계에서 블록 props 로 옮긴다(9차) — 화면 키는 호환용으로 읽어 기본 블록에 넘긴다
 ];
@@ -325,8 +325,8 @@ $config['method_blank_base_config'] = [
 - `widgets` 를 적지 않으면 **프리셋 기본 구성**을 쓴다 → 지금 설정·화면은 그대로 동작한다.
 - `widgets` 를 적으면 프리셋 기본 구성을 **대신**한다. 문맥(주소·권한·레코드)은 그대로다. 예: edit 화면에 폼 + 관련 하위 목록 + 변경 이력.
 - 블록은 데이터를 **화면 문맥에서 받는 것이 기본**이고, props 로 다른 리소스를 지정할 수 있다(Elementor 의 "현재 게시물" 문맥, Budibase 의 data provider 와 같은 방식).
-  - 빈 화면 대시보드: `block.table {resource: 'projects', limit: 5}`
-  - view 화면의 하위 목록: `block.table {resource: 'tasks', filter: {project_id: '{record.id}'}}` — 문맥 값 참조 형식(`{record.id}`)은 구현 때 schema 의 바인딩 타입으로 정한다.
+  - 빈 화면 대시보드: `block.list {resource: 'projects', limit: 5}`
+  - view 화면의 하위 목록: `block.list {resource: 'tasks', filter: {project_id: '{record.id}'}}` — 문맥 값 참조 형식(`{record.id}`)은 구현 때 schema 의 바인딩 타입으로 정한다.
 - 권한·메뉴·식별자 검사는 지금처럼 **화면 단위**로 남는다(보안 경계 그대로). 문맥 밖 리소스를 쓰는 widget 은 **그 리소스 메뉴의 권한을 따로 검사**한다(목록·상세는 read, 폼은 create/update). 권한이 없으면 그 블록만 그리지 않는다 — 9차, 사용자 결정(8장 12).
 
 **4. 결과**
@@ -514,7 +514,7 @@ v3.0 직후(v4.0)에 하는 이유: v3.0 감사로 출력·CSP 를 정리한 직
 | 2 | **schema 검사 CLI**: `resource_check` 를 넓혀 모든 엔티티 설정을 schema 로 검사(모르는 키·타입·enum·없는 필드·**구조 값 허용 목록**). 개발 환경에서는 화면에도 경고 | Resource_loader/cli | 일부러 틀린 설정 시험 | — |
 | 3 | (구현 2026-12-24, 빌더-138 — [components.md](components.md) 8장) 화면 JS 등록표 + 자기 마크업 칸 이행(dropzone·onoff·quill, tag 도 함께), 뷰 조각 하나로. quill·tagify 는 쓰는 화면만 읽음 | app-page-form.js, 새 JS, 뷰 조각 | 화면 시험·브라우저 | 다음 태그 감사 범위 |
 | 4 | (구현 2026-12-24, 빌더-154 — [components.md](components.md) 7장) **화면 스크립트 클래스화 + 인스턴스 id**(5-3): `class/BuilderForm.js`·`BuilderList.js`·`BuilderView.js`, `common.WIDGETS[id]` 로 widget 별 설정, DOM·칸 id 에 widget id 접두, `[data-widget]` 마운트·`BuilderWidgets.get(id)`, 생애주기 이벤트를 widget 요소로. **먼저 인스턴스 하나로 지금과 똑같이** 동작하게(한 화면 여러 개는 5단계). 템플릿 자체 화면 스크립트(`formRecord` 를 쓰는 8개 파일)를 같이 옮김 | app-page-form/list/add/edit/view.js, class/ 새 파일, 레이아웃 뷰(id), MY_Builder_WEB(addJsVars) | 화면 시험·브라우저(목록·사이드 폼·등록·수정·상세) | 다음 태그 감사 범위 |
-| 5 | **블록 컴포넌트 + `widgets` 트리 구현**: 기존 list·form·view·filter·tabs 를 `block.*` 로 등록, `widgets` 가 있으면 여러 블록을 칸 배치로 그림(없으면 지금과 같음). 첫 사용처는 비어 있는 대시보드(`dashboard.php` 1줄) | MY_Builder_WEB, BuilderWebFormTrait/ListTrait, 레이아웃 뷰 | 기존 화면 회귀 + 대시보드 | 감사 |
+| 5 | (구현 2026-12-24, 빌더-158 — [components.md](components.md) 7-1) **블록 컴포넌트 + `widgets` 트리 구현**: 기존 list·form·view·filter·tabs 를 `block.*` 로 등록, `widgets` 가 있으면 여러 블록을 칸 배치로 그림(없으면 지금과 같음). 첫 사용처는 비어 있는 대시보드(`dashboard.php` 1줄) | MY_Builder_WEB, BuilderWebFormTrait/ListTrait, 레이아웃 뷰 | 기존 화면 회귀 + 대시보드 | 감사 |
 | 6 | **`layout` 구현 + fragment 렌더**: 블록 하나를 page·modal·offcanvas·fragment 로. 사이드 폼·모달 상세 특례를 이것으로 정리. **모달 안 블록(5-4)**: fragment 응답 JSON·자원 로더·`BuilderModal` 쌓기 관리자·`block.modal-trigger`, `pick` 과 `field.record-picker` 먼저 | MY_Builder_WEB, 레이아웃 | 시험·브라우저 | 감사(새 주소) |
 | 7 | **전용 관리 화면 컴포넌트화**(사용자 답 0-1): 메뉴 관리(`app-page-menu-list.js`·`menu-auth`), 시스템 설정·코드(`system-config`·`system-code`), 로그(`class/CommonLogList.js`), 달력(`app-calendar*.js`), 차트(`app-charts.js`), 글·댓글(`article`·`comment`), 엑셀 가져오기(`excel`)를 `block.*` 로 등록. 화면 하나씩 이슈로, 각자 props schema 를 갖게 | 해당 화면 JS·뷰·컨트롤러 | 화면별 회귀 시험·브라우저 | 감사 |
 | 8 | **관리자 대시보드**: `widgets` 트리로 통계·최근 목록·차트 블록 배치(5단계 첫 사용처를 넓힘). 리소스 로더에 **덮어쓰기 층 자리**(v6 "파일 원본 + DB 덮어쓰기" 대비, v4 에서는 읽는 자리만·비활성) | 대시보드 설정·뷰, Resource_loader | 시험 | — |
