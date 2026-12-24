@@ -248,6 +248,30 @@ class ShopPageTest extends ApiTestCase
     }
 
     /** 상품 migration 을 하지 않은 프로젝트: 상품 화면만 404 이고 상품 카드를 놓은 화면과 사이트맵은 열린다 */
+    /** 딸린 리소스의 has 도 지킨다: 닫힌 상품만 있는 분류는 닫히고, 서로를 가리키면 끝없이 돌지 않고 닫힌다 (빌더-240 감사) */
+    public function testNestedHas(): void
+    {
+        $product = ['model' => 'Model_Product', 'where' => ['sale_status' => 'sale'], 'fields' => ['product_id', 'product_name']];
+        $category = ['model' => 'Model_Category', 'fields' => ['category_id', 'category_name']];
+        foreach ([
+            'hasvariant' => ['model' => 'Model_Product_Variant', 'where' => ['option_name' => '검정'], 'fields' => ['variant_id']],
+            'hasopen' => $product + ['has' => ['resource' => 'hasvariant', 'key' => 'product_id']],
+            'hasclosed' => $product + ['has' => ['resource' => 'hasnothing', 'key' => 'product_id']],
+            'hasloop' => $product + ['has' => ['resource' => 'looptop', 'key' => 'category_id']],
+            'opentop' => $category + ['has' => ['resource' => 'hasopen', 'key' => 'category_id']],
+            'closedtop' => $category + ['has' => ['resource' => 'hasclosed', 'key' => 'category_id']],
+            'looptop' => $category + ['has' => ['resource' => 'hasloop', 'key' => 'category_id']],
+        ] as $name => $section) self::writeDemo("config/extra/web/resources/{$name}.php", "<?php\nreturn ".var_export(['public' => $section], true).";\n");
+        self::makeDemo('hasdemo', ['route' => ['category' => 'page', 'type' => 'page', 'subtype' => 'base', 'methods' => ['index' => ['category' => 'blank', 'access' => 'public', 'widgets' => array_map(function (string $name): array {
+            return ['id' => $name, 'component' => 'block.repeat', 'settings' => ['resource' => $name, 'bind' => ['title' => 'category_name']]];
+        }, ['opentop', 'closedtop', 'looptop'])]]]], '', 'web');
+
+        $page = $this->open('/hasdemo');
+        foreach (['opentop' => ['상의 <b>'], 'closedtop' => [], 'looptop' => []] as $name => $titles) {
+            $this->assertSame($titles, self::values($page, "//*[@data-widget='$name']//h3"), $name);
+        }
+    }
+
     public function testWithoutTables(): void
     {
         self::makeDemo('shopless', ['route' => ['category' => 'page', 'type' => 'page', 'subtype' => 'base', 'methods' => ['index' => ['category' => 'blank', 'access' => 'public', 'widgets' => [

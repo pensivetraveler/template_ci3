@@ -244,8 +244,8 @@ class Public_reader
         return implode(', ', array_map(function ($field) use ($model) { return $this->column($model, $field); }, $section['fields']));
     }
 
-    /** 요청이 바꿀 수 없는 조건: 삭제·미사용 행 빼기 + where + access + has. 목록·검색·쪽 수·상세·파일·사이트맵이 모두 이것을 쓴다. 값은 모두 문자열로 묶는다 — 글자 칸을 숫자 0 과 견주면 모든 행이 맞는다 */
-    private function getConditions(array $section, Model_Common $model): array
+    /** 요청이 바꿀 수 없는 조건: 삭제·미사용 행 빼기 + where + access + has. 목록·검색·쪽 수·상세·파일·사이트맵이 모두 이것을 쓴다. 값은 모두 문자열로 묶는다 — 글자 칸을 숫자 0 과 견주면 모든 행이 맞는다. $passed 는 has 를 따라 지나온 리소스 */
+    private function getConditions(array $section, Model_Common $model, array $passed = []): array
     {
         $parts = ['1 = 1'];
         $binds = [];
@@ -276,13 +276,13 @@ class Public_reader
         $has = $section['has'] ?? null;
         if($has !== null) {
             // 딸린 행도 그 리소스의 public 조건으로 본다. 그 리소스가 닫혀 있거나 key 가 그 모델의 칸이 아니면 여기도 닫힌다
-            [$childSection, $child] = $this->getSource($has['resource']) ?? [[], null];
+            // 서로를 가리키는 설정도 끝없이 돌지 않고 닫힌다
+            [$childSection, $child] = in_array($has['resource'], $passed, true) ? [[], null] : ($this->getSource($has['resource']) ?? [[], null]);
             if($child === null || !in_array($has['key'], $child->getRequestColumnList(), true)) {
-                log_message('error', "public section of ".get_class($model)." is closed - has: '{$has['resource']}.{$has['key']}' is not public");
+                log_message('error', "public section of ".get_class($model)." is closed - has: '{$has['resource']}.{$has['key']}' is not public, or the resources point at each other");
                 $parts[] = '1 = 0';
             }else{
-                // 서로를 가리켜도 끝없이 돌지 않게 딸린 행의 has 는 보지 않는다
-                [$childWhere, $childBinds] = $this->getConditions(array_diff_key($childSection, ['has' => true]), $child);
+                [$childWhere, $childBinds] = $this->getConditions($childSection, $child, array_merge($passed, [$has['resource']]));
                 $parts[] = $this->column($model, $model->identifier)." IN (SELECT {$this->column($child, $has['key'])} FROM {$this->table($child)} WHERE {$childWhere})";
                 $binds = array_merge($binds, $childBinds);
             }
