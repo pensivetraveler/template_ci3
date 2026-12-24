@@ -380,6 +380,16 @@ PMS 안의 설계는 하지 않는다. 템플릿이 주고받는 것만 적는�
 
 ---
 
+### 5-1. D5·D6 의 결과 (빌더-265, 2026-12-25)
+
+- **D5**: [docs/spec/](../spec/README.md) 에 `prd.md`·`ia.md`·`_entity.md`, 게시판으로 채운 `boards.md`. 순서는 [new-project.md](../new-project.md) 7장.
+- **D6**: `doc_sync`([resources.md](resources.md) 14장), `libraries/Doc_sync.php` 하나. 자리 종류는 정한 넷 그대로다. `boards.md` 가 설정과 어긋나면 `DocSyncCliTest` 가 실패한다.
+- 2-5 의 보기와 다른 것: 화면 표에 제목과 여는 사람을, 칸 표에 이름을 더했다. "폼"·"목록" 두 칸은 "나오는 곳" 하나로 합쳐 상세·검색까지 적는다. 선택지는 값과 이름을 함께 적는다.
+- 관리자의 여는 사람은 순수한 함수가 없어, 화면의 메뉴 함수(`setupPlatformMenuAuth`·`setupPlatformMenuWithoutAuth`)에 권한 행이 없을 때와 다 있을 때를 넣어 정한다.
+- 하지 않은 것: `widgets` 화면의 블록 안에 있는 칸, 모든 문서를 한 번에 보는 명령(문서마다 부른다).
+
+---
+
 ## 6. 위험
 
 | 위험 | 막는 방법 |

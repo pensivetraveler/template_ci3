@@ -94,6 +94,12 @@ docker compose -f docker/docker-compose.yml up -d --build
 
 ## 7. 첫 엔티티
 
+순서는 **문서 → 설정 → 화면**이다. 양식은 [docs/spec/](spec/README.md) 에 있다.
+
+1. **문서**: `docs/spec/prd.md`(요구)와 `ia.md`(사용자 종류, 만들 화면)를 채운다. 게시판을 쓰지 않으면 보기 `boards.md` 는 지운다.
+2. **설정**: 엔티티 설정 파일을 먼저 쓴다(메뉴 `nav` 는 아직 적지 않는다). `resource_check admin` 이 error 0 이면, `_entity.md` 를 복사해 `doc_sync` 로 표를 채우고 사용자가 그 표로 칸과 화면을 확인한다. 고칠 것은 설정에서 고친다.
+3. **화면**: 아래 표의 나머지(SQL·모델·컨트롤러·업무 규칙·시험)를 만들고 `nav` 를 적는다.
+
 README "엔티티 추가하기"의 표(모델·관리자 컨트롤러·API 컨트롤러·route·form·list·nav·언어)를 따른다. 설정 상세는 `docs/builder/`.
 
 - 엔티티 설정은 나눠 쓰기(`config/extra/admin/admin_*_config.php`)와 엔티티 한 파일(`config/extra/admin/resources/<entity>.php`) 둘 다 된다. 새 프로젝트 엔티티는 한 파일이 merge 충돌이 적다. `docs/builder/resources.md`
