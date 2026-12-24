@@ -246,7 +246,7 @@ return [
 
 | 항목 | 내용 |
 |---|---|
-| 응답 | `{status: bool, code: int, msg, data: [], errors: []}`. `data` 는 한 건이어도 목록이다 |
+| 응답 | `{status: bool, code: int, msg, data: [], errors: []}`. `data` 는 한 건이어도 목록이다. 없는 주소·모르는 메서드의 오류에는 `status` 가 없다([contract.md](contract.md) 7-2) |
 | 목록 | 위에 `draw`·`recordsTotal`·`recordsFiltered` 가 같은 단에 붙는다 |
 | 오류 | `errors[]` 는 `{location, param, value, type, msg}` |
 | 메서드 | GET 목록·단건, POST 등록(번호가 있으면 수정), PUT, PATCH 일부 수정, DELETE |
@@ -256,7 +256,7 @@ return [
 
 | 후보 | 판단 |
 |---|---|
-| **A. 지금 schema 를 JSON 으로 내보낸 것(추천)** | 바꿀 것이 없고 0-1 의 결정과 같다. 다른 언어는 키 약 35개의 뜻을 구현해야 한다. PHP 구현의 모양 검사 부분이 약 400줄이다 |
+| **A. 지금 schema 를 JSON 으로 내보낸 것(추천)** | 바꿀 것이 없고 0-1 의 결정과 같다. 다른 언어는 키 40개의 뜻을 구현해야 한다. PHP 구현의 모양 검사 부분이 약 400줄이다 |
 | B. 표준 JSON Schema(2020-12)로 바꿔 정본으로 | 도구가 많지만 우리 검사의 핵심(다른 설정을 가리키는 값, 모드별 warning, 예전 값)을 표준 키로 적을 수 없다. 사용자 키로 넣으면 표준 검사기는 모르는 키를 [주석으로만 다루므로](https://json-schema.org/draft/2020-12/json-schema-core) **조용히 통과한다**. `extends` 도 다시 짜야 한다(`additionalProperties` 는 [같은 subschema 의 키만 본다](https://json-schema.org/understanding-json-schema/reference/object)) |
 | C. A 를 정본으로 두고 JSON Schema 를 만들어 냄 | 편집기 자동 완성에 쓸모가 있다. 모양만 보는 보조로, 요구가 생기면 |
 | D. OpenAPI 를 정본으로 | OpenAPI 는 [HTTP API 를 적는 형식](https://spec.openapis.org/oas/v3.1.1.html)이다. 화면·메뉴·블록은 자리가 없다. API 모양을 밖에 줄 때 만들어 낸다 |
@@ -365,9 +365,9 @@ PMS 안의 설계는 하지 않는다. 템플릿이 주고받는 것만 적는�
 | 화면 JSON, 초안 | 양쪽 | `resource_apply`, `page_apply`, 편집기의 JSON 받기 | 관리자 화면의 초안(v6 7장) |
 | 토큰·위 메뉴·바닥글 | 양쪽 | `_site` | – |
 | 리소스 목록, 메뉴 | → PMS | `resource_export {플랫폼} _list`·`_menu` ([resources.md](resources.md) 10장) | 메뉴를 JSON 으로 적용하는 길은 없다 |
-| 정의와 계약 | → PMS | 없음 | D1 |
+| 정의와 계약 | → PMS | `contract_export` 와 [contract.md](contract.md) | – |
 | 검사 결과 | → PMS | `resource_check {플랫폼} json` ([resources.md](resources.md) 6장) | – |
-| 문서 | 양쪽 | Markdown 파일 | 양식(D5) |
+| 문서 | 양쪽 | `docs/spec/` 의 양식, `doc_sync` ([resources.md](resources.md) 14장) | – |
 
 - 연결 방법은 v6 의 결정대로다: **편집기는 새 창, 자료는 JSON.** 헤더를 넓히지 않고, 운영 서버에서 파일을 쓰지 않는다.
 - PMS 는 템플릿 서버의 API 를 부르지 않는다. 초안 API 는 로그인한 편집자의 브라우저만 쓰는 것이다(세션·Origin 검사). 저장소를 가진 쪽(개발자나 에이전트)이 CLI 를 돌린다. 원격으로 부르는 길은 v8 에서 필요가 확인된 뒤 따로 설계하고 감사한다.
@@ -386,8 +386,8 @@ PMS 안의 설계는 하지 않는다. 템플릿이 주고받는 것만 적는�
 | D2 (끝, 빌더-271) | 공통 시험 자료와 PHP 실행기. 있는 초안 예제도 여기로 | – | M | 참조 검사 8개와 블록 규칙마다 좋은 예·나쁜 예. 규칙 하나를 끄면 시험이 실패 | – |
 | D3 (끝, 빌더-264) | 이름 허용 목록: 선택지의 PHP 함수(`custom`·`method`)와 검사 규칙. 파생 프로젝트가 더하는 자리 포함 | – | M | 1-5 의 세 JSON 이 error. 실행할 때는 막지 않음(바깥 값이 닿는 길이 없다, [resources.md](resources.md) 6-1). 템플릿 설정은 error 0 | **예** |
 | D4 (끝, 빌더-272) | 내보내기의 빈틈: 이어진 설정 알림, 리소스 목록·관리자 메뉴 트리의 JSON, `resource_check` 의 JSON 출력 | – | M | `companies` 를 내보내면 `company` 를 알림. 메뉴 트리를 다시 읽은 값이 같음 | – |
-| D5 | 문서 양식 셋(`docs/spec/` 견본)과 게시판 보기, [new-project.md](../new-project.md) 에 순서 | – | S | 양식만 보고 새 엔티티 하나의 문서를 채울 수 있음 | – |
-| D6 | `doc_sync`: 표시 자리 네 종류를 채우고 견줌 | D5 | M | 설정의 칸을 바꾸면 종료 코드 1. 자리 밖의 글은 바이트까지 그대로 | – |
+| D5 (끝, 빌더-265) | 문서 양식 셋(`docs/spec/` 견본)과 게시판 보기, [new-project.md](../new-project.md) 에 순서 | – | S | 양식만 보고 새 엔티티 하나의 문서를 채울 수 있음 | – |
+| D6 (끝, 빌더-265) | `doc_sync`: 표시 자리 네 종류를 채우고 견줌 | D5 | M | 설정의 칸을 바꾸면 종료 코드 1. 자리 밖의 글은 바이트까지 그대로 | – |
 | D7 (끝, 빌더-274) | 계약 문서 [contract.md](contract.md): schema 키 40개, 검사 규칙 103개와 초안·접근, 칸의 규칙 16개, API 모양의 뜻 | D1, D2 | M | D2 의 자료와 이름이 하나씩 맞음(`ContractTest` 가 이름과 수준을 견줌) | – |
 | **결정이나 앞 일이 있어야 시작** | | | | | |
 | D8 | `resource_create`: 새 리소스의 JSON → 통합형 파일(+ 컨트롤러 뼈대). 표·모델은 만들지 않음 | D3, 7장 4 | M | 있는 이름·틀린 이름 거부, 처음에는 닫힌 접근, 중간 실패 뒤 파일 없음 | **예** |
