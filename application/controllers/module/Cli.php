@@ -234,6 +234,37 @@ class Cli extends Common
     }
 
     /* --------------------------------------------------------------- */
+    /* JSON 으로 내보내기                                                */
+    /*   php index.php module/cli resource_export web home               */
+    /*   php index.php module/cli resource_export web home index         */
+    /* --------------------------------------------------------------- */
+
+    /**
+     * 리소스 설정 전체, 메서드를 주면 그 화면의 {seo, sections, widgets} 를 JSON 으로 표준 출력에 낸다 (docs/builder/resources.md 10장).
+     * 그 밖의 글(값이 적힌 파일, 오류, PHP 경고)은 표준 오류로 낸다. 내보내지 못하면 표준 출력은 비고 종료 코드 1.
+     */
+    public function resource_export($flag = '', $class = '', $method = '')
+    {
+        ob_start(function (string $text) { fwrite(STDERR, $text); return ''; });
+        if($class === '') $this->cliFail('usage: php index.php module/cli resource_export {flag} {class} [method]');
+        if(!preg_match('/^[a-z]+$/D', $flag) || !is_dir(APPPATH."controllers/{$flag}") || !is_dir(APPPATH."config/extra/{$flag}")) $this->cliFail("no such platform: {$flag}");
+        if(!preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $class)) $this->cliFail("invalid class name: {$class}");
+
+        $this->loadBuilderPlatform($flag, false);
+        $this->load->library('resource_converter', null, 'resourceConverter');
+        require_once APPPATH.'libraries/Resource_exporter.php';
+        $exporter = new Resource_exporter($this->resourceLoader, $this->resourceConverter, $this->config->config);
+        try {
+            $json = $exporter->toJson($method === '' ? $exporter->exportResource($flag, $class) : $exporter->exportScreen($flag, $class, $method));
+        } catch (RuntimeException | JsonException $e) {
+            $this->cliFail($e->getMessage());
+        }
+        foreach ($exporter->notes as $note) echo $note.PHP_EOL;
+        ob_end_flush();
+        echo $json.PHP_EOL;
+    }
+
+    /* --------------------------------------------------------------- */
     /* 리소스 형식 변환                                                  */
     /*   php index.php module/cli resource_to_merged admin projects       */
     /*   php index.php module/cli resource_to_merged admin projects apply */
@@ -258,21 +289,9 @@ class Cli extends Common
         if(file_exists($mergedFile)) $this->cliFail("already merged: {$mergedFile}");
 
         // 1. 옮길 설정 모으기 (실행 중 설정 값 기준)
-        $data = [];
-        $configKeys = [];
         $routeKey = $loader->routeKey($class);
-        if($routeKey !== '') $data['route'] = $loader->routeEntry($class);
-
-        $methods = array_unique(array_merge(array_keys($data['route']['methods'] ?? []), Resource_loader::ENTITY_KINDS));
-        foreach (Resource_loader::ENTITY_KINDS as $kind) {
-            $key = $loader->entityConfigName($kind, $class);
-            if($this->config->item($key) !== null) { $data[$kind] = $this->config->item($key); $configKeys[] = $key; }
-            if(!in_array($kind, Resource_loader::METHOD_KINDS, true)) continue;
-            foreach ($methods as $method) {
-                $key = "{$kind}_".builder_config_name($class).'_'.builder_config_name($method).'_config';
-                if($this->config->item($key) !== null) { $data['methods'][$method][$kind] = $this->config->item($key); $configKeys[] = $key; }
-            }
-        }
+        [$data, $configKeys] = $loader->splitResource($class);
+        $configKeys = array_keys($configKeys);
         if(!count($data)) $this->cliFail("no split config found for '{$class}'");
 
         // 2. 분할형 파일에서 지울 위치 찾기

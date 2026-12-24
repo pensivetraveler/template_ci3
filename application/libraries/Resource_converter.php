@@ -76,7 +76,7 @@ class Resource_converter
 
     /**
      * 최상위 `$config['a']['b'] = 값;` 문장 목록.
-     * 각 항목: keys(['a','b']), start(줄 시작), end(문장 끝 줄바꿈 다음), valueStart·valueEnd(토큰 번호)
+     * 각 항목: keys(['a','b']), start(줄 시작), end(문장 끝 줄바꿈 다음), valueStart·valueEnd(토큰 번호), isConditional(`if(…) $config[…] = …;` 처럼 앞에 조건이 붙음)
      */
     public function findConfigStatements(string $code): array
     {
@@ -113,7 +113,7 @@ class Resource_converter
 
             $start = $this->lineStart($code, $t['start']);
             $end = $this->afterLine($code, $tokens[$k]['end']);
-            $statements[] = ['keys' => $keys, 'start' => $start, 'end' => $end, 'valueStart' => $valueStart, 'valueEnd' => $k];
+            $statements[] = ['keys' => $keys, 'start' => $start, 'end' => $end, 'valueStart' => $valueStart, 'valueEnd' => $k, 'isConditional' => !$this->startsStatement($tokens, $i)];
             $i = $k;
         }
 
@@ -149,6 +149,117 @@ class Resource_converter
             }
         }
         return null;
+    }
+
+    /* --------------------------------------------------------------- */
+    /* 파일에 적힌 값 읽기 (resource_export, 뒤에 resource_apply)          */
+    /* 범위는 findConfigStatements 처럼 토큰 번호 valueStart·valueEnd      */
+    /* --------------------------------------------------------------- */
+
+    /** 통합형 파일의 `return 값;` 의 값. return 이 하나가 아니거나 조건이 붙었으면 null */
+    public function findReturnValue(string $code): ?array
+    {
+        $tokens = $this->tokens($code);
+        $returns = array_keys(array_column($tokens, 'id'), T_RETURN, true);
+        if(count($returns) !== 1 || !$this->startsStatement($tokens, $returns[0])) return null;
+
+        $end = $returns[0] + 1;
+        while($end < count($tokens) && $tokens[$end]['text'] !== ';' && $tokens[$end]['id'] !== T_CLOSE_TAG) $end++;
+        return ['valueStart' => $returns[0] + 1, 'valueEnd' => $end];
+    }
+
+    /** 배열 리터럴 안에서 키를 차례로 따라간 값. 같은 키가 둘이면 PHP 처럼 뒤의 것. 없거나 중간이 배열 리터럴이 아니면 null */
+    public function findValue(string $code, array $range, array $path): ?array
+    {
+        $tokens = $this->tokens($code);
+        foreach ($path as $key) {
+            $range = $this->findElementValue($tokens, $range, (string)$key);
+            if($range === null) return null;
+        }
+        return $range;
+    }
+
+    protected function findElementValue(array $tokens, array $range, string $key): ?array
+    {
+        $i = $range['valueStart'];
+        while($i < $range['valueEnd'] && ($this->isSpace($tokens[$i]) || $tokens[$i]['id'] === T_ARRAY)) $i++;
+        if(!in_array($tokens[$i]['text'], ['[', '('], true)) return null;
+
+        $depth = 0;
+        $start = $found = null;
+        for(; $i < $range['valueEnd']; $i++) {
+            $t = $tokens[$i];
+            if(in_array($t['text'], ['[', '(', '{'], true)) $depth++;
+            if(in_array($t['text'], [']', ')', '}'], true)) $depth--;
+            if($start !== null && ($depth === 0 || ($depth === 1 && $t['text'] === ','))) {
+                $found = ['valueStart' => $start, 'valueEnd' => $i];
+                $start = null;
+            }
+            if($depth === 0) break;
+            if($depth !== 1 || $start !== null || $t['id'] !== T_CONSTANT_ENCAPSED_STRING || $this->unquote($t['text']) !== $key) continue;
+            $j = $i + 1;
+            while($this->isSpace($tokens[$j])) $j++;
+            if($tokens[$j]['id'] === T_DOUBLE_ARROW) $start = ($i = $j) + 1;
+        }
+        // 짝 뒤에 무엇이 더 있으면(`[…] + [… ]`) 배열 리터럴이 아니다
+        for($i++; $i < $range['valueEnd']; $i++) if(!$this->isSpace($tokens[$i])) return null;
+        return $found;
+    }
+
+    /**
+     * 값에서 글자·숫자·true·false·null·배열이 아닌 것(상수·함수·변수·연산·닫힘 함수): [['line' => , 'text' => ], …]. 없으면 [].
+     * 이런 값은 실행할 때 정해지므로 내보내면 .env 값이 굳고, 다시 쓰면 계산식이 사라진다. 화면 JSON 을 내보낼 때와 적용할 때 같은 판정을 쓴다
+     */
+    public function findComputed(string $code, array $range): array
+    {
+        $scalars = [T_CONSTANT_ENCAPSED_STRING, T_LNUMBER, T_DNUMBER];
+        $found = [];
+        $previous = null;
+        foreach (array_slice($this->tokens($code), $range['valueStart'], $range['valueEnd'] - $range['valueStart']) as $t) {
+            if($this->isSpace($t)) continue;
+            $isValuePlace = in_array($previous, [null, '[', '(', ',', '=>'], true);
+            switch(true) {
+                case in_array($t['id'], $scalars, true): $isLiteral = $isValuePlace || $previous === '-'; break;
+                case $t['id'] === T_STRING: $isLiteral = $isValuePlace && in_array(strtolower($t['text']), ['true', 'false', 'null'], true); break;
+                case $t['id'] === T_ARRAY: case $t['text'] === '[': case $t['text'] === '-': $isLiteral = $isValuePlace; break;
+                case $t['text'] === '(': $isLiteral = $previous === 'array'; break;
+                // 변수가 든 heredoc 은 안에 변수 토큰이 따로 나온다
+                case in_array($t['id'], [T_START_HEREDOC, T_ENCAPSED_AND_WHITESPACE, T_END_HEREDOC, T_DOUBLE_ARROW], true): $isLiteral = true; break;
+                default: $isLiteral = in_array($t['text'], [']', ')', ','], true);
+            }
+            if(!$isLiteral) $found[] = ['line' => $this->lineOf($code, $t['start']), 'text' => $t['text']];
+            $previous = strtolower($t['text']);
+        }
+        return $found;
+    }
+
+    /** 파일에 적힌 값. findComputed 가 비었을 때만 부른다 — 글자·숫자·배열뿐인 코드만 실행한다 */
+    public function readLiteral(string $code, array $range)
+    {
+        if(count($this->findComputed($code, $range))) throw new LogicException('not a literal value');
+        $text = implode('', array_column(array_slice($this->tokens($code), $range['valueStart'], $range['valueEnd'] - $range['valueStart']), 'text'));
+        return eval("return {$text}\n;");
+    }
+
+    /** 값이 시작하는 줄 번호 */
+    public function valueLine(string $code, array $range): int
+    {
+        $tokens = $this->tokens($code);
+        $i = $range['valueStart'];
+        while($i < $range['valueEnd'] - 1 && $this->isSpace($tokens[$i])) $i++;
+        return $this->lineOf($code, $tokens[$i]['start']);
+    }
+
+    protected function lineOf(string $code, int $pos): int
+    {
+        return substr_count($code, "\n", 0, $pos) + 1;
+    }
+
+    /** 문장의 첫 토큰인지. 아니면 `if(…)` 같은 것이 앞에 붙어 있다 */
+    protected function startsStatement(array $tokens, int $i): bool
+    {
+        do $i--; while($i >= 0 && $this->isSpace($tokens[$i]));
+        return $i < 0 || $tokens[$i]['id'] === T_OPEN_TAG || in_array($tokens[$i]['text'], [';', '}'], true);
     }
 
     protected function lineStart(string $code, int $pos): int

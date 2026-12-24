@@ -206,6 +206,29 @@ class Resource_loader
         return $keys;
     }
 
+    /**
+     * 분할형에 적힌 리소스 설정을 통합형과 같은 모양으로 모은다. loadMergedResources() 전에 부른다(형식 변환·내보내기).
+     * @return array [통합형 모양의 값, [설정 키 => 그 값의 통합형 위치](route 제외)]
+     */
+    public function splitResource(string $class): array
+    {
+        $data = [];
+        $configKeys = [];
+        if($this->routeKey($class) !== '') $data['route'] = $this->routeEntry($class);
+
+        $methods = array_unique(array_merge(array_keys($data['route']['methods'] ?? []), self::ENTITY_KINDS));
+        foreach (self::ENTITY_KINDS as $kind) {
+            $key = $this->entityConfigName($kind, $class);
+            if($this->CI->config->item($key) !== null) { $data[$kind] = $this->CI->config->item($key); $configKeys[$key] = [$kind]; }
+            if(!in_array($kind, self::METHOD_KINDS, true)) continue;
+            foreach ($methods as $method) {
+                $key = "{$kind}_".builder_config_name($class).'_'.builder_config_name($method).'_config';
+                if($this->CI->config->item($key) !== null) { $data['methods'][$method][$kind] = $this->CI->config->item($key); $configKeys[$key] = ['methods', $method, $kind]; }
+            }
+        }
+        return [$data, $configKeys];
+    }
+
     protected function injectMergedResource(string $flag, string $class, array $data): void
     {
         $config = $this->CI->config;

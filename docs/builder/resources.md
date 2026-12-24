@@ -12,6 +12,8 @@
 6. [확인 명령](#6-확인-명령)
 7. [형식 변환 명령](#7-형식-변환-명령)
 8. [덮어쓰기 층 (꺼져 있음)](#8-덮어쓰기-층-꺼져-있음)
+9. [공개 데이터](#9-공개-데이터-public-web-만)
+10. [JSON 으로 내보내기](#10-json-으로-내보내기)
 
 ---
 
@@ -182,7 +184,7 @@ v6 의 "개발자 화면은 파일(git), 고객사가 고친 것은 DB 에 따�
 - **찾기**: 메서드 설정에 `widgets` 를 적은 화면만 된다. 메서드는 `index` 가 아니라 `methods` 의 이름으로 적는다. 위치 id(`list-1`)는 순서가 바뀌면 다른 블록을 가리키므로, 덮을 블록에는 파일에 `id` 를 적어 둔다.
 - **바꿀 수 있는 키**: 컴포넌트 props 에 `overridable` 로 적힌 것만 — `title`·`label`·`layout`(모달 버튼)·`limit`·`paging`·`isRowNumber`·`display`·`interval`. 구조 값과 다른 설정을 가리키는 값(`resource`·`api`·`method`·`config` 등)은 `overridable` 을 적어도 막힌다. 위젯 추가·삭제·순서와 `colspan` 은 다루지 않는다.
 - **검사**: 값은 props schema 를 통과해야 한다. 막힌 키·틀린 값은 **그 키만** 버리고, 없는 화면·widget id 는 통째로 무시한다. 모두 error 로그(`Resource override skipped - …`)를 남기고 파일 값으로 그린다.
-- `resource_check`·`resource_dump`·형식 변환 명령은 파일 값만 본다.
+- `resource_check`·`resource_dump`·`resource_export`·형식 변환 명령은 파일 값만 본다.
 - 정하지 않은 것(v6): 파일 원본이 바뀌었을 때 누가 이기는지, 되돌리는 방법([componentization-review.md](componentization-review.md) 8장 9).
 
 ## 9. 공개 데이터 (`public`, web 만)
@@ -216,3 +218,51 @@ $keys = $this->publicReader->getKeys('articles', 100);                          
 - 모델 `fileList` 의 칸은 파일 번호 대신 주소로 나간다. 비공개 파일은 `''`.
 - 값은 이스케이프·정화하지 않은 원문이다.
 - 섹션이 틀리면 일부만 읽지 않고 리소스 전체를 닫는다(error 로그 `public_{이름}_config is closed - …`). DB 조회가 실패하면 없는 것으로 답하지 않고 500 이다.
+
+## 10. JSON 으로 내보내기
+
+```bash
+php index.php module/cli resource_export web home > home.json
+```
+
+```bash
+php index.php module/cli resource_export web home index > home.index.json
+```
+
+첫째는 리소스 전체, 둘째는 화면 하나다. 파일을 바꾸지 않는다. 표준 출력에는 JSON 만 나온다. 값이 적힌 파일과 줄, 오류, PHP 경고는 표준 오류로 나온다. 내보내지 못하면 표준 출력은 비고 **종료 코드 1**.
+
+```jsonc
+// 리소스 전체. resource 는 통합형 파일(2장)이 돌려주는 배열과 같은 모양
+{"format": 1, "platform": "web", "class": "home", "base_hash": "7343…", "resource": {"route": {…}, "form": […]}}
+
+// 화면 하나. 파일에 없는 키는 빈 값
+{"format": 1, "platform": "web", "class": "home", "method": "index", "base_hash": "a0d7…",
+ "screen": {"seo": {…}, "sections": […], "widgets": […]}}
+```
+
+**나가는 값**
+- 파일에 적힌 값 그대로다. 기본값 채우기, 예전 mode 바꾸기, 블록의 위치 id, 덮어쓰기 층(8장)이 들어가기 전이다.
+- 분할형과 통합형의 JSON 은 글자까지 같다. 맨 위 키(`route`·`nav`·`form` …)와 `methods` 의 순서만 정해져 있고 그 안은 파일에 적힌 순서다.
+- 메뉴 트리(`{flag}_nav_menu`)는 리소스의 값이 아니므로 나가지 않는다. `nav`·`model` 은 통합형 파일에 적었을 때만 있다.
+- `resourceConfig`·`formConfig` 로 가리키는 다른 이름의 설정(`companies` 의 `form_company_config`)도 나가지 않는다. 형식 변환 명령과 같다.
+- 빌더 기본값 파일(`builder/`)에만 있는 설정과, `route` 에 없는 메서드의 분할형 설정은 빼고 표준 오류에 `not exported: …` 로 알린다.
+
+**내보내지 않는 값**: 글자·숫자·`true`·`false`·`null`·배열로만 적힌 값이 아니면 멈춘다. 상수·함수·변수·연산(`'a'.'b'` 도)·닫힘 함수가 여기 든다. `.env` 값이 JSON 에 굳거나 새는 것을 막는다. 오류에는 값 없이 위치만 나온다.
+
+```
+ERROR: cannot export values that are not written in the file
+  application/config/extra/web/resources/home.php:14: route.methods.index.seo has a computed value: getenv
+```
+
+- 보는 범위는 내보내는 값뿐이다. 다른 메서드에 계산하는 값이 있어도 그 화면은 나간다.
+- 같은 설정이 두 번 적혔거나, `if` 안에 있거나, 뒤의 코드나 환경별 설정 파일이 바꾼 값도 멈춘다. 적힌 값과 실제로 읽은 값을 견준다.
+
+**JSON 을 읽을 때**
+- PHP 는 `json_decode($json, true)` 로 읽는다. 그러면 PHP 값과 글자·숫자·키 순서까지 같다(내보낼 때 다시 읽어 확인한다).
+- PHP 의 빈 배열은 목록인지 객체인지 알 수 없다. 화면 하나의 JSON 은 빈 `seo`·`seo.bind`·`settings` 를 `{}` 로 쓴다. 나머지와 리소스 전체의 빈 배열은 모두 `[]` 다.
+- 숫자 키(`[2 => '둘', 1 => '하나']`)는 `{"2": …, "1": …}` 로 나간다. JS 의 객체는 숫자 키를 작은 것부터 늘어놓으므로 순서가 바뀐다.
+
+**`base_hash`**: 내보낼 때의 값의 SHA-256. 뒤에 파일이 바뀌었는지 본다. 계산은 `Page_draft` 한 곳이다: 화면은 `Page_draft::hash(메서드 설정)`, 리소스 전체는 `Page_draft::hashValue(resource)`.
+1. 화면은 `seo`·`sections`·`widgets` 만 본다. 없는 키는 `[]`, id 없는 블록은 위치 id(`text-1`)를 넣는다. 로더가 정리하기 전이든 뒤든 같다. 리소스 전체는 이 단계가 없다.
+2. 객체의 키를 바이트 순서로 정렬한다. 목록의 순서는 그대로 둔다. **키 순서만 바꾸면 해시가 같다.**
+3. 공백 없는 JSON 으로 쓴다. 유니코드와 `/` 는 바꾸지 않는다. 빈 배열과 빈 객체는 모두 `[]`. 숫자 `1` 과 글자 `"1"` 은 다르다.
