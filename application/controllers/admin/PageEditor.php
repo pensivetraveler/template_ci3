@@ -45,6 +45,10 @@ class PageEditor extends Common
         if($this->isSite && (!$this->canEditSite() || !count($this->findPreviewScreens()))) $this->denyEditor();
         if($this->router->method !== 'index' || $this->uri->total_rsegments() > 2 || !isset($this->screens[$target]) || !$this->canEditPage(self::PLATFORM, ...explode('/', $target))) $this->denyEditor();
 
+        // 사용자 페이지의 번역 이름(lang:shop.title)을 글로 보이려고 읽는다. 겹치는 이름은 뒤에 읽는 관리자 것이 이긴다
+        foreach (glob(APPPATH."language/{$this->config->item('language')}/".self::PLATFORM.'/[!.]*_lang.php') ?: [] as $file) {
+            $this->lang->load(self::PLATFORM.'/'.basename($file, '_lang.php'), $this->config->item('language'));
+        }
         parent::loadConfigs($builderConfigs);
         $this->lang->load('builder/editor', $this->config->item('language'));
     }

@@ -189,7 +189,7 @@ class PageEditorTest extends ApiTestCase
         $list = self::get($admin, '/admin/pageEditor')->body;
         preg_match_all('~<a class="fw-medium" href="[^"]*">([^<]*)</a>\s*<span[^>]*>([^<]*)</span>~', $list, $m);
         $names = array_combine($m[2], $m[1]);
-        $this->assertSame(['게시판', '게시글', '소개', '홈'], [$names['/board'], $names['/board/article'], $names['/about'], $names['/home']]);
+        $this->assertSame(['게시판', '게시글', '소개', '홈', '상품'], [$names['/board'], $names['/board/article'], $names['/about'], $names['/home'], $names['/shop']]);
         $this->assertSame(['제목 없음', '제목 없음', '제목 없음'], [$names['/demoname'], $names['/demoname/gone'], $names['/demoname/odd']]);
         $this->assertSame([], preg_grep('~lang:|/~', $names));
         $this->assertMatchesRegularExpression('~<h1 class="editor-title">게시글 <small>/board/article</small>~', self::get($admin, '/admin/pageEditor?class=board&method=article')->body);
