@@ -34,7 +34,7 @@
 | 새 화면 | 설정과 컨트롤러 파일이 둘 다 있어야 열린다(v5 W2). 브라우저에서 만든 초안만으로는 주소가 없다 [확인] | V8 |
 | 파일 다시 쓰기 | `Resource_converter::exportValue()` 는 배열 전체를 새로 쓴다. 파일의 주석·빈 줄·한 줄 배치가 사라진다. 요소 위치를 찾는 `findArrayElement()` 는 `$config['…'] = …;` 문장용이라 `return [...]` 에는 그대로 못 쓴다 [확인] | W25 |
 | 계산하는 설정 파일 | `web_nav_config.php` 는 `.env` 를 보고 링크를 넣는다. 값으로 내보내 다시 쓰면 그 조건이 굳는다 [확인] | W25(거부), V7 |
-| 업로드한 이미지 | `public/uploads/` 는 git 에 없다. 개발 서버에서 고른 이미지를 설정 파일에 적으면 운영에서 깨진다 [확인: `.gitignore:215`] | V5, V8 |
+| 업로드한 이미지 | `public/uploads/` 는 git 에 없다. 개발 서버에서 고른 이미지를 설정 파일에 적으면 운영에서 깨진다 [확인: `.gitignore:215`] | V5 (끝남), V8 |
 | 달력·차트·통계의 데이터 | `widgetData` 도 파일 설정에서 블록을 찾는다. 초안에만 있는 블록은 404 가 된다 [확인: 코드] | 자리 표시로 두고 v8 |
 
 ### 1-3. 작은 시험 [확인]
@@ -298,7 +298,7 @@ CREATE TABLE `tbl_page_publish` (
 | HTML 을 받는 블록 | `block.text` 의 `html` 뿐이다. 저장·그리기 두 번 정화. **임의 HTML·스크립트·CSS 블록은 만들지 않는다.** 지도·동영상은 번호만 받는 전용 블록으로 | V6 |
 | 편집기 화면의 XSS | 초안의 글자는 편집기에서 `textContent`·`value` 로만 넣는다. 서버가 정화한 fragment 와 quill 만 예외 | V3, V6 |
 | 구조 값(블록·뷰·클래스 이름) | 검사기의 등록 목록·`pattern`. 뷰 이름은 정의에서만 온다(지금 구조) | V1 |
-| 업로드 | 편집 권한 필요. gif·jpg·png 만, **SVG 는 받지 않음**(지금 업로드 설정과 같다), 크기 한도, 이름은 서버가 정함. 지우기는 만들지 않는다(다른 화면이 쓰는지 알 수 없음) | V5 |
+| 업로드 | 편집 권한 필요. gif·jpg·png 만, **SVG 는 받지 않음**(지금 업로드 설정과 같다), 크기 한도, 이름은 서버가 정함. 사진의 위치 같은 메타데이터는 없앤다. 지우기는 만들지 않는다(다른 화면이 쓰는지 알 수 없음) | V5 (끝남) |
 | CSRF | 바꾸는 요청은 모두 API 의 POST·PUT·DELETE 로 보내 지금의 Origin 검사를 지난다(`core/MY_Controller_API.php:152`). Origin 과 Referer 가 모두 없는 요청은 그 검사가 통과시키므로 편집 API 는 거부한다. GET 은 아무것도 바꾸지 않는다 | V1 |
 | 클릭재킹 | 지금의 `frame-ancestors 'self'` 유지 | – |
 | 편집기 화면 CSP | 지금 정책 그대로. 더할 출처가 없다(1-3) | V3 |
@@ -324,7 +324,7 @@ CREATE TABLE `tbl_page_publish` (
 | V3 | **편집 화면 첫 판**: 트리(버튼·키보드로 옮기기·넣기·지우기), 미리보기, 기본 입력(글·선택·스위치·숫자), 저절로 저장, 되돌리기, 기기 폭, JSON 받기 | V2 | L | 정적 블록 네 개로 `/about` 을 키보드만으로 고침. 실제 브라우저 (끝남, 9장) | – |
 | **쓸 만하게** | | | | | |
 | V4 | `controls`·한국어 이름·견본 값, 검사기 규칙. 블록 패널 | V3 | M | `controls` 가 없는 prop 을 가리키면 error. JSON 왕복 (끝남, 9장) | – |
-| V5 | 이미지 올리기·고르기 | V3 | M | SVG·가짜 확장자·권한 없는 업로드 거부 | **예** |
+| V5 | 이미지 올리기·고르기 | V3 | M | SVG·가짜 확장자·권한 없는 업로드 거부 (끝남, 9장) | **예** |
 | V6 | 글 편집(quill), 카드 항목 목록, 링크 고르기, 데이터 연결 | V4 | L | 공개하지 않은 리소스·칸이 목록에 없음. 붙여 넣은 HTML 정화 | – |
 | V7 | 끌어 놓기(트리·블록 패널 → 트리·미리보기). 토큰·메뉴·바닥글 편집 화면 | V4 | L | 끌기와 키보드의 결과가 같음. 계산하는 `web_nav_config` 는 보기만 | – |
 | V8 | `page_apply {초안}`(이미지 복사 포함), `page_create` | W25, V3 | M | 이름·경로 거부, 중간 실패 뒤 원래 파일, 운영에서 거부 | **예** |
@@ -368,7 +368,7 @@ CREATE TABLE `tbl_page_publish` (
 
 - Safari·Firefox·터치 화면에서의 iframe 끌기와 click 가로채기. 끌기는 자동 조작으로 몇 번 해 본 것이다.
 - quill 이 만드는 마크업과 `sanitize_rich_html()` 의 결과가 편집·저장을 되풀이해도 같은지(V6 에서 본다).
-- 파일을 S3 에 두는 프로젝트에서 이미지 주소가 어떤 모양으로 저장돼야 하는지(V5 에서 본다).
+- S3 에 실제로 올려 보지 않았다. 주소의 모양과 CSP 는 정했다(9장 V5): CDN 의 `https` 전체 주소를 그대로 저장하고 `img-src https:` 를 지난다. 버킷·CDN 에서 그 주소가 로그인 없이 열리는지는 S3 를 쓰는 프로젝트에서 본다.
 - 블록이 많은 화면(50개 이상)에서 iframe 을 다시 읽는 시간.
 - SortableJS 의 기능·라이선스는 2026-12-24 에 Context7(`/sortablejs/sortable`)과 [공식 README](https://github.com/SortableJS/Sortable/blob/master/README.md) 로 봤다. iframe 사이의 끌기는 공식 문서에 없다.
 
@@ -577,3 +577,60 @@ CREATE TABLE `tbl_page_publish` (
 - V7: 블록 버튼은 `EditorTree` 의 생성자가 `sample` 이 있는 블록으로 만든다.
 - V8: `controls`·이름은 저장된 초안과 JSON 에 들어가지 않는다.
 - v8 관리자 화면: 이름 파일은 `component_{플랫폼}_lang.php` 라 플랫폼마다 둘 수 있다.
+
+### V5 이미지 올리기·고르기 (빌더-224)
+
+**한 것**
+
+| 자리 | 내용 |
+|---|---|
+| `controllers/api/PageImages.php` | 아래 API. 표는 `tbl_file` 을 그대로 쓴다(DB 변경 없음) |
+| `traits/PageEditorApiTrait.php` | 편집 권한·Origin 검사. 초안 API 와 함께 쓴다 |
+| `libraries/Page_image.php` | 내용 검사와 정리, 한도, 주소 ↔ 저장소 키 |
+| `custom_upload_config.php` 의 `page_image_upload_config` | 크기(5MB)와 확장자. gif·jpg·png 말고는 적어도 받지 않는다 |
+| `js/editor/EditorImage.js`, `EditorDraft.setSettings()` | 올리기, 고르기 창, 넣기 |
+| `PageImageTest`·`PageImageApiTest`, `tests/js/editor-image.test.js` | |
+
+**API** `/api/pageImages?class=about&method=index`. 권한 없음·편집기 닫힘은 초안 API 와 같은 404, 다른 사이트이거나 온 곳을 모르는 올리기는 403.
+
+| 요청 | 응답 `data[0]` |
+|---|---|
+| GET `&before=` | `{images: [{url, name, width, height}], next}`. 새것부터 24개, `next` 가 `null` 이면 끝 |
+| POST multipart, 칸 `image` 하나 | `{url, name, width, height}`. 거절은 422 `type`(형식이 아니거나 확장자와 내용이 다름)·`pixels`·`broken`·`invalid`, 413 `too_large`, 저장 실패는 500 `save`·`storage` |
+
+**정한 것**
+
+- **편집기에서 올린 것은 폴더로 구별한다.** `public/uploads/pageImages/{연도}/` 에만 두고, 목록은 `tbl_file.file_link` 가 이 폴더로 시작하는 행만 읽는다. 값은 서버만 적으므로 새 칸이 필요 없다. 이 폴더를 다른 업로드에 쓰지 않는다.
+- **다시 그리지 않고 파일의 조각만 골라 남긴다.** 위치·기기·메모·작은 그림과 파일 뒤에 붙인 내용이 사라진다. GD 로 다시 그리면 움직이는 GIF 와 색 프로필을 잃고 화질이 떨어지며, 픽셀이 많은 이미지가 서버의 메모리를 쓴다. 사진의 방향(EXIF 1~8)은 그것만 담아 다시 적고, `width`·`height` 는 보이는 방향으로 준다. 원본은 남기지 않는다.
+- **한도**: 5MB, 한 변 10000(블록의 `width`·`height` 와 같음), 모두 5000만 픽셀(48MP 사진까지). 서버는 그림을 풀지 않으므로 픽셀 한도는 방문자의 브라우저를 위한 것이다. 끊긴 파일은 거절한다.
+- **webp 는 받지 않는다.** 지금 업로드 설정에 없다. 더하려면 `Page_image` 에 정리하는 함수가 필요하다.
+- **저장되는 주소**: 로컬은 `/public/uploads/pageImages/…`(도메인이 바뀌어도 열림), S3 는 CDN 의 `https` 전체 주소. `STORAGE_URL` 이 `https` 가 아니면 방문자에게 보이지 않으므로 올리지 않는다(500 `storage`).
+- **설명(`alt`)**: 견본의 글("예시 이미지")은 이미지를 넣을 때 비운다. 남아 있으면 틀린 설명이 읽힌다. 링크가 있으면 빈 설명은 저장되지 않으므로 남기고 고르게 한다. 사용자가 적은 글은 두고 "새 이미지에도 맞는지" 알린다. 초점은 설명 칸으로 가고 글이 골라져 있다. 그 칸을 이미 떠났으면 초점을 옮기지 않는다.
+- **원본 크기**: 비어 있거나 앞 이미지의 실제 크기와 같으면 새 크기로 바꾼다. 다른 값은 사용자가 정한 것이라 두고 알린다. 앞 이미지의 크기는 브라우저가 그 이미지를 열어 잰다.
+- 주소·설명·크기는 한 번에 들어가 되돌리기 한 번으로 돌아간다. 초안을 새로 읽거나 버리면 올리던 것은 멈춘다. 서버에 이미 닿은 파일은 고르기 목록에 남는다.
+- 올린 이미지는 저장하기 전에도 공개 주소로 열린다(이름은 짐작할 수 없는 32자). "적용" 안내에 이미지가 JSON 에 들어 있지 않다고 적었다.
+- 페이지 정보의 "공유 이미지 주소"(`seo.image`)는 `url_ref` 가 아니라 그대로 글로 적는다.
+
+**V6 이 볼 것**: 카드 항목의 이미지 칸은 `images.makeField(panel, 'image', schema, option)` 를 부르면 칸 `{name, box, refresh, error}` 를 돌려주고 `panel.fields` 에도 넣는다.
+
+```js
+// option: makeText 와 같은 label·help·get·set 에 image 를 더한다. EditorPanel 에서는 this.images
+image: {
+    key: `${id}.items.${index}.image`,    // 화면에서 하나뿐인 이름. 올리는 중·안내를 칸을 다시 만든 뒤에도 잇는다
+    read: () => item(),                   // 주소가 든 객체(카드 하나). 사라졌으면 undefined
+    write: (values) => …,                 // {image, alt} 를 한 번에. draft.setSetting(id, 'items', 새 배열)
+    props: schema.items.props,            // alt·width·height 가 있으면 함께 맞춘다
+    focusAlt: () => …,                    // 그 카드의 설명 칸으로
+}
+```
+
+- 카드에는 id 가 없다. 올리는 동안 카드를 옮기면 `read`·`write` 가 번호로 찾아서는 다른 카드에 들어간다. 편집 화면 안에서만 쓰는 이름을 카드마다 두거나, 올리는 중(`images.job`)에는 옮기지 못하게 한다.
+- `images` 가 있는 칸에서만 `url_ref: image` 가 올리는 칸이 된다. `image` 를 주지 않으면 지금처럼 주소만 적는다.
+
+**V8 이 볼 것**
+
+- `Page_image::findKey($storage, $주소)` 가 편집기에서 올린 이미지면 저장소 키, 아니면 `null` 을 준다. 로컬 경로와 S3 주소를 모두 안다. 내용은 `$storage->read($key)`. `null` 인 주소는 바꾸지 않는다.
+- 주소가 있는 곳은 정의의 `url_ref: image` 인 칸(카드 `items[].image` 포함)과 `seo.image` 다. 뒤의 것은 전체 주소로 적었을 수 있다.
+- 키는 있는데 `read()` 가 `null` 이면 다른 서버에서 만든 초안이다. error 로 알린다.
+
+**V9 가 볼 것**: 고르기 목록은 화면을 가리지 않고 모두 보인다. 화면마다 권한이 달라지면 이것으로 되는지 정한다. 누가 올렸는지는 `tbl_file.created_id` 에 있다. 고객이 올리면 쓰지 않는 파일이 쌓이므로 정리하는 방법이 필요하다.
