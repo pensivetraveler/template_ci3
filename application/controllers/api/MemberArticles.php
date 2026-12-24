@@ -211,8 +211,13 @@ class MemberArticles extends Common
     private function finish(int $code, string $articleId, array $removedPaths = []): void
     {
         if($this->db->trans_status() === false) $this->response(['code' => INTERNAL_SERVER_ERROR]);
-        $this->finishRequestTransaction(RestController::HTTP_OK);
+        $isSaved = $this->finishRequestTransaction(RestController::HTTP_OK);
         $this->uploadedFiles = [];
+        // 연결이 끊겨 실패하면 DB 에 반영됐는지 알 수 없다. 글에 달린 파일이 사라지지 않게 새 파일도 뺀 파일도 지우지 않는다
+        if(!$isSaved) {
+            log_message('error', "member article {$articleId}: commit failed, attachment files are kept");
+            $this->response(['code' => INTERNAL_SERVER_ERROR]);
+        }
         $this->dropFiles($removedPaths);
         $this->response(['code' => $code, 'data' => ['article_id' => (int)$articleId]]);
     }
