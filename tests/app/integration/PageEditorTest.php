@@ -111,7 +111,8 @@ class PageEditorTest extends ApiTestCase
         $page = self::get($admin, self::EDITOR);
         $this->assertSame(200, $page->status, $page->body);
         $this->assertStringNotContainsString('A PHP Error', $page->body);
-        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorImage', 'EditorList', 'EditorLink', 'EditorPanel'] as $name) $this->assertSame(1, substr_count($page->body, "/js/editor/$name.js"), $name);
+        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorImage', 'EditorList', 'EditorRichText', 'EditorLink', 'EditorPanel'] as $name) $this->assertSame(1, substr_count($page->body, "/js/editor/$name.js"), $name);
+        $this->assertSame(1, substr_count($page->body, '/quill/quill.js'));
         // CSP 차단 모드에서도 움직이게: 인라인 스크립트에는 nonce 가 있고, 인라인 이벤트는 없다
         $this->assertSame(0, preg_match('~<script(?![^>]*\b(?:src|nonce)=)[^>]*>~i', $page->body));
         $editor = substr($page->body, strpos($page->body, 'id="page-editor"'), strpos($page->body, '</dialog>') - strpos($page->body, 'id="page-editor"'));

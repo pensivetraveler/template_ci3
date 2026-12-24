@@ -151,6 +151,7 @@ class EditorPanel {
     /** 자기 파일이 있는 입력. 블록의 칸과 목록 항목 안의 칸이 모두 여기를 지난다 */
     static findMaker(schema, option) {
         if(schema.type === 'list' && schema.items?.type === 'object' && option.item) return EditorList.make;
+        if(option.input === 'rich_text') return EditorRichText.make;
         // 이미지를 고르는 입력(V5)도 여기에 잇는다: schema.url_ref === 'image'
         if(schema.url_ref === 'link') return EditorLink.make;
         return null;
