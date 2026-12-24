@@ -172,9 +172,22 @@ class PageEditorTest extends ApiTestCase
         // 번호가 있어야 열리는 화면과, 로그인을 쓰지 않을 때의 로그인·내 정보 화면은 없다
         $this->assertSame([], preg_grep('~^/(board|auth|myinfo)~', array_keys($pages)));
 
-        $pages = array_column(self::choices($admin, ['WEB_AUTH_API' => 'true'])['pages'], 'access', 'path');
+        // 상품은 로그인을 쓰지 않아도 열려 있다
+        $this->assertArrayHasKey('/shop', $pages);
+
+        // 설정에 따라 열리는 화면은 열려 있을 때만
+        $optional = ['/auth/signup', '/auth/findId', '/auth/findPassword', '/auth/resetPassword', '/cart', '/order', '/orders'];
+        $closed = ['WEB_AUTH_API' => 'true', 'SIGNUP_USER_CD' => '', 'MAIL_HOST' => '', 'WEB_ORDER' => ''];
+        $pages = array_column(self::choices($admin, $closed)['pages'], 'access', 'path');
         $this->assertSame(['guest', 'member'], [$pages['/auth/login'], $pages['/myinfo']]);
-        $this->assertArrayNotHasKey('/auth/findId', $pages, '함수가 없는 화면');
+        $this->assertSame(['/cart'], array_values(array_intersect($optional, array_keys($pages))));
+        $open = ['WEB_AUTH_API' => 'true', 'SIGNUP_USER_CD' => 'USR010', 'MAIL_HOST' => '127.0.0.1', 'APP_URL' => 'https://app.example.test', 'WEB_ORDER' => 'true'];
+        $pages = array_column(self::choices($admin, $open)['pages'], 'access', 'path');
+        $this->assertSame(array_values(array_diff($optional, ['/auth/resetPassword'])), array_values(array_intersect($optional, array_keys($pages))));
+        // 목록에 있는 것은 실제로 열린다
+        foreach (['/auth/signup', '/auth/findId', '/auth/findPassword', '/shop'] as $path) {
+            $this->assertSame(200, (new ApiClient())->request('GET', $path, [], $open, ['X-Requested-With: none'])->status, $path);
+        }
     }
 
     /** 목록과 위 막대의 이름. 번역 이름('lang:…')이나 class/method 를 그대로 보이지 않는다 */

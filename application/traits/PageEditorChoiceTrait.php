@@ -2,6 +2,8 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once APPPATH.'libraries/Public_reader.php';
+require_once APPPATH.'libraries/Member_cart.php';
+require_once APPPATH.'libraries/Shop_order.php';
 
 /**
  * 편집 화면에서 고르는 것: 링크로 열 페이지, 카드로 보일 공개 자료, 미리보기의 견본 번호 (controllers/admin/PageEditor.php, docs/builder/v6-visual-builder.md 3-7).
@@ -40,16 +42,35 @@ trait PageEditorChoiceTrait
         return count(array_diff($access, ['USR000', 'USR001', 'USR002'])) ? 'grade' : '';
     }
 
-    /** 컨트롤러를 불러 볼 수 없어(관리자와 클래스 이름이 겹친다) 파일의 글로 본다. 로그인을 쓰지 않는 프로젝트의 로그인·내 정보 화면은 닫혀 있다 */
+    /** 컨트롤러를 불러 볼 수 없어(관리자와 클래스 이름이 겹친다) 파일의 글로 본다 */
     private function isOpenScreen(string $class, string $method, array $config): bool
     {
         $code = $this->readController($class);
-        if($code === '' || (preg_match('~function\s+isEnabled\s*\(~i', $code) && !web_auth_enabled())) return false;
+        if($code === '' || (preg_match('~function\s+isEnabled\s*\(~i', $code) && !$this->isEnabledScreen($class, $method))) return false;
         return !empty($config['widgets']) || !empty($config['properties']['redirectUri']) || in_array($method, ['blank', 'list', 'add'], true) || preg_match('~public\s+function\s+'.preg_quote($method, '~').'\s*\(~i', $code);
     }
 
+    /** 설정이나 표가 없어 404 인 화면을 뺀다. 템플릿 화면의 isEnabled() 와 화면마다의 조건을 옮겨 적은 것이라 그쪽을 고치면 여기도 고친다. 모르는 화면은 로그인을 쓰는 프로젝트에서만 넣는다 */
+    private function isEnabledScreen(string $class, string $method): bool
+    {
+        if($class === 'shop') return $this->db->table_exists('product');
+        if(!web_auth_enabled()) return false;
+        switch ($class) {
+            case 'cart' : return Member_cart::isEnabled();
+            case 'order' :
+            case 'orders' : return Shop_order::isEnabled();
+            case 'auth' :
+                if(in_array($method, ['findId', 'findPassword'], true)) return web_find_enabled();
+                $this->config->load('extra/api/api_method_config', false, true);
+                return $method !== 'signup' || (bool)$this->config->item('signup_user_cd');
+        }
+        return true;
+    }
+
+    /** 주소에 번호나 재설정 토큰이 있어야 열리는 화면 */
     private function needsKey(string $class, string $method, array $config): bool
     {
+        if($class === 'auth' && $method === 'resetPassword') return true;
         if(in_array($method, ['view', 'edit'], true) || preg_match('~function\s+'.preg_quote($method, '~').'\s*\(\s*[^\s)]~i', $this->readController($class))) return true;
         foreach (is_array($config['widgets'] ?? null) ? $config['widgets'] : [] as $widget) {
             if(($widget['component'] ?? '') === 'block.record' || isset($widget['settings']['filter'])) return true;
