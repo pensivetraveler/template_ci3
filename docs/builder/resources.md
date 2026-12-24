@@ -247,6 +247,12 @@ php index.php module/cli resource_export web home index > home.index.json
  "screen": {"seo": {…}, "sections": […], "widgets": […]}}
 ```
 
+```bash
+php index.php module/cli resource_export web _site > web-site.json
+```
+
+셋째는 사이트 공통 모양이다: `{"format": 1, "platform": "web", "base_hash": "a95d…", "site": {"theme": {…}, "nav": {…}}}`. `theme` 은 `web_theme_config`(components.md 7-14), `nav` 는 `web_nav_config`(7-16)다. 계산하는 값이 든 설정은 빼고 표준 오류에 자리와 함께 알린다. 둘 다 그러면 멈춘다. `base_hash` 는 나간 값의 `Page_draft::hashValue()`.
+
 **나가는 값**
 - 파일에 적힌 값 그대로다. 기본값 채우기, 예전 mode 바꾸기, 블록의 위치 id, 덮어쓰기 층(8장)이 들어가기 전이다.
 - 분할형과 통합형의 JSON 은 글자까지 같다. 맨 위 키(`route`·`nav`·`form` …)와 `methods` 의 순서만 정해져 있고 그 안은 파일에 적힌 순서다.
@@ -293,6 +299,13 @@ php index.php module/cli resource_apply web home apply < home.json
 - 리소스 전체의 HTML 은 받은 그대로 적는다. 화면을 그릴 때 정화한다.
 - 파일에 없던 설정이 빈 값이면 적지 않는다. 파일에 있던 화면 키가 빈 값으로 오면 `[]` 로 적는다.
 - JSON 에 없는 설정(맨 위 키와 `methods.{메서드}.{종류}`)은 지우지 않고 `not in the JSON - left as it is` 로 알린다. 받은 설정 **안**에서 빠진 키는 지운다. 예: `route` 를 보내며 `methods.edit` 를 빼면 그 화면이 지워진다.
+
+**사이트 공통 모양** (`resource_apply web _site < web-site.json`, 편집기의 "사이트 모양"이 내려 주는 JSON)
+- `web_theme_config.php` 와 `web_nav_config.php` 에서 바뀐 값만 고친다. `theme` 이나 `nav` 하나만 있는 JSON 도 받는다. `base_hash` 는 두 설정을 함께 본 값이다.
+- 파일에 있는 토큰·칸이 JSON 에서 빠지면 거부한다. 링크 목록 안에서 링크를 빼는 것은 된다.
+- 링크의 `access` 는 바꿀 수 없다. 파일에 있던 값이 붙은 링크를 옮기고 지우는 것만 된다.
+- 바닥글 HTML 은 정화해 적고 달라지면 알린다. 흐린 글자색은 `new warning` 으로 알리기만 한다.
+- 링크를 옮기면 그 자리의 값만 바뀐다. 링크 옆에 적은 주석은 원래 줄에 남으므로 git diff 에서 본다.
 
 **없던 설정을 적는 자리**
 

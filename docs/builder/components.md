@@ -596,7 +596,8 @@ return [
 - 화면에는 head 의 `<style>` 한 곳에 `--b-{묶음}-{이름}` 과 이어진 Bootstrap 변수(`--bs-primary` 등)로 나간다. 그 변수를 쓰는 모양은 `public/assets/web/css/theme.css`, 프로젝트가 더하는 CSS 는 그 뒤의 `web/css/style.css` 다.
 - **검사는 그릴 때가 마지막이다.** `get_theme_css()`(`builder_theme_helper.php`)는 형식에 맞는 값만 다시 만들어 적고, 틀리거나 없는 값은 기본값(`THEME_TOKENS`)으로 낸다. 설정 검사기·개발 화면 경고는 같은 함수로 error 를 알린다. 값이 다른 곳에서 와도 이 함수에 넘기면 된다.
 - 버튼 글자색(`--b-color-on-primary`)·`dark` 위의 글자색·마우스를 올린 색은 계산한다. 어떤 색을 골라도 대비 4.5 를 넘는다. `text`·`heading`·`primary`(링크 글자)가 밝은 배경 셋 위에서 4.5 보다 낮으면 검사기가 warning 을 낸다.
-- 이름을 더하려면 `THEME_TOKENS` 에 넣고 `theme.css` 에서 쓴다.
+- 이름을 더하려면 `THEME_TOKENS` 에 넣고 `theme.css` 에서 쓴다. 편집기에 보일 이름은 `language/*/builder/editor_lang.php` 의 `site.tokens` 다(빠지면 시험이 알린다).
+- **편집기에서 고치기**: `/admin/pageEditor` 의 "사이트 모양". 초안으로 저장되고, 파일에는 [resources.md](resources.md) 11장의 `resource_apply web _site` 로만 들어간다. 편집기의 "기준값으로" 는 `THEME_TOKENS` 의 값이다. 이 파일도 값만 적어야 고칠 수 있다(7-16 과 같다).
 
 **블록 props 는 토큰 이름만 받는다.** `ref: token` 은 `color` 의 이름이고, 다른 묶음은 `token_ref` 를 함께 적는다.
 
@@ -666,7 +667,7 @@ $config['web_nav_config'] = [
 
 - **열 수 없는 화면의 링크는 그 방문자에게 나가지 않는다.** 주소가 가리키는 화면을 `route_config` 에서 찾아 그 화면의 `access` 로 본다(화면을 여는 검사와 같은 함수). 그래서 로그인 화면은 `access: guest`, 내 정보는 `member` 라고 화면에만 적으면 메뉴도 따라온다. 링크의 `access` 는 더 좁힐 때만 적고, 넓힐 수는 없다. `methods` 에 없는 화면의 링크도 빠진다.
 - **이 프로젝트가 쓰지 않는 화면의 링크도 숨는다.** `web_route_config.php` 의 `$config['web_closed_screens']` 에 `'class'` 나 `'class/method'` 로 적는다. 템플릿은 `.env` 를 보고 로그인·내 정보(`WEB_AUTH_API`)와 가입(`SIGNUP_USER_CD`)을 넣는다. 그래서 `web_nav_config.php` 에는 조건이 없다: 로그인 링크는 늘 적혀 있고 그릴 때 숨는다. 이 값이 없으면 아무것도 더 숨기지 않는다.
-- **`web_nav_config.php` 에는 값만 적는다.** 상수·함수·`.env` 로 계산해도 화면은 그대로 나오지만 편집기의 "사이트 모양"에서는 보기만 되고 `resource_apply` 가 받지 않는다.
+- **`web_nav_config.php` 에는 값만 적는다.** 상수·함수·`.env` 로 계산해도 화면은 그대로 나오지만 편집기의 "사이트 모양"에서는 까닭과 함께 보기만 되고 `resource_apply` 가 받지 않는다. 값만 있으면 로고·정렬·링크·바닥글 글을 편집기에서 고친다. 링크의 `access` 는 편집기와 `resource_apply web _site` 로는 바꿀 수 없고 파일에서만 바꾼다.
 - 다른 사이트, 파일, `/admin` 같은 주소는 화면이 아니므로 `access` 를 적지 않으면 늘 보인다.
 - 지금 화면의 링크에는 `aria-current="page"` 가 붙는다. `?`·`#` 이 있는 링크에는 붙지 않는다.
 - 하위 메뉴는 없다.

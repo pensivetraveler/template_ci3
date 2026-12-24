@@ -33,7 +33,7 @@
 | 덮어쓰기 층이 너무 좁다 | `isOverridable()` 이 이름이 `ref` 로 끝나는 키를 모두 막아 `url_ref` 인 **이미지 `src`·버튼 `url`** 을 못 바꾼다. 목록 타입인 **카드 `items`** 도 막힌다. 고객사가 "이미지만 바꾸기"도 지금은 안 된다 [확인: `Resource_checker.php:220-226`] | V10 |
 | 새 화면 | 설정과 컨트롤러 파일이 둘 다 있어야 열린다(v5 W2). 브라우저에서 만든 초안만으로는 주소가 없다 [확인] | V8 |
 | 파일 다시 쓰기 | `Resource_converter::exportValue()` 는 배열 전체를 새로 쓴다. 파일의 주석·빈 줄·한 줄 배치가 사라진다. 요소 위치를 찾는 `findArrayElement()` 는 `$config['…'] = …;` 문장용이라 `return [...]` 에는 그대로 못 쓴다 [확인] | W25 |
-| 계산하는 설정 파일 | `web_nav_config.php` 는 `.env` 를 보고 링크를 넣는다. 값으로 내보내 다시 쓰면 그 조건이 굳는다 [확인] | W25(거부), V7 |
+| 계산하는 설정 파일 | `web_nav_config.php` 는 `.env` 를 보고 링크를 넣는다. 값으로 내보내 다시 쓰면 그 조건이 굳는다 [확인] | W25(거부), V7b(끝남: 템플릿의 파일은 값만 있다) |
 | 업로드한 이미지 | `public/uploads/` 는 git 에 없다. 개발 서버에서 고른 이미지를 설정 파일에 적으면 운영에서 깨진다 [확인: `.gitignore:215`] | V5 (끝남), V8 |
 | 달력·차트·통계의 데이터 | `widgetData` 도 파일 설정에서 블록을 찾는다. 초안에만 있는 블록은 404 가 된다 [확인: 코드] | 자리 표시로 두고 v8 |
 
@@ -327,7 +327,7 @@ CREATE TABLE `tbl_page_publish` (
 | V4 | `controls`·한국어 이름·견본 값, 검사기 규칙. 블록 패널 | V3 | M | `controls` 가 없는 prop 을 가리키면 error. JSON 왕복 (끝남, 9장) | – |
 | V5 | 이미지 올리기·고르기 | V3 | M | SVG·가짜 확장자·권한 없는 업로드 거부 (끝남, 9장) | **예** |
 | V6 | 글 편집(quill), 카드 항목 목록, 링크 고르기, 데이터 연결 | V4 | L | 공개하지 않은 리소스·칸이 목록에 없음. 붙여 넣은 HTML 정화 (끝남, 9장) | – |
-| V7 | 끌어 놓기(트리·블록 패널 → 트리·미리보기). 토큰·메뉴·바닥글 편집 화면 | V4 | L | 끌기와 키보드의 결과가 같음. 계산하는 `web_nav_config` 는 보기만 (끌어 놓기는 V7a 로 끝남, 9장. 나머지는 V7b) | – |
+| V7 | 끌어 놓기(트리·블록 패널 → 트리·미리보기). 토큰·메뉴·바닥글 편집 화면 | V4 | L | 끌기와 키보드의 결과가 같음. 계산하는 `web_nav_config` 는 보기만 (끝남, 9장 V7a·V7b) | – |
 | V8 | `page_apply {초안}`(이미지 복사 포함), `page_create` | W25, V3 | M | 이름·경로 거부, 중간 실패 뒤 원래 파일, 운영에서 거부 | **예** |
 | **고객사 (v5 태그 뒤)** | | | | | |
 | V9 | `tbl_page_publish`, 덮어쓰기 공급자, 게시·이력·되돌리기, 편집 메뉴 권한 | V6 | L | 게시 전에는 방문자 화면이 그대로. 게시 표가 비면 지금과 같은 HTML. 권한 없는 게시 거부 | **예** |
@@ -705,3 +705,36 @@ image: {
 - V7b: 새로 끌 것은 `EditorDrag.findSource()` 에 더한다. 토큰·메뉴처럼 블록이 아닌 화면을 만들면 `drag` 를 만들지 않아도 된다. 미리보기를 다시 읽는 일은 모두 `EditorPreview.reload()` 를 지나야 끄는 동안 미뤄진다.
 - V8: 새 화면(`page_create`)에 제목이 없으면 목록에 "제목 없음"으로 보인다. `seo.title` 을 받는다.
 - 블록이 아니라 컨트롤러의 함수가 번호를 받는 화면(`function item($id)`)은 어느 자료인지 몰라 번호 없이 연다. `public` 섹션의 `fields` 에 번호 칸이 없어도 견본을 고르지 못한다.
+
+### V7b 사이트 공통 모양: 토큰·위 메뉴·바닥글 (빌더-232)
+
+**한 것**
+
+| 자리 | 내용 |
+|---|---|
+| `/admin/pageEditor?class=_site` (`traits/PageEditorSiteTrait.php`) | 목록 맨 위의 "사이트 모양". 색·글꼴·여백·모서리·위 메뉴·바닥글을 고르고, 미리볼 페이지를 고른다 |
+| `js/editor/EditorSite.js` | 화면 편집의 네 부분(`Draft`·`Tree`·`Preview`·`Panel`)에서 다른 것만. 끌기(`Drag`)는 없다. `startPageEditor()` 가 `common.EDITOR_PARTS` 로 바꿔 끼운다. 저장·409·되돌리기·알림·위 막대와 V5·V6 의 입력은 그대로 쓴다 |
+| `/api/siteDrafts` (`controllers/api/SiteDrafts.php`) | `PageDrafts` 를 잇고 읽는 값과 검사만 다르다 |
+| `libraries/Site_draft.php` | 값의 모양·정화·검사, 고칠 수 있는 설정 고르기. API·미리보기·CLI 가 함께 쓴다 |
+| `?site_draft={번호}` (`BuilderWebDraftTrait`) | 파일의 페이지를 초안의 토큰·메뉴로 그린다 |
+| `resource_export`·`resource_apply web _site` | [resources.md](resources.md) 10·11장 |
+| `web_closed_screens` (`web_route_config.php`) | `.env` 로 닫은 로그인·가입 화면. 링크는 그릴 때 숨긴다(components.md 7-16) |
+| `SiteDraftTest`·`SiteDraftApiTest`·`SiteMenuTest`·`ResourceApplyCliTest`, `tests/js/editor-site.test.js` | 폭·색 고르는 창·초점은 브라우저로 보았다 |
+
+**정한 것**
+
+- **초안은 한 행이다**: `tbl_page_draft` 의 `web`·`_site`·`_site`, 값은 `{theme, nav}`. 토큰과 메뉴를 나누면 되돌리기·저장·버리기가 둘이 된다. 화면 이름은 글자로 시작해야 하므로 `_site` 와 겹치지 않고, 번호를 찾을 때 늘 자리(플랫폼·class·method)를 함께 보므로 화면 초안과 번호를 바꿔 열 수 없다. `draft` 와 `site_draft` 를 함께 적으면 404 다.
+- **기본 메뉴 파일을 값만 있는 파일로 바꿨다.** `.env` 를 보는 일은 화면 쪽(`web_closed_screens`)으로 옮겼다. 방문자의 메뉴는 `.env` 35 조합에서 전과 같다(`SiteMenuTest::testTemplateMenuFollowsEnv`). 편집기에는 닫힌 화면의 링크도 보인다.
+- **계산하는 설정은 초안에 없다.** 까닭(파일과 줄)과 지금 값을 보이기만 한다. 저장한 뒤 계산하는 파일로 바뀌면 그 부분은 초안에 있어도 쓰지 않는다. 둘 중 하나만 계산하면 다른 하나는 고칠 수 있다.
+- **파일에 있는 토큰·칸이 빠진 값은 422 다.** 받아 주면 적용할 때 파일의 값이 지워진다. 그래서 비운 칸은 `''`, 기준값으로 돌린 칸은 기준값을 그대로 보낸다. 토큰의 모르는 이름도 422 다.
+- **토큰 값은 검사기(저장)와 `get_theme_css()`(그릴 때)가 두 번 본다.** 틀린 값은 저장되지 않고, 표에 바로 들어간 값도 CSS 에 나가지 않고 기본값이 된다.
+- **링크의 `access` 는 보기만 한다.** 서버는 그 목록에 파일부터 있던 `access` 값만 받고, 글자와 주소가 파일의 링크와 같으면 `access` 도 같아야 받는다. 글자나 주소를 고친 링크는 어느 링크였는지 알 수 없어 첫 규칙만 본다. 편집을 시작한 뒤 파일에서 `access` 를 바꾸면 그 링크 때문에 저장이 거부된다. 초안을 버리고 다시 시작한다. 어느 쪽이든 화면 자신의 `access` 가 늘 함께 걸리므로 못 여는 화면의 링크가 보이지는 않는다.
+- **대비는 서버만 계산한다.** 검사기의 warning 을 API 가 돌려주면 그 색의 칸과 위 알림에 우리말로 적는다. 저장은 막지 않는다. 그래서 저장된 뒤에 나온다. 초안의 미리보기에는 개발 환경의 검사 표시를 넣지 않는다.
+- **메뉴·바닥글의 `controls` 는 정의에 적지 않는다.** 적으면 페이지에 넣는 블록이 된다. `PageEditorSiteTrait::$siteControls` 에 둔다.
+- 바뀌면 미리보기 전체를 다시 읽는다. 토큰은 head 에 있어 조각으로 바꿀 수 없다.
+
+**V8·V9 가 볼 것**
+
+- V8: 여기서 올린 로고도 `public/uploads/pageImages/` 에 있어 git 에 없다. `page_apply` 의 이미지 복사는 `nav.menu.logo` 와 바닥글 HTML 의 이미지도 보아야 한다.
+- V9: 게시할 때는 초안의 두 설정을 `Site_draft::refuse()` → `clean()` → `check()` 로 다시 보고, 그릴 때는 `applySiteDraft()` 처럼 `web_theme_config`·`web_nav_config` 에 넣으면 된다. 컨트롤러가 없는 404 는 설정 파일만 읽으므로(`render_error_site_block`) 게시한 값을 따로 읽게 해야 한다. 고객사가 고칠 때 계산하는 파일은 여전히 보기만이다.
+- 화면 초안과 사이트 초안을 함께 보는 미리보기는 없다.
