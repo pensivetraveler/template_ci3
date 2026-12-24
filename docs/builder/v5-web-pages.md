@@ -217,8 +217,8 @@ return [
 | W22 | 결제 어댑터 하나 + 승인 | W20, 5장 결정 | L | 4장 결제 항목 전부를 시험으로. 시험 키로 실제 한 번 | **예** |
 | W23 | 웹훅, 취소·환불, 승인 결과가 모호할 때 맞추기 | W22 | L | 같은 웹훅 두 번, 순서가 바뀐 웹훅, 위조 웹훅 | **예** |
 | **끝** | | | | | |
-| W24 | `resource_export`(JSON) | W4, W8 | M | 내보내고 다시 읽은 값이 같음(admin·web 모두) | – |
-| W25 | `resource_apply`: schema 검사 → 임시 파일 `php -l` → 바꾸기 → 실패하면 되돌림 | W24 | L | 나쁜 이름·경로·값 거부. 중간 실패 뒤 원래 파일. CLI 에서만 실행 | **예** |
+| W24 | `resource_export`(JSON). 화면 하나의 JSON 포함([v6-visual-builder.md](v6-visual-builder.md) 3-5) | W4, W8 | M | 내보내고 다시 읽은 값이 같음(admin·web 모두) | – |
+| W25 | `resource_apply`: schema 검사 → 임시 파일 `php -l` → 바꾸기 → 실패하면 되돌림 | W24 | L | 나쁜 이름·경로·값 거부. 중간 실패 뒤 원래 파일. CLI 에서만 실행. [v6-visual-builder.md](v6-visual-builder.md) 3-5 의 조건 2~5 | **예** |
 | W26 | 새 프로젝트 안내, 전체 감사, 태그 | 전부 | M | `docs/template-audit.md` 절차 | **예** |
 
 - **한 것**
