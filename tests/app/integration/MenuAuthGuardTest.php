@@ -78,4 +78,31 @@ class MenuAuthGuardTest extends ApiTestCase
         $partnerId = (int)TestDb::conn()->insert_id;
         $this->assertSame(403, $this->login($id)->request('POST', '/admin/api/partnerAuth/fillDefault', ['partner_id' => $partnerId])->status);
     }
+
+    /** 시스템 관리자 메뉴(isSuper)의 화면은 메뉴 권한 행이 DB 에 들어 있어도 다른 등급에 열리지 않는다 */
+    public function testSuperMenuPageNeedsSystemAdmin(): void
+    {
+        $pages = ['sysCfg' => 'system', 'sysCode' => 'system', 'menuList' => 'system', 'errors' => 'logs'];
+        foreach (['USR001', 'USR002'] as $grade) {
+            self::grant($grade, 'system', '111111', 'menuAuth');
+            self::grant($grade, 'logs', '111111', 'userAccess');
+            foreach ($pages as $method => $class) self::grant($grade, $class, '111111', $method);
+            try {
+                [$id] = self::makeUser($grade);
+                $client = $this->login($id);
+                foreach ($pages as $method => $class) {
+                    $body = $client->request('GET', "/admin/$class/$method")->body;
+                    $this->assertStringNotContainsString('id="layout-menu"', $body, "$grade $class/$method");
+                }
+                $body = $client->request('GET', '/admin/logs/userAccess')->body;
+                $this->assertStringContainsString('id="layout-menu"', $body, "$grade 볼 수 있는 화면");
+                $this->assertStringNotContainsString('/admin/logs/errors"', $body, '메뉴에도 없음');
+            } finally {
+                foreach ($pages as $method => $class) TestDb::exec("DELETE FROM tbl_menu_auth WHERE grade_cd = '$grade' AND menu_id = ".self::menuId($class, $method));
+            }
+        }
+        foreach ($pages as $method => $class) {
+            $this->assertStringContainsString('id="layout-menu"', $this->systemAdmin()->request('GET', "/admin/$class/$method")->body, "시스템 관리자 $class/$method");
+        }
+    }
 }
