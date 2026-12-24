@@ -5,6 +5,7 @@ require_once __DIR__.'/Resource_loader.php';
 require_once __DIR__.'/Public_reader.php';
 require_once APPPATH.'traits/ResourceWidgetCheckTrait.php';
 require_once APPPATH.'helpers/builder/builder_theme_helper.php';
+require_once APPPATH.'helpers/builder/builder_site_helper.php';
 
 /**
  * 빌더 설정 schema 검사 (v4 2단계, 빌더-131, docs/builder/resources.md 6장).
@@ -113,6 +114,7 @@ class Resource_checker
             if($kind !== '') $this->checkConfig($name, $value, self::ENTITY_SCHEMAS[$kind]);
         }
         $this->checkTheme();
+        $this->checkSiteNav();
 
         return $this->issues;
     }
@@ -135,6 +137,7 @@ class Resource_checker
             if($kind !== '' && isset($config[$name])) $this->checkConfig($name, $config[$name], self::ENTITY_SCHEMAS[$kind]);
         }
         $this->checkTheme();
+        $this->checkSiteNav();
         return $this->issues;
     }
 
@@ -145,6 +148,33 @@ class Resource_checker
         if(!isset($this->config[$name])) return;
         $this->context = ['config' => $name];
         foreach (get_theme_issues($this->config[$name]) as $issue) $this->addIssue($issue['level'], $issue['path'], $issue['message']);
+    }
+
+    /** 위 메뉴·바닥글 {flag}_nav_config: 블록의 props 와 같은 검사, 그리고 링크가 가리키는 화면이 있는지 (components.md 7-16) */
+    protected function checkSiteNav(): void
+    {
+        $name = "{$this->flag}_nav_config";
+        if(!isset($this->config[$name]) || !in_array($this->flag, self::ACCESS_PLATFORMS, true)) return;
+        $this->context = ['config' => $name];
+        $config = $this->config[$name];
+        $this->checkValue($config, ['type' => 'object', 'props' => array_map(function (string $component): array {
+            return ['type' => 'object', 'extends' => $component];
+        }, SITE_BLOCKS)], '');
+
+        $routes = $this->config['route_config'] ?? [];
+        foreach (array_keys(SITE_BLOCKS) as $block) {
+            $links = $config[$block]['links'] ?? [];
+            foreach (is_array($links) ? array_values($links) : [] as $index => $link) {
+                $url = $link['url'] ?? '';
+                if(!is_block_url($url) || $url[0] !== '/') continue;
+                $screen = find_site_screen($url, $routes);
+                if($screen !== null) {
+                    if(!isset($routes[$screen[0]]['methods'][$screen[1]])) $this->addIssue('error', "{$block}.links[{$index}].url", "'{$url}' is not a screen: '{$screen[1]}' is not in route_config[{$screen[0]}].methods - the link is not shown");
+                }elseif(!preg_match('~^/(?:admin|adm|app|module|api|public)(?:[/?#]|$)~', $url)) {
+                    $this->addIssue('error', "{$block}.links[{$index}].url", "'{$url}' has no route_config entry");
+                }
+            }
+        }
     }
 
     /**

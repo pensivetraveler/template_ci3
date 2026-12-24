@@ -71,6 +71,8 @@ return [
                     'props' => [
                         'default' => ['type' => 'string', 'enum' => ['base', 'page', 'modal', 'offcanvas', 'fragment']],
                         'allowed' => ['type' => 'list', 'items' => 'layout_name'],
+                        'menu' => ['type' => 'bool', 'description' => 'web only: false leaves out the site menu (web_nav_config).'],
+                        'footer' => ['type' => 'bool', 'description' => 'web only: false leaves out the footer.'],
                     ],
                 ],
                 'actions' => ['type' => 'object', 'key_ref' => 'url_name', 'values' => 'bool_value'],

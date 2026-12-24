@@ -276,6 +276,17 @@ return [
     - 저장된 HTML 은 화면을 열 때마다 정화한다(결과를 캐시하지 않는다).
     - W7 이 볼 것: 히어로의 버튼 둘은 `colspan` 6 두 칸에 `align` `end`·`start` 로 놓는다. 가격표·FAQ 는 `block.repeat`(FAQ 는 `columns: 1`, `card: plain`). 카드마다 따로 있는 버튼은 없고 카드 전체가 링크다. 메뉴·바닥글의 주소도 `get_block_url()`·`get_block_link_attributes()` 를 쓴다. 첫 화면의 `h1` 은 `level: h1` 로 하나만 적는다.
     - W9 가 볼 것: `block.repeat` 의 `items` 는 지금 필수다. `resource` 를 더하면 둘 중 하나로 바꾸고, 행을 `items` 와 같은 모양(`title`·`text`·`image`·`alt`·`url`)으로 만들어 같은 뷰에 넘기면 이스케이프·주소 검사를 그대로 탄다. `format: 'html'` 칸은 뷰에 자리가 없다. 이미지의 `alt` 는 데이터에서 올 때도 정해야 한다.
+  - W7 (2026-12-24, 빌더-202): `block.site-menu`·`block.footer`, 설정 `web_nav_config.php`, 예시 페이지 `/home`·`/about`. 쓰는 법은 [components.md](components.md) 7-16, 시험은 `SiteMenuTest`·`ResourceCheckerTest::testSiteNav`.
+    - 메뉴·바닥글은 바깥 틀(`layout/index.php`)이 그리고 값은 `web/Common::afterViewApp()` 이 만든다. 규칙은 `helpers/builder/builder_site_helper.php` 에 있다. 보일 링크는 화면을 여는 것과 같은 `get_route_access()`·`is_route_access_allowed()` 로 고른다.
+    - 2-3 과 다른 것: `block.site-menu` 에도 `links` 가 있다(`web_nav_config` 의 `menu` 가 곧 그 블록의 settings). 링크에 `access` 를 더했다(누구나 여는 화면의 링크를 비로그인·회원에게만 보이려고). 끄는 값은 메서드 설정 `layout.menu`·`layout.footer` 다.
+    - 두 블록의 정의는 플랫폼 폴더(`config/extra/web/components/`)에 있다. 공용 폴더의 정의는 관리자에서도 그릴 수 있어야 한다(시험이 본다).
+    - 첫 화면의 설정은 `web_route_config.php` 에서 `resources/home.php` 로 옮겼다. 환영 화면 `views/web/page/home.php` 는 지웠다.
+    - 404·500 화면에도 메뉴·바닥글이 나온다. 라우터에서 난 404 는 세션을 모르므로 `public` 화면의 링크만 나오고, 로그인해도 같다.
+    - 바닥글이 화면 아래에 있도록 web 의 `body` 는 세로 flex 다.
+    - W11 이 볼 것: 로그인·가입·로그아웃 화면을 만들면 `web_nav_config.php` 의 `menu.links` 에 한 줄씩 더한다(`['text' => '로그인', 'url' => '/auth/login']`). 화면의 `access`(`guest`·`member`)대로 보인다. 로그아웃이 링크가 아니라 POST 여야 하면 이 블록에는 폼 자리가 없다.
+    - W9·W14 가 볼 것: 목록 화면의 링크는 상세 화면에서 `aria-current` 가 붙지 않는다(같은 화면일 때만).
+    - W10 이 볼 것: 컨트롤러 없이 읽은 route 설정은 `render_error_site_block()` 처럼 `web_route_config.php` 와 `resources/*.php` 를 함께 봐야 한다.
+    - W26 이 볼 것: 예시 글의 자리 표시(상호명, `contact@example.com`)를 바꾸라는 안내가 필요하다.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.

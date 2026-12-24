@@ -16,7 +16,11 @@ $siteName = (string)(($isKorean ? APP_NAME_KR : APP_NAME) ?: APP_NAME);
 $meta = ['title' => $siteName === '' ? $title : "{$title} - {$siteName}", 'description' => '', 'robots' => 'noindex', 'canonical' => '', 'og' => []];
 ?>
 <!DOCTYPE html>
-<?php include VIEWPATH.'web/includes/head.php'; ?>
+<?php
+include VIEWPATH.'web/includes/head.php';
+require_once APPPATH.'helpers/builder/builder_site_helper.php';
+echo render_error_site_block('menu', $siteName);
+?>
 <main id="content" class="container-xxl py-12 text-center">
 	<p class="display-1 mb-2"><?=(int)$status_code?></p>
 	<h1 class="h4"><?=$title?></h1>
@@ -26,4 +30,6 @@ $meta = ['title' => $siteName === '' ? $title : "{$title} - {$siteName}", 'descr
 <?php endif; ?>
 	<a href="<?=html_escape(base_url())?>" class="btn btn-primary"><?=$isKorean ? '첫 화면으로' : 'Back to home'?></a>
 </main>
-<?php include VIEWPATH.'web/includes/tail.php'; ?>
+<?php
+echo render_error_site_block('footer', $siteName);
+include VIEWPATH.'web/includes/tail.php'; ?>

@@ -32,7 +32,7 @@ class Common extends MY_Builder_WEB
 
         $this->defaultController = 'home';
         $this->baseViewPath = 'web/layout/index';
-        $this->load->helper('builder/builder_page');
+        $this->load->helper(['builder/builder_page', 'builder/builder_site']);
         // 사용자 페이지의 API 는 /api/* 다
         $this->apiUri = base_url($this->apiFlag.'/');
         $this->addJsVars(['API_BASE_URI' => $this->apiUri]);
@@ -210,8 +210,29 @@ class Common extends MY_Builder_WEB
             $this->addJS['tail'] = array_values(array_diff(unravel_list($this->addJS['tail']), [$script]));
         }
 
+        $data['siteMenu'] = $this->getSiteBlock('menu');
+        $data['siteFooter'] = $this->getSiteBlock('footer');
+
         $this->phptojs->put($this->getPageVars());
         return $data;
+    }
+
+    /** 위 메뉴·바닥글의 HTML (web_nav_config). 메서드 설정 layout 의 menu·footer 를 false 로 적은 화면은 '' */
+    private function getSiteBlock(string $name): string
+    {
+        if(($this->methodConfig['layout'][$name] ?? true) === false) return '';
+        $config = $this->config->item('web_nav_config');
+        $settings = is_array($config[$name] ?? null) ? $config[$name] : [];
+        return render_site_block($name, $settings, $this->prepareBlockSiteLinks($settings)['links'], $this->getSiteName());
+    }
+
+    /** block.site-menu·block.footer 를 화면의 widgets 로 놓아도 링크는 같은 규칙으로 고른다 (정의의 prepare) */
+    protected function prepareBlockSiteLinks(array $settings): array
+    {
+        $links = get_site_links($settings['links'] ?? [], $this->config->item('route_config') ?: [], function ($access): bool {
+            return is_route_access_allowed($access, $this->getUserCd());
+        }, $this->canonicalPath);
+        return ['links' => $links, 'siteName' => $this->getSiteName()];
     }
 
     /**

@@ -66,3 +66,4 @@ $hasScripts = $hasBuilderScripts || !empty($addJS['head']) || !empty($addJS['tai
 <?php if(!empty($addJS['head'])) add_javascript($addJS['head']); ?>
 </head>
 <body>
+<a class="btn btn-primary visually-hidden-focusable builder-skip-link" href="#content"><?=config_item('language') === 'korean' ? '본문으로 건너뛰기' : 'Skip to content'?></a>

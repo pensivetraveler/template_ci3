@@ -633,6 +633,40 @@ return [
 
 **새 정적 블록의 뷰**도 같은 함수(`builder_widget_helper.php`)를 쓴다: `get_block_text($값)` 뒤 `html_escape`, 클래스·태그가 되는 값은 `get_block_option('block.이름', 'prop', $settings)`(정의의 `enum` 에 없으면 `default` — 둘 다 적어야 한다), 주소는 `get_block_url($값[, 'image'])`, 링크는 `get_block_link_attributes($주소, $new_tab)`. 정의에는 `'url_ref' => 'link'|'image'` 를 적어 검사기도 같은 규칙으로 보게 한다.
 
+### 7-16. 위 메뉴와 바닥글 (`block.site-menu`·`block.footer`)
+
+모든 사용자 페이지의 `<main>` 앞뒤에 나온다. 값은 `config/extra/web/web_nav_config.php` 한 곳에 적고, 화면마다 적지 않는다. 관리자 메뉴(`tbl_menu`, `admin_nav_config.php`)와 메뉴 캐시는 읽지도 바꾸지도 않는다.
+
+```php
+$config['web_nav_config'] = [
+    'menu' => ['logo' => '/public/assets/web/img/logo.svg', 'align' => 'end', 'links' => [
+        ['text' => '소개', 'url' => '/about'],
+        ['text' => '내 정보', 'url' => '/myinfo'],                          // 화면이 access: member → 회원에게만 보인다
+        ['text' => '가입 안내', 'url' => '/about#join', 'access' => 'guest'],  // 누구나 여는 화면이지만 비로그인에게만 보인다
+        ['text' => '블로그', 'url' => 'https://example.com', 'new_tab' => true],
+    ]],
+    'footer' => ['html' => '<p>상호명 · 주소</p>', 'links' => [['text' => '소개', 'url' => '/about']]],
+];
+```
+
+| 블록 | props (첫 값이 기본) |
+|---|---|
+| `block.site-menu` | `logo`(이미지 주소, 비우면 사이트 이름), `align` `end`·`start`·`center`(992px 부터), `links` |
+| `block.footer` | `html`(`block.text` 처럼 그릴 때마다 정화), `links` |
+| `links` 의 항목 | **`text`**, **`url`**(7-15 의 주소 규칙), `new_tab`, `access` |
+
+- **열 수 없는 화면의 링크는 그 방문자에게 나가지 않는다.** 주소가 가리키는 화면을 `route_config` 에서 찾아 그 화면의 `access` 로 본다(화면을 여는 검사와 같은 함수). 그래서 로그인 화면은 `access: guest`, 내 정보는 `member` 라고 화면에만 적으면 메뉴도 따라온다. 링크의 `access` 는 더 좁힐 때만 적고, 넓힐 수는 없다. `methods` 에 없는 화면의 링크도 빠진다.
+- 다른 사이트, 파일, `/admin` 같은 주소는 화면이 아니므로 `access` 를 적지 않으면 늘 보인다.
+- 지금 화면의 링크에는 `aria-current="page"` 가 붙는다. `?`·`#` 이 있는 링크에는 붙지 않는다.
+- 하위 메뉴는 없다.
+- **스크립트가 없다.** 992px 아래에서는 `<details>` 라 Tab·Enter·Space 로 열고 닫는다. 목록을 두 번 그리고 폭에 따라 하나만 보인다. `<body>` 의 첫 요소는 `#content` 로 가는 "본문으로 건너뛰기" 링크다.
+- 한 화면에서 끄기: 메서드 설정에 `'layout' => ['menu' => false, 'footer' => false]`(둘 중 하나만도 된다).
+- **오류 화면(404·500)**에도 나온다. 컨트롤러·세션 없이 설정 파일만 읽으므로 누가 보는지 모른다 → `public` 화면만 보이고, `access` 가 `guest`·`member` 인 링크는 빠진다. 컨트롤러가 없는 404 에서는 `lang:` 글자의 링크도 빠진다. 설정을 읽다 오류가 나면 메뉴 없이 그리고 error 로그를 남긴다.
+- 검사기는 props 와 함께 링크가 가리키는 화면이 있는지도 본다(없으면 error).
+- 정의는 `config/extra/web/components/`, 뷰는 `views/web/layout/block_site_menu.php`·`block_footer.php`, 모양은 `web/css/theme.css` 의 `builder-site-*`.
+
+**예시 페이지**: 첫 화면 `config/extra/web/resources/home.php` 와 소개 `resources/about.php`. 정적 블록(7-15)만 썼으니 글자만 바꿔 쓴다. 새 화면은 `about.php` 를 복사하고 `controllers/web/{이름}.php` 에 빈 클래스(`class 이름 extends Common {}`)를 둔 뒤 메뉴에 링크를 더한다. 두 화면에는 경로 표시가 없다.
+
 ## 8. 지금 상태
 
 1단계(빌더-122)에서 옮긴 것:

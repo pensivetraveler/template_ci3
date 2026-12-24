@@ -36,7 +36,8 @@ class ResourceCheckCliTest extends TestCase
         include APPPATH.'config/extra/web/web_route_config.php';
         foreach (['loggedInRedirect', 'noLoginRedirect'] as $key) {
             $class = explode('/', $config['platform_config'][$key])[0];
-            $this->assertArrayHasKey($class, $config['route_config'], $key);
+            // 화면은 web_route_config 나 자기 파일(resources/{class}.php)에 적는다
+            $this->assertTrue(isset($config['route_config'][$class]) || is_file(APPPATH."config/extra/web/resources/{$class}.php"), $key);
             $this->assertFileExists(APPPATH.'controllers/web/'.ucfirst($class).'.php', $key);
         }
     }

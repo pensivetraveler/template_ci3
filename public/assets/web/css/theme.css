@@ -132,3 +132,34 @@ a:focus-visible, .btn:focus-visible { outline: 2px solid var(--b-accent); outlin
 .builder-image .ratio > img, .builder-repeat .ratio > img { object-fit: cover; }
 /* 연한 버튼이 같은 색 배경에 묻히지 않게 */
 .builder-section-background-primary-soft .btn-label-primary { background: var(--b-color-background) !important; }
+
+/* 위 메뉴와 바닥글 (block.site-menu·block.footer). 내용이 짧은 화면에서도 바닥글은 아래에 있다 */
+body { display: flex; flex-direction: column; min-height: 100vh; }
+body > main { flex: 1 0 auto; }
+.builder-skip-link { position: absolute; top: 0.5rem; left: 0.5rem; z-index: 1100; }
+
+.builder-site-menu { background-color: var(--b-color-background); border-bottom: 1px solid var(--b-color-border); }
+.builder-site-bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 2rem; }
+.builder-site-logo { display: flex; align-items: center; min-height: 4rem; max-width: calc(100% - 7rem); color: var(--bs-heading-color); font-size: 1.125rem; font-weight: 600; overflow-wrap: anywhere; }
+.builder-site-logo img { max-width: 100%; max-height: 2.5rem; }
+.builder-site-menu nav { flex: 0 0 100%; }
+.builder-site-links { display: flex; flex-wrap: wrap; column-gap: 1.75rem; margin: 0; padding: 0; list-style: none; }
+.builder-site-links a { display: block; padding: 0.5rem 0; color: var(--bs-heading-color); }
+.builder-site-links a:hover { color: var(--b-accent-hover); }
+.builder-site-links a[aria-current] { color: var(--b-accent); font-weight: 600; text-decoration: underline; text-underline-offset: 0.375rem; }
+
+/* 좁은 폭: 버튼(summary)은 로고 줄 오른쪽에, 펼친 목록은 그 아래에 자리를 차지한다(본문을 덮지 않는다) */
+.builder-site-menu summary { position: absolute; top: 0.75rem; right: 0.75rem; display: flex; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 0.875rem; border: 1px solid var(--b-color-border); border-radius: var(--b-radius-button); color: var(--bs-heading-color); cursor: pointer; list-style: none; }
+.builder-site-menu summary::-webkit-details-marker { display: none; }
+.builder-site-menu summary::before { content: ""; width: 1rem; height: 2px; background: currentColor; box-shadow: 0 -5px 0 currentColor, 0 5px 0 currentColor; }
+.builder-site-menu summary:focus-visible { outline: 2px solid var(--b-accent); outline-offset: 2px; }
+.builder-site-menu details .builder-site-links { padding-bottom: 0.75rem; }
+.builder-site-menu details .builder-site-links li + li { border-top: 1px solid var(--b-color-border); }
+.builder-site-menu details .builder-site-links a { padding: 0.75rem 0; }
+@media (min-width: 992px) {
+	.builder-site-logo { max-width: 40%; }
+	.builder-site-menu nav { flex: 1 1 0; }
+}
+
+.builder-site-footer { border-top: 1px solid var(--b-color-border); background-color: var(--b-color-muted); font-size: 0.875rem; }
+.builder-site-footer > .row { row-gap: 0.5rem; }

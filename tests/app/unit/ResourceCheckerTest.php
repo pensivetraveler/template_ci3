@@ -193,6 +193,28 @@ class ResourceCheckerTest extends TestCase
         $this->assertSame(2, count($this->lines($issues, 'error')));
     }
 
+    /** 사용자 페이지의 메뉴·바닥글 web_nav_config (빌더-202) */
+    public function testSiteNav(): void
+    {
+        $check = function ($nav, string $flag = 'web'): string {
+            $route = ['about' => ['methods' => ['index' => ['category' => 'blank', 'access' => 'public']]]];
+            return implode("\n", $this->lines((new Resource_checker(null, null, $flag))->checkPlatform(['route_config' => $flag === 'web' ? $route : [], "{$flag}_nav_config" => $nav], $flag), 'error'));
+        };
+        $links = function (array ...$links): array { return ['menu' => ['links' => $links]]; };
+
+        $ok = array_map(function ($url) { return ['text' => 'a', 'url' => $url]; }, ['/about', '/About?a=1', 'https://example.com', '#a', 'tel:02-1', '/public/uploads/a.pdf', '/admin']);
+        $this->assertSame('', $check(['menu' => ['logo' => '', 'align' => 'start', 'links' => $ok], 'footer' => ['html' => '<p>a</p>', 'links' => [['text' => 'a', 'url' => '/about', 'access' => ['USR010'], 'new_tab' => true]]]]));
+        $this->assertStringContainsString("menu.links[1].url: '/none' has no route_config entry", $check($links($ok[0], ['text' => 'a', 'url' => '/none'])));
+        $this->assertStringContainsString("'/about/none' is not a screen", $check($links(['text' => 'a', 'url' => '/about/none'])));
+        $this->assertStringContainsString('is not allowed as a link', $check($links(['text' => 'a', 'url' => 'about'])));
+        $this->assertStringContainsString('menu.links[0].text: required key is missing', $check($links(['url' => '/about'])));
+        $this->assertStringContainsString("'publik' is not one of", $check($links(['text' => 'a', 'url' => '/about', 'access' => 'publik'])));
+        $this->assertStringContainsString('header: unknown key', $check(['header' => []]));
+        $this->assertStringContainsString('menu.color: unknown key', $check(['menu' => ['color' => 'red']]));
+        $this->assertNotSame('', $check('x'));
+        $this->assertSame('', $check('x', 'admin'));
+    }
+
     public function testGeneratedKeysAndWidgets(): void
     {
         $issues = $this->check($this->form(['id' => 'x', 'options' => [], 'form_attributes' => ['form_field' => 'name']]));

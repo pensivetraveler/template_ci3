@@ -3,17 +3,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 require_once __DIR__.'/Common.php';
 
+/** 첫 화면. 내용은 config/extra/web/resources/home.php 의 widgets */
 class Home extends Common
 {
-    public function __construct()
-    {
-        parent::__construct();
-    }
-
-    public function index()
-    {
-        $data['subPage'] = 'web/page/home';
-
-        $this->viewApp($data);
-    }
 }
