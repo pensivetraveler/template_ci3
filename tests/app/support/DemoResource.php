@@ -10,13 +10,16 @@ trait DemoResource
     /** 시험용 메뉴를 넣기 전의 메뉴 캐시 */
     private static ?string $demoMenuCache = null;
 
-    /** @param string $methods 컨트롤러에 더할 PHP (화면 함수 등) */
-    private static function makeDemo(string $class, array $resource, string $methods = ''): void
+    /**
+     * @param string $methods 컨트롤러에 더할 PHP (화면 함수 등)
+     * @param string $flag 플랫폼 (admin|web)
+     */
+    private static function makeDemo(string $class, array $resource, string $methods = '', string $flag = 'admin'): void
     {
         self::$demoClasses[] = $class;
         $name = ucfirst($class);
-        self::writeDemo("config/extra/admin/resources/{$class}.php", "<?php\nreturn ".var_export($resource, true).";\n");
-        self::writeDemo("controllers/admin/{$name}.php", "<?php\nrequire_once __DIR__.'/Common.php';\nclass {$name} extends Common\n{\n"
+        self::writeDemo("config/extra/{$flag}/resources/{$class}.php", "<?php\nreturn ".var_export($resource, true).";\n");
+        self::writeDemo("controllers/{$flag}/{$name}.php", "<?php\nrequire_once __DIR__.'/Common.php';\nclass {$name} extends Common\n{\n"
             ."    public function __construct() { parent::__construct(); \$this->titleList[] = 'Demo'; \$this->addJsVars(['API_URI' => \$this->apiUri.'{$class}', 'API_PARAMS' => []]); }\n{$methods}\n}\n");
     }
 

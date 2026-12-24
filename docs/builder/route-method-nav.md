@@ -37,7 +37,7 @@ builder 기반 플랫폼(현재 `admin`)에서 페이지 하나는 **route 항�
 
 - `builder_page_config.php`는 WEB/API 어느 쪽도 로드하지 않는다(레거시).
 - `flag`: WEB은 컨트롤러가 직접 지정한다(`admin/Common::__construct()` → `'admin'`). API는 URI 첫 세그먼트를 쓰고, 그 값이 `api`이면 `'web'`이 된다(`MY_Builder_API::__construct()`).
-- `web` 플랫폼 컨트롤러(`controllers/web/Common.php`)는 `MY_Controller_WEB`을 상속하므로 builder 파이프라인을 **타지 않는다**. `web_route_config.php`, `web_page_config.php`, `web_base_config.php`는 `/api/...` 호출 때 API가 glob으로 로드만 하고 route/method 처리에는 쓰이지 않는다.
+- `web` 플랫폼 컨트롤러(`controllers/web/Common.php`)도 `MY_Builder_WEB`을 상속한다(v5). 메뉴 DB·메뉴 권한은 쓰지 않고 메서드의 `access` 로 화면을 연다. `methods` 에 없는 주소는 첫 화면으로 보내지 않고 404 다([v5-web-pages.md](v5-web-pages.md) 2-4). `web_page_config.php` 는 읽는 코드가 없다.
 
 ### 병합 규칙
 
@@ -246,6 +246,7 @@ admin에서 실제로 쓰는 조합: `list/table/datatable`(administrators 등),
 | `type` | string | `'base'` | 레이어링 2단계. list는 `'table'`일 때만 `LIST_*` JS 변수를 만든다. form(add/edit)에서는 `$formType`이 되어 `layout/form_{type}.php`를 include(`prepareFormData()`, `layout/form.php`) |
 | `subtype` | string | `'base'` | 레이어링 3단계. list: `addListScripts(subtype)`(datatable일 때만 asset 로드). form: JS `FORM_TYPE`, `$formSubType` → `form_base.php`가 `base`/`grid`로 분기. view: **`'view'`일 때만** view 데이터·`VIEW_COLUMNS` 준비 |
 | `mode` | string | `read`/`create`/`update`/`delete`/`export`/`import`(권한 비트), `authenticate`/`process`/`''`(항상 허용) | 아래 [mode와 메뉴 권한](#mode와-메뉴-권한) 참고 |
+| `access` | string/list | web: 없으면 `'member'` | **web 플랫폼만.** 화면을 누가 여는지: `'public'` / `'guest'`(비로그인만) / `'member'` / 등급 목록 `['USR010']`. 모르는 값이면 아무도 못 연다. 관리자 화면은 읽지 않는다(검사기 error). [v5-web-pages.md](v5-web-pages.md) 2-4 |
 | `resourceConfig` | string | `''` | 컬럼 config 이름의 접두 없는 부분. form: `form_{rc}_config`, list: `list_{rc}_config`, view: `view_{rc}_config`, excel: `excel_{rc}_config`. 비면 `{kind}_{class}_{method}_config` → `{kind}_{class}_config` → `{kind}_{method}_config` 순으로 찾는다(`BuilderColumnsTrait::setConfigList()`). 상세: [form.md](form.md), [list-filter.md](list-filter.md), [view-excel.md](view-excel.md) |
 | `buttons` | assoc | list: `{add:true, excel:true}`, 그 외 `[]` | list: 권한 필터(`add`→create, `excel`→import, `setListButtons()`) 후 JS `LIST_BUTTONS`. `add`/`excel` 외 키는 **커스텀 버튼** `{text, classes, action, params}`이며 `action`은 `window[action](this, params, list)`로 호출(`app-page-list.js`). form/view: `$buttons`(`{key:{text}}`)로 렌더링 |
 | `actions` | assoc(bool) | list: `{duplicate:false, edit:true, view:false, delete:true}`, form: `{list, delete}`, view: `{list, edit, delete}` | true인 키만 남긴다(`reformat_bool_type_list`). list: 권한 필터(view→read, edit→update, delete→delete, `setListActions()`) 후 JS `LIST_ACTIONS` → 행별 아이콘(edit/view/delete/duplicate만 지원). list에서 `formExist=false`이거나 form/view 페이지면 `delete` 외 키는 `allows`에 있어야 남는다. **주의** — `duplicate`는 권한 필터 없음 |

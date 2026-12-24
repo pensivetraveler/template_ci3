@@ -93,7 +93,7 @@ app-page-list.js (DataTable)
 ```
 
 - 라우팅: `config/extra/custom_routes.php`가 `admin/api/(:any)`를 `api/$1`로 보낸다. `api_folders`(기본 `['api']`)에 있는 폴더가 API로 동작하며, 그 폴더의 컨트롤러는 모두 `MY_Controller_API`를 상속한다. 빌더 CRUD가 필요한 컨트롤러만 `MY_Builder_API`(← `api/Common`)를 상속한다. `core/MY_Router.php`는 없는 컨트롤러를 `controllers/web/`에서 다시 찾는다.
-- `controllers/web/` 컨트롤러는 `MY_Controller_WEB`를 상속하므로 빌더를 거치지 않는다. 빌더 화면은 현재 `admin` 플랫폼만 쓴다.
+- `controllers/web/` 컨트롤러(사용자 페이지)도 `web/Common` 을 거쳐 `MY_Builder_WEB`를 상속한다. 화면마다 `config/extra/web/web_route_config.php`(또는 `web/resources/{class}.php`)에 `methods` 와 `access`(누가 여는지)를 적어야 열린다. [v5-web-pages.md](docs/builder/v5-web-pages.md) 2-4
 
 ---
 

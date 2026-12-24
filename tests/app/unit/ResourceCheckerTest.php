@@ -75,6 +75,28 @@ class ResourceCheckerTest extends TestCase
         $this->assertSame([], $this->check());
     }
 
+    /** 화면 access: web 은 빠지면 알리고, 메뉴 권한을 쓰는 플랫폼에서는 읽지 않으므로 error */
+    public function testScreenAccess(): void
+    {
+        $check = function (string $flag, array $method, array $properties = []): array {
+            $config = $this->base();
+            $config['route_config']['items']['properties'] += $properties;
+            $config['route_config']['items']['methods']['list'] += $method;
+            return (new Resource_checker(null, null, $flag))->checkPlatform($config, $flag);
+        };
+        $path = 'route_config items.methods.list.access';
+
+        foreach (['public', 'guest', 'member', ['USR010', 'USR011']] as $access) $this->assertSame([], $check('web', ['access' => $access]));
+        $this->assertIssue($check('web', []), 'warning', "{$path}: access is missing");
+        $this->assertSame([], $this->lines($check('web', []), 'error'));
+        $this->assertIssue($check('web', [], ['allowNoLogin' => true]), 'warning', "{$path}: legacy allowNoLogin");
+        $this->assertIssue($check('web', ['access' => 'USR010']), 'error', "{$path}: value 'USR010' is not one of");
+        $this->assertIssue($check('web', ['access' => []]), 'error', "{$path}: must not be empty");
+        $this->assertIssue($check('web', ['access' => ['member of']]), 'error', "{$path}[0]: value 'member of' does not match");
+        $this->assertIssue($check('web', ['access' => true]), 'error', "{$path}: expected string|list");
+        $this->assertIssue($check('admin', ['access' => ['USR000']]), 'error', "{$path}: access is not read on 'admin'");
+    }
+
     public function testUnknownKeyAndType(): void
     {
         $this->assertIssue($this->check($this->form(['lable' => 'x'])), 'error', 'form_items_config [0].lable: unknown key');

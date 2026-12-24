@@ -51,6 +51,8 @@ return [
                 'subtype' => ['type' => 'string', 'ref' => 'structure_name', 'description' => 'view: layout/view_{subtype}.php.'],
                 // 화면 권한 자리 (route-method-nav.md "mode와 메뉴 권한"). 칸 규칙 mode(field._base)와 다른 enum
                 'mode' => ['type' => 'string', 'enum' => ['', 'read', 'create', 'update', 'delete', 'export', 'import', 'authenticate', 'process']],
+                // web 플랫폼만: 누가 여는지 (v5-web-pages.md 2-4). 등급은 목록으로 적는다. 플랫폼·빠진 값은 Resource_checker::checkAccess
+                'access' => ['type' => 'mixed', 'accepts' => ['string', 'list'], 'enum' => ['public', 'guest', 'member'], 'items' => 'user_code', 'description' => 'web only: public | guest | member | list of user_cd.'],
                 'resourceConfig' => ['type' => 'string', 'ref' => 'config_name', 'config_ref' => ['form', 'list', 'view', 'excel', 'filter', 'tabs']],
                 'layout' => [
                     'type' => 'object',

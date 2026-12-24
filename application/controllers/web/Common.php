@@ -1,14 +1,160 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
-class Common extends MY_Controller_WEB
+/**
+ * 사용자 페이지(web) 바탕 클래스 (docs/builder/v5-web-pages.md 2-4)
+ *  - 화면을 여는 기준은 메뉴 권한이 아니라 route 메서드의 access 다. tbl_menu 와 메뉴 캐시는 읽지도 만들지도 않는다(관리자 메뉴와 같은 자리를 쓴다)
+ *  - route 의 methods 에 적은 화면만 주소로 열린다. 나머지는 404
+ */
+class Common extends MY_Builder_WEB
 {
+    /** 컨트롤러가 다시 만들지 않아도 methods 에 적으면 열리는 빌더의 화면 함수 */
+    private const BUILDER_SCREENS = ['blank', 'list', 'view', 'add', 'edit'];
+
+    /** @var string|array 지금 화면을 누가 여는지 (get_route_access) */
+    protected $access = [];
+
     function __construct()
     {
         $this->flag = 'web';
-        $this->defaultController = 'home';
-        $this->baseViewPath = "web/layout/index";
+        $this->apiFlag = 'api';
 
         parent::__construct();
+
+        $this->defaultController = 'home';
+        $this->baseViewPath = 'web/layout/index';
+        // 사용자 페이지의 API 는 /api/* 다
+        $this->apiUri = base_url($this->apiFlag.'/');
+        $this->addJsVars(['API_BASE_URI' => $this->apiUri]);
+        $this->output->enable_profiler(false);
+
+        if(empty($this->routeConfig)) return;
+
+        $this->access = get_route_access($this->resourceLoader->routeEntry($this->router->class), $this->blockScreenMethod());
+        // 바탕 클래스(checkLoggedIn·index)는 이 값으로 로그인이 필요한 화면인지 본다
+        $isOpen = in_array($this->access, ['public', 'guest'], true);
+        $this->routeConfig['properties']['allowNoLogin'] = $isOpen;
+
+        // 다른 곳에서 로그인해 끊긴 회원에게도 로그인 없이 여는 화면은 보여 준다 (회원 화면은 checkLoggedIn 이 이유를 알린다)
+        if($isOpen && $this->session->userdata('token') && !$this->isSessionTokenCurrent()) $this->destroyUserData();
+    }
+
+    public function _remap($method, $params = [])
+    {
+        if($this->router->class === 'common') {
+            if($this->router->method !== 'index' || $this->fragment !== null) $this->denyUnknownScreen();
+            $query = (string)($_SERVER['QUERY_STRING'] ?? '');
+            redirect($this->defaultController.($query === '' ? '' : '?'.$query));
+        }
+        if(empty($this->routeConfig) || $this->methodNotInRoute) $this->denyUnknownScreen();
+
+        if($this->fragment === null) {
+            $method = $this->findScreenFunction($method);
+            if($method === '') $this->denyUnknownScreen();
+        }
+
+        parent::_remap($method, $params);
+    }
+
+    /**
+     * methods 에 있는 화면을 그릴 함수 이름. 그 이름의 함수가 화면이 아니면(물려받은 도우미) ''.
+     * 함수가 없어도 widgets·perform·redirectUri 를 적은 화면은 바탕 클래스가 처리한다. 기준 메서드 index 는 함수 없이 뷰 파일(views/web/{class}/index.php)만 있어도 된다
+     */
+    private function findScreenFunction(string $method): string
+    {
+        if($method === 'index') {
+            $baseMethod = $this->routeConfig['properties']['baseMethod'];
+            // 바탕 클래스의 index 는 기준 메서드로 옮기거나 그 함수를 부른다. 기준 메서드가 index 면 자기를 끝없이 부른다
+            if($this->isScreenFunction('index')) return 'index';
+            if($baseMethod === 'index') return $this->hasWidgets() || is_file(VIEWPATH."web/{$this->router->class}/index.php") ? 'blank' : '';
+            if($this->routeConfig['properties']['noIndex']) return 'index';
+            $method = $baseMethod;
+        }
+
+        if(method_exists($this, $method)) return in_array($method, self::BUILDER_SCREENS, true) || $this->isScreenFunction($method) ? $method : '';
+        $properties = $this->methodConfig['properties'];
+        return $this->hasWidgets() || !empty($properties['perform']) || !empty($properties['redirectUri']) ? $method : '';
+    }
+
+    /** 화면 컨트롤러(이 클래스 말고)에 적은 함수인지 */
+    private function isScreenFunction(string $name): bool
+    {
+        return $this->isControllerMethod($name) && (new ReflectionMethod($this, $name))->getDeclaringClass()->getName() !== self::class;
+    }
+
+    private function denyUnknownScreen(): void
+    {
+        if($this->fragment !== null) $this->sendFragmentError(404, lang('Incorrect Access'));
+        show_404();
+    }
+
+    protected function checkLoggedIn()
+    {
+        parent::checkLoggedIn();
+
+        if(is_route_access_allowed($this->access, $this->getUserCd())) return;
+
+        // 비로그인 전용 화면(로그인 등)에 온 회원은 안내 없이 옮긴다
+        $this->denyScreen($this->access === 'guest' ? '' : lang('Not Authorized'), base_url($this->loggedInRedirect), 403);
+    }
+
+    private function getUserCd(): ?string
+    {
+        return $this->isLoggedIn ? (string)($this->sessionData['user_cd'] ?? '') : null;
+    }
+
+    /** 거부한 화면은 상태 코드도 준다(검색 엔진·캐시). 옮길 곳이 지금 화면이면 되풀이되므로 옮기지 않는다 */
+    protected function denyScreen(string $message, ?string $url, int $status): void
+    {
+        if($this->fragment === null) {
+            if($url !== null && rtrim($url, '/') === rtrim(current_url(), '/')) {
+                $url = null;
+                if($message === '') $message = lang('Not Authorized');
+            }
+            if($message !== '') set_status_header($status);
+        }
+        parent::denyScreen($message, $url, $status);
+    }
+
+    /* 메뉴 권한 대신 access */
+
+    protected function setupPlatformMenu(): array
+    {
+        return [];
+    }
+
+    /** 화면을 여는 권한은 checkLoggedIn 이 access 로 보았다 */
+    protected function setupPlatformPage()
+    {
+    }
+
+    /** 다른 화면의 블록은 그 화면을 열 수 있는 사람에게만 보인다 */
+    protected function getResourceAuth(string $class, string $method, string $baseMethod): ?string
+    {
+        return is_route_access_allowed(get_route_access($this->resourceLoader->routeEntry($class), $method), $this->getUserCd()) ? INIT_AUTH_CHAR : null;
+    }
+
+    /** 같은 class 라도 화면마다 access 가 다르다 */
+    protected function hasSameMenu(string $class, string $method, string $baseMethod): bool
+    {
+        return false;
+    }
+
+    /** 메뉴의 읽기 권한이 없으므로 비공개 파일은 닫아 둔다. 여는 화면은 자기 컨트롤러에서 글의 공개 여부를 보고 재정의한다 */
+    protected function canAccessPrivateFile($file, string $class): bool
+    {
+        return false;
+    }
+
+    /* 설치 화면은 관리자 쪽에서만 연다 */
+
+    protected function setupBuilderDB()
+    {
+        redirect('admin');
+    }
+
+    public function addSystemUser()
+    {
+        redirect('admin');
     }
 }

@@ -320,7 +320,7 @@ README·docs/builder 작성 중 코드 조사에서 나온 항목. 문서에는 
 - [ ] `builder_nav_config.php` `builder_nav_top_*`, `admin_nav_top`, `authParams`, `isLogin` 읽는 코드 없음, `isSubMenu`는 설정해도 재계산
 - [ ] `builder_nav_config.php` 로드 플래그 오타 `buider_nav_config_loaded`
 - [ ] `MY_Builder_WEB::setupPlatformRedirect` `notAllowAccess`의 `'common'`은 `setRouteConfig()` return + `checkLoggedIn()` "Incorrect Access"가 먼저 처리해 실효 없음
-- [ ] `web_base_config.php` `notAllowAccess`, `navDefaultParams` 없음 (web이 builder WEB을 쓰게 되면 `config->get()` 에러 로그)
+- [x] (2026-12-24 빌더-190: web 이 builder WEB 을 쓰지만 `loadConfigs` 가 builder 기본값 위에 덮으므로 로그 없음) `web_base_config.php` `notAllowAccess`, `navDefaultParams` 없음 (web이 builder WEB을 쓰게 되면 `config->get()` 에러 로그)
 - [ ] `admin_page_config.php`, `web_page_config.php`, `builder_page_config.php`, `formProperties` 키는 읽는 코드 없는 레거시
 - [ ] `MY_Builder_WEB::setMethodConfig` `?? method_config` fallback은 `methods`가 항상 있어 도달 불가
 - [ ] `MY_Builder_WEB::beforeViewApp` `$pageConfig`(methodConfig)를 뷰에 넘기지만 읽는 뷰 없음

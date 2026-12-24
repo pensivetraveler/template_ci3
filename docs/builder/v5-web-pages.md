@@ -127,9 +127,14 @@ Bootstrap 버튼처럼 색이 CSS 변수로 나오지 않는 부분이 이 테�
 
 | 정한 것 | 이유 |
 |---|---|
-| 메서드의 `access`: `public` · `guest`(비로그인만) · `member` · 등급 목록(`['USR010']`). **적지 않으면 `member`** | 빠뜨렸을 때 닫히는 쪽이 안전하다 |
-| 옛 `allowNoLogin: true` 는 `public` 으로 읽는다 | 호환 |
-| `web/Common` 의 `_remap` 이 **route 의 `methods` 에 있는 이름만** 실행하고 나머지는 404 | 지금은 상속받은 public 도우미가 주소로 불린다(5장 결함 1·2) |
+| 메서드의 `access`: `public` · `guest`(비로그인만) · `member` · 등급 목록(`['USR010']`). **적지 않으면 `member`**, 모르는 값이면 아무도 못 연다 | 빠뜨렸을 때 닫히는 쪽이 안전하다. 틀린 값을 `member` 로 읽으면 등급을 좁히려던 화면이 모든 회원에게 열린다 |
+| 등급 목록은 **적은 등급만**. 시스템 관리자도 목록에 없으면 403 | 적은 것만 열린다. 관리자도 볼 화면이면 `USR000` 을 함께 적는다 |
+| `access` 는 web 에서만 읽는다. 관리자 설정에 적으면 검사기 error | 관리자 화면은 메뉴 권한이 정한다. 읽지 않는 값을 적고 막혔다고 믿는 일을 막는다 |
+| 옛 `allowNoLogin: true` 는 `access` 가 없는 메서드에서만 `public` 으로 읽고, 검사기가 warning 으로 알린다. `subtype: auth` 기본값의 `allowNoLogin` 은 세지 않는다 | 호환. 설정 파일에 직접 적은 것만 본다 |
+| 거부할 때 상태 코드도 준다: 비로그인 401, 등급이 다르면 403(둘 다 안내 뒤 redirect 기본값으로), `guest` 화면에 온 회원은 안내 없이 옮김 | 관리자 화면은 안내만 띄우고 200 을 준다. 공개 화면은 검색 엔진과 캐시가 보므로 나눈다. 옮길 곳이 지금 화면이면 옮기지 않는다(되풀이됨) |
+| 다른 곳에서 로그인해 끊긴 회원에게 `public`·`guest` 화면은 비로그인으로 보여 준다 | 공개 화면이 안내 창에 막히지 않게 |
+| 화면 위 블록이 다른 화면의 것이면 그 화면의 `access` 로 본다. `methods` 에 없는 화면(목록에 딸린 폼 등)은 `member` | 관리자의 "그 메뉴의 권한"과 같은 규칙 |
+| `web/Common` 의 `_remap` 이 **route 의 `methods` 에 있는 이름만** 실행하고 나머지는 404 | 물려받은 도우미는 `methods` 에 적어도 404 다. 열리는 것은 화면 컨트롤러에 적은 함수, 빌더의 화면 함수(`blank`·`list`·`view`·`add`·`edit`), `widgets`·`perform`·`redirectUri` 를 적은 메서드다. 첨부 받기(`downloader`)는 화면이 스스로 열어야 한다(W14) |
 | 메뉴는 `web_nav_config` 만 읽고 `tbl_menu`·메뉴 권한은 쓰지 않는다 | 사용자 화면에는 등급별 메뉴 권한표가 필요 없고, 관리자 메뉴와 섞이지 않는다 |
 | 회원은 관리자와 같은 `tbl_user`·세션을 쓰되 **새 등급 `USR010` 회원**을 둔다 | 회원 API·토큰 검사를 그대로 쓴다. `USR002`(파트너)는 관리자 화면에 들어갈 수 있는 등급이라 가입 등급으로 쓰면 안 된다(`config/extra/admin/admin_base_config.php:17`) |
 
@@ -217,6 +222,15 @@ Bootstrap 버튼처럼 색이 CSS 변수로 나오지 않는 부분이 이 테�
 
 - **한 것**
   - W1 (2026-12-24, 빌더-190): `web_route_config` 에 `home` 을 더하고 `auth`·`myinfo` 를 `methods` 형식으로 바꿨다(admin 과 같은 메서드 이름). 두 화면은 컨트롤러가 아직 없어 `resource_check web` 의 warning 2건이 남는다. redirect 기본값은 둘 다 `home` 이다. 로그인 화면을 만들면(W11) `noLoginRedirect` 를 `auth` 로 바꾼다.
+  - W2 (2026-12-24, 빌더-190): `controllers/web/Common.php` 가 `MY_Builder_WEB` 을 상속한다. 2-4 의 규칙은 모두 여기와 `get_route_access()`·`is_route_access_allowed()`(`helpers/builder/builder_route_helper.php`)에 있고, 관리자 코드는 바꾸지 않았다. 시험은 `WebAccessTest`·`RouteAccessTest`. 1-3 의 앞 세 줄은 메뉴를 만드는 함수(`setupPlatformMenu`)와 메뉴 권한을 보는 함수를 web 에서만 바꿔 풀었다.
+    - 웹 화면은 컨트롤러 파일과 `route_config` 항목이 **둘 다** 있어야 열린다. `web/Common` 을 쓰던 파생 프로젝트는 화면마다 `methods` 와 `access` 를 적어야 한다(없으면 404).
+    - 기준 메서드 이름이 `index` 여도 된다(2-1 예시). 바탕 클래스의 `index()` 는 기준 메서드를 부르므로 그대로면 자기를 끝없이 부른다 → web 은 `widgets` 나 뷰 파일(`views/web/{class}/index.php`)이 있으면 바로 그리고, 둘 다 없으면 404 다. 관리자 화면에서는 여전히 `index` 를 기준 메서드로 쓰지 않는다.
+    - `API_BASE_URI` 는 `/api/` 다(`/web/api/` 아님).
+    - W3 이 볼 것: 바깥 틀은 아직 `views/web/layout/index.php`(빈 head·tail)라 블록의 HTML 만 나오고 CSS·JS 와 `common` 변수가 없다. web 화면 안에서 난 404 는 `views/builder/errors/html` 을 써서 "Back to home" 이 `/admin` 을 가리킨다. `views/web/errors/html/` 을 만들면 그것을 쓴다(`get_error_views_path()`). 라우터에서 난 404 는 CI 기본 화면이다. 개발 환경의 설정 경고(`configIssues`)도 이 틀에는 안 나온다.
+    - W4 가 볼 것: 블록 종류(`$blockKinds`)와 `renderBlock()` 의 분기가 그대로다. `block.menu-*`·`system-*` 는 `web_route_config` 에 `system` 항목이 없어 지금도 그려지지 않는다(로그에만 남음). `platforms` 로 이유를 분명히 하고 검사기가 알리게 한다.
+    - W8 이 볼 것: `permission.web: 'member'` 의 판단은 `is_route_access_allowed('member', …)` 를 그대로 쓸 수 있다. 화면의 `access` 는 `/api/*` 를 열지 않는다.
+    - W11 이 볼 것: 회원 화면을 거부할 때 돌아올 주소는 아직 넘기지 않는다.
+    - 주소: `app`·`adm`·`admin`·`module`·`api` 로 **시작하는** 이름(`/apply`, `/application` 등)은 web 주소 규칙(`custom_routes.php` 의 `except_routes`)에서 빠지고 `MY_Router` 가 따로 찾는다. 화면은 열리지만 `/apply/12` 의 12 가 메서드 이름으로 읽혀 404 다. 이런 이름의 화면에 번호 주소가 필요하면 규칙을 먼저 고친다.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.

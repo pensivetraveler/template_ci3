@@ -32,13 +32,18 @@ class MY_Controller extends CI_Controller
      */
     public function _remap($method, $params = [])
     {
-        if(!method_exists($this, $method)) show_404();
-        $target = new ReflectionMethod($this, $method);
-        $file = (string)$target->getDeclaringClass()->getFileName();
-        $isOwn = strpos(str_replace('\\', '/', $file), str_replace('\\', '/', APPPATH).'controllers/') === 0;
-        if(!$target->isPublic() || $target->isConstructor() || (!$isOwn && strtolower($method) !== 'index')) show_404();
+        if(!$this->isControllerMethod($method) && !(strtolower($method) === 'index' && method_exists($this, $method))) show_404();
 
         return call_user_func_array([$this, $method], $params);
+    }
+
+    /** controllers/ 의 클래스(또는 그 trait)에 적은 public 함수인지. 생성자는 아니다 */
+    protected function isControllerMethod(string $method): bool
+    {
+        if(!method_exists($this, $method)) return false;
+        $target = new ReflectionMethod($this, $method);
+        $file = (string)$target->getDeclaringClass()->getFileName();
+        return $target->isPublic() && !$target->isConstructor() && strpos(str_replace('\\', '/', $file), str_replace('\\', '/', APPPATH).'controllers/') === 0;
     }
 
     function _view($view, $array = [])

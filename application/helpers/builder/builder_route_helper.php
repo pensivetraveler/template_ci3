@@ -131,3 +131,36 @@ if(!function_exists('config_bool_group_off')) {
         return $result;
     }
 }
+
+if(!function_exists('get_route_access')) {
+    /**
+     * 메뉴 권한을 쓰지 않는 플랫폼(web)에서 이 화면을 누가 여는지 (docs/builder/v5-web-pages.md 2-4). $route 는 기본값을 채우기 전의 route_config 항목
+     *   'public' 누구나 | 'guest' 비로그인만 | 'member' 로그인한 회원 | [등급 코드, …] 그 등급만
+     * 적지 않았거나 없는 메서드는 'member', 모르는 값은 [](아무도). 예전 allowNoLogin: true 는 access 가 없을 때만 'public'
+     * @return string|array
+     */
+    function get_route_access(array $route, string $method)
+    {
+        $config = $route['methods'][$method] ?? null;
+        if(!is_array($config)) return 'member';
+        if(!array_key_exists('access', $config)) return ($route['properties']['allowNoLogin'] ?? false) === true ? 'public' : 'member';
+
+        $access = $config['access'];
+        if(is_array($access)) return array_values(array_filter($access, 'is_string'));
+        return in_array($access, ['public', 'guest', 'member'], true) ? $access : [];
+    }
+}
+
+if(!function_exists('is_route_access_allowed')) {
+    /**
+     * @param string|array $access get_route_access() 의 값
+     * @param string|null $userCd 로그인한 회원의 등급. 비로그인은 null
+     */
+    function is_route_access_allowed($access, ?string $userCd): bool
+    {
+        if($access === 'public') return true;
+        if($access === 'guest') return $userCd === null;
+        if($userCd === null) return false;
+        return $access === 'member' || (is_array($access) && in_array($userCd, $access, true));
+    }
+}

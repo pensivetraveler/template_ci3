@@ -33,8 +33,12 @@ class Resource_checker
     protected array $schemas = [];
     /** @var array 모든 definitions (컴포넌트·schema 파일 공용) */
     protected array $definitions = [];
+    /** 메뉴 권한 대신 메서드의 access 로 화면을 여는 플랫폼 */
+    public const ACCESS_PLATFORMS = ['web'];
+
     /** @var array 검사 중인 플랫폼 설정 */
     protected array $config = [];
+    protected string $flag = '';
 
     /** @var array 지금 보는 설정의 문맥 (설정 키·같은 설정의 필드·route) */
     protected array $context = [];
@@ -94,6 +98,7 @@ class Resource_checker
     public function checkPlatform(array $config, string $flag): array
     {
         $this->config = $config;
+        $this->flag = $flag;
         $this->issues = [];
 
         if(isset($config['route_config'])) $this->checkConfig('route_config', $config['route_config'], 'route');
@@ -116,6 +121,7 @@ class Resource_checker
     public function checkResource(array $config, string $flag, string $routeKey, array $names): array
     {
         $this->config = $config;
+        $this->flag = $flag;
         $this->issues = [];
 
         if($routeKey !== '' && isset($config['route_config'][$routeKey])) {
@@ -460,10 +466,26 @@ class Resource_checker
         if(($prop['ref'] ?? '') === 'method_entry') {
             $this->context['method'] = is_array($value) ? $value : [];
             $this->context['methodName'] = $key;
+            $this->checkAccess($this->context['method'], $this->join($path, 'access'));
             $properties = $this->context['method']['properties'] ?? [];
             if(is_array($properties) && !empty($properties['isComments'])) $this->checkCommentTarget($this->context['routeClass'], $properties['commentApi'] ?? '', $this->join($path, 'properties.commentApi'));
         }
         $this->checkValue($value, $prop, $path);
+    }
+
+    /** 화면을 누가 여는지 (값의 모양은 schema 가 본다). 읽는 플랫폼은 get_route_access() 로 적지 않은 화면을 회원에게만 연다 */
+    protected function checkAccess(array $method, string $path): void
+    {
+        if(!in_array($this->flag, self::ACCESS_PLATFORMS, true)) {
+            if(array_key_exists('access', $method)) $this->addIssue('error', $path, "access is not read on '{$this->flag}' - menu permissions decide who opens the screen");
+            return;
+        }
+        if(!array_key_exists('access', $method)) {
+            $isLegacy = ($this->context['route']['properties']['allowNoLogin'] ?? false) === true;
+            $this->addIssue('warning', $path, $isLegacy ? "legacy allowNoLogin opens this screen to everyone - write access: 'public'" : 'access is missing - only logged-in members can open this screen');
+        }elseif($method['access'] === []) {
+            $this->addIssue('error', $path, 'must not be empty - nobody can open this screen');
+        }
     }
 
     protected function checkMapKey(string $key, array $schema, string $path): void
