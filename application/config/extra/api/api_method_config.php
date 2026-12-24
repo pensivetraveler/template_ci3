@@ -27,7 +27,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 |   limit      : time 초 동안 허용할 요청 수 (rest_enable_limits)
 |   time       : limit 기준 시간(초). 기본 3600
 |   level      : 필요한 API 키 레벨
-|   limit_always : true 면 로그인 토큰(ignore_limits)도 limit 을 지킨다
+|   limit_always : true 면 로그인 토큰(ignore_limits)도 limit 을 지킨다. 로그인한 회원은 회원 번호로 센다(다시 로그인해도 이어서)
 |   permission : 메뉴 권한 검사 (MY_Builder_API::checkApiPermission, /admin/api/* 에만 적용)
 |     menu  : 대응하는 메뉴 'class' 또는 'class/method' (예: 'system/sysCfg'). 생략하면 API 클래스명과 같은 메뉴
 |             (같은 class 메뉴가 여럿이면 API 메서드와 같은 method 메뉴). 메뉴와 연결되지 않으면 관리자 등급(is_admin)만
@@ -59,6 +59,9 @@ $config['signup_user_cd'] = in_array($signupUserCd = trim((string)getenv('SIGNUP
 // 비밀번호 재설정 화면 경로. 웹 로그인 화면이 있는 프로젝트는 그쪽으로 바꾼다
 $config['password_reset_path'] = 'admin/auth/resetPassword';
 
+// 회원이 자기 정보를 바꾸는 엔드포인트: /api/auth/* 에서 로그인한 회원만. 관리자 주소는 닫는다(api/Auth::getMember)
+$memberOnly = ['public' => false, 'web' => filter_var(getenv('WEB_AUTH_API'), FILTER_VALIDATE_BOOLEAN) ? 'member' : false];
+
 $config['api_method_config'] = [
     // 시스템 설정 화면(route system 의 메서드)이 쓰는 API → 메뉴 system/{메서드} (isSuper 메뉴라 시스템 관리자만)
     // 내 정보 화면(myinfo route, resourceConfig 'myinfo')이 쓰는 API → 같은 form 설정으로 서버 검증
@@ -89,9 +92,12 @@ $config['api_method_config'] = [
         'findPassword'  => ['post' => ['auth' => 'none', 'key' => false, 'log' => false, 'limit' => 5, 'time' => 300]],
         'resetPassword' => ['post' => ['auth' => 'none', 'key' => false, 'log' => false, 'limit' => 5, 'time' => 300]],
         // 로그인 상태에서 쓰는 엔드포인트: 인증은 rest_auth(session) 그대로
-        // 비밀번호 확인은 대입을 막도록 IP 별 300초에 5회
+        // 비밀번호 확인은 대입을 막도록 회원별 300초에 5회
         'passwordCheck' => ['post' => ['key' => false, 'log' => false, 'limit' => 5, 'time' => 300, 'limit_always' => true]],
-        'withdraw'      => ['post' => ['key' => false, 'log' => false]],
+        // 내 정보(web/Myinfo). 비밀번호를 확인하는 것은 회원별 300초에 정한 횟수까지
+        'profile'        => ['post' => ['key' => false, 'log' => false, 'permission' => $memberOnly]],
+        'changePassword' => ['post' => ['key' => false, 'log' => false, 'limit' => 10, 'time' => 300, 'limit_always' => true, 'permission' => $memberOnly]],
+        'withdraw'      => ['post' => ['key' => false, 'log' => false, 'limit' => 5, 'time' => 300, 'limit_always' => true, 'permission' => $memberOnly]],
         'logout'        => ['post' => ['key' => false, 'log' => false]],
     ],
 

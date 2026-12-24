@@ -50,22 +50,29 @@ $config['route_config'] = [
 			],
 		],
 	],
-	// 화면(controllers/web/Myinfo.php)은 아직 없다 (W13)
+	// 내 정보·비밀번호 변경·탈퇴(controllers/web/Myinfo.php). .env WEB_AUTH_API 를 켜야 열린다 (docs/builder/api-hooks.md 8-5)
 	'myinfo' => [
 		'category' => 'page',
 		'type' => 'page',
 		'subtype' => 'base',
 		'properties' => [
-			'baseMethod' => 'edit',
+			'baseMethod' => 'index',
 		],
 		'methods' => [
-			'edit' => [
-				'category' => 'form',
-				'type' => 'base',
-				'subtype' => 'base',
+			'index' => [
+				'category' => 'blank',
 				'access' => 'member',
-				'resourceConfig' => 'myinfo',
-				'mode' => 'update',
+				'seo' => ['title' => 'lang:member.myinfo'],
+			],
+			'password' => [
+				'category' => 'blank',
+				'access' => 'member',
+				'seo' => ['title' => 'lang:member.change_password'],
+			],
+			'withdraw' => [
+				'category' => 'blank',
+				'access' => 'member',
+				'seo' => ['title' => 'lang:member.withdraw'],
 			],
 		],
 	],

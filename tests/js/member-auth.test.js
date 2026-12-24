@@ -23,7 +23,7 @@ function makeElement(extra = {}) {
     };
 }
 
-async function submit(name, status, body, redirect = '') {
+async function submit(name, status, body, redirect = '', { isMember = false, headers = {} } = {}) {
     const ids = {};
     for (const field of ['id', 'password']) {
         ids[`auth-${field}`] = makeElement({ id: `auth-${field}` });
@@ -35,16 +35,17 @@ async function submit(name, status, body, redirect = '') {
     const done = makeElement({ hidden: true, querySelector: () => notice });
     const moved = [];
     const requests = [];
+    let reloads = 0;
     let onSubmit;
     const form = makeElement({
         action: '/api/auth/' + name,
-        dataset: { authForm: name, redirect },
+        dataset: { authForm: name, redirect, ...(isMember ? { authMember: '' } : {}) },
         querySelector: (selector) => (selector === '[data-auth-error]' ? alertBox : button),
         querySelectorAll: () => Object.values(ids).filter((element) => element.classes.has('is-invalid')),
         addEventListener: (type, listener) => { onSubmit = listener; },
     });
     vm.runInNewContext(code, {
-        window: { location: { assign: (url) => moved.push(url) } },
+        window: { location: { assign: (url) => moved.push(url), reload: () => { reloads += 1; } } },
         document: {
             querySelector: (selector) => (selector === '[data-auth-done]' ? done : form),
             getElementById: (id) => ids[id] || null,
@@ -53,11 +54,11 @@ async function submit(name, status, body, redirect = '') {
         fetch: async (url, options) => {
             requests.push({ url, options });
             if (status === 0) throw new Error('network');
-            return { ok: status < 300, status, json: async () => body };
+            return { ok: status < 300, status, headers: new Map(Object.entries(headers)), json: async () => body };
         },
     });
     await onSubmit({ preventDefault() {} });
-    return { ids, alertBox, button, notice, done, form, moved, requests };
+    return { ids, alertBox, button, notice, done, form, moved, requests, reloads };
 }
 
 test('성공하면 서버가 정한 주소로 옮긴다', async () => {
@@ -91,4 +92,11 @@ test('가입하면 폼을 감추고 안내로 옮긴다. 승인 대기 안내는
 
 test('이미 로그아웃된 사람의 로그아웃은 첫 화면으로', async () => {
     assert.deepStrictEqual((await submit('logout', 401, {}, '/home')).moved, ['/home']);
+});
+
+test('회원 화면의 401: 요청 제한은 알리고, 로그인이 풀렸으면 화면을 다시 연다', async () => {
+    const limited = await submit('password', 401, {}, '', { isMember: true, headers: { 'Retry-After': '30' } });
+    assert.deepStrictEqual([limited.alertBox.textContent, limited.reloads], ['LIMIT', 0]);
+    const expired = await submit('password', 401, {}, '', { isMember: true });
+    assert.deepStrictEqual([expired.alertBox.textContent, expired.reloads], ['', 1]);
 });

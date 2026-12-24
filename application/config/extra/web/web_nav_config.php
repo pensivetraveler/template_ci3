@@ -15,12 +15,13 @@ $config['web_nav_config'] = [
     'menu' => [
         'logo' => '',
         'align' => 'end',
-        // 로그인·가입은 비로그인에게만, 로그아웃은 회원에게만 보인다(화면의 access). 로그인·가입을 쓰지 않는 프로젝트(.env)에는 넣지 않는다
+        // 로그인·가입은 비로그인에게만, 내 정보·로그아웃은 회원에게만 보인다(화면의 access). 로그인·가입을 쓰지 않는 프로젝트(.env)에는 넣지 않는다
         'links' => array_merge([
             ['text' => '홈', 'url' => '/home'],
             ['text' => '소개', 'url' => '/about'],
         ], !$hasLogin ? [] : [
             ['text' => '로그인', 'url' => '/auth/login'],
+            ['text' => '내 정보', 'url' => '/myinfo'],
             ['text' => '로그아웃', 'url' => '/auth/logout'],
         ], !$hasLogin || !getenv('SIGNUP_USER_CD') ? [] : [
             ['text' => '회원가입', 'url' => '/auth/signup'],

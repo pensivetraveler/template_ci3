@@ -737,6 +737,7 @@ $config['api_method_config'] = [
 | `key` | bool | API 키 검사 여부(`rest_enable_keys`가 켜져 있을 때) | `$this->methods['{메서드}_{http}']` → `RestController::_remap()` |
 | `log` | bool | `rest_logs` 기록 여부 | 〃 |
 | `limit` / `time` | int / 초(기본 3600) | `time` 초 동안 허용할 요청 수(`rest_enable_limits`) | 〃 → `_check_limit()` |
+| `limit_always` | bool | 로그인한 회원도 `limit` 을 지키고 회원 번호로 센다. 없으면 토큰을 보낸 회원은 건너뛴다 | 〃 |
 | `level` | int | 필요한 API 키 레벨 | 〃 |
 | `resource` | 엔티티 설정 이름 | 이 API가 쓸 form·list·view 설정 이름(생략하면 API 클래스명). 화면이 route `resourceConfig`로 다른 설정을 쓰면 같은 값을 준다(예: `users` → `myinfo`) | `MY_Builder_API::__construct()` |
 | `permission` | `menu`·`mode`·`super`·`check`·`public`·`web` | 메뉴 권한 검사(`/admin/api/*`). `menu`: 연결할 메뉴 `class` 또는 `class/method`(생략하면 API 클래스명), `mode`: 검사할 권한 자리, `super`: 시스템 관리자만, `check: false`: 검사 생략, `public: true`: `/api/*`에도 열고 검사 생략, `web`: `false` 면 `/api/*`에서 닫음, `'member'` 면 로그인한 회원에게만 엶(8-3) | `MY_Builder_API::checkApiPermission()` |
@@ -857,6 +858,37 @@ $config['api_method_config'] = [
 - **CAPTCHA**: 템플릿에는 없다. `api/Auth::checkHuman($action)` 이 붙일 자리다. 값은 폼에 칸을 더해 보내고, 틀리면 `response()` 로 끝낸다.
 - **자동 로그인**: 화면에 칸이 없다. API 는 `autologin=1` 을 받으므로 쓰려면 `views/web/auth/login.php` 에 체크박스를 넣는다.
 - 가입 뒤 바로 로그인되지는 않고 로그인 화면으로 안내한다. 가입 승인을 켠 프로젝트는 승인 안내가 나온다.
+
+### 8-5. 회원의 내 정보·비밀번호 변경·탈퇴 (빌더-206)
+
+화면은 `controllers/web/Myinfo.php` 와 `views/web/myinfo/`, 처리는 `controllers/api/Auth.php` 다. `.env WEB_AUTH_API` 를 켠 프로젝트만 열리고, 메뉴의 "내 정보"는 회원에게만 보인다.
+
+| 화면 | API (POST) | 받는 값 | 횟수 |
+|---|---|---|---|
+| `/myinfo` | `/api/auth/profile` | `form_myinfo_config` 의 칸(이름·전화번호) | – |
+| `/myinfo/password` | `/api/auth/changePassword` | `current_password`·`password`·`password_confirm` | 회원별 300초에 10 |
+| `/myinfo/withdraw` | `/api/auth/withdraw` | `current_password` | 회원별 300초에 5 |
+
+- **대상은 언제나 세션의 회원이다.** 요청의 `user_id` 는 보지 않는다. 회원 정보를 JSON 으로 주는 GET 은 없다(화면은 서버가 그린다). 세 API 는 관리자 주소에서 404 다.
+- **고칠 칸을 더하는 법**: `web_form_config.php` 의 `form_myinfo_config` 에 한 항목을 더한다. 화면과 검사에 함께 생긴다. 회원 표에 있는 칸이면 `Model_User` 의 `nullList`·`strList` 에도 넣는다(없는 칸은 저장하지 않는다). `max_length` 는 표의 칸 길이로 적는다.
+
+```php
+[
+    'field' => 'addr1',
+    'label' => 'lang:user.addr1',
+    'rules' => 'trim|max_length[300]',
+    'form' => true,
+    'attributes' => ['autocomplete' => 'street-address'],
+],
+```
+
+  체크박스는 쓸 수 없다(지금 값을 채우지 않고, 끈 값은 요청에 실리지 않는다). 다른 회원과 겹치면 안 되는 칸은 중복 검사를 따로 넣어야 한다.
+- **스스로 바꾸지 못하는 칸**(등급·아이디·이메일·비밀번호·승인·탈퇴·API 키 등)은 `form_myinfo_config` 에 적어도 `filter_auth_form()` 이 뺀다. 회원 표에 이런 칸을 더하면 그 목록에도 더한다.
+- **이메일**은 보여 주기만 한다. 재설정 링크를 받는 주소라, 열린 세션 하나로 바꾸면 계정을 가져갈 수 있다. 관리자의 내 정보(`api/Users`)와 같은 규칙이다. 열려면 현재 비밀번호와 새 주소의 확인 메일을 함께 요구한다.
+- **비밀번호 변경**: 현재 비밀번호를 같은 요청에서 본다(`passwordCheck` 를 지났는지는 보지 않는다). 새 비밀번호의 규칙은 재설정 폼의 것을 쓴다. 바꾸면 토큰과 세션 ID 를 새로 받아 다른 세션이 끊기고, 모든 자동 로그인(이 브라우저 포함)과 남은 재설정 링크가 지워진다.
+- **탈퇴**: 비밀번호가 맞으면 `withdraw_yn` 을 `Y` 로 하고 세션·토큰·자동 로그인을 끝낸다. 행은 남으므로 같은 아이디·이메일로는 다시 가입하지 못한다. 관리자 화면에 들어가는 등급(`allowedUserCds`)은 403 이고 화면도 없다(마지막 관리자가 사라지지 않게).
+- **요청 제한**: `limit_always` 를 적은 엔드포인트는 로그인한 회원이면 회원 번호로 센다. 토큰을 빼고 보내거나 다시 로그인해도 이어진다. 넘으면 401 과 `Retry-After` 를 준다. `auth.js` 는 이 머리말이 없는 401 을 로그인이 풀린 것으로 보고 화면을 다시 연다(`data-auth-member` 를 적은 폼만).
+- 이 화면들의 HTML 에는 API 토큰을 넣지 않는다. 요청은 세션 쿠키로 확인한다(`key: false`).
 
 ### form 설정 해석 (2026-10-26)
 

@@ -2,6 +2,7 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 /**
  * 인증 폼의 칸. API 가 검사하는 설정(web_form_config 의 form_*_config)을 그대로 그린다 → 설정에 칸을 더하면 화면과 검사에 함께 생긴다.
+ * $values 를 주면 칸을 그 값으로 채운다(내 정보). 비밀번호 칸은 채우지 않는다.
  * 여기서 그리는 종류: text·email·tel·password·date·number·checkbox. 오류 문구는 auth.js 가 {id}-error 에 넣는다
  */
 foreach ($fields as $item):
@@ -21,6 +22,7 @@ foreach ($fields as $item):
 	], 'strlen');
 	if(in_array('required', explode('|', $item['rules'] ?? ''), true)) $attributes['required'] = 'required';
 	$isCheckbox = $type === 'checkbox';
+	if(!$isCheckbox && $type !== 'password' && isset($values[$field])) $attributes['value'] = html_escape((string)$values[$field]);
 	if($isCheckbox) $attributes['value'] = 'Y';
 	$input = '<input class="'.($isCheckbox ? 'form-check-input' : 'form-control').'"'._stringify_attributes($attributes).'>';
 	$label = html_escape(lang($item['label'] ?? $field));

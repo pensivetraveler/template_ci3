@@ -1,5 +1,5 @@
 /*
- * 사용자 페이지의 로그인·가입·로그아웃 폼 (views/web/auth). 빌더 스크립트·jQuery 없이 돈다.
+ * 사용자 페이지의 로그인·가입·로그아웃(views/web/auth)과 내 정보(views/web/myinfo) 폼. 빌더 스크립트·jQuery 없이 돈다.
  * 폼의 값을 action 으로 보내고 오류를 칸 아래에 알린다. 옮길 주소는 서버가 확인해 data-redirect 에 넣은 것만 쓴다
  */
 (function () {
@@ -22,7 +22,7 @@
 
 	/** 칸이 있는 오류는 칸 아래에, 나머지는 폼 위에 */
 	function showErrors(status, body) {
-		// 로그인 전 요청의 401 은 요청 횟수 제한이다
+		// 여기까지 온 401 은 요청 횟수 제한이다
 		if (status === 401) return showAlert(alertBox.dataset.limit);
 
 		const rest = [];
@@ -67,6 +67,8 @@
 			const body = await response.json().catch(() => ({}));
 			// 이미 로그아웃된 사람의 로그아웃은 된 것이다
 			if (response.ok || (response.status === 401 && form.dataset.authForm === 'logout')) finish(body);
+			// 회원 화면에서 요청 제한(Retry-After)이 아닌 401 은 로그인이 풀린 것이다. 다시 열면 서버가 로그인 화면으로 안내한다
+			else if (response.status === 401 && 'authMember' in form.dataset && !response.headers.has('Retry-After')) window.location.reload();
 			else showErrors(response.status, body);
 		} catch (error) {
 			showAlert(alertBox.dataset.failed);

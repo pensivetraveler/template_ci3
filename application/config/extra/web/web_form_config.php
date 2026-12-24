@@ -493,206 +493,37 @@ $config['form_inquiries_config'] = [
 	],
 ];
 
+// 내 정보 화면(views/web/myinfo/index.php)에서 회원이 고칠 수 있는 칸. 화면과 /api/auth/profile 이 함께 쓰고, 여기 없는 칸은 보내도 저장하지 않는다.
+// 등급·아이디·이메일·비밀번호·승인 같은 칸은 적어도 빠진다(filter_auth_form). 칸을 더하는 법: docs/builder/api-hooks.md 8-5
 $config['form_myinfo_config'] = [
-	[
-		'field' => 'student_id',
-		'label' => 'lang:student.student_id',
-		'form' => true,
-		'rules' => 'trim|required_mod[update]',
-		'errors' => [],
-		'type' => 'hidden',
-		'subtype' => 'identifier',
-	],
-	[
-		'field' => 'user_id',
-		'label' => 'lang:user.user_id',
-		'form' => true,
-		'rules' => 'trim|required_mod[update]',
-		'errors' => [],
-		'type' => 'hidden',
-	],
-	[
-		'field' => 'user_cd',
-		'label' => 'lang:user.user_cd',
-		'form' => true,
-		'rules' => 'trim',
-		'type' => 'hidden',
-		'default' => 'USR002',
-	],
-	[
-		'field' => 'id',
-		'label' => 'lang:user.id',
-		// 내 정보에서는 읽기 전용이라 사용자가 고칠 수 없으므로 검증하지 않는다 (중복은 모델 uniqueKeyList 검사가 막음)
-		'rules' => 'trim',
-		'form' => true,
-		'errors' => [],
-		'type' => 'text',
-		'subtype' => 'readonly',
-		'icon' => 'ri-user-line',
-		'form_text' => 'Please enter at least 4 characters',
-		'attributes' => [
-			'autocapitalize' => 'none',
-			'autocomplete' => 'off',
-			'placeholder' => '아이디를 입력하세요',
-		],
-		'form_attributes' => [
-			'editable' => false,
-			'with_btn' => false,
-		],
-	],
-	[
-		'field' => 'password',
-		'label' => 'lang:user.password',
-		'rules' => 'trim|required_mod[create]|min_length[4]|max_length[15]|strong_password',
-		'form' => true,
-		'errors' => [],
-		'category' => 'group',
-		'type' => 'password',
-		'icon' => 'svg:ri-lock-password-line',
-		'form_text' => 'Please enter 4 to 15 characters, including letters and numbers',
-		'attributes' => [
-			'autocomplete' => 'new-password',
-			'placeholder' => 'Password Dots',
-		],
-		'form_attributes' => [
-			'detect_changed' => true,
-		],
-		'group' => 'user_password',
-		'group_attributes' => [
-			'envelope_name' => false,
-			'label' => 'lang:user.password',
-			'form_text' => '',
-			'type' => 'new_password',
-			'key' => 'password',
-		],
-	],
-	[
-		'field' => 'password_confirm',
-		'label' => 'lang:user.password_confirm',
-		'rules' => 'trim|required_mod[create]|password_matches[password]',
-		'form' => true,
-		'errors' => [],
-		'category' => 'group',
-		'type' => 'password',
-		'subtype' => 'password_confirm',
-		'icon' => 'svg:ri-lock-password-fill',
-		'form_text' => 'Please Repeat The Password',
-		'attributes' => [
-			'autocomplete' => 'new-password',
-			'placeholder' => 'Password Dots',
-		],
-		'form_attributes' => [
-			'detect_changed' => true,
-		],
-		'group' => 'user_password',
-		'group_attributes' => [
-			'key' => 'password_confirm',
-		],
-	],
 	[
 		'field' => 'name',
 		'label' => 'lang:user.name',
-		'rules' => 'trim|required',
+		'rules' => 'trim|required|max_length[30]',
 		'form' => true,
-	],
-	[
-		'field' => 'email',
-		'label' => 'lang:user.email',
-		'rules' => 'trim|required|is_unique[user.email.user_id]',
-		'form' => true,
-		'type' => 'text',
-		'subtype' => 'readonly',
-		'icon' => 'ri-font-family',
-		'attributes' => [
-			'placeholder' => 'Enter The User Email',
-		],
-		'form_attributes' => [
-			'editable' => false,
-			'with_btn' => false,
-		],
+		'attributes' => ['autocomplete' => 'name'],
 	],
 	[
 		'field' => 'tel',
 		'label' => 'lang:user.tel',
+		'rules' => 'trim|required|max_length[20]',
 		'form' => true,
-		'rules' => 'trim|required',
-		'errors' => [],
 		'type' => 'tel',
-		'subtype' => 'cleave-hp',
-		'icon' => null,
-		'form_text' => '',
-		'attributes' => [],
-		'default' => '',
-		'list_attributes' => [],
-	],
-	[
-		'field' => 'code',
-		'label' => 'lang:student.code',
-		'form' => true,
-		'rules' => 'trim|required',
-		'errors' => [],
-		'subtype' => 'readonly',
-		'icon' => null,
-		'form_text' => '',
-		'attributes' => [],
-		'default' => '',
-		'list_attributes' => [],
-	],
-	[
-		'field' => 'grade',
-		'label' => 'lang:student.grade',
-		'form' => true,
-		'rules' => 'trim|required',
-		'errors' => [],
-		'type' => 'select',
-		'subtype' => 'selectpicker',
-		'attributes' => [
-			'placeholder' => 'Select The Grade',
-		],
-		'option_attributes' => [
-			'option_type' => 'field',
-		],
-		'default' => '',
-		'list_attributes' => [],
-	],
-	[
-		'field' => 'disabilities_yn',
-		'label' => 'lang:student.disabilities_yn',
-		'form' => true,
-		'rules' => 'trim',
-		'errors' => [],
-		'type' => 'checkbox',
-		'subtype' => 'single',
-		'option_attributes' => [
-			'option_type' => 'static',
-			'option_data' => [
-				'Y' => 'lang:student.disabilities_yn',
-			],
-		],
-		'form_attributes' => [
-			'detect_changed' => true,
-		],
-		'default' => '',
-		'list_attributes' => [],
-	],
-	[
-		'field' => 'aac_yn',
-		'label' => 'lang:student.aac_yn',
-		'form' => true,
-		'rules' => 'trim',
-		'errors' => [],
-		'type' => 'checkbox',
-		'subtype' => 'single',
-		'option_attributes' => [
-			'option_type' => 'static',
-			'option_data' => [
-				'Y' => 'lang:student.aac_yn',
-			],
-		],
-		'form_attributes' => [
-			'detect_changed' => true,
-		],
-		'default' => '',
-		'list_attributes' => [],
+		'attributes' => ['autocomplete' => 'tel'],
 	],
 ];
+
+// 탈퇴 (/api/auth/withdraw)
+$config['form_withdraw_config'] = [
+	[
+		'field' => 'current_password',
+		'label' => 'lang:member.current_password',
+		'rules' => 'required',
+		'type' => 'password',
+		'attributes' => ['autocomplete' => 'current-password'],
+	],
+];
+
+// 비밀번호 변경 (/api/auth/changePassword). 새 비밀번호의 규칙은 재설정과 같은 것을 쓴다
+$config['form_change_password_config'] = array_merge($config['form_withdraw_config'], $config['form_reset_password_config']);
+$config['form_change_password_config'][1]['label'] = 'lang:member.new_password';

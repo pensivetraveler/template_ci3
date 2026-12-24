@@ -1199,6 +1199,12 @@ abstract class RestController extends \MY_Controller {
             $api_key = $this->input->ip_address();
         }
 
+        // limit_always 는 로그인한 회원이면 회원 번호로 센다. 토큰·IP 로 세면 토큰을 빼고 보내거나 다시 로그인할 때마다 새로 세었다 (빌더-206)
+        if ( ! empty($this->methods[$controller_method]['limit_always']) && $this->auth_override !== TRUE && $this->session->userdata('user_id'))
+        {
+            $api_key = 'user:'.$this->session->userdata('user_id');
+        }
+
         if (isset($this->methods[$controller_method]['limit']) === FALSE )
         {
             // Everything is fine
@@ -1266,6 +1272,8 @@ abstract class RestController extends \MY_Controller {
             // The limit has been exceeded
             if ($result->count >= $limit)
             {
+                // 화면이 로그인이 풀린 401 과 구별한다
+                $this->output->set_header('Retry-After: '.max(1, $result->hour_started + $time_limit - time()));
                 return FALSE;
             }
 

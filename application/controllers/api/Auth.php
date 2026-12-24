@@ -444,17 +444,96 @@ class Auth extends Common
         ]);
     }
 
+    /**
+     * 자기 정보를 바꾸는 엔드포인트(profile·changePassword·withdraw)의 대상. 언제나 세션의 회원이고 요청의 번호는 보지 않는다.
+     * 관리자 주소로는 받지 않는다(관리자의 내 정보는 api/Users)
+     */
+    private function getMember(): object
+    {
+        if($this->flag !== 'web') show_404();
+        $user = $this->Model->getDataWhere([], ['user_id' => $this->session->userdata('user_id')]);
+        if(!is_object($user) || $user->withdraw_yn === 'Y') $this->response(['code' => FORBIDDEN_ACCESS]);
+        return $user;
+    }
+
+    /**
+     * 폼 설정에 있는 칸만 골라 검사하고 돌려준다. 보내지 않은 칸은 결과에 없다.
+     * 검사한 값과 저장할 값이 같도록 본문을 한 번만 읽는다(JSON·폼)
+     */
+    private function getMemberForm(string $configName, string $form): array
+    {
+        $items = filter_auth_form($this->config->item($configName) ?: [], $form);
+        $this->config->set_item($configName, $items);
+        $fields = array_fill_keys(array_column($items, 'field'), '');
+
+        $data = array_map(function ($value) {
+            return is_scalar($value) ? (string)$value : '';
+        }, array_intersect_key($this->getRequestBody('post'), $fields));
+        $this->validateFormRules($configName, $data + $fields);
+        return $data;
+    }
+
+    /** 현재 비밀번호는 바꾸는 요청 안에서 본다. passwordCheck 를 지났는지는 믿지 않는다 */
+    private function confirmCurrentPassword(object $user, array $data): void
+    {
+        if(custom_password_verify($data['current_password'], $user->password, PASSWORD_DECRYPTABLE)) return;
+        $this->responseError([
+            'location' => __METHOD__,
+            'param' => 'current_password',
+            'type' => 'password',
+            'msg' => lang('member.wrong_password'),
+        ], ['code' => PASSWORD_IS_NOT_MATCHED]);
+    }
+
+    /** 내 정보 수정. 저장하는 칸은 web_form_config 의 form_myinfo_config 뿐이다 */
+    public function profile_post()
+    {
+        $user = $this->getMember();
+        $data = array_map('trim', $this->getMemberForm('form_myinfo_config', 'myinfo'));
+
+        if($this->Model->modData($data, ['user_id' => $user->user_id]) === false) $this->response(['code' => INTERNAL_SERVER_ERROR]);
+        if(isset($data['name'])) $this->session->set_userdata('name', $data['name']);
+
+        $this->response(['code' => DATA_EDITED]);
+    }
+
+    /** 비밀번호 변경. 다른 기기의 로그인과 모든 자동 로그인을 끝내고 이 세션만 새 토큰으로 잇는다 */
+    public function changePassword_post()
+    {
+        $user = $this->getMember();
+        $data = $this->getMemberForm('form_change_password_config', 'change_password');
+        $this->confirmCurrentPassword($user, $data);
+
+        if($this->Model->modData(['password' => create_hash($data['password'])], ['user_id' => $user->user_id]) === false) {
+            $this->response(['code' => INTERNAL_SERVER_ERROR]);
+        }
+
+        $this->db->where('user_id', $user->user_id)->delete($this->Model_User_Autologin->table);
+        delete_cookie($this->config->item('autologin_cookie_name') ?: 'autologin');
+        // 바꾸기 전에 받은 재설정 링크도 쓰지 못하게 한다
+        if($this->db->table_exists('password_reset')) $this->db->where('user_id', $user->user_id)->delete('password_reset');
+        // 토큰은 회원당 하나라 새로 받으면 다른 세션이 모두 끊긴다. 세션 ID 도 바뀐다
+        $this->startUserSession($user);
+
+        $this->response(['code' => DATA_EDITED]);
+    }
+
+    /** 탈퇴. 관리자 화면에 들어가는 계정은 받지 않는다(마지막 관리자가 사라지지 않게 관리자 화면에서 처리) */
     public function withdraw_post()
     {
-        $this->Model->modData([
+        $user = $this->getMember();
+        if(is_admin_screen_grade((string)$user->user_cd)) $this->response(['code' => FORBIDDEN_ACCESS, 'msg' => lang('member.admin_withdraw')]);
+        $this->confirmCurrentPassword($user, $this->getMemberForm('form_withdraw_config', 'withdraw'));
+
+        if($this->Model->modData([
             'withdraw_yn' => 'Y',
             'withdraw_dt' => date('Y-m-d'),
         ], [
-            'user_id' => $this->session->userdata('user_id'),
-        ]);
+            'user_id' => $user->user_id,
+        ]) === false) $this->response(['code' => INTERNAL_SERVER_ERROR]);
 
         $this->Model_User_Autologin->delData([
-            'user_id' => $this->session->userdata('user_id'),
+            'user_id' => $user->user_id,
         ]);
 
         $this->destroyUserData();

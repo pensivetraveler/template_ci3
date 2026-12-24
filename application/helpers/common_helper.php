@@ -454,7 +454,7 @@ if ( ! function_exists('password_reset_mail_ready'))
 if ( ! function_exists('filter_auth_form'))
 {
     /**
-     * 가입 필드 설정에 맞춰 가입·찾기 폼 항목을 고른다 (signup, find_id, find_password).
+     * 가입 필드 설정에 맞춰 가입·찾기·내 정보 폼 항목을 고른다 (signup, find_id, find_password, myinfo).
      * 이메일을 쓰지 않으면 아이디 찾기는 이름·전화번호로 확인한다.
      */
     function filter_auth_form(array $items, string $form): array
@@ -463,10 +463,28 @@ if ( ! function_exists('filter_auth_form'))
         if (!signup_field_enabled('email') && $form !== 'find_id') $except[] = 'email';
         if (!signup_field_enabled('tel')) $except[] = 'tel';
         if ($form === 'find_id') $except[] = signup_field_enabled('email') ? 'name' : 'email';
+        // 내 정보에서 회원이 스스로 바꿀 수 없는 칸. 폼 설정에 잘못 적어도 저장하지 않는다.
+        // 이메일은 재설정 링크를 받는 주소라 바꾸면 계정을 가져갈 수 있다. 비밀번호는 현재 비밀번호를 확인하는 changePassword 로만 바꾼다
+        if ($form === 'myinfo') array_push($except, 'user_id', 'user_cd', 'id', 'email', 'password', 'password_confirm', 'user_api_key',
+            'approve_yn', 'withdraw_yn', 'withdraw_dt', 'del_yn', 'memo', 'created_id', 'created_dt', 'updated_id', 'updated_dt');
 
         return array_values(array_filter($items, function ($item) use ($except) {
             return !in_array($item['field'] ?? '', $except, true);
         }));
+    }
+}
+
+if ( ! function_exists('is_admin_screen_grade'))
+{
+    /**
+     * 관리자 화면에 들어갈 수 있는 등급인지 (admin_base_config 의 allowedUserCds). 사용자 페이지는 관리자 설정을 읽지 않으므로 그 파일을 따로 읽는다
+     */
+    function is_admin_screen_grade(string $userCd): bool
+    {
+        $CI =& get_instance();
+        $CI->config->load('extra/admin/admin_base_config', true, true);
+        $config = $CI->config->item('extra/admin/admin_base_config') ?: [];
+        return in_array($userCd, $config['platform_config']['allowedUserCds'] ?? ['USR000', 'USR001', 'USR002'], true);
     }
 }
 
