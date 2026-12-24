@@ -21,6 +21,7 @@ v4 브랜치가 있다(2026-12-04, v3.1 태그에서, [template-audit.md](templa
 - **v4**: 컴포넌트화 개발([builder/componentization-review.md](builder/componentization-review.md) 7-1).
 - **v5**(2026-12-24, v4.0 태그 뒤 v4 에서): 사용자 페이지 개발([builder/v5-web-pages.md](builder/v5-web-pages.md)). v4 는 이때부터 수정만 받는다.
 - **v6**(2026-12-24, v5 태그 전에 v5 에서 — 편집기의 첫 부분은 쇼핑·결제를 쓰지 않는다): 시각 빌더 개발([builder/v6-visual-builder.md](builder/v6-visual-builder.md)). v5 의 변경을 계속 가져온다.
+- **v7**(2026-12-25, v6 태그 전에 v6 에서 — v6 의 감사 범위를 늘리지 않고 시작한다): 개발 문서 양식과 다른 언어([builder/v7-docs-and-languages.md](builder/v7-docs-and-languages.md)). v6 의 변경을 계속 가져온다.
 - 작업 트리는 `scripts/worktree-setup.sh 빌더-N v5` 처럼 대상 브랜치를 둘째 인자로 준다(없으면 v3).
 - 상위 세션의 v4 합치기·v3 → v4 merge 는 4장 "v4 통합".
 
@@ -31,7 +32,7 @@ v4 브랜치가 있다(2026-12-04, v3.1 태그에서, [template-audit.md](templa
 
 ## 3. 하위 세션 절차
 
-1. **작업 트리 만들기**: 원래 체크아웃에서 `scripts/worktree-setup.sh 빌더-N [v3|v4|v5|v6]`을 실행한다(대상 브랜치는 상위 세션이 정한다, 기본 v3).
+1. **작업 트리 만들기**: 원래 체크아웃에서 `scripts/worktree-setup.sh 빌더-N [v3|v4|v5|v6|v7]`을 실행한다(대상 브랜치는 상위 세션이 정한다, 기본 v3).
    - 대상 브랜치 최신에서 브랜치를 만들고 의존 파일을 잇는다.
    - 이미 만든 작업 트리 안에서는 인자 없이 실행한다.
    - 그 뒤 모든 명령은 작업 트리 안에서 한다.
@@ -74,6 +75,7 @@ stash 는 작업 트리끼리 같이 쓰므로 맨 `git stash`/`git stash pop`�
 3. **감사 단계**: v4 는 태그 `v4.N`([template-audit.md](template-audit.md) 1-1).
 4. **v5**: 같은 방식으로 작업 트리 `.claude/worktrees/v5` 에서 합친다. 수정은 v3 → v4 → v5 → v6 순서로 merge 해 가져간다(거꾸로는 금지). 태그는 `v5.N`.
 5. **v6**: 같은 방식으로 작업 트리 `.claude/worktrees/v6` 에서 합친다. v5 에 합칠 때마다 `git merge v5` 로 가져온다.
+6. **v7**: 같은 방식으로 작업 트리 `.claude/worktrees/v7` 에서 합친다. v6 에 합칠 때마다 `git merge v6` 로 가져온다.
 
 ## 5. 작업 트리와 시험 서버
 
