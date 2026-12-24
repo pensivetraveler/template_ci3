@@ -59,6 +59,26 @@ class WebAccessTest extends ApiTestCase
         }
         self::writeDemo('views/web/webview/index.php', 'view:webview');
 
+        // 기준 메서드 index 를 redirectUri 로만 정한 화면
+        self::makeDemo('webmove', ['route' => ['category' => 'page', 'type' => 'page', 'subtype' => 'base', 'methods' => ['index' => $screen + ['access' => 'public', 'properties' => ['redirectUri' => 'home']]]]], '', 'web');
+
+        // 목록은 회원에게 열고 딸린 폼·상세는 등급을 좁힌 화면. downloader 는 methods 에 적지 않았다
+        $secret = [['field' => 'demo_id', 'type' => 'hidden', 'subtype' => 'identifier'], ['field' => 'secret', 'label' => 'secret-label']];
+        $child = $list + ['access' => 'member', 'properties' => ['formExist' => true, 'formConfig' => 'webside', 'viewConfig' => 'webside']];
+        self::makeDemo('webside', [
+            'route' => [
+                'category' => 'page', 'type' => 'page', 'subtype' => 'base', 'properties' => ['baseMethod' => 'list'],
+                'methods' => [
+                    'list' => $child,
+                    'board' => $screen + ['access' => 'member', 'widgets' => [['id' => 'side', 'component' => 'block.list', 'settings' => ['resource' => 'webside']]]],
+                    'add' => ['category' => 'form', 'type' => 'base', 'mode' => 'create', 'access' => ['USR000']],
+                    'edit' => ['category' => 'form', 'type' => 'base', 'mode' => 'update', 'access' => ['USR000']],
+                    'view' => ['category' => 'view', 'type' => 'base', 'access' => ['USR000']],
+                ],
+            ],
+            'list' => $fields, 'form' => $secret, 'view' => $secret,
+        ], '    public function downloader($key = 0) { echo "own-downloader"; }', 'web');
+
         // 옮길 곳이 자기 자신인 화면
         self::makeDemo('weblegacy', [
             'route' => [
@@ -149,6 +169,30 @@ class WebAccessTest extends ApiTestCase
 
         $body = $client->request('GET', '/'.self::CLASS_NAME)->body;
         foreach (['openlist', 'memberlist', 'newform'] as $id) $this->assertStringContainsString("data-widget=\"$id\"", $body);
+    }
+
+    /** 목록에 저절로 붙는 옆 폼·모달 상세도 그 화면(add·edit·view)의 access 를 따른다 */
+    public function testListChildrenFollowAccess(): void
+    {
+        [$member] = self::makeUser('USR010');
+        $clients = [[$this->login($member), false], [$this->systemAdmin(), true]];
+        foreach ($clients as [$client, $isOpen]) {
+            foreach (['list', 'board', 'fragment/list/list-table?layout=fragment', 'fragment/board/side?layout=fragment'] as $path) {
+                $response = $client->request('GET', "/webside/$path");
+                $this->assertSame(200, $response->status, $path.substr($response->body, -300));
+                $this->assertSame($isOpen, strpos($response->body, 'secret') !== false, $path);
+            }
+            $this->assertSame($isOpen ? 200 : 403, $client->request('GET', '/webside/add')->status);
+        }
+    }
+
+    /** 컨트롤러가 재정의한 첨부 받기도 methods 에 없으면 열리지 않는다. 기준 화면 index 는 redirectUri 만으로도 된다 */
+    public function testCommonMethodAndConfigIndex(): void
+    {
+        $response = $this->systemAdmin()->request('GET', '/webside/downloader/1');
+        $this->assertSame(404, $response->status);
+        $this->assertStringNotContainsString('own-downloader', $response->body);
+        foreach (['/webmove', '/webmove/index'] as $path) $this->assertStringEndsWith('/home', self::location((new ApiClient())->request('GET', $path)), $path);
     }
 
     public function testFragmentFollowsAccess(): void

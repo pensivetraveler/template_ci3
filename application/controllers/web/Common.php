@@ -11,6 +11,9 @@ class Common extends MY_Builder_WEB
     /** 컨트롤러가 다시 만들지 않아도 methods 에 적으면 열리는 빌더의 화면 함수 */
     private const BUILDER_SCREENS = ['blank', 'list', 'view', 'add', 'edit'];
 
+    /** 없는 함수 이름. 바탕 클래스의 _remap 이 설정(widgets·perform·redirectUri)으로 처리한다 */
+    private const CONFIG_SCREEN = '-config';
+
     /** @var string|array 지금 화면을 누가 여는지 (get_route_access) */
     protected $access = [];
 
@@ -46,7 +49,8 @@ class Common extends MY_Builder_WEB
             $query = (string)($_SERVER['QUERY_STRING'] ?? '');
             redirect($this->defaultController.($query === '' ? '' : '?'.$query));
         }
-        if(empty($this->routeConfig) || $this->methodNotInRoute) $this->denyUnknownScreen();
+        // methodNotInRoute 는 공통 메서드(downloader)를 세지 않으므로 직접 본다
+        if(empty($this->routeConfig) || !isset($this->routeConfig['methods'][$this->blockScreenMethod()])) $this->denyUnknownScreen();
 
         if($this->fragment === null) {
             $method = $this->findScreenFunction($method);
@@ -66,14 +70,23 @@ class Common extends MY_Builder_WEB
             $baseMethod = $this->routeConfig['properties']['baseMethod'];
             // 바탕 클래스의 index 는 기준 메서드로 옮기거나 그 함수를 부른다. 기준 메서드가 index 면 자기를 끝없이 부른다
             if($this->isScreenFunction('index')) return 'index';
-            if($baseMethod === 'index') return $this->hasWidgets() || is_file(VIEWPATH."web/{$this->router->class}/index.php") ? 'blank' : '';
+            if($baseMethod === 'index') {
+                if($this->hasConfigScreen()) return self::CONFIG_SCREEN;
+                return is_file(VIEWPATH."web/{$this->router->class}/index.php") ? 'blank' : '';
+            }
             if($this->routeConfig['properties']['noIndex']) return 'index';
             $method = $baseMethod;
         }
 
         if(method_exists($this, $method)) return in_array($method, self::BUILDER_SCREENS, true) || $this->isScreenFunction($method) ? $method : '';
+        return $this->hasConfigScreen() ? $method : '';
+    }
+
+    /** 함수 없이 설정만으로 그리거나 옮기는 화면인지 */
+    private function hasConfigScreen(): bool
+    {
         $properties = $this->methodConfig['properties'];
-        return $this->hasWidgets() || !empty($properties['perform']) || !empty($properties['redirectUri']) ? $method : '';
+        return $this->hasWidgets() || !empty($properties['perform']) || !empty($properties['redirectUri']);
     }
 
     /** 화면 컨트롤러(이 클래스 말고)에 적은 함수인지 */
@@ -123,15 +136,52 @@ class Common extends MY_Builder_WEB
         return [];
     }
 
-    /** 화면을 여는 권한은 checkLoggedIn 이 access 로 보았다 */
+    /** 화면을 여는 권한은 checkLoggedIn 이 access 로 보았다. 목록은 딸린 화면의 access 도 본다 */
     protected function setupPlatformPage()
     {
+        if($this->methodConfig['category'] !== 'list') return;
+        $this->pageAuth = $this->getListAuth($this->router->class);
+        $this->limitListChildren();
+    }
+
+    private function canOpen(string $class, string $method): bool
+    {
+        return is_route_access_allowed(get_route_access($this->resourceLoader->routeEntry($class), $method), $this->getUserCd());
+    }
+
+    /** 목록의 버튼·옆 폼 권한: 등록은 add, 수정·삭제는 edit 화면의 access. 적지 않은 화면은 회원만 */
+    private function getListAuth(string $class): string
+    {
+        $auth = INIT_AUTH_CHAR;
+        foreach (['create' => 'add', 'update' => 'edit', 'delete' => 'edit'] as $mode => $method) {
+            if(!$this->canOpen($class, $method)) $auth = modify_auth_char($mode, $auth, 0);
+        }
+        return $auth;
+    }
+
+    /** 열 수 없는 옆 폼(add·edit 둘 다)과 모달 상세(view)는 목록에 붙이지 않는다. 폼 설정이 HTML 에 함께 나가기 때문이다 */
+    private function limitListChildren(): void
+    {
+        $properties = &$this->methodConfig['properties'];
+        if(!is_auth_avaliable('create', $this->pageAuth) && !is_auth_avaliable('update', $this->pageAuth)) {
+            $properties['formExist'] = false;
+            $properties['formConfig'] = '';
+        }
+        if(!$this->canOpen($this->router->class, 'view')) $properties['viewConfig'] = '';
+    }
+
+    protected function dropBlockSideForm(): void
+    {
+        $this->limitListChildren();
+        parent::dropBlockSideForm();
     }
 
     /** 다른 화면의 블록은 그 화면을 열 수 있는 사람에게만 보인다 */
     protected function getResourceAuth(string $class, string $method, string $baseMethod): ?string
     {
-        return is_route_access_allowed(get_route_access($this->resourceLoader->routeEntry($class), $method), $this->getUserCd()) ? INIT_AUTH_CHAR : null;
+        if(!$this->canOpen($class, $method)) return null;
+        $category = $this->resourceLoader->routeEntry($class)['methods'][$method]['category'] ?? '';
+        return $category === 'list' ? $this->getListAuth($class) : INIT_AUTH_CHAR;
     }
 
     /** 같은 class 라도 화면마다 access 가 다르다 */
