@@ -178,43 +178,25 @@ trait BuilderApiValidationTrait
                 }
 
                 if($attr['group_repeater']) {
-                    if($enveloped) {
-                        foreach ($targetData as $i => $item) {
-                            foreach ($item as $field => $value) {
-                                if(empty($value)) {
-                                    unset($targetData[$i]);
-                                    break;
-                                }
-                            }
+                    $rows = $targetData;
+                    if(!$enveloped) {
+                        // field[행 번호] 로 온 값을 행으로 모은다. 행을 지운 화면은 번호가 띄엄띄엄 온다
+                        $rows = [];
+                        foreach ($targetData as $field => $values) {
+                            foreach ((array)$values as $i => $value) $rows[$i][$field] = $value;
                         }
-                        $targetData = array_values($targetData);
-                        for($i = 0; $i < count($targetData); $i++) {
-                            $this->form_validation->set_data($targetData[$i]);
-                            if($this->form_validation->run() === false) {
-                                $errors = array_merge(
-                                    $errors,
-                                    $this->setValidateFormErrors(validation_errors_array(), $method, $group, $attr, $i),
-                                );
-                            }
-                        }
-                    }else{
-                        $cnt = 0;
-                        foreach ($targetData as $field => $value) {
-//							$targetData[$field] = array_values($value);
-                            if($cnt === 0) $cnt = count($value);
-                            $cnt = min($cnt, count($value));
-                        }
-
-                        for($i = 0; $i < $cnt; $i++) {
-                            $item = [];
-                            foreach ($targetData as $k => $v) $item[$k] = $v[$i];
-                            $this->form_validation->set_data($item);
-                            if($this->form_validation->run() === false) {
-                                $errors = array_merge(
-                                    $errors,
-                                    $this->setValidateFormErrors(validation_errors_array(), $method, $group, $attr, $i),
-                                );
-                            }
+                    }
+                    foreach ($rows as $i => $row) {
+                        if($enveloped && $this->isBlankRepeaterRow($row, $groupConfig, $_FILES[$group]['name'][$i] ?? [])) continue;
+                        // 행마다 새로 검사한다. 앞 행의 오류와 값이 남으면 뒤 행의 오류가 되거나, 뒤 행에 빠진 칸이 앞 행의 값으로 통과한다 (빌더-279)
+                        $this->form_validation->reset_validation();
+                        $this->form_validation->set_data($row);
+                        $this->form_validation->set_rules(set_array_checkbox_rule_fields($groupConfig, $row));
+                        if($this->form_validation->run() === false) {
+                            $errors = array_merge(
+                                $errors,
+                                $this->setValidateFormErrors($this->form_validation->error_array(), $method, $group, $attr, $i),
+                            );
                         }
                     }
                 }else{
@@ -258,6 +240,32 @@ trait BuilderApiValidationTrait
         }
 
         return $data;
+    }
+
+    /**
+     * 새로 더하고 채우지 않은 반복 행인지: 모든 칸이 비었거나 화면의 처음 값 그대로이고, 고른 파일도 없다.
+     * 처음 값은 설정의 default, 없는 select 는 브라우저가 고르는 첫 선택지다.
+     * 검사만 건너뛴다. 행은 요청 값에 남으므로 저장하는 컨트롤러가 버릴지 정한다
+     */
+    protected function isBlankRepeaterRow($row, array $groupConfig, $files): bool
+    {
+        if(!is_array($row) || count(array_filter((array)$files))) return false;
+
+        $initials = [];
+        foreach ($groupConfig as $item) {
+            $default = (string)($item['default'] ?? '');
+            if(($item['type'] ?? '') === 'select' && ($default === '' || !empty($item['form_attributes']['set_default_first']))) {
+                $default = (string)key($item['options'] ?? []);
+            }
+            $initials[$item['field']] = $default;
+        }
+        foreach ($row as $field => $value) {
+            if($value === [] || $value === ['']) continue; // 모두 해제한 다중 체크박스
+            if(is_array($value)) return false;
+            $value = trim((string)$value);
+            if($value !== '' && $value !== ($initials[$field] ?? '')) return false;
+        }
+        return true;
     }
 
     protected function setValidateFormErrors($errors, $method, $group = 'base', $attr = [], $i = 0)

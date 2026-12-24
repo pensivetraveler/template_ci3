@@ -381,7 +381,7 @@ JS 가 직접 읽는 attributes:
 
 같은 그룹의 `group_attributes` 는 첫 항목 값에 이후 항목 값이 누적 병합되므로(`setFormData()`) **공통 설정은 첫 항목에** 두고 뒤 항목에는 `key` 만 둔다.
 
-> **주의** — 서버 `validateFormRules()` 는 반대로 그룹의 **마지막 항목** `group_attributes` 만 본다. `envelope_name`/`group_repeater` 를 첫 항목에만 두면 서버에서는 non-envelope 로 처리되므로, 검증이 필요한 그룹은 이 값을 마지막 항목에도 둔다.
+서버 `validateFormRules()` 도 같은 순서로 누적 병합한다.
 
 ### 7-2. name / id
 
@@ -433,9 +433,13 @@ JS 가 직접 읽는 attributes:
 |---|---|---|
 | base | 최상위 필드 | `field` |
 | envelope, non-repeater | `data[group]` | `group[field]` |
-| envelope, repeater | `data[group][i]` — **값이 하나라도 비어있는 행은 검증에서 제외** | `group[i][field]` |
-| non-envelope, repeater | 최상위 `field[i]` 들을 행으로 재조립. **주의** — 루프 범위가 한 행 더 많음 | `field[i]` |
+| envelope, repeater | `data[group][i]` — 행마다 따로. 채우지 않은 행은 건너뛰고, 일부만 채운 행은 검사한다(아래) | `group[i][field]` |
+| non-envelope, repeater | 최상위 `field[i]` 들을 행 번호로 모아 행마다. 빈 행도 검사한다 | `field[i]` |
 | non-envelope, non-repeater | 최상위 필드 | `field` |
+
+반복 묶음의 `i` 는 화면이 보낸 행 번호 그대로다(중간 행을 지우면 띄엄띄엄).
+
+**채우지 않은 행**(`isBlankRepeaterRow()`): 모든 칸이 비었거나 화면의 처음 값(`default`, 없는 select 는 첫 선택지) 그대로이고, 고른 파일이 없는 행이다. `repeater_id` 같은 숨은 칸에 값이 있으면 채운 행이다. 검사만 건너뛰고 요청 값에서 빼지는 않으므로, **저장하는 컨트롤러가 이런 행을 버리거나 받을지 정해야 한다**. 서버가 모르는 처음 값(select 의 `option_type` `api`·`script`, 화면 JS 가 넣는 값)은 채운 것으로 보므로, 그런 칸에는 빈 선택지를 두거나 `default` 를 적는다.
 
 `deleteRepeater()`(`app-page-common.js`)는 행의 `data-group-field` 값들을 `PATCH {API}/deleteRepeater/{identifier}` 로 보내지만 서버 `deleteRepeater_patch()` 는 `DATA_DELETED` 만 응답하는 스텁이다. 실제 삭제는 컨트롤러에서 오버라이드해야 한다.
 
