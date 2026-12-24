@@ -116,7 +116,7 @@ return [
                         'limit' => ['component_prop' => 'block.log-list.limit'],
                         'interval' => ['component_prop' => 'block.log-list.interval'],
                         // 컨트롤러에 메서드가 없을 때 대신 부를 PHP 메서드 이름 (_remap)
-                        'perform' => ['type' => 'string', 'ref' => 'function_name'],
+                        'perform' => ['type' => 'string', 'ref' => 'function_name', 'callable' => 'controller_methods'],
                         'redirectUri' => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_/-]*$', 'structure' => true],
                         // method_form_article_config·method_excel_base_config 의 미구현 키
                         'editor' => ['type' => 'object', 'props' => ['type' => ['type' => 'string', 'ref' => 'structure_name'], 'imageUpload' => ['type' => 'bool']]],
