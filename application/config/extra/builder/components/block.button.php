@@ -15,5 +15,9 @@ return [
         'new_tab' => ['type' => 'bool', 'default' => false],
     ],
     'render' => ['path' => 'block', 'view' => 'block_button'],
+    'controls' => [
+        'groups' => ['content' => ['text', 'url', 'new_tab'], 'style' => ['style', 'align']],
+        'sample' => ['text' => 'Button', 'url' => '/'],
+    ],
     'save' => [],
 ];

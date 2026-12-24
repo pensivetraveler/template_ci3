@@ -14,17 +14,6 @@ class PageEditor extends Common
 {
     private const PLATFORM = 'web';
 
-    /**
-     * 넣을 수 있는 블록과 처음 값. 필수 칸을 채워 두어 넣자마자 저장된다.
-     * 이름·견본을 블록 정의의 controls 로 옮기는 것은 V4 (문서 3-7)
-     */
-    private const NEW_BLOCKS = [
-        'block.text' => ['title' => 'new_title', 'html' => 'new_html'],
-        'block.image' => ['src' => '/public/assets/web/img/sample.svg', 'alt' => 'new_alt'],
-        'block.button' => ['text' => 'new_button', 'url' => '/'],
-        'block.repeat' => ['columns' => 3, 'items' => [['title' => 'new_item', 'text' => 'new_item_text'], ['title' => 'new_item', 'text' => 'new_item_text'], ['title' => 'new_item', 'text' => 'new_item_text']]],
-    ];
-
     /** @var array 고칠 수 있는 화면 ['class/method' => 메서드 설정] */
     private array $screens = [];
     /** 고칠 화면 'class/method'. 목록이면 '' */
@@ -112,7 +101,6 @@ class PageEditor extends Common
             // 첫 저장 전에는 파일 화면을 띄운다. 편집자가 방문자와 다르게 보는 화면(비로그인 전용 등)은 띄우지 않는다
             'isPublic' => ($this->screens[$this->screen]['access'] ?? null) === 'public',
             'blocks' => $this->getBlockDefinitions(),
-            'newBlocks' => $this->getNewBlocks(),
             'fields' => $this->getScreenFields(),
         ]]);
         $this->addCSS[] = base_url('public/assets/builder/css/editor.css');
@@ -132,26 +120,42 @@ class PageEditor extends Common
         return '/'.preg_replace('~/index$~D', '', $screen);
     }
 
-    /** 속성 입력을 만들 블록 정의 [이름 => {title, props}] */
+    /**
+     * 편집기가 쓰는 블록 정의 [이름 => {title, description, props, labels, controls, sample}].
+     * 정의에 controls 가 있는 블록만 넣을 수 있고, 그 블록만 sample(처음 값)이 있다.
+     */
     private function getBlockDefinitions(): array
     {
         $files = Resource_checker::readDefinitionFiles(Resource_checker::componentDirs(self::PLATFORM));
+        $labels = $this->getBlockLabels();
         $list = [];
-        foreach ($files as $name => $item) {
+        // 블록 패널의 차례는 이름을 적은 차례다. 이름이 없는 블록은 그 뒤에 온다
+        foreach (array_replace(array_intersect_key($labels, $files), $files) as $name => $item) {
             if(strpos($name, 'block.') !== 0 || $name === 'block._base') continue;
-            $list[$name] = ['title' => $item['title'] ?? $name, 'props' => array_merge($files[$item['extends'] ?? '']['props'] ?? [], $item['props'] ?? [])];
+            $label = $labels[$name] ?? [];
+            $controls = $item['controls'] ?? null;
+            $list[$name] = [
+                'title' => $label['title'] ?? $item['title'] ?? $name,
+                'description' => $label['description'] ?? $item['description'] ?? '',
+                'props' => array_merge($files[$item['extends'] ?? '']['props'] ?? [], $item['props'] ?? []),
+                'labels' => $label['props'] ?? [],
+                'controls' => $controls,
+                'sample' => $controls !== null && get_block_definition_error($item, self::PLATFORM) === '' ? array_merge($controls['sample'] ?? [], $label['sample'] ?? []) : null,
+            ];
         }
         return $list;
     }
 
-    private function getNewBlocks(): array
+    /** 블록과 칸의 이름. component_{플랫폼}_lang.php 는 파생 프로젝트가 더하는 파일이고, 칸마다 템플릿의 이름을 덮는다 (docs/builder/components.md 7-13) */
+    private function getBlockLabels(): array
     {
-        $text = $this->lang->line('editor');
-        $blocks = self::NEW_BLOCKS;
-        array_walk_recursive($blocks, function (&$value) use ($text) {
-            if(is_string($value) && strpos($value, 'new_') === 0) $value = $text[$value];
-        });
-        return $blocks;
+        $language = $this->config->item('language');
+        $labels = [];
+        foreach (['component', 'component_'.self::PLATFORM] as $name) {
+            if(!is_file(APPPATH."language/{$language}/builder/{$name}_lang.php")) continue;
+            $labels = array_replace_recursive($labels, $this->lang->load("builder/{$name}", $language, true)['component'] ?? []);
+        }
+        return $labels;
     }
 
     /** 화면(seo)과 구역의 칸 정의 */

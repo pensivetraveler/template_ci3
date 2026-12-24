@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/../support/ApiTestCase.php';
+require_once APPPATH.'libraries/Resource_checker.php';
 
 /**
  * 시각 빌더의 편집 화면 /admin/pageEditor (빌더-220, docs/builder/v6-visual-builder.md 3-9).
@@ -114,38 +115,117 @@ class PageEditorTest extends ApiTestCase
         $this->assertSame('0', (string)TestDb::value('SELECT COUNT(*) FROM tbl_page_draft'), '여는 것만으로는 초안이 생기지 않는다');
     }
 
-    /** 넣을 블록의 처음 값은 필수 칸이 차 있어 바로 저장된다 */
+    /** 편집 화면이 받는 블록 정의 */
+    private static function blocks(ApiClient $admin): array
+    {
+        self::assertSame(1, preg_match('~"blocks":(\{.*?\}),"fields"~s', self::get($admin, self::EDITOR)->body, $m));
+        return json_decode($m[1], true);
+    }
+
+    /** 넣을 블록의 처음 값은 필수 칸이 차 있어 바로 저장된다. controls 가 있는 블록만 넣을 수 있다 */
     public function testNewBlocksCanBeSavedAsTheyAre(): void
     {
         self::needsOpenEditor();
         $admin = $this->systemAdmin();
-        $this->assertSame(1, preg_match('~"newBlocks":(\{.*?\}),"fields"~s', self::get($admin, self::EDITOR)->body, $m));
-        $blocks = json_decode($m[1], true);
-        $this->assertSame(['block.text', 'block.image', 'block.button', 'block.repeat'], array_keys($blocks));
+        $blocks = self::blocks($admin);
+        $samples = array_filter(array_map(function ($block) { return $block['sample']; }, $blocks), 'is_array');
+        $this->assertSame(['block.text', 'block.image', 'block.button', 'block.repeat'], array_keys($samples));
+        $this->assertSame(['새 제목', 3], [$samples['block.text']['title'], $samples['block.repeat']['columns']], '이 언어의 글과 정의의 값');
+        $this->assertNull($blocks['block.record']['controls']);
+        $this->assertSame('자료 한 건', $blocks['block.record']['title'], '넣을 수 없는 블록도 이름은 한국어다');
 
         $headers = ['Origin: '.ApiClient::base(), 'Content-Type: application/json'];
         $api = '/api/pageDrafts?class=about&method=index';
         $opened = $admin->request('GET', $api, [], self::ENV)->json['data'][0];
         $screen = $opened['screen'];
         $section = $screen['sections'][0]['id'];
-        foreach ($blocks as $name => $settings) $screen['widgets'][] = ['id' => 'new'.count($screen['widgets']), 'component' => $name, 'section' => $section, 'settings' => $settings];
+        $count = count($screen['widgets']);
+        foreach ($samples as $name => $settings) $screen['widgets'][] = ['id' => 'new'.count($screen['widgets']), 'component' => $name, 'section' => $section, 'settings' => $settings];
         $saved = $admin->request('PUT', $api, ['screen' => $screen] + array_intersect_key($opened, array_flip(['draft_id', 'row_version', 'base_hash'])), self::ENV, $headers);
         $this->assertSame(200, $saved->status, $saved->body);
-        $this->assertCount(count($screen['widgets']), $saved->json['data'][0]['screen']['widgets']);
+        $this->assertSame(array_values($samples), array_column(array_slice($saved->json['data'][0]['screen']['widgets'], $count), 'settings'), '견본이 저장되면서 바뀌지 않는다');
         $this->assertFileExists(FCPATH.'public/assets/web/img/sample.svg');
+    }
+
+    /** 파생 프로젝트가 더한 블록: 이름은 component_web_lang.php, 없으면 정의의 영어 이름. 템플릿 블록의 이름도 칸마다 덮는다 */
+    public function testProjectBlocksAndNames(): void
+    {
+        self::needsOpenEditor();
+        $admin = $this->systemAdmin();
+        $notice = APPPATH.'config/extra/web/components/block.notice.php';
+        $names = APPPATH.'language/korean/builder/component_web_lang.php';
+        try {
+            $this->write($notice, ['name' => 'block.notice', 'title' => 'Notice', 'description' => 'One line.', 'category' => 'text', 'version' => 1, 'kind' => 'static',
+                'props' => ['title' => ['type' => 'lang', 'required' => true]], 'render' => ['path' => 'block', 'view' => 'block_text'], 'save' => [],
+                'controls' => ['groups' => ['content' => ['title']], 'sample' => ['title' => 'Hello']]]);
+            $blocks = self::blocks($admin);
+            $this->assertSame(['Notice', 'One line.', [], ['title' => 'Hello']], [$blocks['block.notice']['title'], $blocks['block.notice']['description'], $blocks['block.notice']['labels'], $blocks['block.notice']['sample']]);
+
+            file_put_contents($names, "<?php\n\$lang['component'] = ".var_export(['block.notice' => ['title' => '알림', 'props' => ['title' => ['label' => '알릴 글']], 'sample' => ['title' => '안녕하세요']], 'block.text' => ['title' => '문단']], true).';');
+            $blocks = self::blocks($admin);
+            $this->assertSame(['알림', '알릴 글', '안녕하세요'], [$blocks['block.notice']['title'], $blocks['block.notice']['labels']['title']['label'], $blocks['block.notice']['sample']['title']]);
+            $this->assertSame(['문단', '본문'], [$blocks['block.text']['title'], $blocks['block.text']['labels']['html']['label']]);
+        } finally {
+            @unlink($notice);
+            @unlink($names);
+        }
+    }
+
+    private function write(string $file, array $definition): void
+    {
+        file_put_contents($file, '<?php return '.var_export($definition, true).';');
+    }
+
+    /** controls 와 이름은 편집 화면만 읽는다 */
+    public function testVisitorsDoNotGetControls(): void
+    {
+        $page = self::get(new ApiClient(), '/about');
+        $this->assertSame(200, $page->status);
+        foreach (['show_if', '이미지 설명', 'component_lang', 'EDITOR'] as $text) $this->assertStringNotContainsString($text, $page->body);
     }
 
     public function testBothLanguagesHaveTheSameKeys(): void
     {
-        $keys = [];
-        foreach (['korean', 'english'] as $language) {
-            $lang = [];
-            include APPPATH."language/$language/builder/editor_lang.php";
-            $flat = [];
-            array_walk_recursive($lang['editor'], function ($value, $key) use (&$flat) { $flat[] = $key; });
-            sort($flat);
-            $keys[$language] = $flat;
+        foreach (['editor', 'component'] as $file) {
+            $keys = [];
+            foreach (['korean', 'english'] as $language) $keys[$language] = self::paths(self::lang($language, $file));
+            $this->assertNotEmpty($keys['korean']);
+            $this->assertSame($keys['korean'], $keys['english'], $file);
         }
-        $this->assertSame($keys['korean'], $keys['english']);
+    }
+
+    private static function lang(string $language, string $file): array
+    {
+        $lang = [];
+        include APPPATH."language/$language/builder/{$file}_lang.php";
+        return $lang[$file];
+    }
+
+    private static function paths(array $value, string $prefix = ''): array
+    {
+        $paths = [];
+        foreach ($value as $key => $item) $paths = array_merge($paths, is_array($item) ? self::paths($item, "$prefix$key/") : ["$prefix$key"]);
+        return $paths;
+    }
+
+    /** 이름은 있는 prop 과 값에만 붙고, 넣을 수 있는 블록에는 빠진 이름이 없다 */
+    public function testNamesMatchDefinitions(): void
+    {
+        $files = Resource_checker::readDefinitionFiles(array_merge(Resource_checker::componentDirs('web'), Resource_checker::componentDirs('admin')));
+        $labels = self::lang('korean', 'component');
+        foreach ($files as $name => $definition) {
+            if (strpos($name, 'block.') !== 0 || $name === 'block._base') continue;
+            $this->assertNotEmpty($labels[$name]['title'] ?? '', $name);
+            $props = $definition['props'] + ($files[$definition['extends'] ?? '']['props'] ?? []);
+            $named = $labels[$name]['props'] ?? [];
+            $this->assertSame([], array_keys(array_diff_key($named, $props)), $name);
+            $this->assertSame([], array_diff_key($labels[$name]['sample'] ?? [], $definition['controls']['sample'] ?? []), $name);
+            if (isset($definition['controls'])) $this->assertSame([], array_keys(array_diff_key($props, $named)), "$name: 이름 없는 칸");
+            foreach ($named as $prop => $label) $this->assertEqualsCanonicalizing($props[$prop]['enum'] ?? [], array_keys($label['options'] ?? []), "$name.$prop");
+        }
+        $this->assertSame([], array_diff_key($labels, $files));
+
+        $groups = (include APPPATH.'config/extra/builder/schemas/controls.php')['root']['props']['groups']['props'];
+        $this->assertSame(array_keys($groups), array_keys(self::lang('korean', 'editor')['groups']));
     }
 }

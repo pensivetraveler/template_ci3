@@ -15,6 +15,7 @@ require_once APPPATH.'helpers/builder/builder_site_helper.php';
  *   - 모르는 키, 타입, enum (예전 mode 값 add·edit 는 경고 — 로더가 create·update 로 바꿔 넣는다)
  *   - 구조 값(경로·함수·뷰·태그 이름이 되는 값)의 허용 목록·패턴 (componentization-review.md 6장)
  *   - 없는 설정·필드 참조 (formConfig 가 가리키는 form 설정, show_if_field, 탭 이름, 메뉴의 route·method)
+ *   - 블록 정의의 controls (편집기의 입력): 가리키는 prop 이 있는지, 견본 값이 맞는지
  *   - 화면 블록 widgets (ResourceWidgetCheckTrait): 겹치는 id, 블록 settings, 리소스·검색 폼 연결. id 가 없으면 경고 — 로더가 위치 id 를 붙인다. PHP 설정 파일은 고쳐 쓰지 않는다
  * 결과는 [['level' => error|warning, 'config' => 설정 키, 'path' => 위치, 'message' => …], …].
  *
@@ -115,6 +116,7 @@ class Resource_checker
         }
         $this->checkTheme();
         $this->checkSiteNav();
+        $this->checkControls();
 
         return $this->issues;
     }
@@ -173,6 +175,51 @@ class Resource_checker
                 }elseif(!preg_match('~^/(?:admin|adm|app|module|api|public)(?:[/?#]|$)~', $url)) {
                     $this->addIssue('error', "{$block}.links[{$index}].url", "'{$url}' has no route_config entry");
                 }
+            }
+        }
+    }
+
+    /** 블록 정의의 controls (docs/builder/v6-visual-builder.md 3-7). 견본은 넣자마자 저장되므로 화면에 적은 settings 와 같은 규칙으로 본다 */
+    protected function checkControls(): void
+    {
+        foreach ($this->components as $name => $definition) {
+            if(strpos((string)$name, 'block.') !== 0 || !array_key_exists('controls', $definition)) continue;
+            $this->context = ['config' => "components/{$name}", 'fields' => [], 'tabs' => null, 'route' => null, 'routeClass' => ''];
+            $controls = $definition['controls'];
+            $count = count($this->issues);
+            $this->checkValue($controls, $this->schemas['controls']['root'] ?? [], 'controls');
+            // 모양이 틀렸으면 아래를 볼 수 없다
+            if(count($this->issues) > $count) continue;
+
+            $block = ['type' => 'object', 'extends' => $name];
+            $props = $this->resolve($block)['props'] ?? [];
+            $places = [];   // groups 에 적은 prop
+            $pointers = []; // [자리, 가리키는 prop]
+            foreach ($controls['groups'] as $group => $list) {
+                foreach (array_values($list) as $index => $prop) {
+                    if(in_array($prop, $places, true)) $this->addIssue('error', "controls.groups.{$group}[{$index}]", "'{$prop}' is written twice in groups");
+                    $places[] = $prop;
+                    $pointers[] = ["groups.{$group}[{$index}]", $prop];
+                }
+            }
+            $showIf = $controls['show_if'] ?? [];
+            foreach ($showIf as $prop => $other) {
+                array_push($pointers, ["show_if.{$prop}", $prop], ["show_if.{$prop}", $other]);
+                if(isset($showIf[$other])) $this->addIssue('error', "controls.show_if.{$prop}", "'{$other}' has its own show_if - point to a prop that is always shown");
+            }
+            foreach ($controls['inputs'] ?? [] as $prop => $input) {
+                $pointers[] = ["inputs.{$prop}", $prop];
+                if(isset($props[$prop]) && (!in_array($props[$prop]['type'] ?? '', ['string', 'lang'], true) || isset($props[$prop]['enum']))) $this->addIssue('error', "controls.inputs.{$prop}", "{$input} is only for text");
+            }
+            foreach ($pointers as [$path, $prop]) {
+                if(!isset($props[$prop])) $this->addIssue('error', "controls.{$path}", "'{$prop}' is not a prop of {$name}");
+            }
+
+            $sample = $controls['sample'] ?? [];
+            $this->checkValue($sample, $block, 'controls.sample');
+            if(($definition['kind'] ?? '') === 'static') {
+                $this->checkImageAlt($name, $sample, 'controls.sample');
+                $this->checkPublicBlock($name, $sample, 'controls.sample');
             }
         }
     }

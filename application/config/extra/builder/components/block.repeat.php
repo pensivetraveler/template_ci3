@@ -48,5 +48,19 @@ return [
         'ratio' => ['type' => 'string', 'enum' => ['1x1', '4x3', '16x9'], 'default' => '16x9', 'overridable' => true, 'description' => 'Images are cropped to this ratio.'],
     ],
     'render' => ['path' => 'block', 'view' => 'block_repeat'],
+    'controls' => [
+        'groups' => [
+            'content' => ['items'],
+            'data' => ['resource', 'bind', 'link', 'limit', 'paging'],
+            'style' => ['columns', 'card', 'ratio'],
+            'advanced' => ['level'],
+        ],
+        'show_if' => ['bind' => 'resource', 'link' => 'resource', 'limit' => 'resource', 'paging' => 'resource'],
+        'sample' => ['columns' => 3, 'items' => [
+            ['title' => 'Item title', 'text' => 'Describe the item.'],
+            ['title' => 'Item title', 'text' => 'Describe the item.'],
+            ['title' => 'Item title', 'text' => 'Describe the item.'],
+        ]],
+    ],
     'save' => [],
 ];

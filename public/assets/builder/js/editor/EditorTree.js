@@ -4,8 +4,8 @@
  * 고른 것 selection 은 {type: 'screen'|'section'|'widget', id}
  */
 class EditorTree {
-    constructor({ root, tools, adder, draft, newBlocks, text, announce, onSelect, onEnter }) {
-        Object.assign(this, { root, draft, newBlocks, text, announce, onSelect, onEnter });
+    constructor({ root, tools, adder, draft, text, announce, onSelect, onEnter }) {
+        Object.assign(this, { root, draft, text, announce, onSelect, onEnter });
         this.selection = { type: 'screen', id: '' };
 
         root.addEventListener('click', (event) => {
@@ -20,14 +20,16 @@ class EditorTree {
         this.tools.duplicate.addEventListener('click', () => this.duplicate());
         this.tools.remove.addEventListener('click', () => this.remove());
 
-        [...Object.keys(newBlocks), 'section'].forEach((name) => {
+        // 처음 값(sample)이 있는 블록만 넣을 수 있다
+        const blocks = Object.entries(draft.blocks).filter(([, block]) => block.sample).map(([name, { title, description }]) => [name, title, description]);
+        adder.append(...[...blocks, ['section', text.add_section, text.add_section_help]].map(([name, title, description]) => {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'btn btn-sm btn-outline-primary';
-            button.textContent = `+ ${name === 'section' ? text.add_section : this.blockTitle(name)}`;
+            button.append(...Object.entries({ strong: title, small: description }).map(([tag, textContent]) => Object.assign(document.createElement(tag), { textContent })));
             button.addEventListener('click', () => this.add(name));
-            adder.append(button);
-        });
+            return button;
+        }));
     }
 
     /* 이름 */
@@ -40,20 +42,32 @@ class EditorTree {
         return this.draft.blocks[component]?.title ?? component;
     }
 
-    /** 목록에 보일 이름. HTML 은 글자만 꺼낸다(DOMParser 는 스크립트를 돌리지 않는다) */
-    getName({ type, id }) {
-        if(type === 'screen') return this.text.screen;
-        if(type === 'section') return this.fill('section', { name: id });
-        const widget = this.draft.widget(id);
-        const { title, text, alt, label, html, items } = widget.settings ?? {};
+    /** 블록에 적힌 글의 앞부분. HTML 은 글자만 꺼낸다(DOMParser 는 스크립트를 돌리지 않는다) */
+    getText({ settings }) {
+        const { title, text, alt, label, html, items } = settings ?? {};
         const plain = [title, text, alt, label, items?.[0]?.title].find((value) => typeof value === 'string' && value.trim() !== '')
             ?? (typeof html === 'string' ? new DOMParser().parseFromString(html, 'text/html').body.textContent : '');
-        return `${this.blockTitle(widget.component)}: ${plain.replace(/\s+/g, ' ').trim().slice(0, 40) || this.text.untitled}`;
+        return plain.replace(/\s+/g, ' ').trim().slice(0, 40);
+    }
+
+    /** 목록에 보일 이름. 구역은 이름을 저장하지 않으므로 차례와 처음 나오는 글로 부른다 */
+    getName({ type, id }) {
+        if(type === 'screen') return this.text.screen;
+        if(type === 'section') {
+            const name = this.draft.widgetsIn(id).map((widget) => this.getText(widget)).find(Boolean);
+            return name ? this.fill('section_named', { n: this.getNumber(id), name: name.slice(0, 20) }) : this.fill('section', { n: this.getNumber(id) });
+        }
+        const widget = this.draft.widget(id);
+        return `${this.blockTitle(widget.component)}: ${this.getText(widget) || this.text.untitled}`;
+    }
+
+    getNumber(section) {
+        return this.draft.sectionIds.indexOf(section) + 1;
     }
 
     getPlace({ section, index }) {
         const n = index + 1;
-        return section ? this.fill('place', { section: this.fill('section', { name: section }), n }) : this.fill('place_only', { n });
+        return section ? this.fill('place', { section: this.fill('section', { n: this.getNumber(section) }), n }) : this.fill('place_only', { n });
     }
 
     /* 그리기 */
@@ -148,7 +162,7 @@ class EditorTree {
         const isSection = name === 'section';
         const { type, id: selected } = this.selection;
         const near = type === 'widget' ? this.draft.sectionOf(this.draft.widget(selected)) : selected;
-        const id = isSection ? this.draft.addSection(near) : this.draft.addWidget(name, this.newBlocks[name], this.selection);
+        const id = isSection ? this.draft.addSection(near) : this.draft.addWidget(name, this.draft.blocks[name].sample, this.selection);
         if(!id) {
             this.announce(this.fill('limit', { n: EditorDraft.MAX_ITEMS }), true);
             return;

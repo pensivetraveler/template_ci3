@@ -729,6 +729,46 @@ class ResourceCheckerTest extends TestCase
         $this->assertStringContainsString("({ add: 'create', edit: 'update' })", $js);
     }
 
+    /** 블록 정의의 controls(편집기의 입력): 없는 prop, 견본 값 (빌더-223, v6-visual-builder.md 3-7) */
+    public function testControls(): void
+    {
+        $components = Resource_checker::readDefinitionFiles(Resource_checker::componentDirs());
+        $check = function (string $component, ?callable $edit = null) use ($components): array {
+            if ($edit) $edit($components[$component]['controls']);
+            // JSON 으로 옮겨도 같은 결과여야 한다
+            $issues = (new Resource_checker(json_decode(json_encode($components), true)))->checkPlatform([], 'web');
+            $this->assertSame($issues, (new Resource_checker($components))->checkPlatform([], 'web'));
+            return $issues;
+        };
+        $this->assertSame([], $check('block.image'));
+        foreach (['block.text', 'block.image', 'block.button', 'block.repeat'] as $name) $this->assertArrayHasKey('controls', $components[$name]);
+
+        $cases = [
+            "controls.groups.style[1]: 'color' is not a prop of block.image" => function (&$c) { $c['groups']['style'][] = 'color'; },
+            "controls.groups.advanced[2]: 'src' is written twice" => function (&$c) { $c['groups']['advanced'][] = 'src'; },
+            'controls.groups.extra: unknown key' => function (&$c) { $c['groups']['extra'] = ['src']; },
+            'controls.groups: required key is missing' => function (&$c) { unset($c['groups']); },
+            "controls.show_if.new_tab: 'url' is not a prop" => function (&$c) { $c['show_if'] = ['new_tab' => 'url']; },
+            "controls.show_if.color: 'color' is not a prop" => function (&$c) { $c['show_if'] = ['color' => 'link']; },
+            "controls.show_if.link: 'new_tab' has its own show_if" => function (&$c) { $c['show_if']['link'] = 'new_tab'; },
+            "controls.show_if.link: 'link' has its own show_if" => function (&$c) { $c['show_if'] = ['link' => 'link']; },
+            "controls.inputs.color: 'color' is not a prop" => function (&$c) { $c['inputs'] = ['color' => 'textarea']; },
+            'controls.inputs.alt: value ' => function (&$c) { $c['inputs'] = ['alt' => 'script']; },
+            'controls.inputs.width: textarea is only for text' => function (&$c) { $c['inputs'] = ['width' => 'textarea']; },
+            'controls.inputs.ratio: rich_text is only for text' => function (&$c) { $c['inputs'] = ['ratio' => 'rich_text']; },
+            'controls.sample.src: required key is missing' => function (&$c) { unset($c['sample']); },
+            'controls.sample.color: unknown key' => function (&$c) { $c['sample']['color'] = 'red'; },
+            "controls.sample.src: 'javascript:x' is not allowed" => function (&$c) { $c['sample']['src'] = 'javascript:x'; },
+            'controls.sample.alt: an image with link needs a text' => function (&$c) { $c['sample'] = ['link' => '/about', 'alt' => ''] + $c['sample']; },
+            'controls.labels: unknown key' => function (&$c) { $c['labels'] = ['src' => '이미지']; },
+            'controls: expected object' => function (&$c) { $c = 'src'; },
+        ];
+        foreach ($cases as $message => $edit) {
+            $this->assertStringContainsString("components/block.image {$message}", implode("\n", $this->lines($check('block.image', $edit), 'error')), $message);
+        }
+        $this->assertIssue($check('block.repeat', function (&$c) { $c['sample'] = ['columns' => 3]; }), 'error', 'controls.sample.items: required key is missing');
+    }
+
     public function testSchemaFilesAreJsonPortable(): void
     {
         foreach (glob(APPPATH.'config/extra/builder/schemas/*.php') as $file) {

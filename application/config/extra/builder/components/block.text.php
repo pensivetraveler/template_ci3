@@ -17,5 +17,11 @@ return [
         'align' => ['type' => 'string', 'enum' => ['start', 'center', 'end'], 'default' => 'start', 'overridable' => true],
     ],
     'render' => ['path' => 'block', 'view' => 'block_text'],
+    'controls' => [
+        'groups' => ['content' => ['title', 'html'], 'style' => ['align', 'level']],
+        'show_if' => ['level' => 'title'],
+        'inputs' => ['html' => 'rich_text'],
+        'sample' => ['title' => 'New heading', 'html' => '<p>Write your text here.</p>'],
+    ],
     'save' => [],
 ];

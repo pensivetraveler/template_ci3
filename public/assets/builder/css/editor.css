@@ -30,7 +30,11 @@
 .editor-tree [aria-selected="true"] { background: rgba(var(--bs-primary-rgb), .16); }
 .editor-tree [role="treeitem"]:focus-visible, .editor-panel h2:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
 .editor-tree [data-error]::after { content: " !"; color: var(--bs-danger); font-weight: 700; }
-.editor-tools, .editor-add { display: flex; flex-wrap: wrap; gap: .375rem; }
+.editor-tools { display: flex; flex-wrap: wrap; gap: .375rem; }
+.editor-add { display: grid; gap: .375rem; }
+.page-editor .editor-add .btn { flex-direction: column; align-items: flex-start; text-align: start; }
+.editor-add small { font-weight: 400; }
+.editor-add .btn, .editor-choices .btn { text-transform: none; }
 
 .editor-preview { display: flex; flex-direction: column; min-width: 0; background: #e6e6ec; }
 .editor-preview-note { margin: 0; padding: .375rem .75rem; font-size: .8125rem; color: #3b3b46; min-height: 2rem; }
@@ -44,7 +48,14 @@
 .editor-field [data-error-text] { color: #a3262a; font-size: .8125rem; }
 .editor-field [data-error-text]:empty { display: none; }
 .editor-field pre { font-size: .75rem; max-height: 10rem; overflow: auto; margin: 0; padding: .5rem; background: var(--bs-body-bg); white-space: pre-wrap; }
-.editor-panel h3 { font-size: .875rem; margin: 1.5rem 0 .75rem; padding-top: 1rem; border-top: 1px solid var(--bs-border-color); }
+.editor-choices { position: relative; display: flex; flex-wrap: wrap; gap: .25rem; }
+/* 고른 것과 초점을 따로 보인다 */
+.editor-choices .btn-check:checked + .btn { color: var(--bs-heading-color); font-weight: 600; box-shadow: inset 0 0 0 2px var(--bs-primary); }
+.editor-choices .btn-check:focus-visible + .btn { outline: 2px solid var(--bs-heading-color); outline-offset: 2px; }
+.editor-part { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--bs-border-color); }
+.editor-part:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.editor-part > h3, .editor-part > summary { font-size: .875rem; font-weight: 600; margin: 0 0 .75rem; color: var(--bs-heading-color); }
+.editor-part > summary { cursor: pointer; }
 
 .editor-dialog { max-width: 30rem; border: 0; border-radius: .5rem; padding: 1.5rem; }
 .editor-dialog::backdrop { background: rgba(0, 0, 0, .45); }

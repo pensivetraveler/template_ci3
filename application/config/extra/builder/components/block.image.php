@@ -20,5 +20,10 @@ return [
         'new_tab' => ['type' => 'bool', 'default' => false],
     ],
     'render' => ['path' => 'block', 'view' => 'block_image'],
+    'controls' => [
+        'groups' => ['content' => ['src', 'alt', 'link', 'new_tab'], 'style' => ['ratio'], 'advanced' => ['width', 'height']],
+        'show_if' => ['new_tab' => 'link'],
+        'sample' => ['src' => '/public/assets/web/img/sample.svg', 'alt' => 'Sample image'],
+    ],
     'save' => [],
 ];
