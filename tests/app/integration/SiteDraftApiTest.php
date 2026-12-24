@@ -289,6 +289,20 @@ class SiteDraftApiTest extends ApiTestCase
         foreach (['block.site-menu', 'block.footer'] as $name) $this->assertArrayNotHasKey('controls', include APPPATH."config/extra/web/components/$name.php");
     }
 
+    /** 메뉴에 없는 페이지의 제목도 언어 파일을 읽은 뒤에 정한다. 앞에서 정하면 PHP 경고가 화면에 나온다 */
+    public function testPagesOutsideTheMenu(): void
+    {
+        $this->needsOpenEditor();
+        file_put_contents(self::NAV, "<?php\n\$config['web_nav_config'] = ['menu' => ['links' => []], 'footer' => ['html' => '']];\n");
+        $admin = $this->systemAdmin();
+        foreach (['/admin/pageEditor', '/admin/pageEditor?class=_site'] as $path) {
+            $page = self::get($admin, $path);
+            $this->assertSame(200, $page->status, $path);
+            $this->assertStringStartsWith('<!DOCTYPE html>', ltrim($page->body), $path);
+            $this->assertStringNotContainsString('A PHP Error was encountered', $page->body, $path);
+        }
+    }
+
     /** 이름이 빠진 토큰·칸이 없다 */
     public function testNamesMatchDefinitions(): void
     {

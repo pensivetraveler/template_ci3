@@ -26,18 +26,20 @@ trait PageEditorSiteTrait
         ] + $pages[0], ['EditorSite'], ['screenTitle' => $text['site']['title'], 'screenPath' => '', 'previewPages' => $pages]);
     }
 
-    /** 미리보기로 볼 페이지 [{class, method, isPublic, title}]. 번호가 있어야 열리는 화면은 뺀다. 첫 페이지가 맨 앞이다 */
+    /** 미리보기로 볼 수 있는 화면 ['class/method']. 번호가 있어야 열리는 화면은 뺀다. 첫 페이지가 맨 앞이다 */
+    private function findPreviewScreens(): array
+    {
+        $names = array_values(array_filter(array_keys($this->screens), function (string $screen): bool { return !$this->needsKey(...array_merge(explode('/', $screen), [$this->screens[$screen]])); }));
+        return array_values(array_unique(array_merge(array_intersect(['home/index'], $names), $names)));
+    }
+
+    /** 미리보기로 볼 페이지 [{class, method, isPublic, title}]. 제목에 편집기의 문구를 쓰므로 언어 파일을 읽은 뒤에 부른다 */
     private function getPreviewPages(): array
     {
-        $pages = [];
-        foreach ($this->screens as $screen => $config) {
+        return array_map(function (string $screen): array {
             [$class, $method] = explode('/', $screen);
-            if($this->needsKey($class, $method, $config)) continue;
-            $page = ['class' => $class, 'method' => $method, 'isPublic' => ($config['access'] ?? null) === 'public', 'title' => $this->getScreenTitle($screen).' ('.$this->getScreenPath($screen).')'];
-            if($screen === 'home/index') array_unshift($pages, $page);
-            else $pages[] = $page;
-        }
-        return $pages;
+            return ['class' => $class, 'method' => $method, 'isPublic' => ($this->screens[$screen]['access'] ?? null) === 'public', 'title' => $this->getScreenTitle($screen).' ('.$this->getScreenPath($screen).')'];
+        }, $this->findPreviewScreens());
     }
 
     /** 메뉴와 바닥글의 칸 ['menu' => {props, labels, controls}, 'footer' => …]. 목록 항목은 이름(site_link) 대신 그 정의를 넣는다 */

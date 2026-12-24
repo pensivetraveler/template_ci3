@@ -42,7 +42,7 @@ class PageEditor extends Common
         $this->isSite = $class === Site_draft::NAME && $method === null;
 
         $target = $isList || $this->isSite ? (string)array_key_first($this->screens) : $this->screen;
-        if($this->isSite && (!$this->canEditSite() || !count($this->getPreviewPages()))) $this->denyEditor();
+        if($this->isSite && (!$this->canEditSite() || !count($this->findPreviewScreens()))) $this->denyEditor();
         if($this->router->method !== 'index' || $this->uri->total_rsegments() > 2 || !isset($this->screens[$target]) || !$this->canEditPage(self::PLATFORM, ...explode('/', $target))) $this->denyEditor();
 
         parent::loadConfigs($builderConfigs);
@@ -101,7 +101,7 @@ class PageEditor extends Common
         }
         $row = $this->Model_Page_Draft->findScreen(...array_values(Site_draft::PLACE));
         $site = ['href' => $this->href.'?'.http_build_query(['class' => Site_draft::NAME]), 'saved' => $row ? ($row->updated_dt ?? $row->created_dt) : null];
-        $this->viewApp(['subPage' => 'builder/editor/screens', 'screens' => $list, 'site' => count($this->getPreviewPages()) ? $site : null, 'text' => $this->lang->line('editor')]);
+        $this->viewApp(['subPage' => 'builder/editor/screens', 'screens' => $list, 'site' => count($this->findPreviewScreens()) ? $site : null, 'text' => $this->lang->line('editor')]);
     }
 
     private function viewEditor(): void
