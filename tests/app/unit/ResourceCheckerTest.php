@@ -767,6 +767,19 @@ class ResourceCheckerTest extends TestCase
             $this->assertStringContainsString("components/block.image {$message}", implode("\n", $this->lines($check('block.image', $edit), 'error')), $message);
         }
         $this->assertIssue($check('block.repeat', function (&$c) { $c['sample'] = ['columns' => 3]; }), 'error', 'controls.sample.items: required key is missing');
+
+        // 목록 항목 안의 칸
+        $cases = [
+            "controls.items.items.show_if.alt: 'photo' is not a prop of an item of items" => function (&$c) { $c['items']['items']['show_if']['alt'] = 'photo'; },
+            "controls.items.items.inputs.body: 'body' is not a prop of an item of items" => function (&$c) { $c['items']['items']['inputs']['body'] = 'textarea'; },
+            'controls.items.items.inputs.new_tab: textarea is only for text' => function (&$c) { $c['items']['items']['inputs']['new_tab'] = 'textarea'; },
+            // 항목 안의 HTML 은 저장할 때 정화하지 않는다
+            'controls.items.items.inputs.text: value ' => function (&$c) { $c['items']['items']['inputs']['text'] = 'rich_text'; },
+            "controls.items.bind: 'bind' is not a list" => function (&$c) { $c['items']['bind'] = []; },
+        ];
+        foreach ($cases as $message => $edit) {
+            $this->assertStringContainsString("components/block.repeat {$message}", implode("\n", $this->lines($check('block.repeat', $edit), 'error')), $message);
+        }
     }
 
     public function testSchemaFilesAreJsonPortable(): void

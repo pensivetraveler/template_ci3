@@ -57,6 +57,18 @@
 .editor-part > h3, .editor-part > summary { font-size: .875rem; font-weight: 600; margin: 0 0 .75rem; color: var(--bs-heading-color); }
 .editor-part > summary { cursor: pointer; }
 
+/* 카드 같은 항목 목록 (EditorList.js) */
+.editor-items { list-style: none; margin: 0 0 .5rem; padding: 0; display: grid; gap: .375rem; }
+.editor-item { border: 1px solid var(--bs-border-color); border-radius: .375rem; min-width: 0; }
+.editor-item-head { display: flex; align-items: center; }
+.editor-item-head .btn { padding: .375rem; flex: none; }
+.editor-item-toggle { flex: 1; min-width: 0; border: 0; background: none; color: var(--bs-heading-color); padding: .5rem; font-size: .8125rem; font-weight: 600; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.editor-item-toggle::before { content: "▸ " / ""; }
+.editor-item-toggle[aria-expanded="true"]::before { content: "▾ " / ""; }
+.editor-item-toggle[data-error]::after { content: " !"; color: var(--bs-danger); font-weight: 700; }
+.editor-item-toggle:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
+.editor-item-body { padding: .5rem .5rem 0; border-top: 1px solid var(--bs-border-color); }
+
 .editor-dialog { max-width: 30rem; border: 0; border-radius: .5rem; padding: 1.5rem; }
 .editor-dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .editor-dialog > div:not([class]) { white-space: pre-line; overflow-wrap: anywhere; }

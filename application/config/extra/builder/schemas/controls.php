@@ -23,6 +23,14 @@ return [
             ],
             'show_if' => ['type' => 'object', 'key_ref' => 'prop_name', 'values' => 'prop_name', 'description' => '{prop: other}: shown while other has a value. A hidden value is kept.'],
             'inputs' => ['type' => 'object', 'key_ref' => 'prop_name', 'values' => ['type' => 'string', 'enum' => ['textarea', 'rich_text']], 'description' => 'Only where the type of the prop does not tell the input.'],
+            'items' => [
+                'type' => 'object', 'key_ref' => 'prop_name',
+                'description' => '{list prop: show_if and inputs of the props of one item}.',
+                'values' => ['type' => 'object', 'props' => [
+                    'show_if' => ['type' => 'object', 'key_ref' => 'prop_name', 'values' => 'prop_name'],
+                    'inputs' => ['type' => 'object', 'key_ref' => 'prop_name', 'values' => ['type' => 'string', 'enum' => ['textarea']]],
+                ]],
+            ],
             'sample' => ['type' => 'object', 'description' => 'settings of a new block. It has to be savable as it is.'],
         ],
     ],

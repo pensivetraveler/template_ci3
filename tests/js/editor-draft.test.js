@@ -229,7 +229,7 @@ test('413·422·404 는 그대로 다시 보내지 않고, 고치면 다시 보�
         assert.strictEqual(server.puts.length, 1, type);
         assert.strictEqual(draft.problem.type, type);
         assert.strictEqual(draft.screen.seo.title, '하나');
-        if(status === 422) assert.deepStrictEqual(copy(draft.problem.fields), [{ kind: 'widget', id: 'b', prop: 'items', message: 'bad' }]);
+        if(status === 422) assert.deepStrictEqual(copy(draft.problem.fields), [{ kind: 'widget', id: 'b', prop: 'items', message: 'bad', path: 'items[0].title' }]);
         draft.setSeo('title', '둘');
         await clock.pass(600);
         assert.strictEqual(draft.state, 'saved', type);

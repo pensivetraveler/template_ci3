@@ -1,12 +1,12 @@
 /**
  * 속성: 고른 것의 입력을 정의(schema)에서 만든다 (docs/builder/v6-visual-builder.md 3-7). 묶음·보일 조건·이름은 정의의 controls 와 component_lang.php 가 정한다.
- * 글·선택·스위치·숫자만 고친다. 나머지 값은 보이기만 하고 그대로 둔다.
+ * 글·선택·스위치·숫자는 여기서, 나머지는 자기 파일이 있는 입력(findMaker)이 고친다. 모르는 값은 보이기만 하고 그대로 둔다.
  * 값은 value·textContent 로만 넣는다. 글자를 치는 칸의 값은 다시 쓰지 않는다(한글 조합과 커서).
  * 파일 끝의 startPageEditor() 가 편집기의 파일들을 잇는다: 위 막대, 알림, 단축키, 서버 요청.
  */
 class EditorPanel {
-    constructor({ root, title, draft, fields, text, getName, images }) {
-        Object.assign(this, { root, title, draft, definitions: fields, text, getName, images });
+    constructor({ root, title, draft, fields, text, getName, images, announce = () => {} }) {
+        Object.assign(this, { root, title, draft, definitions: fields, text, getName, images, announce });
         this.fields = [];
         this.parts = [];
         // 정화된 HTML 은 칸을 떠난 뒤에 보여 준다
@@ -17,7 +17,7 @@ class EditorPanel {
         return this.text[key].replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
     }
 
-    /* 만들기. make{입력}() 은 칸 하나 {name, box, refresh, isShown} 을 돌려준다 */
+    /* 만들기. make{입력}() 은 칸 하나 {name, box, refresh, isShown} 을 돌려준다. 안에 칸이 더 있는 입력은 isComposite 이고 초점·오류를 스스로 다룬다 */
 
     show(selection) {
         this.selection = selection;
@@ -81,16 +81,19 @@ class EditorPanel {
     makeSetting(id, name) {
         const { draft } = this;
         const { props = {}, labels = {}, controls, sample } = draft.blocks[draft.widget(id).component] ?? {};
-        const { label, help, options } = labels[name] ?? {};
+        const { label, help, options, error, item, props: itemLabels } = labels[name] ?? {};
         const get = (key) => draft.widget(id)?.settings?.[key];
         const other = controls?.show_if?.[name];
         return this.makeField(name, props[name] ?? {}, {
             label,
             help,
+            error,
             names: options,
             input: controls?.inputs?.[name],
+            // 목록의 항목 안에 만들 칸의 이름과 controls. controls 가 없는 블록의 목록은 보이기만 한다
+            item: controls && { name: item, labels: itemLabels, controls: controls.items?.[name] },
             get: () => get(name),
-            set: (value) => draft.setSetting(id, name, value),
+            set: (value, group) => draft.setSetting(id, name, value, group),
             image: { key: `${id}.${name}`, read: () => draft.widget(id)?.settings, write: (values) => draft.setSettings(id, values), props, sample, focusAlt: () => this.focus('alt') },
             isShown: () => other === undefined || EditorPanel.isFilled(get(other) ?? props[other]?.default),
         });
@@ -144,14 +147,19 @@ class EditorPanel {
         return this.addField('hide', box, () => inputs.forEach(([name, input]) => { input.checked = [].concat(get() ?? []).includes(name); }));
     }
 
-    /**
-     * 정의 하나의 입력. 고칠 수 없는 값은 보이기만 한다
-     * - 다른 설정을 가리키는 값(ref·*_ref)과 구조 값은 V6 의 고르는 입력이 맡는다. 주소(url_ref)는 글로 적는다
-     */
+    /** 자기 파일이 있는 입력. 블록의 칸과 목록 항목 안의 칸이 모두 여기를 지난다 */
+    static findMaker(schema, option) {
+        if(schema.type === 'list' && schema.items?.type === 'object' && option.item) return EditorList.make;
+        return null;
+    }
+
+    /** 정의 하나의 입력. 다른 설정을 가리키는 값(ref·*_ref)과 구조 값처럼 고칠 수 없는 값은 보이기만 한다 */
     makeField(name, schema, option) {
-        const isOpen = ['string', 'lang', 'int', 'bool'].includes(schema.type) && !schema.structure && !Object.keys(schema).some((key) => /ref$/.test(key) && key !== 'url_ref');
+        const maker = EditorPanel.findMaker(schema, option);
+        const isOpen = maker !== null || ['string', 'lang', 'int', 'bool'].includes(schema.type) && !schema.structure && !Object.keys(schema).some((key) => /ref$/.test(key) && key !== 'url_ref');
         const label = `${option.label ?? name}${schema.required ? ` (${this.text.required})` : ''}`;
-        const field = this[isOpen ? 'makeInput' : 'makeReadonly'](name, schema, { ...option, label });
+        const field = maker ? maker(this, name, schema, { ...option, label }) : this[isOpen ? 'makeInput' : 'makeReadonly'](name, schema, { ...option, label });
+        Object.assign(field, { schema, errorText: option.error });
         field.isShown = () => (isOpen || option.get() !== undefined) && (option.isShown?.() ?? true);
         return field;
     }
@@ -308,18 +316,32 @@ class EditorPanel {
         return field;
     }
 
+    /** run 이 만든 칸을 패널의 칸으로 두지 않고 돌려준다 (다른 칸 안의 칸) */
+    collect(run) {
+        const { fields } = this;
+        this.fields = [];
+        try {
+            run();
+            return this.fields;
+        } finally {
+            this.fields = fields;
+        }
+    }
+
     /* 값과 오류 */
 
     /** 초안의 값을 칸에 넣는다. 초점이 있는 칸은 건드리지 않는다(isForced 면 넣는다) */
     refresh(isForced = false) {
         if(this.selection) this.title.textContent = this.getName(this.selection);
-        this.fields.forEach((field) => {
-            const hasFocus = field.box.contains(document.activeElement);
-            if(isForced || !hasFocus) field.refresh();
-            // 조건이 맞지 않는 칸은 숨기기만 한다. 값은 남고, 초점이 있으면 떠난 뒤에 숨는다
-            field.box.hidden = !(hasFocus || field.isRevealed || (field.isShown?.() ?? true));
-        });
+        this.fields.forEach((field) => this.refreshField(field, isForced));
         this.hideEmptyParts();
+    }
+
+    refreshField(field, isForced) {
+        const hasFocus = field.box.contains(document.activeElement);
+        if(isForced || !hasFocus || field.isComposite) field.refresh(isForced);
+        // 조건이 맞지 않는 칸은 숨기기만 한다. 값은 남고, 초점이 있으면 떠난 뒤에 숨는다
+        field.box.hidden = !(hasFocus || field.isRevealed || (field.isShown?.() ?? true));
     }
 
     hideEmptyParts() {
@@ -331,19 +353,26 @@ class EditorPanel {
         const { type, id } = this.selection;
         const mine = problems.filter((problem) => problem.kind === type && problem.id === id);
         this.fields.forEach((field) => {
-            const { name, box, error } = field;
-            const problem = mine.find((item) => item.prop === name);
+            const own = mine.filter((item) => item.prop === field.name);
             // 숨기거나 접은 칸이 저장을 막으면 보인다. 고친 뒤에도 다른 것을 고를 때까지 그대로 둔다
-            if(problem && !error.textContent) this.reveal(field);
-            error.textContent = problem ? this.explain(problem) : '';
-            const input = box.querySelector('input, select, textarea');
-            if(!input) return;
-            input.classList.toggle('is-invalid', Boolean(problem));
-            input.toggleAttribute('aria-invalid', Boolean(problem));
-            if(problem) input.setAttribute('aria-invalid', 'true');
-            const described = (input.getAttribute('aria-describedby') ?? '').split(' ').filter((item) => item && item !== error.id);
-            input.setAttribute('aria-describedby', [...described, ...(problem ? [error.id] : [])].join(' '));
+            if(own.length && !field.hasError) this.reveal(field);
+            field.hasError = own.length > 0;
+            if(field.showErrors) field.showErrors(own);
+            else this.setError(field, own[0]);
         });
+    }
+
+    /** 칸 하나의 오류. 없으면 지운다 */
+    setError(field, problem) {
+        const { box, error } = field;
+        error.textContent = problem ? this.explain(problem, field) : '';
+        const input = field.target ?? box.querySelector('input, select, textarea');
+        if(!input) return;
+        input.classList.toggle('is-invalid', Boolean(problem));
+        input.toggleAttribute('aria-invalid', Boolean(problem));
+        if(problem) input.setAttribute('aria-invalid', 'true');
+        const described = (input.getAttribute('aria-describedby') ?? '').split(' ').filter((item) => item && item !== error.id);
+        input.setAttribute('aria-describedby', [...described, ...(problem ? [error.id] : [])].join(' '));
     }
 
     reveal(field) {
@@ -354,23 +383,29 @@ class EditorPanel {
         if(part) part.open = true;
     }
 
-    explain({ kind, id, prop, code, message }) {
-        const block = kind === 'widget' ? this.draft.blocks[this.draft.widget(id)?.component] : null;
-        const schema = (block ? block.props : this.definitions[kind === 'section' ? 'section' : 'seo'])?.[prop] ?? {};
+    explain({ code, message }, { schema = {}, errorText }) {
         if(code === 'number') return this.text.error_number;
         if(code === 'range') return this.fill('error_range', schema);
         if(schema.url_ref) return this.text[schema.url_ref === 'image' ? 'error_image' : 'error_link'];
-        if(block?.labels?.[prop]?.error) return block.labels[prop].error;
+        if(errorText) return errorText;
         // 검사기의 문구(영어)는 개발자에게 전할 수 있게 함께 보인다
         return `${this.text.error_value} (${message})`;
     }
 
-    focus(prop = null) {
+    /** path 는 칸 안의 칸까지('items[2].title') */
+    focus(prop = null, path = '') {
         const field = this.fields.find(({ name }) => name === prop);
         if(field) this.reveal(field);
-        const box = field?.box ?? this.fields.find((item) => !item.box.hidden)?.box;
+        const target = field ?? this.fields.find((item) => !item.box.hidden);
+        if(target) this.focusField(target, path);
+        else this.title.focus();
+    }
+
+    focusField(field, path = '') {
+        const { box } = field;
+        if(field.focus) field.focus(path);
         // 고를 수 있는 것들 가운데는 고른 것으로 간다
-        (box?.querySelector('[type="radio"]:checked') ?? box?.querySelector('input, select, textarea') ?? this.title).focus();
+        else (box.querySelector('[type="radio"]:checked') ?? box.querySelector('input, select, textarea') ?? this.title).focus();
     }
 }
 
@@ -483,7 +518,7 @@ function startPageEditor() {
             panel.focus();
         },
     });
-    const panel = new EditorPanel({ root: get('panel'), title: get('panel-title'), draft, fields: info.fields, text, getName: (selection) => tree.getName(selection), images });
+    const panel = new EditorPanel({ root: get('panel'), title: get('panel-title'), draft, fields: info.fields, text, announce, getName: (selection) => tree.getName(selection), images });
 
     /** 미리보기에서 누름. 초점을 구조로 옮겨 단축키가 이어지게 한다 */
     function pick(selection) {
@@ -550,12 +585,12 @@ function startPageEditor() {
         }
     }
 
-    function goToField({ kind, id, prop }) {
+    function goToField({ kind, id, prop, path }) {
         const selection = { type: kind, id: kind === 'screen' ? '' : id };
         if(!tree.has(selection)) return;
         tree.select(selection);
         showPane('panel');
-        panel.focus(prop);
+        panel.focus(prop, path);
     }
 
     /* 위 막대 */

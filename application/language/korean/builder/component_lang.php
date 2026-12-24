@@ -3,7 +3,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 /**
  * 편집 화면에 보이는 블록과 칸의 이름 (controllers/admin/PageEditor.php). 블록 패널은 여기 적은 차례로 나온다.
- *   블록 => ['title', 'description', 'props' => [칸 => ['label', 'help', 'options' => [값 => 이름], 'error']], 'sample' => [칸 => 새로 넣을 때의 글]]
+ *   블록 => ['title', 'description', 'props' => [칸 => ['label', 'help', 'options' => [값 => 이름], 'error', 'item' => 목록 항목의 이름, 'props' => 안의 칸들]], 'sample' => [칸 => 새로 넣을 때의 글]]
  * 적지 않은 것은 블록 정의의 영어 title·prop 이름·값으로 보인다. error 는 서버가 그 칸의 값을 거절했을 때의 안내다.
  * 파생 프로젝트의 이름은 이 파일 대신 component_web_lang.php 에 같은 모양으로 적는다 (docs/builder/components.md 7-13)
  */
@@ -51,7 +51,14 @@ $lang['component'] = [
         'title' => '카드 목록',
         'description' => '같은 모양의 카드 여러 장',
         'props' => [
-            'items' => ['label' => '카드'],
+            'items' => ['label' => '카드', 'item' => '카드', 'props' => [
+                'title' => ['label' => '카드 제목'],
+                'text' => ['label' => '설명', 'help' => '줄을 바꾸면 화면에서도 바뀝니다.'],
+                'image' => ['label' => '이미지 주소', 'help' => 'https:// 나 / 로 시작하는 주소입니다. 비우면 글만 나옵니다.'],
+                'alt' => ['label' => '이미지 설명', 'help' => '이미지를 볼 수 없는 사람에게 읽어 주는 글입니다. 읽을 내용이 없는 꾸밈 이미지면 비워 두세요.'],
+                'url' => ['label' => '눌렀을 때 갈 주소', 'help' => '비우면 눌러도 움직이지 않습니다.'],
+                'new_tab' => ['label' => '새 창에서 열기'],
+            ]],
             'resource' => ['label' => '카드로 보일 자료'],
             'bind' => ['label' => '카드에 넣을 항목'],
             'link' => ['label' => '카드를 눌렀을 때 열 페이지'],

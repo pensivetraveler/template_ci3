@@ -38,7 +38,7 @@ class EditorDraft {
         this.redoList = [];
         this.lastGroup = null;
         this.dirtySince = null;
-        // 저장하지 못한 까닭 {type, fields: [{kind, id, prop, code|message}]}. 없으면 null
+        // 저장하지 못한 까닭 {type, fields: [{kind, id, prop, path?, code|message}]}. 없으면 null
         this.problem = null;
         // 보냈지만 답을 받지 못한 화면들. 그 가운데 하나가 서버에 저장됐을 수 있다
         this.unanswered = [];
@@ -204,8 +204,9 @@ class EditorDraft {
         this.setValue(() => this.widget(id), name, value, `widget.${id}.${name}`);
     }
 
-    setSetting(id, name, value) {
-        this.setValue(() => this.settingsOf(id), name, value, `settings.${id}.${name}`);
+    /** group 은 되돌리기를 묶는 이름. null 이면 묶지 않는다 */
+    setSetting(id, name, value, group = '') {
+        this.setValue(() => this.settingsOf(id), name, value, group === null ? null : `settings.${id}.${name}.${group}`);
     }
 
     /** 여러 값을 한 번에. 되돌리기 한 번으로 함께 돌아간다 */
@@ -497,11 +498,15 @@ class EditorDraft {
         return errors;
     }
 
-    /** 서버의 errors[].param('widgets[3].settings.items[0].title')을 고칠 칸으로. 번호는 보낸 화면의 것이다 */
+    /** 서버의 errors[].param('widgets[3].settings.items[0].title')을 고칠 칸으로. 번호는 보낸 화면의 것이다. 칸 안의 칸이면 path('items[0].title')도 준다 */
     static findField({ param, msg }, sent) {
         const [, list, index, path] = /^(widgets|sections)\[(\d+)\]\.?(.*)$/s.exec(param ?? '') ?? [];
         const first = (text) => text.split(/[.[]/)[0];
-        if(list) return { kind: list === 'widgets' ? 'widget' : 'section', id: sent[list][index]?.id ?? '', prop: first(path.replace(/^settings\./, '')), message: msg };
+        if(list) {
+            const name = path.replace(/^settings\./, '');
+            const prop = first(name);
+            return { kind: list === 'widgets' ? 'widget' : 'section', id: sent[list][index]?.id ?? '', prop, message: msg, ...(name !== prop && { path: name }) };
+        }
         return { kind: 'screen', id: '', prop: param?.startsWith('seo.') ? first(param.slice(4)) : '', message: msg };
     }
 

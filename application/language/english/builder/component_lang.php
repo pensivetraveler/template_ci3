@@ -51,7 +51,14 @@ $lang['component'] = [
         'title' => 'Cards',
         'description' => 'Several cards of the same shape',
         'props' => [
-            'items' => ['label' => 'Cards'],
+            'items' => ['label' => 'Cards', 'item' => 'Card', 'props' => [
+                'title' => ['label' => 'Card title'],
+                'text' => ['label' => 'Text', 'help' => 'Line breaks are kept.'],
+                'image' => ['label' => 'Image address', 'help' => 'Starts with https:// or /. Leave it empty for text only.'],
+                'alt' => ['label' => 'Image description', 'help' => 'Read aloud to people who cannot see the image. Leave it empty only for a decorative image.'],
+                'url' => ['label' => 'Address to open', 'help' => 'Leave it empty for a card that is not a link.'],
+                'new_tab' => ['label' => 'Open in a new window'],
+            ]],
             'resource' => ['label' => 'Data shown as cards'],
             'bind' => ['label' => 'Fields shown on a card'],
             'link' => ['label' => 'Page to open when a card is clicked'],

@@ -108,7 +108,7 @@ class PageEditor extends Common
             'fields' => $this->getScreenFields(),
         ]]);
         $this->addCSS[] = base_url('public/assets/builder/css/editor.css');
-        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorImage', 'EditorPanel'] as $name) $this->addJS['tail'][] = base_url("public/assets/builder/js/editor/{$name}.js");
+        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorImage', 'EditorList', 'EditorPanel'] as $name) $this->addJS['tail'][] = base_url("public/assets/builder/js/editor/{$name}.js");
 
         $this->viewApp(['subPage' => 'builder/editor/index', 'screenTitle' => $this->getScreenTitle($this->screen), 'screenPath' => $this->getScreenPath($this->screen), 'text' => $this->lang->line('editor')]);
     }

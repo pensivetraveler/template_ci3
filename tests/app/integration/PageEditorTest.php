@@ -107,7 +107,7 @@ class PageEditorTest extends ApiTestCase
         $page = self::get($admin, self::EDITOR);
         $this->assertSame(200, $page->status, $page->body);
         $this->assertStringNotContainsString('A PHP Error', $page->body);
-        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorImage', 'EditorPanel'] as $name) $this->assertSame(1, substr_count($page->body, "/js/editor/$name.js"), $name);
+        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorImage', 'EditorList', 'EditorPanel'] as $name) $this->assertSame(1, substr_count($page->body, "/js/editor/$name.js"), $name);
         // CSP 차단 모드에서도 움직이게: 인라인 스크립트에는 nonce 가 있고, 인라인 이벤트는 없다
         $this->assertSame(0, preg_match('~<script(?![^>]*\b(?:src|nonce)=)[^>]*>~i', $page->body));
         $editor = substr($page->body, strpos($page->body, 'id="page-editor"'), strpos($page->body, '</dialog>') - strpos($page->body, 'id="page-editor"'));
@@ -221,6 +221,10 @@ class PageEditorTest extends ApiTestCase
             $this->assertSame([], array_keys(array_diff_key($named, $props)), $name);
             $this->assertSame([], array_diff_key($labels[$name]['sample'] ?? [], $definition['controls']['sample'] ?? []), $name);
             if (isset($definition['controls'])) $this->assertSame([], array_keys(array_diff_key($props, $named)), "$name: 이름 없는 칸");
+            // 넣을 수 있는 블록은 목록 항목 안의 칸에도 이름이 있다
+            foreach (isset($definition['controls']) ? $props : [] as $prop => $schema) {
+                if (is_array($schema['items']['props'] ?? null)) $this->assertSame(array_keys($schema['items']['props']), array_keys($named[$prop]['props'] ?? []), "$name.$prop");
+            }
             foreach ($named as $prop => $label) $this->assertEqualsCanonicalizing($props[$prop]['enum'] ?? [], array_keys($label['options'] ?? []), "$name.$prop");
         }
         $this->assertSame([], array_diff_key($labels, $files));

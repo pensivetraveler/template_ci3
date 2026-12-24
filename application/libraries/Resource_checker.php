@@ -202,17 +202,14 @@ class Resource_checker
                     $pointers[] = ["groups.{$group}[{$index}]", $prop];
                 }
             }
-            $showIf = $controls['show_if'] ?? [];
-            foreach ($showIf as $prop => $other) {
-                array_push($pointers, ["show_if.{$prop}", $prop], ["show_if.{$prop}", $other]);
-                if(isset($showIf[$other])) $this->addIssue('error', "controls.show_if.{$prop}", "'{$other}' has its own show_if - point to a prop that is always shown");
-            }
-            foreach ($controls['inputs'] ?? [] as $prop => $input) {
-                $pointers[] = ["inputs.{$prop}", $prop];
-                if(isset($props[$prop]) && (!in_array($props[$prop]['type'] ?? '', ['string', 'lang'], true) || isset($props[$prop]['enum']))) $this->addIssue('error', "controls.inputs.{$prop}", "{$input} is only for text");
-            }
             foreach ($pointers as [$path, $prop]) {
                 if(!isset($props[$prop])) $this->addIssue('error', "controls.{$path}", "'{$prop}' is not a prop of {$name}");
+            }
+            $this->checkControlInputs($controls, $props, $name, 'controls');
+            foreach ($controls['items'] ?? [] as $prop => $item) {
+                $itemProps = $props[$prop]['items']['props'] ?? null;
+                if(($props[$prop]['type'] ?? '') !== 'list' || !is_array($itemProps)) $this->addIssue('error', "controls.items.{$prop}", "'{$prop}' is not a list of objects of {$name}");
+                else $this->checkControlInputs($item, $itemProps, "an item of {$prop}", "controls.items.{$prop}");
             }
 
             $sample = $controls['sample'] ?? [];
@@ -221,6 +218,24 @@ class Resource_checker
                 $this->checkImageAlt($name, $sample, 'controls.sample');
                 $this->checkPublicBlock($name, $sample, 'controls.sample');
             }
+        }
+    }
+
+    /** 보일 조건과 입력 종류. 블록의 칸과 목록 항목의 칸이 같은 규칙이다 */
+    private function checkControlInputs(array $controls, array $props, string $owner, string $path): void
+    {
+        $pointers = []; // [자리, 가리키는 prop]
+        $showIf = $controls['show_if'] ?? [];
+        foreach ($showIf as $prop => $other) {
+            array_push($pointers, ["show_if.{$prop}", $prop], ["show_if.{$prop}", $other]);
+            if(isset($showIf[$other])) $this->addIssue('error', "{$path}.show_if.{$prop}", "'{$other}' has its own show_if - point to a prop that is always shown");
+        }
+        foreach ($controls['inputs'] ?? [] as $prop => $input) {
+            $pointers[] = ["inputs.{$prop}", $prop];
+            if(isset($props[$prop]) && (!in_array($props[$prop]['type'] ?? '', ['string', 'lang'], true) || isset($props[$prop]['enum']))) $this->addIssue('error', "{$path}.inputs.{$prop}", "{$input} is only for text");
+        }
+        foreach ($pointers as [$key, $prop]) {
+            if(!isset($props[$prop])) $this->addIssue('error', "{$path}.{$key}", "'{$prop}' is not a prop of {$owner}");
         }
     }
 

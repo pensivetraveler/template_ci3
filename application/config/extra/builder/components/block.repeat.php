@@ -57,6 +57,7 @@ return [
             'advanced' => ['level'],
         ],
         'show_if' => ['bind' => 'resource', 'link' => 'resource', 'filter' => 'resource', 'limit' => 'resource', 'paging' => 'resource'],
+        'items' => ['items' => ['show_if' => ['alt' => 'image', 'new_tab' => 'url'], 'inputs' => ['text' => 'textarea']]],
         'sample' => ['columns' => 3, 'items' => [
             ['title' => 'Item title', 'text' => 'Describe the item.'],
             ['title' => 'Item title', 'text' => 'Describe the item.'],
