@@ -362,6 +362,37 @@ class ResourceCheckerTest extends TestCase
         $this->assertSame('', $check([], 'view', ['properties' => ['isComments' => true, 'commentApi' => 'itemComments']]));
     }
 
+    /** 엑셀 가져오기(block.excel-import): 엑셀 화면이 있는 리소스만, 받을 필드와 어긋나는 헤더 설정은 적을 수 없다 (빌더-173) */
+    public function testExcelImport(): void
+    {
+        $check = function (array $widgets): string {
+            $route = $this->base()['route_config'];
+            $route['posts'] = ['methods' => ['list' => ['category' => 'list'], 'excel' => ['category' => 'excel']]];
+            $route['items']['methods']['board'] = ['category' => 'blank', 'widgets' => $widgets];
+            return implode("\n", $this->lines($this->check(['route_config' => $route]), 'error'));
+        };
+        $block = function (array $settings): array {
+            return [['id' => 'xls0001', 'component' => 'block.excel-import', 'settings' => $settings]];
+        };
+        $this->assertSame('', $check($block(['resource' => 'posts', 'method' => 'excel', 'title' => 'Import', 'api' => 'posts'])));
+
+        $cases = [
+            '엑셀 화면이 없는 리소스' => [['resource' => 'items'], 'needs an excel method in'],
+            '엑셀이 아닌 메서드' => [['resource' => 'posts', 'method' => 'list'], 'needs an excel method in'],
+            '없는 메서드' => [['resource' => 'posts', 'method' => 'nothing'], "method 'nothing' is not in methods"],
+            '리소스 없음' => [[], 'settings.resource: required on a blank screen'],
+            '헤더 설정' => [['resource' => 'posts', 'config' => 'items'], 'settings.config: unknown key'],
+            '주소' => [['resource' => 'posts', 'api' => '../users'], "structure value '../users' does not match"],
+        ];
+        foreach ($cases as $name => [$settings, $message]) $this->assertStringContainsString($message, $check($block($settings)), $name);
+
+        $trigger = function (string $source): array {
+            return [['id' => 'btn0001', 'component' => 'block.modal-trigger', 'settings' => ['label' => 'Import', 'source' => $source]]];
+        };
+        $this->assertSame('', $check($trigger('posts/excel')));
+        $this->assertStringContainsString('has no such block', $check($trigger('posts/excel/list-table')));
+    }
+
     /** 레코드 고르기 칸의 picker 는 그 칸에서만 받고, 있는 목록을 가리킨다 */
     public function testRecordPicker(): void
     {

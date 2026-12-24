@@ -150,6 +150,8 @@ trait BuilderWebFragmentTrait
             case 'view' :
                 if(!$this->isDetailView()) return [];
                 return [['id' => $this->presetWidgetId('view'), 'component' => 'block.view', 'settings' => array_intersect_key($this->methodConfig['properties'], ['isComments' => 1, 'readApi' => 1])]];
+            case 'excel' :
+                return [['id' => $this->presetWidgetId('excel'), 'component' => 'block.excel-import', 'settings' => []]];
             case 'form' :
                 if(!in_array($type, ['base', 'tabs'], true)) return [];
                 return [['id' => $this->presetWidgetId('form'), 'component' => $type === 'tabs' ? 'block.tabs' : 'block.form', 'settings' => []]];
@@ -328,7 +330,11 @@ trait BuilderWebFragmentTrait
         if($block['kind'] === 'comments') return (string)lang('Comments');
         if($block['kind'] === 'form') return (string)lang($block['mode'] === 'update' ? 'Edit Record' : 'Add Record');
 
-        foreach ($this->findPageMenus($this->fullMenuList, $block['method'], $block['state']['routeConfig']['properties']['baseMethod'], $block['class']) as $menu) {
+        $baseMethod = $block['state']['routeConfig']['properties']['baseMethod'];
+        $menus = $this->findPageMenus($this->fullMenuList, $block['method'], $baseMethod, $block['class']);
+        // 엑셀 가져오기는 보통 목록 메뉴에서 연다
+        if($block['kind'] === 'excel' && !count($menus)) $menus = $this->findPageMenus($this->fullMenuList, $baseMethod, $baseMethod, $block['class']);
+        foreach ($menus as $menu) {
             return (string)__('nav.'.$menu['title']);
         }
         return ucfirst($block['class']);

@@ -220,6 +220,8 @@ $config['method_excel_base_config'] = [
     'subtype' => 'base',
     'mode' => 'import',
     'resourceConfig' => '',
+    // 엑셀을 읽는 라이브러리(외부 주소)는 화면이 싣고 저장하면 화면을 다시 열어, 모달·오프캔버스 틀에는 담지 않는다
+    'layout' => ['allowed' => ['page', 'fragment']],
     'actions' => [
         'list' => true,
     ],

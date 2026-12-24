@@ -9,7 +9,6 @@ window.pageActions = {
     'download-file': (el) => downloadFile(Number(el.dataset.downloadId)),
     'delete-file': (el) => deleteFile(el, el.dataset.fileType),
     'logout': () => logout(),
-    'reset-excel-file': () => resetExcelFile(),
     'check-domain-valid': (el) => checkDomainValid(el),
     'check-domain-register': (el) => el.closest('.domain-register-init').__domainRegister.checkDomain(),
 };

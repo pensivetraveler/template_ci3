@@ -8,21 +8,52 @@ trait BuilderWebExcelTrait
 {
     public function excel()
     {
-        $this->addJS['head'][] = [
-            base_url('public/assets/builder/vendor/libs/jquery-tabledit/jquery.tabledit.js'),
-            base_url('public/assets/builder/js/app-page-excel.js'),
-            "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",
-        ];
-
         $this->titleList[] = 'Excel';
 
-        $data['backLink'] = WEB_HISTORY_BACK;
-        $data['excelHeaders'] = $this->getExcelHeaders();
-        $data['sampleFile'] = $this->getExcelSample($data['excelHeaders']);
+        if($this->hasWidgets()) {
+            $this->viewWidgets();
+            return;
+        }
+        $this->addExcelWidget();
+        if(!count($this->widgetVar($this->presetWidgetId('excel'), 'EXCEL_HEADERS'))) show_error('Please Check The Excel Header List', 500);
 
-        if(!count($data['excelHeaders'])) show_error('Please Check The Excel Header List', 500);
+        $data['backLink'] = WEB_HISTORY_BACK;
+        $data = $this->prepareExcelData($data);
 
         $this->viewApp($data);
+    }
+
+    /** 엑셀 가져오기 블록(block.excel-import)의 설정 */
+    protected function addExcelWidget(): void
+    {
+        $this->addWidgetVars($this->presetWidgetId('excel'), [
+            'component' => 'block.excel-import',
+            'EXCEL_HEADERS' => $this->getExcelHeaders(),
+        ]);
+    }
+
+    /** 엑셀 가져오기 블록의 뷰 값 (layout/block_excel.php) */
+    protected function prepareExcelData(array $data): array
+    {
+        $data['excelWidgetId'] = $this->presetWidgetId('excel');
+        $data['excelHeaders'] = $this->widgetVar($data['excelWidgetId'], 'EXCEL_HEADERS', []);
+        $data['sampleFile'] = $this->getExcelSample($data['excelHeaders']);
+
+        $block = $this->currentBlock;
+        if(($data['blockTitle'] ?? '') !== '') {
+            $data['excelTitle'] = lang(preg_replace('/^lang:/', '', $data['blockTitle']));
+        }else{
+            // 다른 리소스의 블록은 그 메뉴 이름, 자기 화면은 컨트롤러가 정한 제목
+            $data['excelTitle'] = ($block !== null && !$block['own'] ? $this->getFragmentTitle($block) : lang('nav.'.$this->titleList[1])).' 엑셀 업로드';
+        }
+
+        $this->addJS['head'][] = [
+            "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",
+        ];
+        $this->addJS['tail'][] = [
+            base_url('public/assets/builder/js/class/BuilderExcelImport.js'),
+        ];
+        return $data;
     }
 
     protected function getExcelHeaders()

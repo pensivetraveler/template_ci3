@@ -15,6 +15,7 @@ trait BuilderWebWidgetTrait
     /**
      * route 설정에 widgets 를 적지 않은 화면의 고정 id.
      *   list(표) list-table · log(로그 목록) list-log · filter(검색 폼) list-filter · side(목록 옆 폼) list-form · modal(목록 모달 상세) list-view
+     *   excel(엑셀 가져오기) excel-import
      *   menu(메뉴 관리) menu-list, 그 옆 폼은 form 과 같은 menu-list-form
      *   config(시스템 설정) sys-cfg, 그 옆 폼은 form 과 같은 sys-cfg-form, bigConfig(카테고리 폼) big-cfg-form
      *   code(시스템 코드) sys-code, 그 목록·옆 폼은 list·side 와 같고 bigCode(대분류 폼) big-cd-form
@@ -31,6 +32,7 @@ trait BuilderWebWidgetTrait
             case 'filter' : return 'list-filter';
             case 'side' : return 'list-form';
             case 'modal' : return 'list-view';
+            case 'excel' : return 'excel-import';
             case 'menu' : return 'menu-list';
             case 'config' : return 'sys-cfg';
             case 'bigConfig' : return 'big-cfg-form';

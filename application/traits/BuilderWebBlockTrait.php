@@ -20,7 +20,7 @@ trait BuilderWebBlockTrait
     protected array $blockKinds = [
         'block.list' => 'list', 'block.filter' => 'filter', 'block.form' => 'form', 'block.tabs' => 'form', 'block.view' => 'view',
         'block.modal-trigger' => 'trigger', 'block.log-list' => 'log', 'block.menu-list' => 'menu_list', 'block.menu-auth' => 'list',
-        'block.comments' => 'comments',
+        'block.comments' => 'comments', 'block.excel-import' => 'excel',
         'block.system-config' => 'system_config', 'block.system-code' => 'system_code',
     ];
 
@@ -125,8 +125,10 @@ trait BuilderWebBlockTrait
         [$method, $config] = $target;
 
         // 로그는 같은 class 라도 화면마다 메뉴가 다르다(오류 로그는 시스템 관리자만) → 지금 화면의 로그가 아니면 그 메뉴로 본다
-        $ownAuth = $own && ($kind !== 'log' || $method === $this->blockScreenMethod());
+        // 엑셀 가져오기도 자기를 가리키는 메뉴가 따로 있을 수 있다
+        $ownAuth = $own && (!in_array($kind, ['log', 'excel'], true) || $method === $this->blockScreenMethod());
         if($kind === 'log' && !$ownAuth && !$this->hasLogMenu($class, $method, $route['properties']['baseMethod'])) return null;
+        if($kind === 'excel' && !$ownAuth && !$this->hasExcelMenu($class, $method, $route['properties']['baseMethod'])) return null;
         $auth = $ownAuth ? $this->pageAuth : $this->getResourceAuth($class, $method, $route['properties']['baseMethod']);
         if($auth === null) return null;
         if(!($screen === null ? $this->isBlockAllowed($kind, $ownAuth, $hasRecord, $auth) : $this->canSeeScreen($class, $method, $route['properties']['baseMethod']))) return null;
@@ -166,6 +168,13 @@ trait BuilderWebBlockTrait
                 $target = $this->getCommentTarget();
             });
             if($target === null) return $this->skipBlock("widget '{$id}' (block.comments) needs a resource with one identifier, and settings.commentApi unless it is article_id");
+        }
+        if($kind === 'excel') {
+            $headers = [];
+            $this->withBlock($block, function () use (&$headers) {
+                $headers = $this->getExcelHeaders();
+            });
+            if(!count($headers)) return $this->skipBlock("widget '{$id}' (block.excel-import) has no header: excel_{$class}_config or form_{$class}_config");
         }
         return $block;
     }
@@ -223,8 +232,10 @@ trait BuilderWebBlockTrait
         $listType = $kind === 'log' ? 'log' : 'table';
         $methods = $route['methods'];
         $fits = function (string $name, array $config) use ($category, $listType, $mode) {
-            if(($config['category'] ?? '') !== $category) return false;
+            // 엑셀 화면은 이름으로도 정한다 (route_has_excel_method 와 같음)
+            if(($config['category'] ?? '') !== $category && !($category === 'excel' && $name === 'excel')) return false;
             if($category === 'list') return ($config['type'] ?? 'table') === $listType;
+            if($category === 'excel') return true;
             if($category === 'view') return ($config['type'] ?? 'base') === 'base';
             return $this->getBlockMethodMode($name, $config) === $mode;
         };
@@ -237,7 +248,7 @@ trait BuilderWebBlockTrait
         foreach ($names as $name) {
             if(isset($methods[$name]) && $fits((string)$name, $methods[$name])) return [(string)$name, $this->fillMethodConfigProperties($methods[$name])];
         }
-        if(!empty($settings['method']) || $category === 'list') return null;
+        if(!empty($settings['method']) || in_array($category, ['list', 'excel'], true)) return null;
 
         $config = ['category' => $category, 'type' => $component === 'block.tabs' ? 'tabs' : 'base', 'subtype' => 'base'];
         foreach ($methods as $list) {
@@ -337,6 +348,21 @@ trait BuilderWebBlockTrait
     }
 
     /**
+     * 다른 화면에 놓은 엑셀 가져오기: 그 화면이나 기준 화면을 가리키는 메뉴의 권한으로 본다. 그런 메뉴 없이 같은 class 의 다른 메뉴만 있으면
+     * 어느 메뉴의 import 인지 정할 수 없어 시스템 관리자만 (메뉴가 아예 없는 class 는 getResourceAuth 의 기준 그대로)
+     */
+    protected function hasExcelMenu(string $class, string $method, string $baseMethod): bool
+    {
+        if($this->isSystemAdmin || count($this->findPageMenus($this->fullMenuList, $method, $baseMethod, $class)) || count($this->findPageMenus($this->fullMenuList, $baseMethod, $baseMethod, $class))) return true;
+
+        $hasOther = false;
+        array_walk_recursive($this->fullMenuList, function ($value, $key) use ($class, &$hasOther) {
+            if($key === 'class' && strcasecmp((string)$value, $class) === 0) $hasOther = true;
+        });
+        return !$hasOther;
+    }
+
+    /**
      * 전용 관리 화면의 블록(정의의 screen): 그 화면과 같이 메뉴가 보이면 된다(메뉴가 가리키는 화면은 표시만 확인, setupPlatformPage).
      * 가리키는 메뉴가 없으면 시스템 관리자만. isSuper 메뉴는 getResourceAuth() 가 먼저 거른다
      */
@@ -345,9 +371,10 @@ trait BuilderWebBlockTrait
         return $this->isSystemAdmin || count($this->findPageMenus($this->menuList, $method, $baseMethod, $class)) > 0;
     }
 
-    /** 목록·로그·검색 폼·상세·댓글 read, 폼 create|update. 자기 리소스는 화면과 같은 기준(목록은 화면을 연 것으로 충분, 상세·댓글은 read|update) */
+    /** 목록·로그·검색 폼·상세·댓글 read, 폼 create|update, 엑셀 가져오기 import. 자기 리소스는 화면과 같은 기준(목록은 화면을 연 것으로 충분, 상세·댓글은 read|update) */
     protected function isBlockAllowed(string $kind, bool $own, bool $hasRecord, string $auth): bool
     {
+        if($kind === 'excel') return is_auth_avaliable('import', $auth);
         if($kind === 'form') return is_auth_avaliable($hasRecord ? 'update' : 'create', $auth);
         if(!$own) return is_auth_avaliable('read', $auth);
         return !in_array($kind, ['view', 'comments'], true) || is_auth_avaliable('read', $auth) || is_auth_avaliable('update', $auth);
@@ -428,6 +455,9 @@ trait BuilderWebBlockTrait
                 break;
             case 'view' :
                 $this->addViewWidget($this->methodConfig);
+                break;
+            case 'excel' :
+                $this->addExcelWidget();
                 break;
             case 'comments' :
                 $this->setViewColumns($block['id']);
@@ -551,6 +581,9 @@ trait BuilderWebBlockTrait
             case 'view' :
                 $data = $this->prepareViewData($data);
                 $this->addJS['tail'][] = [base_url('public/assets/builder/js/app-page-view.js')];
+                break;
+            case 'excel' :
+                $data = $this->prepareExcelData($data);
                 break;
             case 'comments' :
                 if($data['blockTitle'] !== '') $data['commentTitle'] = lang(preg_replace('/^lang:/', '', $data['blockTitle']));

@@ -135,6 +135,7 @@ trait ResourceWidgetCheckTrait
                 'log' => ['list-log' => 'block.log-list'],
                 'form' => ["{$method}-form" => 'block.form'],
                 'view' => ['view-detail' => 'block.view'],
+                'excel' => ['excel-import' => 'block.excel-import'],
             ][$category] ?? [];
             $component = $preset[$m[3] ?? array_key_first($preset) ?? ''] ?? null;
         }
@@ -197,6 +198,13 @@ trait ResourceWidgetCheckTrait
             }));
             if($method === '' ? !count($logs) : isset($route['methods'][$method]) && !in_array($method, array_map('strval', $logs), true)) {
                 $this->addIssue('error', $this->join($path, 'method'), "block.log-list needs a list method of type log in '".($resource ?: $this->context['routeClass'])."'");
+            }
+        }
+        if($component === 'block.excel-import' && is_array($route)) {
+            $names = [];
+            foreach ($route['methods'] ?? [] as $name => $item) if($name === 'excel' || (is_array($item) && ($item['category'] ?? '') === 'excel')) $names[] = (string)$name;
+            if($method === '' ? !count($names) : isset($route['methods'][$method]) && !in_array($method, $names, true)) {
+                $this->addIssue('error', $this->join($path, 'method'), "block.excel-import needs an excel method in '".($resource ?: $this->context['routeClass'])."'");
             }
         }
         if($method === '') return;

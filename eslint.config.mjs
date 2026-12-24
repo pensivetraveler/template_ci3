@@ -56,7 +56,6 @@ export default [
                 i18NextHttpBackend: 'readonly',
                 moment: 'readonly',
                 appName: 'readonly',
-                excelHeaders: 'readonly',
                 assetsPath: 'writable',
                 templateName: 'writable',
                 rtlSupport: 'writable',

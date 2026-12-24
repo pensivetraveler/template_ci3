@@ -773,23 +773,23 @@ html[data-style="dark"] .form-type-side .input-group .form-floating > div:has(.s
 }
 
 /*********************************************
-    [data-method="excel"]
+    .builder-excel-import
  *********************************************/
-[data-method="excel"] td.edit-required {
+.builder-excel-import td.edit-required {
     background-color: var(--bs-yellow);
     border: 2px solid var(--bs-primary);
     border-radius: .05rem;
 }
 
-[data-method="excel"] tr.submit-completed {
+.builder-excel-import tr.submit-completed {
     background-color: #cbcbcb;
 }
 
-[data-method="excel"] table span {
+.builder-excel-import table span {
     position: relative;
 }
 
-[data-method="excel"] table [data-required="1"] span:after {
+.builder-excel-import table [data-required="1"] span:after {
     content: '*';
     color: red;
     position: absolute;
