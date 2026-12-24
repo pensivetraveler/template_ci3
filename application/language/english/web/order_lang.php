@@ -1,5 +1,5 @@
 <?php
-// Member checkout form and the page after ordering (web/Order)
+// Member checkout form and the page after ordering (web/Order), my orders (web/Orders)
 $lang['order'] = [
     'title' => 'Checkout',
     'complete_title' => 'Your order',
@@ -23,7 +23,18 @@ $lang['order'] = [
     'order_no' => 'Order number',
     'status' => 'Status',
     'created' => 'Ordered at',
-    'pay_until' => 'We received your order. It is cancelled automatically if it is not paid by %s.',
+    'received' => 'We received your order.',
+    'pay_until' => 'It is cancelled automatically if it is not paid by %s.',
+    'list_title' => 'My orders',
+    'list_empty' => 'You have no orders yet.',
+    'name_others' => '%s and %s more',
+    'cancel' => 'Cancel order',
+    'cancel_confirm' => 'Cancel this order? This cannot be undone.',
+    'cancel_done' => 'Your order is cancelled.',
+    'cancel_late' => 'The order status has changed, so it was not cancelled. Please check the current status.',
+    'cancel_failed' => 'We could not confirm the cancellation. Please reload the page and check the status.',
+    'cancel_needs_script' => 'Please enable JavaScript to cancel the order.',
+    'not_found' => 'We could not find the order.',
     'status_pending' => 'Awaiting payment',
     'status_paid' => 'Paid',
     'status_preparing' => 'Preparing',

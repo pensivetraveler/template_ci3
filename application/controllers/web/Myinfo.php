@@ -33,6 +33,7 @@ class Myinfo extends Common
             'loginId' => (string)$user->id,
             'email' => (string)$user->email,
             'canWithdraw' => $this->canWithdraw(),
+            'hasOrders' => $this->hasOrders((string)$user->user_id),
         ]);
     }
 
@@ -45,6 +46,16 @@ class Myinfo extends Common
     {
         if(!$this->canWithdraw()) show_404();
         $this->viewForm('withdraw', 'withdraw', ['fields' => $this->config->item('form_withdraw_config') ?: []]);
+    }
+
+    /** 내 주문 링크. 주문 받기(.env WEB_ORDER)를 껐으면 주문한 적이 있는 회원에게만 보인다 */
+    private function hasOrders(string $userId): bool
+    {
+        require_once APPPATH.'libraries/Shop_order.php';
+        if(!Shop_order::hasTables()) return false;
+        if(Shop_order::isEnabled()) return true;
+        $this->load->library('member_order', null, 'memberOrder');
+        return $this->memberOrder->hasOrders($userId);
     }
 
     /** 관리자 화면에 들어가는 계정은 여기서 탈퇴하지 못한다 (API 도 거부한다) */
