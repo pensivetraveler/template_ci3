@@ -47,7 +47,7 @@ trait BuilderWebPublicBlockTrait
         $bind = $settings['bind'];
         $items = array_map(function (array $row) use ($bind, $settings): array {
             $item = ['url' => get_record_path($settings['link'] ?? '', get_bind_value($row, $bind['key'] ?? ''))];
-            foreach (['title', 'text', 'image', 'alt'] as $slot) $item[$slot] = get_bind_value($row, $bind[$slot] ?? '');
+            foreach (['title', 'text', 'image', 'alt', 'key'] as $slot) $item[$slot] = get_bind_value($row, $bind[$slot] ?? '');
             return $item;
         }, $list['rows']);
         if(!$isPaged) return ['items' => $items, 'list' => ['pages' => 1, 'search' => '']];
@@ -65,7 +65,7 @@ trait BuilderWebPublicBlockTrait
     }
 
     /** 정의의 prepare: 주소의 키로 찾은 레코드 하나. 없는 행·닫힌 행·틀린 키·공개하지 않은 리소스·틀린 bind 는 모두 같은 404 */
-    protected function prepareBlockRecord(array $settings, string $id): array
+    protected function prepareBlockRecord(array $settings, string $id): ?array
     {
         $key = $this->getAddressKey();
         $row = $this->getBoundSection($settings, $id) === null ? null : $this->publicReader->getRecord($settings['resource'], $key);
