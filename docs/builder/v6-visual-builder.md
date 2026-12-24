@@ -250,6 +250,7 @@ CREATE TABLE `tbl_page_publish` (
 | `groups` (필수) | `content`·`data`·`style`·`advanced` 넷뿐이고 적은 차례로 보인다. `advanced` 는 접힌다. 적지 않은 prop 은 `advanced` 끝에 붙는다 |
 | `show_if` | `{칸: 다른 칸}`. 빈 글자·`false`·빈 목록은 값이 없는 것이다. 자기 조건이 있는 칸은 가리킬 수 없다. 숨긴 값은 지우지 않는다 |
 | `inputs` | 타입만으로 알 수 없을 때만: `textarea`·`rich_text`. 글 prop 에만 |
+| `items` | `{목록 칸: {show_if, inputs}}`. 목록의 항목 하나 안의 칸에 같은 규칙을 쓴다. 항목 안에서는 `textarea` 만 된다(HTML 은 `block.text` 의 `html` 만 저장할 때 정화한다) |
 | `sample` | 그대로 저장되는 settings. 글은 영어로 적고, 언어마다의 글은 이름 파일의 `sample` 이 칸마다 덮는다 |
 
 | schema | 입력 |
@@ -325,7 +326,7 @@ CREATE TABLE `tbl_page_publish` (
 | **쓸 만하게** | | | | | |
 | V4 | `controls`·한국어 이름·견본 값, 검사기 규칙. 블록 패널 | V3 | M | `controls` 가 없는 prop 을 가리키면 error. JSON 왕복 (끝남, 9장) | – |
 | V5 | 이미지 올리기·고르기 | V3 | M | SVG·가짜 확장자·권한 없는 업로드 거부 (끝남, 9장) | **예** |
-| V6 | 글 편집(quill), 카드 항목 목록, 링크 고르기, 데이터 연결 | V4 | L | 공개하지 않은 리소스·칸이 목록에 없음. 붙여 넣은 HTML 정화 | – |
+| V6 | 글 편집(quill), 카드 항목 목록, 링크 고르기, 데이터 연결 | V4 | L | 공개하지 않은 리소스·칸이 목록에 없음. 붙여 넣은 HTML 정화 (끝남, 9장) | – |
 | V7 | 끌어 놓기(트리·블록 패널 → 트리·미리보기). 토큰·메뉴·바닥글 편집 화면 | V4 | L | 끌기와 키보드의 결과가 같음. 계산하는 `web_nav_config` 는 보기만 | – |
 | V8 | `page_apply {초안}`(이미지 복사 포함), `page_create` | W25, V3 | M | 이름·경로 거부, 중간 실패 뒤 원래 파일, 운영에서 거부 | **예** |
 | **고객사 (v5 태그 뒤)** | | | | | |
@@ -367,7 +368,6 @@ CREATE TABLE `tbl_page_publish` (
 ## 8. 확인하지 못한 것
 
 - Safari·Firefox·터치 화면에서의 iframe 끌기와 click 가로채기. 끌기는 자동 조작으로 몇 번 해 본 것이다.
-- quill 이 만드는 마크업과 `sanitize_rich_html()` 의 결과가 편집·저장을 되풀이해도 같은지(V6 에서 본다).
 - S3 에 실제로 올려 보지 않았다. 주소의 모양과 CSP 는 정했다(9장 V5): CDN 의 `https` 전체 주소를 그대로 저장하고 `img-src https:` 를 지난다. 버킷·CDN 에서 그 주소가 로그인 없이 열리는지는 S3 를 쓰는 프로젝트에서 본다.
 - 블록이 많은 화면(50개 이상)에서 iframe 을 다시 읽는 시간.
 - SortableJS 의 기능·라이선스는 2026-12-24 에 Context7(`/sortablejs/sortable`)과 [공식 README](https://github.com/SortableJS/Sortable/blob/master/README.md) 로 봤다. iframe 사이의 끌기는 공식 문서에 없다.
@@ -634,3 +634,36 @@ image: {
 - 키는 있는데 `read()` 가 `null` 이면 다른 서버에서 만든 초안이다. error 로 알린다.
 
 **V9 가 볼 것**: 고르기 목록은 화면을 가리지 않고 모두 보인다. 화면마다 권한이 달라지면 이것으로 되는지 정한다. 누가 올렸는지는 `tbl_file.created_id` 에 있다. 고객이 올리면 쓰지 않는 파일이 쌓이므로 정리하는 방법이 필요하다.
+
+---
+
+### V6 카드·글·링크·자료 (빌더-225)
+
+**한 것**
+
+| 자리 | 내용 |
+|---|---|
+| `EditorList.js` | 접히는 항목 목록. 추가·복제·옮기기·지우기, 422 의 칸(`items[2].title`)까지 찾아 편다 |
+| `EditorRichText.js` | quill 1.3.7(관리자 폼의 것). HTML 읽기·적기, 붙여 넣기, 버튼 |
+| `EditorLink.js` | 이 사이트의 페이지·다른 사이트·메일·전화·직접 적기 |
+| `EditorData.js` | 직접 적기 / 등록된 자료, 자료의 항목, 열 페이지 |
+| `traits/PageEditorChoiceTrait.php` | 고를 페이지와 공개 자료를 서버가 만든다(`EDITOR.choices`) |
+| `controls.items` | 목록 항목 안의 `show_if`·`inputs` (3-7) |
+| `tests/js/editor-{list,rich-text,link,data}.test.js`, `PageEditorTest`, `ResourceCheckerTest::testControls` | quill 이 정말 움직이는 것과 한글 조합은 브라우저로만 보았다 |
+
+**정한 것**
+
+- **quill 에 HTML 을 넘기지 않는다.** quill 의 `clipboard` 는 받은 HTML 을 화면의 요소에 넣어 `<img onerror>` 가 실행된다. `DOMParser` 의 문서(실행되지 않는다)를 `read()` 가 Delta 로 바꾸고, `toHtml()` 이 다시 HTML 로 적는다. 모르는 태그·속성·주소는 이 사이에서 없어진다. 서버의 정화는 그대로다.
+- **담지 못하는 글은 HTML 칸으로 연다.** 문단 안 `<br>`, 정렬 class, 겹친 목록처럼 다시 적으면 달라지는 것이 있으면 알리고, 사람이 "글 편집기로 바꾸기"를 누른 때만 편집기에 넣는다. 바꾸기만 해서는 저장하지 않고, 고친 뒤 되돌리면 HTML 칸으로 돌아온다.
+- **버튼은 저장되고 방문자 화면에 모양이 있는 것만 있다**: 굵게·기울임·밑줄·취소선·제목(h2~h4)·목록·인용·링크. 정렬·들여쓰기·글자 크기는 서버가 class 를 남기지만 방문자 화면에 그 CSS 가 없다. 색은 새로 고를 수 없고 있던 것은 남는다. 글 안의 전화 링크는 서버가 지우므로 고를 수 없다(버튼·카드의 링크는 된다).
+- **글자를 치는 칸의 Ctrl/⌘+Z 는 quill, 그 밖에서는 블록의 되돌리기다.** 블록의 되돌리기로 글이 바뀌면 quill 의 기록은 비운다. Tab 은 다음 칸으로 간다.
+- **번호가 있어야 열리는 페이지(`/board/article/12`)는 링크 목록에 넣지 않는다.** 화면만 알고 어느 글인지는 모른다. "직접 적기"로 주소를 적는다. 로그인·등급이 필요한 페이지는 표시하고, 관리자 등급만 여는 화면·함수가 없는 화면·닫힌 로그인 화면은 뺀다. 화면이 있는지는 컨트롤러 파일의 글로 본다(관리자와 클래스 이름이 겹쳐 불러올 수 없다).
+- **자료는 `public` 섹션이 방문자 화면의 검사를 모두 지난 것만 보낸다.** 이름·칸·번호 칸·한 건을 보이는 페이지만 보내고 모델·조건·접근 칸은 보내지 않는다. 자료로 바꾸면 제목 칸을 짐작해 넣어 바로 저장된다. 바꾸기는 되돌리기 한 번이다.
+- **`filter` 는 이미 적힌 것만 고친다.** 주소에 번호가 없는 페이지에 적으면 페이지가 404 가 된다.
+- **`block.record` 는 새로 넣지 못한다.** 번호가 붙는 주소와 메서드 설정이 함께 있어야 해 그대로 저장되는 견본이 없다. 화면을 만드는 일(v8)과 함께 연다. 페이지에 있는 것은 보이기만 한다.
+
+**V5·V7·V8 이 볼 것**
+
+- V5: 이미지 입력은 `EditorPanel.findMaker()` 에 `schema.url_ref === 'image'` 한 줄로 잇는다. 카드 안의 이미지도 같은 곳을 지난다. 여러 칸이 있는 입력은 `isComposite`·`target`·`focus()` 를 칸에 적는다(`EditorLink` 참고). 카드는 이미지가 있으면 `alt` 를 빈 글자로 채운다(`EditorList.setValue()`).
+- V7: 메뉴·바닥글의 링크도 `EditorLink.make()` 를 쓸 수 있다. 바닥글의 기본 글은 문단 안에 `<br>` 이 있어 HTML 칸으로 열린다.
+- 관리자 화면에서 `addEventListener(type, run, true)` 는 capture 가 되지 않는다. `base/js/common.js` 가 바꾼 함수가 `true` 를 버린다. `{ capture: true }` 로 적는다.
