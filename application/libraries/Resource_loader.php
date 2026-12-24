@@ -136,12 +136,13 @@ class Resource_loader
      *   nav                → {flag}_nav_menu 의 해당 클래스 항목 (트리·순서는 nav 설정이 정함)
      * 같은 엔티티가 분할형에도 있으면 개발 환경에서는 에러, 그 밖에는 error 로그 후 통합형을 건너뛴다.
      * BuilderCommonTrait::loadConfigs() 가 분할형 설정을 읽은 뒤 호출한다.
+     * @param array $replace 파일 대신 쓸 값 [클래스 => 통합형 배열] — 파일을 바꾸기 전에 결과를 검사할 때 (Resource_applier)
      */
-    public function loadMergedResources(string $flag): void
+    public function loadMergedResources(string $flag, array $replace = []): void
     {
         foreach (glob(APPPATH."config/extra/{$flag}/resources/[!.]*.php") ?: [] as $file) {
             $class = basename($file, '.php');
-            $data = $this->readMergedFile($file);
+            $data = $replace[$class] ?? $this->readMergedFile($file);
 
             $conflicts = $this->findSplitConflicts($class, $data);
             if(count($conflicts)) {

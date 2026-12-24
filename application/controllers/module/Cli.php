@@ -247,8 +247,7 @@ class Cli extends Common
     {
         ob_start(function (string $text) { fwrite(STDERR, $text); return ''; });
         if($class === '') $this->cliFail('usage: php index.php module/cli resource_export {flag} {class} [method]');
-        if(!preg_match('/^[a-z]+$/D', $flag) || !is_dir(APPPATH."controllers/{$flag}") || !is_dir(APPPATH."config/extra/{$flag}")) $this->cliFail("no such platform: {$flag}");
-        if(!preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $class)) $this->cliFail("invalid class name: {$class}");
+        $this->requireResourceName($flag, $class);
 
         $this->loadBuilderPlatform($flag, false);
         $this->load->library('resource_converter', null, 'resourceConverter');
@@ -262,6 +261,58 @@ class Cli extends Common
         foreach ($exporter->notes as $note) echo $note.PHP_EOL;
         ob_end_flush();
         echo $json.PHP_EOL;
+    }
+
+    protected function requireResourceName(string $flag, string $class): void
+    {
+        if(!preg_match('/^[a-z]+$/D', $flag) || !is_dir(APPPATH."controllers/{$flag}") || !is_dir(APPPATH."config/extra/{$flag}")) $this->cliFail("no such platform: {$flag}");
+        if(!preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $class)) $this->cliFail("invalid class name: {$class}");
+    }
+
+    /* --------------------------------------------------------------- */
+    /* JSON 을 설정 파일에 적용                                           */
+    /*   php index.php module/cli resource_apply web home < home.json    */
+    /*   php index.php module/cli resource_apply web home apply < home.json */
+    /* --------------------------------------------------------------- */
+
+    /**
+     * resource_export 의 JSON(리소스 전체나 화면 하나)을 표준 입력으로 받아 바뀐 값만 설정 파일에 쓴다 (docs/builder/resources.md 11장).
+     * 마지막 인자가 apply 가 아니면 바꿀 내용만 출력한다. 못 하면 종료 코드 1 이고 파일은 그대로다.
+     */
+    public function resource_apply($flag = '', $class = '', $mode = 'dry')
+    {
+        $usage = 'usage: php index.php module/cli resource_apply {flag} {class} [apply] < file.json';
+        if($class === '' || !in_array($mode, ['dry', 'apply'], true)) $this->cliFail($usage);
+        if(ENVIRONMENT === 'production') $this->cliFail('config files cannot be changed in production - apply it in development and deploy');
+        $this->requireResourceName($flag, $class);
+        if(stream_isatty(STDIN)) $this->cliFail("no JSON on the standard input\n  {$usage}");
+
+        $this->loadBuilderPlatform($flag, false);
+        $this->load->helper('builder/builder_api');
+        $this->load->library('resource_converter', null, 'resourceConverter');
+        require_once APPPATH.'libraries/Resource_applier.php';
+        $applier = new Resource_applier($this->resourceLoader, $this->resourceConverter, $this->config);
+        try {
+            $doc = Resource_applier::readDoc(stream_get_contents(STDIN));
+            // 받은 파일이 다른 리소스를 바꾸지 않게 명령에 적은 이름과 견준다
+            if([$doc['platform'], $doc['class']] !== [$flag, $class]) throw new RuntimeException("the JSON is for {$doc['platform']} {$doc['class']}, not {$flag} {$class}");
+            $plan = $applier->plan($doc);
+
+            echo "resource_apply {$flag} {$class}".(isset($doc['method']) ? " {$doc['method']}" : '').PHP_EOL;
+            foreach ($plan['access'] as $line) echo "  !! ACCESS : {$line}".PHP_EOL;
+            foreach ($plan['changes'] as $line) echo "  change : {$line}".PHP_EOL;
+            foreach ($plan['comments'] as $line) echo "  comment lost : {$line}".PHP_EOL;
+            foreach ($plan['notes'] as $line) echo "  note   : {$line}".PHP_EOL;
+            foreach ($plan['warnings'] as $line) echo "  new {$line}".PHP_EOL;
+            foreach ($plan['files'] as $file => $change) echo '  '.($change['before'] === null ? 'create' : 'write ').' : '.str_replace(APPPATH, 'application/', $file).PHP_EOL;
+            if(!count($plan['files'])) { echo 'nothing to change - the file already has these values'.PHP_EOL; return; }
+            if($mode !== 'apply') { echo "dry run - 'apply'를 붙이면 실행".PHP_EOL; return; }
+
+            $applier->write($plan['files']);
+        } catch (RuntimeException $e) {
+            $this->cliFail($e->getMessage());
+        }
+        echo 'done'.(count($plan['access']) ? ' - ACCESS changed, see above' : '')." - next: git diff, php index.php module/cli resource_check {$flag}".PHP_EOL;
     }
 
     /* --------------------------------------------------------------- */

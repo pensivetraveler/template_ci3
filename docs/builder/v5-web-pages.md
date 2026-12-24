@@ -320,6 +320,7 @@ return [
     - `lastmod` 는 넣지 않았다. 수정일 칸을 공개(`fields`)할지 프로젝트마다 다르다.
     - W14 가 볼 것: 게시글 상세를 `block.record` 로 만들면 사이트맵에 저절로 들어간다. 게시판의 접근 칸을 `Public_reader` 의 조건으로 넣어야 `getKeys()` 에도 붙는다(조건은 `getConditions()` 한 곳). 화면 함수에서 따로 거르면 닫힌 게시판의 글 주소가 사이트맵에 남는다. `/board/3` 처럼 주소의 값으로 거르는 목록은 나오지 않는다.
     - W18 이 볼 것: 판매 중지 상품을 404 로 할 것이면 `public.where` 에 적는다. 상품 번호를 `public.fields` 에 넣는다. 상품과 글을 합해 5만 개를 넘으면 설정 순서가 뒤인 리소스가 빠진다.
+  - W25 (2026-12-24, 빌더-219, v6 에서): `module/cli resource_apply {flag} {class} [apply] < 파일.json`. [resources.md](resources.md) 11장, [v6-visual-builder.md](v6-visual-builder.md) 9장.
   - W24 (2026-12-24, 빌더-214): `module/cli resource_export {flag} {class} [method]`. 쓰는 법과 JSON 모양, 해시 규칙은 [resources.md](resources.md) 10장, 시험은 `ResourceExportCliTest`·`ResourceExportTest`.
     - 정한 것: 계산하는 값은 표시만 하고 넘기지 않고 **멈춘다**. 빠진 값을 모르고 다시 적용하면 그 설정이 지워지기 때문이다. 판정 범위는 파일 전체가 아니라 내보내는 값이다. 분할형은 파일 하나에 여러 리소스가 있어 파일로 막으면 관계없는 리소스까지 막힌다.
     - 정한 것: 값이 적힌 파일은 JSON 에 넣지 않는다. 두 형식의 JSON 이 같아야 하고, 받은 JSON 의 경로를 믿고 파일을 쓰면 안 된다. 표준 오류에 보이고, 코드는 `Resource_exporter::findSettings()` 로 다시 찾는다.

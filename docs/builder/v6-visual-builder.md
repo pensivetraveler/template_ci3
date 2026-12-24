@@ -188,7 +188,7 @@ CREATE TABLE `tbl_page_publish` (
 편집기 ─저장→ tbl_page_draft ─[적용] 화면이 명령을 보여 줌
                     │
                     ├ 같은 서버:  php index.php module/cli page_apply 12          (먼저 dry run)
-                    └ 다른 서버:  JSON 내려받기 → php index.php module/cli resource_apply … 파일.json
+                    └ 다른 서버:  JSON 내려받기 → php index.php module/cli resource_apply web about < 파일.json
                                              │ 검사 → 원본 해시 대조 → 임시 파일 php -l → 바꾸기
                                              ▼
                           config/extra/web/resources/about.php → git diff → 커밋
@@ -310,7 +310,7 @@ CREATE TABLE `tbl_page_publish` (
 |---|---|---|---|---|---|
 | **지금 v5 에서** | | | | | |
 | W24 | `resource_export` (v5 문서 3장 + 3-5 의 화면 JSON) | 끝남(W4, W8) | M | 내보내고 다시 읽은 값이 같음 | – |
-| W25 | `resource_apply` (v5 문서 3장 + 3-5 의 조건 2~5) | W24 | L | 주석·다른 키 보존, 해시가 다르면 멈춤, 계산하는 파일 거부 | **예** |
+| W25 | `resource_apply` (v5 문서 3장 + 3-5 의 조건 2~5) | W24 | L | 주석·다른 키 보존, 해시가 다르면 멈춤, 계산하는 파일 거부 (끝남, 9장) | **예** |
 | **첫 편집기** | | | | | |
 | V1 | `tbl_page_draft`(migration), 초안 API(열기·저장·버리기), `canEditPage()`, `PAGE_EDITOR` | – | M | 회원·관리자·비로그인 거부, 나쁜 초안 422, 버전이 다르면 409, `access` 를 넣으면 422 (끝남, 9장) | **예** |
 | V2 | 초안으로 그리기: 화면·fragment 의 `?draft=`, 편집용 표시 | V1 | M | 3-3 의 표 전부. `draft` 없는 요청은 표를 읽지 않음 (끝남, 9장) | **예** |
@@ -482,3 +482,21 @@ CREATE TABLE `tbl_page_publish` (
 - `seo`·`sections` 자체의 문제는 자리 표시로 알리지 않는다. 개발 환경의 설정 검사 표시(화면 위)와 저장 응답의 `warnings`·`errors` 로 본다.
 
 **V9 가 볼 것**: 고객사 단계의 편집자도 같은 길을 지난다. 권한은 `canEditPage()` 만 넓히면 된다. 새 정적 블록의 `prepareBlock…()` 이 로그인한 사람에 따라 다른 값을 만들면 미리보기에도 편집자의 값이 나오므로, 그런 블록은 `isOpenToViewer()` 처럼 방문자로 보게 만든다.
+
+### W25 JSON 적용 `resource_apply` (빌더-219)
+
+쓰는 법과 규칙은 [resources.md](resources.md) 11장. `libraries/Resource_applier.php`(바뀔 내용 `plan()`, 쓰기 `write()`), `Resource_converter::findEdits()`(고칠 자리), `Cli::resource_apply()`(입출력). 시험은 `ResourceEditTest`·`ResourceApplyCliTest`·`ResourceApplyWriteTest`.
+
+**정한 것**
+
+- **JSON 은 표준 입력으로 받는다.** CodeIgniter 는 CLI 인자를 주소처럼 `/` 로 나누고 글자를 거르므로 파일 경로를 인자로 받을 수 없다.
+- **명령에도 플랫폼·클래스를 적는다.** 받은 JSON 이 뜻하지 않은 리소스를 고치지 않게 한다.
+- **바뀐 가장 안쪽 값만 고친다.** 키 하나(`widgets`)를 통째로 새로 적으면 글자 하나를 고쳐도 그 안의 주석과 줄 모양이 모두 사라진다. 목록의 항목이 바뀌거나 옮겨지면 주석이 다른 항목에 붙으므로 목록을 새로 적는다.
+- **접근이 넓어져도 거부하지 않고 알린다**(까닭은 resources.md 11장).
+
+**V8 이 볼 것**
+
+- 초안으로 `{format: 1, platform, class, method, base_hash, screen}` 을 만들어 `plan()` → `write($plan['files'])` 를 부른다. `base_hash` 는 초안 행의 값이다. `readDoc()` 을 지나게 하려면 JSON 글로 넘긴다.
+- 부르기 전: `loadBuilderPlatform($flag, false)`(통합형을 넣지 않음), `builder/builder_api` helper. `plan()` 은 설정을 되돌려 놓고, 실패는 `RuntimeException` 이다. `is_cli()` 와 운영 거부는 라이브러리가 본다.
+- 이미지 주소는 `plan()` 전에 `screen` 에서 바꾼다. `write()` 는 `config/extra/` 아래 설정 파일만 받으므로 이미지 복사와 그 되돌림은 V8 이 한다. `page_create` 의 새 파일도 `before: null` 로 쓸 수 있지만 `config/extra/` 밖의 컨트롤러는 안 된다.
+- 초안의 `widgets` 는 언제나 id 가 있다. 파일의 블록에 id 가 없었으면 `widgets` 를 고칠 때 위치 id 가 파일에 적힌다.
