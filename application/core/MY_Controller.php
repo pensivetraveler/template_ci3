@@ -418,7 +418,8 @@ class MY_Controller extends CI_Controller
                     break;
                 default :
                     if (empty($data)) $this->logging(__METHOD__." : {$field} have no option data.");
-                    if (empty($render)) $this->logging(__METHOD__." : {$field} attributes has no render data.");
+                    // custom 은 함수가 [값 => 글자] 를 바로 돌려준다
+                    if (empty($render) && $type !== 'custom') $this->logging(__METHOD__." : {$field} attributes has no render data.");
 
                     switch ($type) {
                         case 'db' :

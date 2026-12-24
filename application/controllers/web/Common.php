@@ -206,8 +206,8 @@ class Common extends MY_Builder_WEB
     {
         $class = $this->resourceLoader->routeKey($this->router->class);
         $count = method_exists($this, $method) ? (new ReflectionMethod($this, $method))->getNumberOfParameters() : 0;
-        // 레코드를 그리는 화면은 함수가 받지 않아도 키마다 다른 화면이다
-        if($this->hasWidgets() && in_array('block.record', array_column($this->methodConfig['widgets'], 'component'), true)) $count = max(1, $count);
+        // 주소의 키로 그리는 화면은 함수가 받지 않아도 키마다 다른 화면이다
+        if($this->hasWidgets() && count(array_filter($this->methodConfig['widgets'], 'is_address_key_block'))) $count = max(1, $count);
         // CI 는 주소의 값을 풀지 않고 준다
         $params = array_map(function ($value) { return rawurldecode((string)$value); }, array_slice($params, 0, $count));
 

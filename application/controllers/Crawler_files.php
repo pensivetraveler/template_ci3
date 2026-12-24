@@ -135,6 +135,8 @@ class Crawler_files extends MY_Controller
             $getLink = function (array $params) use ($controller, $class, $name, $properties): string { return $controller::getScreenLink($class, $name, $properties, $params); };
             $resource = $this->getRecordResource($config);
             if($resource === '') continue;
+            // 주소의 값으로 거르기만 하는 목록은 어떤 값이 있는지 모른다
+            if($resource === null && count(array_filter(is_array($config['widgets'] ?? null) ? $config['widgets'] : [], 'is_address_key_block'))) continue;
             // 기준 메서드는 클래스 주소로 열려 함수를 찾는 이름이 index 다
             $method = $resource === null && $getLink([]) === "/{$class}" ? 'index' : $name;
             $function = $controller::findScreenFunction($method, $class, $properties, $config);

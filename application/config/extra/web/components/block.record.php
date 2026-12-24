@@ -33,6 +33,15 @@ return [
                 'alt' => ['ref' => 'public_field', 'description' => 'Without it the image is decorative.'],
             ],
         ],
+        'files' => ['type' => 'string', 'pattern' => '^(?:/[A-Za-z0-9_-]+)+$', 'structure' => true, 'description' => 'Lists the files of the row (public.files). Screen that sends one, /class/method: the key and the file number are added to it.'],
+        'back' => [
+            'type' => 'object',
+            'description' => 'Link to the list the row belongs to: link (/class/method) + the value of the column key.',
+            'props' => [
+                'link' => ['type' => 'string', 'pattern' => '^(?:/[A-Za-z0-9_-]+)+$', 'structure' => true, 'required' => true],
+                'key' => ['ref' => 'public_field', 'required' => true],
+            ],
+        ],
         'level' => ['type' => 'string', 'enum' => ['h1', 'h2', 'h3'], 'default' => 'h1', 'overridable' => true, 'description' => 'Level of title. One h1 per screen.'],
     ],
     'render' => ['path' => 'block', 'view' => 'block_record'],

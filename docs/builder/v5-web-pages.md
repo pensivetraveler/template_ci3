@@ -331,6 +331,17 @@ return [
       - 리소스 전체의 해시는 키 순서를 보지 않는다. 선택지(`options`) 순서만 바뀐 파일은 해시로 알 수 없다. 이것까지 막으려면 다시 내보낸 JSON 을 견준다.
       - `resourceConfig` 로 가리키는 설정과 메뉴 트리는 JSON 에 없다. 없다고 지우지 않는다.
     - V1·V3 이 볼 것: 화면 JSON 의 `screen` 은 초안 API 의 `screen` 과 모양이 같다. 다른 점은 id 없는 블록에 id 를 넣지 않는 것뿐이고, `base_hash` 는 같다.
+  - W14 (2026-12-24, 빌더-222): 게시판 `/board/{게시판}`·`/board/article/{글}`·`/board/file/{글}/{파일}`. 쓰는 법과 정한 것은 [components.md](components.md) 7-19, 시험은 `BoardPageTest`.
+    - 접근 조건은 `Public_reader::getConditions()` 의 `access` 하나다. 글 표에 칸을 두지 않고 게시판의 칸을 하위 조회로 본다. 게시판을 바꾸면 글을 고치지 않고 바로 열리고 닫힌다.
+    - 새 블록을 만들지 않았다. `block.repeat` 에 `filter`, `block.record` 에 `files`·`back`, `public` 섹션에 `access`·`files` 를 더했다.
+    - 로그인·내 정보 화면과 달리 `.env` 로 켜지 않는다. 게시판이 모두 닫혀 있으면 모든 주소가 404 다.
+    - 받은 횟수(`download_cnt`)는 올리지 않는다. 보이는 화면이 없다. 날짜는 표시 형식이 정해지지 않아 넣지 않았다(`public.fields` 에는 있다).
+    - W15 가 볼 것
+      - 쓰기는 읽기와 쓰기 접근이 **둘 다** 열린 게시판만. `Public_reader` 의 `boards` 로 읽기를 확인하고 `write_access` 는 서버에서 따로 읽는다(`fields` 에 넣으면 화면에 나갈 수 있다).
+      - 회원의 글은 `open_yn` 기본값 `Y` 로 바로 열린다. 승인 뒤 열지 정한다.
+      - `sanitize_rich_html()` 은 `class` 를 거르지 않는다. 회원이 `position-fixed`·`stretched-link` 를 적으면 화면을 덮을 수 있다. 회원이 쓰게 하기 전에 `ql-*` 만 남긴다.
+      - 회원 첨부는 `'private' => true` 로 저장하는 것이 좋다. 이름은 `Public_reader::cleanFileName()` 을 거쳐 나간다.
+    - W16 이 볼 것: 댓글은 글을 `getRecord('articles', $key)` 로 먼저 찾아 없으면 같은 404. 작성자 이름은 7-19 의 규칙을 함수 하나로 만들어 글과 함께 쓴다. 관리자 댓글 API 는 로그인 id 를 주므로 쓰지 않는다.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.

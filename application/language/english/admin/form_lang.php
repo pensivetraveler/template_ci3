@@ -49,6 +49,11 @@ $lang['board'] = [
     'board_name' => 'Board Name',
     'board_cd' => 'Kind',
     'attach_max' => 'Max Attachments',
+    'read_access' => 'Who Can Read on the Site',
+    'write_access' => 'Who Can Write on the Site',
+    'access_none' => 'Closed',
+    'access_public' => 'Anyone',
+    'access_member' => 'Logged-in Members',
 ];
 
 $lang['article'] = [

@@ -49,6 +49,11 @@ $lang['board'] = [
     'board_name' => '게시판 명',
     'board_cd' => '게시판 구분',
     'attach_max' => '첨부 최대 개수',
+    'read_access' => '사용자 페이지 읽기',
+    'write_access' => '사용자 페이지 쓰기',
+    'access_none' => '닫힘',
+    'access_public' => '누구나',
+    'access_member' => '로그인한 회원',
 ];
 
 $lang['article'] = [

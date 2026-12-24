@@ -183,7 +183,7 @@ class Model_Pubdemo extends Model_Article
     /** 섹션이 없거나 틀린 리소스는 통째로 닫힌다 */
     public function testClosedResources(): void
     {
-        foreach (['articles', 'home', 'users', 'nothing', '', '../x', 'pubclosed1', 'pubclosed2', 'pubclosed3', 'pubclosed4', 'pubclosed5'] as $resource) {
+        foreach (['companies', 'home', 'users', 'nothing', '', '../x', 'pubclosed1', 'pubclosed2', 'pubclosed3', 'pubclosed4', 'pubclosed5'] as $resource) {
             $this->assertNull($this->read('/pubitem', ['resource' => $resource]), $resource);
         }
         $this->assertSame(0, $this->read('/pubitem', ['resource' => 'pubzero'])['total']);

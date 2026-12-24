@@ -854,6 +854,47 @@ $config['form_boards_config'] = [
         'icon' => null,
         'form_text' => '비우면 제한 없음',
     ],
+    // 사용자 페이지(/board/{번호})에서 누가 읽고 쓰는지. 'none' 이 기본이다 (docs/builder/components.md 7-19)
+    [
+        'field' => 'read_access',
+        'label' => 'lang:board.read_access',
+        'form' => true,
+        'rules' => 'trim',
+        'errors' => [],
+        'category' => 'base',
+        'type' => 'select',
+        'subtype' => 'selectpicker',
+        'default' => 'none',
+        'icon' => null,
+        'form_text' => 'Board read_access',
+        'option_attributes' => [
+            'option_type' => 'custom',
+            'option_data' => [
+                'method' => 'get_lang_options',
+                'params' => ['board.access', ['none', 'public', 'member']],
+            ],
+        ],
+    ],
+    [
+        'field' => 'write_access',
+        'label' => 'lang:board.write_access',
+        'form' => true,
+        'rules' => 'trim',
+        'errors' => [],
+        'category' => 'base',
+        'type' => 'select',
+        'subtype' => 'selectpicker',
+        'default' => 'none',
+        'icon' => null,
+        'form_text' => 'Board write_access',
+        'option_attributes' => [
+            'option_type' => 'custom',
+            'option_data' => [
+                'method' => 'get_lang_options',
+                'params' => ['board.access', ['none', 'member']],
+            ],
+        ],
+    ],
 ];
 
 $config['form_categories_config'] = [

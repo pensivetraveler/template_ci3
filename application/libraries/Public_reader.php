@@ -9,6 +9,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  *   $row  = $this->publicReader->getRecord('articles', $key);   // 없거나 닫힌 행이면 null → 부르는 쪽이 404
  *
  * - 리소스의 public 섹션(public_{이름}_config)에 적은 것만 나간다. 섹션이 없거나 틀리면 그 리소스는 닫혀 있다
+ * - access 를 적은 섹션은 그 칸의 값(누가 읽나)으로도 거른다. 회원에게 여는 행은 화면이 setMember(true) 를 부른 때만 나온다
  * - 모델은 표 이름·칸 목록·식별자를 아는 데만 쓴다. 모델의 조회 함수를 부르지 않아 조인·훅이 칸을 더할 수 없고,
  *   모델이 조회 함수에서 더하던 조건도 붙지 않는다 → 필요한 조건은 where 에 적는다. 삭제·미사용 행은 늘 뺀다
  * - SQL 을 직접 만든다. 모두 같이 쓰는 쿼리 빌더에 남아 있던 select·where 가 섞이지 않게
@@ -20,30 +21,50 @@ class Public_reader
     public const DEFAULT_LIMIT = 20;
     public const MAX_SEARCH_LENGTH = 100;
 
+    /** access 칸의 값: 누구나 / 로그인한 회원. 그 밖의 값('none', 빈 값, 모르는 값)은 닫힌 것이다 */
+    public const ACCESS_PUBLIC = 'public';
+    public const ACCESS_MEMBER = 'member';
+
     /** @var CI_Controller */
     protected $CI;
 
     /** @var array [설정 키 => [section, model]|null] */
     private array $resources = [];
 
+    private bool $isMember = false;
+
     public function __construct()
     {
         $this->CI =& get_instance();
+    }
+
+    /** 읽는 사람이 로그인한 회원인지. 부르지 않으면 비로그인으로 본다(사이트맵) */
+    public function setMember(bool $isMember): void
+    {
+        $this->isMember = $isMember;
     }
 
     /**
      * 공개 행의 한 쪽. 공개하지 않은 리소스면 null.
      * @param array $request 방문자가 고르는 것: page(쪽 번호), search(검색어), sort(설정에 적은 정렬 이름). 나머지 키와 틀린 값은 쓰지 않는다
      * @param int|null $limit 부르는 화면이 줄일 때만. 설정의 limit 을 넘지 못한다. 요청 값을 넣지 않는다
+     * @param array $filter [fields 의 칸 => 값]. 값의 모양이 틀리면 맞는 행이 없다 (parseFilter)
+     * @param string[]|null $only fields 가운데 읽을 칸. 쓰지 않는 본문까지 줄마다 읽지 않게
      * @return array|null {rows, total, page, pages, limit, search, sort} — page 가 pages 보다 크면 rows 는 빈다
      */
-    public function getList(string $resource, array $request = [], ?int $limit = null): ?array
+    public function getList(string $resource, array $request = [], ?int $limit = null, array $filter = [], ?array $only = null): ?array
     {
         $source = $this->getSource($resource);
         if($source === null) return null;
         [$section, $model] = $source;
 
         [$where, $binds] = $this->getConditions($section, $model);
+        foreach ($filter as $field => $value) {
+            $value = $this->parseFilter($resource, (string)$field, $value);
+            $where .= $value === null ? ' AND 1 = 0' : ' AND '.$this->column($model, $field).' = ?';
+            if($value !== null) $binds[] = $value;
+        }
+        if($only !== null) $section['fields'] = array_values(array_intersect($section['fields'], $only));
         $search = count($section['search'] ?? []) ? self::parseSearch($request['search'] ?? null) : '';
         if($search !== '') {
             $likes = [];
@@ -76,6 +97,14 @@ class Public_reader
         ];
     }
 
+    /** 목록을 거를 값. fields 밖의 칸이거나(닫힌 칸의 값을 알아낼 수 있다) 모양이 틀리면 null */
+    public function parseFilter(string $resource, string $field, $value): ?string
+    {
+        $source = $this->getSource($resource);
+        if($source === null || !in_array($field, $source[0]['fields'], true)) return null;
+        return self::parseKey($value, in_array($field, $source[1]->intList, true));
+    }
+
     /** 공개 행 하나 [칸 => 값]. 목록과 같은 조건으로 찾는다. 없는 행·닫힌 행·틀린 키·공개하지 않은 리소스는 모두 null */
     public function getRecord(string $resource, $key): ?array
     {
@@ -90,6 +119,61 @@ class Public_reader
         $binds[] = $key;
         $rows = $this->query("SELECT {$this->getSelect($section, $model)} FROM {$this->table($model)} WHERE {$where} AND {$this->column($model, $model->identifier)} = ? LIMIT 1", $binds);
         return $this->toRows($rows, $section, $model)[0] ?? null;
+    }
+
+    /**
+     * 공개 행에 달린 파일 [['file_id', 'name'], …]. 행이 없거나 닫혔거나, 섹션에 files 가 없으면 null.
+     * 이름은 cleanFileName() 을 거친 것이고 저장 경로는 내지 않는다
+     */
+    public function getFiles(string $resource, $key): ?array
+    {
+        if(empty($this->getSource($resource)[0]['files']) || $this->getRecord($resource, $key) === null) return null;
+        return array_map(function (array $file): array {
+            return ['file_id' => (string)$file['file_id'], 'name' => self::cleanFileName($file['client_name'])];
+        }, $this->findFiles($resource, $key));
+    }
+
+    /**
+     * 공개 행에 달린 파일 하나 {name, path}. 행이 지금 공개인지, 그 행에 달린 파일인지를 한 조회로 본다. 아니면 모두 null.
+     * path 는 저장 위치다 — 서버가 파일을 읽는 데만 쓰고 화면·헤더에 내지 않는다
+     */
+    public function getFile(string $resource, $key, $fileId): ?array
+    {
+        $fileId = self::parseKey($fileId, true);
+        $file = $fileId === null ? null : $this->findFiles($resource, $key, $fileId)[0] ?? null;
+        return $file === null ? null : ['name' => self::cleanFileName($file['client_name']), 'path' => (string)$file['full_path']];
+    }
+
+    private function findFiles(string $resource, $key, ?string $fileId = null): array
+    {
+        $source = $this->getSource($resource);
+        if($source === null || empty($source[0]['files'])) return [];
+        [$section, $model] = $source;
+        $key = self::parseKey($key, in_array($model->identifier, $model->intList, true));
+        if($key === null) return [];
+
+        $link = $this->loadModel($section['files']['model']);
+        $linkKey = $this->column($link, $section['files']['key']);
+        $linkFile = $this->column($link, 'file_id');
+        $file = $this->CI->db->escape_identifiers($this->CI->db->dbprefix('file'));
+        [$where, $binds] = $this->getConditions($section, $model);
+        $binds[] = $key;
+        if($fileId !== null) $binds[] = $fileId;
+        // 관리자 화면과 같은 순서: 순서가 없는 예전 첨부는 뒤에
+        $order = in_array('sort_order', $link->getRequestColumnList(), true) ? "COALESCE({$this->column($link, 'sort_order')}, 65535), " : '';
+        return $this->query("SELECT {$file}.file_id, {$file}.client_name, {$file}.full_path FROM {$this->table($model)}"
+            ." JOIN {$this->table($link)} ON {$linkKey} = {$this->column($model, $model->identifier)} JOIN {$file} ON {$file}.file_id = {$linkFile}"
+            ." WHERE {$where} AND {$this->column($model, $model->identifier)} = ?".($fileId === null ? '' : " AND {$linkFile} = ?")
+            ." ORDER BY {$order}{$linkFile}", $binds);
+    }
+
+    /** 올린 사람이 보낸 파일 이름에서 경로·제어 문자·글자 방향을 뒤집는 문자를 뺀다. 남는 것이 없으면 'download' */
+    public static function cleanFileName($name): string
+    {
+        $name = is_string($name) && mb_check_encoding($name, 'UTF-8') ? $name : '';
+        $name = preg_replace('~^.*[/\\\\]|[\p{Cc}\x{200E}\x{200F}\x{2028}-\x{202E}\x{2066}-\x{2069}]~su', '', $name);
+        $name = trim(str_replace('"', '', $name), " .");
+        return $name === '' ? 'download' : $name;
     }
 
     /**
@@ -159,7 +243,7 @@ class Public_reader
         return implode(', ', array_map(function ($field) use ($model) { return $this->column($model, $field); }, $section['fields']));
     }
 
-    /** 요청이 바꿀 수 없는 조건: 삭제·미사용 행 빼기 + where. 값은 모두 문자열로 묶는다 — 글자 칸을 숫자 0 과 견주면 모든 행이 맞는다 */
+    /** 요청이 바꿀 수 없는 조건: 삭제·미사용 행 빼기 + where + access. 목록·검색·쪽 수·상세·파일·사이트맵이 모두 이것을 쓴다. 값은 모두 문자열로 묶는다 — 글자 칸을 숫자 0 과 견주면 모든 행이 맞는다 */
     private function getConditions(array $section, Model_Common $model): array
     {
         $parts = ['1 = 1'];
@@ -173,6 +257,20 @@ class Public_reader
         if($model->isDelYn || in_array(DEL_YN_COLUMN_NAME, $columns, true)) $add(DEL_YN_COLUMN_NAME, ['N']);
         if($model->isUseYn || in_array(USE_YN_COLUMN_NAME, $columns, true)) $add(USE_YN_COLUMN_NAME, ['Y']);
         foreach ($section['where'] ?? [] as $field => $value) $add($field, (array)$value);
+
+        $access = $section['access'] ?? null;
+        if($access !== null) {
+            $values = $this->isMember ? [self::ACCESS_PUBLIC, self::ACCESS_MEMBER] : [self::ACCESS_PUBLIC];
+            if(!isset($access['model'])) {
+                $add($access['column'], $values);
+            }else{
+                // 접근 칸이 다른 표(게시판)에 있다. 그 표의 행이 없거나 지워졌어도 닫힌다
+                $parent = $this->loadModel($access['model']);
+                [$parentWhere, $parentBinds] = $this->getConditions(['access' => ['column' => $access['column']]], $parent);
+                $parts[] = $this->column($model, $access['key'])." IN (SELECT {$this->column($parent, $parent->identifier)} FROM {$this->table($parent)} WHERE {$parentWhere})";
+                $binds = array_merge($binds, $parentBinds);
+            }
+        }
         return [implode(' AND ', $parts), $binds];
     }
 
@@ -277,12 +375,29 @@ class Public_reader
         $errors = [];
         $isName = function ($value): bool { return is_string($value) && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $value); };
 
-        $unknown = array_diff(array_map('strval', array_keys($section)), ['model', 'where', 'fields', 'sort', 'search', 'limit']);
+        $unknown = array_diff(array_map('strval', array_keys($section)), ['model', 'where', 'access', 'fields', 'files', 'sort', 'search', 'limit']);
         foreach ($unknown as $key) $errors[$key] = 'unknown key';
 
-        $model = $section['model'] ?? null;
-        if(!is_string($model) || !preg_match('/^Model_[A-Za-z0-9_]+$/D', $model)) $errors['model'] = 'must be a model class name (Model_Xxx)';
-        elseif(!is_file(APPPATH."models/{$model}.php")) $errors['model'] = "models/{$model}.php not found";
+        $checkModel = function ($model, string $path) use (&$errors): void {
+            if(!is_string($model) || !preg_match('/^Model_[A-Za-z0-9_]+$/D', $model)) $errors[$path] = 'must be a model class name (Model_Xxx)';
+            elseif(!is_file(APPPATH."models/{$model}.php")) $errors[$path] = "models/{$model}.php not found";
+        };
+        $checkModel($section['model'] ?? null, 'model');
+
+        // 적었는데 틀린 access 를 못 본 척하면 닫힌 행이 열린다 → 키가 있으면 반드시 맞아야 한다
+        foreach (['access' => ['column' => true, 'model' => false, 'key' => false], 'files' => ['model' => true, 'key' => true]] as $name => $keys) {
+            if(!array_key_exists($name, $section)) continue;
+            $value = $section[$name];
+            if(!is_array($value) || count(array_diff_key($value, $keys)) || count(array_diff_key(array_filter($keys), $value))) {
+                $errors[$name] = 'must be {'.implode(', ', array_keys($keys)).'}';
+                continue;
+            }
+            foreach ($value as $key => $item) {
+                if($key === 'model') $checkModel($item, "{$name}.model");
+                elseif(!$isName($item)) $errors["{$name}.{$key}"] = 'must be a column name';
+            }
+            if(isset($value['model']) !== isset($value['key'])) $errors[$name] = 'model and key go together';
+        }
 
         $fields = $section['fields'] ?? null;
         if(!is_array($fields) || !count($fields)) {
@@ -337,6 +452,20 @@ class Public_reader
         }
         foreach (array_keys($section['where'] ?? []) as $field) {
             if(!in_array($field, $columns, true)) $errors["where.{$field}"] = "'{$field}' is not a column of {$section['model']}";
+        }
+
+        $access = $section['access'] ?? null;
+        if($access !== null) {
+            $owner = isset($access['model']) ? $this->loadModel($access['model']) : $model;
+            if(!in_array($access['column'], $owner->getRequestColumnList(), true)) $errors['access.column'] = "'{$access['column']}' is not a column of ".get_class($owner);
+            if(isset($access['key']) && !in_array($access['key'], $columns, true)) $errors['access.key'] = "'{$access['key']}' is not a column of {$section['model']}";
+            if($owner->table === '' || $owner->identifier === '') $errors['access.model'] = get_class($owner).' has no table or no single identifier';
+        }
+        if(isset($section['files'])) {
+            $link = $this->loadModel($section['files']['model']);
+            foreach ([$section['files']['key'], 'file_id'] as $field) {
+                if(!in_array($field, $link->getRequestColumnList(), true)) $errors['files'] = "'{$field}' is not a column of {$section['files']['model']}";
+            }
         }
         return $errors;
     }

@@ -712,8 +712,8 @@ return [
 
 | 블록 | props (굵은 것은 필수, 첫 값이 기본) |
 |---|---|
-| `block.repeat` | **`resource`**, **`bind`** `{`**`title`**`, text, image, alt, key}`, `link`, `limit`(1~100, `public.limit` 이 상한), `paging` `false`·`true`, 그리고 7-15 의 `card`·`columns`·`level`·`ratio`. `items` 와 함께 적지 못한다 |
-| `block.record` | **`resource`**, **`bind`** `{title, text, image, alt}`, `level` `h1`·`h2`·`h3` |
+| `block.repeat` | **`resource`**, **`bind`** `{`**`title`**`, text, image, alt, key}`, `link`, `filter`, `limit`(1~100, `public.limit` 이 상한), `paging` `false`·`true`, 그리고 7-15 의 `card`·`columns`·`level`·`ratio`. `items` 와 함께 적지 못한다 |
+| `block.record` | **`resource`**, **`bind`** `{title, text, image, alt}`, `files`(첨부를 받는 화면 경로), `back` `{link, key}`(목록 링크), `level` `h1`·`h2`·`h3` |
 
 **`bind`** 는 `{자리: 칸 이름}` 이다. 식이나 `{subject}` 같은 틀은 받지 않는다.
 - `public.fields` 에 있는 칸만. 밖의 칸을 가리키면 검사기 error 이고, 목록은 그 블록을 그리지 않고 상세는 404 다(error 로그).
@@ -723,6 +723,8 @@ return [
 - 한 레코드를 여러 칸에 나눠 놓으려면 같은 `resource` 의 `block.record` 를 여러 개 두고 `bind` 를 나눈다.
 
 **카드 → 상세 링크**: `link`(사이트 안 경로 `/class/method`) 뒤에 `bind.key` 칸의 값을 인코딩해 붙인다. `/`·`\` 가 든 키는 주소 한 마디로 보낼 수 없어 링크가 없다. 글자로 된 키는 `/class` 만 적은 링크로 열리지 않는다(메서드 이름으로 읽힌다).
+
+**주소의 값으로 거르는 목록**: `filter` 에 `public.fields` 의 칸을 적으면 메서드 다음 값과 같은 행만 나온다(`/board/3`). 값이 없거나 모양이 틀리면 404, 맞는 행이 없으면 빈 목록이다. 없는 분류도 404 로 하려면 그 분류를 그리는 `block.record` 를 함께 둔다(7-19). `block.record` 없이 `filter` 만 있는 화면은 어떤 값이 있는지 몰라 사이트맵에 나오지 않는다.
 
 **목록의 쪽 넘김과 검색** (`paging: true`)
 - 쪽 번호는 GET 링크, 검색칸은 GET 폼이다. 검색칸은 `public.search` 가 있을 때만 나온다. 요청에서 `page`·`search`·`sort` 만 읽고, 링크에는 검사를 거친 이 셋만 옮긴다.
@@ -766,6 +768,34 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 - 막는 것은 부탁일 뿐이다. 보여서는 안 되는 것은 `access` 와 로그인으로 막는다.
 
 두 주소는 세션 행과 쿠키를 만들지 않는다. 시험은 `CrawlerFilesTest`.
+
+### 7-19. 게시판 (web)
+
+관리자가 게시판 화면에서 "사용자 페이지 읽기"를 바꾸면 그 게시판이 사용자 페이지에 열린다. **기본은 닫힘**이라 그 전에는 아래 주소가 모두 404 다.
+
+| 주소 | 보이는 것 |
+|---|---|
+| `/board/{게시판}` | 게시판 이름, 글 목록(쪽·제목 검색) |
+| `/board/article/{글}` | 글, 첨부 목록, 목록 링크 |
+| `/board/file/{글}/{파일}` | 첨부 받기 |
+
+| `tbl_board` | 값 |
+|---|---|
+| `read_access` | `none` 닫힘(기본) · `public` 누구나 · `member` 로그인한 회원 |
+| `write_access` | `none` 닫힘(기본) · `member` 로그인한 회원. 글쓰기 화면은 W15 에서 만든다. 읽기가 닫힌 게시판에는 쓸 수 없다 |
+
+- **열기 전에 볼 것**: 글의 공유여부(`open_yn`)는 기본이 `Y` 다. 게시판을 열면 이미 쓴 글도 공유여부가 `Y` 면 첨부까지 모두 보인다.
+- 없는 글, 닫힌 글, 지운 글, 닫힌 게시판, 비로그인으로 연 회원 게시판은 모두 같은 404 다. 회원 게시판이 있다는 것도 알리지 않으므로 로그인 화면으로 보내지 않는다. 회원 게시판만 두는 프로젝트는 `resources/board.php` 의 세 화면(`index`·`article`·`file`)을 모두 `access: 'member'` 로 바꾸면 로그인 화면으로 간다.
+- "로그인한 회원"은 등급을 가리지 않는다. 회원에는 사용자 페이지에 로그인한 관리자도 든다.
+- 메뉴에는 넣지 않았다. `web_nav_config.php` 의 `links` 에 더한다. 회원 게시판의 링크에는 `'access' => 'member'` 를 적는다. 안 적으면 비로그인 방문자에게 게시판 이름이 보인다.
+- **작성자는 보이지 않는다**(`public.fields` 에 없다). 이름을 보이는 화면을 만들 때의 규칙: 관리자 등급은 "운영자", 회원은 가린 이름(`홍*동`), 탈퇴·삭제한 회원은 "탈퇴한 회원". 로그인 id·이메일·전화·회원 번호는 HTML·JSON·헤더 어디에도 내지 않는다.
+- **첨부**는 글을 거쳐서만 받는다. 받을 때마다 글과 게시판이 열려 있는지, 그 글의 파일인지 본다. 형식은 늘 `application/octet-stream` + `attachment` + `nosniff`, 캐시는 `private, no-store` 다. 다른 화면에서 쓰려면 컨트롤러 함수에서 `$this->sendRecordFile('리소스', $key, $fileId)` 를 부르고 화면을 `block.record` 의 `files` 에 적는다.
+- **첨부의 원래 주소**: 게시글 첨부는 기본으로 `public/uploads/articles/` 에 암호화한 이름으로 저장된다. 사용자 페이지는 그 주소를 내지 않지만, 주소를 아는 사람(관리자 화면에서 본 사람)은 게시판을 닫아도 연다. 완전히 닫으려면 `custom_upload_config.php` 의 article `uploads` 에 `'private' => true` 를 적는다. 새로 올리는 파일부터 적용된다.
+- **본문 안 이미지·링크**: 본문은 그릴 때 정화하지만 가리키는 곳이 열려 있는지는 보지 않는다. 공개 업로드 폴더의 이미지는 게시판을 닫아도 그 주소로 열린다. 관리자 첨부 받기(`/admin/…/downloader`)를 가리키면 관리자 로그인이 없는 방문자에게는 깨진 이미지다. 닫힌 글로 가는 링크는 404 다.
+
+**업그레이드**: 코드를 올리기 **전에** `docs/migrations/2026-12-24-board-access.sql` 을 실행한다. 칸이 없는 DB 에서는 관리자 게시판 화면과 게시글 저장이 실패한다. `resource_check web` 이 `run docs/migrations` 로 알린다. 게시판 화면이 필요 없는 프로젝트는 `resources/board.php`·`boards.php`·`articles.php` 와 `controllers/web/Board.php` 를 지운다.
+
+시험은 `BoardPageTest`.
 
 ## 8. 지금 상태
 

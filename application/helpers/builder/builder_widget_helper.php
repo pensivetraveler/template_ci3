@@ -266,6 +266,13 @@ function get_record_path($link, string $key): string
     return preg_match('~^\.{0,2}$|[/\\\\]~D', $key) ? '' : $link.'/'.rawurlencode($key);
 }
 
+/** 주소의 마지막 값(키)으로 그리는 블록인지: block.record, filter 를 적은 block.repeat. 이런 블록이 있는 화면은 값마다 다른 화면이고 값이 없으면 404 다 */
+function is_address_key_block($widget): bool
+{
+    $component = is_array($widget) ? ($widget['component'] ?? '') : '';
+    return $component === 'block.record' || ($component === 'block.repeat' && ($widget['settings']['filter'] ?? '') !== '');
+}
+
 /** 쪽 번호 줄에 보일 것: 처음·지금의 앞뒤·끝. 건너뛴 자리는 0 */
 function get_page_numbers(int $page, int $pages): array
 {

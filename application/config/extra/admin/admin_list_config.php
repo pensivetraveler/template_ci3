@@ -254,6 +254,14 @@ $config['list_boards_config'] = [
         'label' => 'lang:board.attach_max',
     ],
     [
+        'field' => 'read_access',
+        'label' => 'lang:board.read_access',
+    ],
+    [
+        'field' => 'write_access',
+        'label' => 'lang:board.write_access',
+    ],
+    [
         'field' => 'created_dt',
         'label' => 'lang:common.created_dt',
     ],

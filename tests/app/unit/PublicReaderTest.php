@@ -39,6 +39,12 @@ class PublicReaderTest extends TestCase
             'sort.subject' => [['sort' => ['subject' => 'desc, 1']], ['sort' => ['subject' => []]]],
             'sort.top' => [['sort' => ['top' => ['view_count' => 'desc']]]],
             'limit' => [['limit' => 0], ['limit' => -1], ['limit' => 101], ['limit' => '20']],
+            // 틀린 access 를 못 본 척하면 닫힌 게시판의 글이 열린다
+            'access' => [['access' => null], ['access' => 'read_access'], ['access' => []], ['access' => ['column' => 'read_access', 'model' => 'Model_Board']], ['access' => ['column' => 'a', 'values' => ['none']]]],
+            'access.model' => [['access' => ['column' => 'read_access', 'model' => 'Model_Nothing', 'key' => 'board_id']]],
+            'access.column' => [['access' => ['column' => '1 OR 1']]],
+            'files' => [['files' => 'x'], ['files' => ['model' => 'Model_Article_Attachment']]],
+            'files.key' => [['files' => ['model' => 'Model_Article_Attachment', 'key' => 'a b']]],
             'jion' => [['jion' => []]],
         ];
         foreach ($cases as $path => $overs) {
@@ -51,6 +57,18 @@ class PublicReaderTest extends TestCase
     {
         foreach (['password', 'user_password', 'PASSWORD', 'passwd', 'pw', 'token', 'accessToken', 'secret', 'user_api_key', 'apiKey', 'salt', 'tel', 'tel1', 'user_tel', 'tel_no', 'hp', 'phone', 'phoneNumber', 'cellphone', 'mobile', 'mobile_no', 'email', 'active_email', 'userEmail', 'e_mail', 'mail'] as $name) $this->assertTrue(Public_reader::isClosedField($name), $name);
         foreach (['subject', 'content', 'mobile_image', 'telegram_yn', 'headphone_yn', 'hotel_name', 'passage', 'thumbnail', 'created_dt', 'power'] as $name) $this->assertFalse(Public_reader::isClosedField($name), $name);
+    }
+
+    public function testAccessAndFiles(): void
+    {
+        $this->assertSame([], Public_reader::getSectionErrors(self::SECTION + ['access' => ['column' => 'read_access', 'model' => 'Model_Board', 'key' => 'board_id'], 'files' => ['model' => 'Model_Article_Attachment', 'key' => 'article_id']]));
+        $this->assertSame([], Public_reader::getSectionErrors(['access' => ['column' => 'read_access']] + self::SECTION));
+    }
+
+    public function testFileNames(): void
+    {
+        foreach (['보고서 1.pdf' => '보고서 1.pdf', "a\r\nSet-Cookie: x=1.pdf" => 'aSet-Cookie: x=1.pdf', '../../etc/passwd' => 'passwd', 'C:\\dir\\a.pdf' => 'a.pdf', '"a".pdf' => 'a.pdf', "a\u{202E}fdp.exe" => 'afdp.exe', "x\0.pdf" => 'x.pdf'] as $name => $clean) $this->assertSame($clean, Public_reader::cleanFileName($name));
+        foreach (['', '..', '/', "\n", '""', "\xff.pdf", null, ['a']] as $name) $this->assertSame('download', Public_reader::cleanFileName($name), json_encode($name, JSON_PARTIAL_OUTPUT_ON_ERROR));
     }
 
     public function testRequestValues(): void

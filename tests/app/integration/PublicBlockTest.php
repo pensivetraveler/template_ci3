@@ -33,16 +33,18 @@ class PublicBlockTest extends ApiTestCase
                     $w('c', 'repeat', $list + ['paging' => true, 'limit' => 1]),
                 ]),
                 'none' => $page([$w('main', 'repeat', ['resource' => 'pubempty', 'paging' => true] + $list)]),
+                'by' => $page([$w('main', 'repeat', $list + ['paging' => true, 'limit' => 2, 'filter' => 'subject'])]),
+                'byhidden' => $page([$w('main', 'repeat', $list + ['filter' => 'created_id'])]),
                 'item' => $page([$w('r', 'record', $record), $w('p', 'record', ['level' => 'h2', 'bind' => ['text' => 'content', 'title' => 'subject']] + $record)],
                     ['seo' => ['title' => '상품', 'description' => '기본 설명', 'bind' => ['title' => 'subject', 'image' => 'thumbnail']]]),
                 'code' => $page([$w('r', 'record', ['resource' => 'pubshopcode', 'bind' => ['title' => 'cd_name']])]),
                 'codes' => $page([$w('l', 'repeat', ['resource' => 'pubshopcode', 'bind' => ['title' => 'cd_name', 'key' => 'cmb_cd'], 'link' => '/pubshop/code'])]),
                 'member' => $page([$w('r', 'record', $record)], ['access' => 'member']),
-                'closed' => $page([$w('r', 'record', ['resource' => 'articles'] + $record)]),
+                'closed' => $page([$w('r', 'record', ['resource' => 'companies'] + $record)]),
                 'badrecord' => $page([$w('r', 'record', ['bind' => ['title' => 'subject', 'text' => 'created_id']] + $record)]),
                 'badlists' => $page([
                     $w('ok', 'text', ['title' => 'here']),
-                    $w('l1', 'repeat', ['resource' => 'articles'] + $list),
+                    $w('l1', 'repeat', ['resource' => 'companies'] + $list),
                     $w('l2', 'repeat', ['bind' => ['title' => 'subject', 'text' => 'created_id']] + $list),
                     $w('l3', 'repeat', $list + ['items' => [['title' => 'both']]]),
                     $w('l4', 'repeat', ['bind' => 'subject'] + $list),
@@ -168,6 +170,21 @@ class PublicBlockTest extends ApiTestCase
         $this->assertSame(['표시할 데이터가 없습니다'], self::values($this->open('/pubshop/none'), '//*[@role="status"]'));
     }
 
+    /** 주소의 값으로 거르는 목록. 값은 공개 칸에서만 찾고, 쪽·대표 주소에 값이 남는다 */
+    public function testFilterByAddress(): void
+    {
+        $path = '/pubshop/by/'.rawurlencode('다 글');
+        $page = $this->open("$path?subject=x&filter=x");
+        $this->assertSame([['다 글'], ['', $path], [$path]], [self::values($page, '//li//h3'), self::index($page), self::links($page, '//form/@action')]);
+        $this->assertSame([], self::values($this->open("$path?search=".rawurlencode('나')), '//li//h3'));
+        // 열린 값이 없는 것과 닫힌 행의 값은 같다
+        foreach (['없는글', '닫힌'] as $value) $this->assertSame([], self::values($this->open('/pubshop/by/'.rawurlencode($value)), '//li//h3'), $value);
+        foreach (['by', 'by/%FF', 'by/'.str_repeat('a', 300)] as $wrong) $this->open("/pubshop/$wrong", 404);
+        $this->assertSame([], self::values($this->open('/pubshop/byhidden/1'), '//li//h3'), '공개 칸이 아니면 그리지 않는다');
+        $this->assertStringContainsString('다 글', json_decode((new ApiClient())->request('GET', '/pubshop/fragment/by/main?key='.rawurlencode('다 글'))->body, true)['html']);
+        $this->assertSame(404, (new ApiClient())->request('GET', '/pubshop/fragment/by/main')->status);
+    }
+
     /** 쪽·검색을 받는 목록은 한 화면에 하나다 */
     public function testListsDoNotShareTheRequest(): void
     {
@@ -263,7 +280,7 @@ class PublicBlockTest extends ApiTestCase
     {
         exec('cd '.escapeshellarg(FCPATH).' && DB_DATABASE='.escapeshellarg(TestDb::name()).' php index.php module/cli resource_check web 2>&1', $output);
         $errors = implode("\n", preg_grep('/^error /', $output));
-        foreach (["closed.widgets[0].settings.resource: 'articles' has no public section", "badrecord.widgets[0].settings.bind.text: 'created_id'", 'two.widgets[2].settings.paging', 'badlists.widgets[3].settings.resource: use items or resource'] as $message) $this->assertStringContainsString($message, $errors);
+        foreach (["closed.widgets[0].settings.resource: 'companies' has no public section", "badrecord.widgets[0].settings.bind.text: 'created_id'", 'two.widgets[2].settings.paging', 'badlists.widgets[3].settings.resource: use items or resource'] as $message) $this->assertStringContainsString($message, $errors);
         foreach (['methods.index.', 'methods.item.', 'methods.code', 'methods.none.'] as $path) $this->assertStringNotContainsString("pubshop.$path", $errors);
     }
 }
