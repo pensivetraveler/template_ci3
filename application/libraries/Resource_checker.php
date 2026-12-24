@@ -278,7 +278,7 @@ class Resource_checker
     {
         $this->issues = [];
         $this->context = ['config' => "resources/{$class}.php", 'fields' => []];
-        if(isset($data['model']) && !(is_string($data['model']) && preg_match('/^[A-Z][A-Za-z0-9_]*$/', $data['model']))) {
+        if(isset($data['model']) && !(is_string($data['model']) && preg_match('/^[A-Z][A-Za-z0-9_]*$/D', $data['model']))) {
             $this->addIssue('error', 'model', 'model must be a model class name (Model_Xxx)');
         }
         if(isset($data['nav'])) $this->checkValue($data['nav'], ['type' => 'object', 'ref' => 'merged_nav'], 'nav');
@@ -525,7 +525,7 @@ class Resource_checker
         }
 
         $type = $schema['type'] ?? 'mixed';
-        if($type === 'field' && $value !== '' && !preg_match('/^[A-Za-z0-9_.]+$/', $value)) {
+        if($type === 'field' && $value !== '' && !preg_match('/^[A-Za-z0-9_.]+$/D', $value)) {
             $this->addIssue('error', $path, "invalid field name '{$value}'");
         }
         if($type === 'rules') $this->checkRules($value, $path);
