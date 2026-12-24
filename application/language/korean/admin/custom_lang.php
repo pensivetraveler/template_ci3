@@ -48,5 +48,5 @@ $lang['form_text'] = [
     'Please enter at least 4 characters' => '4글자 이상으로 입력해주세요.',
     'Please enter 4 to 15 characters, including letters and numbers' => '영문, 숫자를 포함한 4글자 이상 15글자 이하로 입력해주세요.',
     'Board read_access' => '열면 공유여부가 Y 인 글과 첨부가 이미 쓴 것까지 모두 사용자 페이지에 보입니다.',
-    'Board write_access' => '읽기도 열려 있어야 쓸 수 있습니다. 글쓰기 화면은 아직 없습니다.',
+    'Board write_access' => '읽기도 열려 있어야 쓸 수 있습니다. 회원은 자기 글만 고치고 지웁니다.',
 ];

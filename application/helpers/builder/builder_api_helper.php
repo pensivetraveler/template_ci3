@@ -139,6 +139,24 @@ if ( ! function_exists('reformat_request_select'))
     }
 }
 
+if ( ! function_exists('create_html_purifier_config'))
+{
+    function create_html_purifier_config(): HTMLPurifier_Config
+    {
+        if(!class_exists('HTMLPurifier')) {
+            $auto = FCPATH.'vendor/ezyang/htmlpurifier/library/HTMLPurifier.auto.php';
+            if(is_file($auto)) require_once $auto;
+        }
+        if(!class_exists('HTMLPurifier')) {
+            throw new RuntimeException('HTMLPurifier is required to save rich text (composer require ezyang/htmlpurifier).');
+        }
+
+        $config = HTMLPurifier_Config::createDefault();
+        $config->set('Cache.DefinitionImpl', null);
+        return $config;
+    }
+}
+
 if ( ! function_exists('sanitize_rich_html'))
 {
     /**
@@ -150,16 +168,7 @@ if ( ! function_exists('sanitize_rich_html'))
         static $purifier = null;
 
         if($purifier === null) {
-            if(!class_exists('HTMLPurifier')) {
-                $auto = FCPATH.'vendor/ezyang/htmlpurifier/library/HTMLPurifier.auto.php';
-                if(is_file($auto)) require_once $auto;
-            }
-            if(!class_exists('HTMLPurifier')) {
-                throw new RuntimeException('HTMLPurifier is required to save rich text (composer require ezyang/htmlpurifier).');
-            }
-
-            $config = HTMLPurifier_Config::createDefault();
-            $config->set('Cache.DefinitionImpl', null);
+            $config = create_html_purifier_config();
             // quill 이 만드는 마크업: 서식·목록·제목·인용·코드·링크·이미지, 정렬·들여쓰기·글꼴·크기는 class(ql-*), 색은 style
             $config->set('HTML.Allowed', implode(',', [
                 'p[class]', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'sub', 'sup',
@@ -175,5 +184,37 @@ if ( ! function_exists('sanitize_rich_html'))
         }
 
         return $purifier->purify($html);
+    }
+}
+
+if ( ! function_exists('sanitize_member_html'))
+{
+    /**
+     * 회원이 쓴 글의 정화 (docs/builder/components.md 7-19). sanitize_rich_html() 보다 좁다:
+     *  - class 는 quill 이 만드는 서식 이름만. 테마 클래스(position-fixed·vh-100·stretched-link)로 화면을 덮거나 버튼을 흉내 내지 못하게
+     *  - style 과 이미지는 없다. 이미지는 보는 사람을 추적하는 데 쓰이고, 붙여 넣은 data: 이미지는 본문을 부풀린다 → 첨부로 올린다
+     *  - 모든 링크에 rel="nofollow ugc noopener". 제목은 h2~h4 (h1 은 화면 제목)
+     */
+    function sanitize_member_html(string $html): string
+    {
+        static $purifier = null;
+
+        if($purifier === null) {
+            $config = create_html_purifier_config();
+            $config->set('HTML.Allowed', implode(',', [
+                'p[class]', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'sub', 'sup', 'span[class]', 'a[href]',
+                'ul', 'ol', 'li[class]', 'h2[class]', 'h3[class]', 'h4[class]', 'blockquote[class]', 'pre[class]', 'code',
+            ]));
+            $classes = ['ql-syntax', 'ql-direction-rtl', 'ql-align-center', 'ql-align-right', 'ql-align-justify', 'ql-size-small', 'ql-size-large', 'ql-size-huge', 'ql-font-serif', 'ql-font-monospace'];
+            for($i = 1; $i <= 8; $i++) $classes[] = "ql-indent-{$i}";
+            $config->set('Attr.AllowedClasses', $classes);
+            $config->set('URI.AllowedSchemes', ['http' => true, 'https' => true, 'mailto' => true]);
+            $purifier = new HTMLPurifier($config);
+        }
+
+        // 붙여 넣은 h1 은 글자만 남기지 않고 한 단계 낮춘다
+        $html = preg_replace('~<(/?)h1(?=[\s/>])~i', '<$1h2', $html);
+        // 정화한 결과의 a 에는 href 만 있고, 글자와 속성 값의 < 는 모두 &lt; 다
+        return str_replace('<a href=', '<a rel="nofollow ugc noopener" href=', $purifier->purify($html));
     }
 }

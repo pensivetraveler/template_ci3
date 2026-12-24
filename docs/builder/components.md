@@ -778,24 +778,36 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 | `/board/{게시판}` | 게시판 이름, 글 목록(쪽·제목 검색) |
 | `/board/article/{글}` | 글, 첨부 목록, 목록 링크 |
 | `/board/file/{글}/{파일}` | 첨부 받기 |
+| `/board/write/{게시판}` | 글쓰기 (회원) |
+| `/board/modify/{글}` | 자기 글 수정 (회원). 삭제는 글 화면의 버튼 |
 
 | `tbl_board` | 값 |
 |---|---|
 | `read_access` | `none` 닫힘(기본) · `public` 누구나 · `member` 로그인한 회원 |
-| `write_access` | `none` 닫힘(기본) · `member` 로그인한 회원. 글쓰기 화면은 W15 에서 만든다. 읽기가 닫힌 게시판에는 쓸 수 없다 |
+| `write_access` | `none` 닫힘(기본) · `member` 로그인한 회원. 읽기가 닫힌 게시판에는 쓸 수 없다 |
 
 - **열기 전에 볼 것**: 글의 공유여부(`open_yn`)는 기본이 `Y` 다. 게시판을 열면 이미 쓴 글도 공유여부가 `Y` 면 첨부까지 모두 보인다.
 - 없는 글, 닫힌 글, 지운 글, 닫힌 게시판, 비로그인으로 연 회원 게시판은 모두 같은 404 다. 회원 게시판이 있다는 것도 알리지 않으므로 로그인 화면으로 보내지 않는다. 회원 게시판만 두는 프로젝트는 `resources/board.php` 의 세 화면(`index`·`article`·`file`)을 모두 `access: 'member'` 로 바꾸면 로그인 화면으로 간다.
 - "로그인한 회원"은 등급을 가리지 않는다. 회원에는 사용자 페이지에 로그인한 관리자도 든다.
 - 메뉴에는 넣지 않았다. `web_nav_config.php` 의 `links` 에 더한다. 회원 게시판의 링크에는 `'access' => 'member'` 를 적는다. 안 적으면 비로그인 방문자에게 게시판 이름이 보인다.
-- **작성자는 보이지 않는다**(`public.fields` 에 없다). 이름을 보이는 화면을 만들 때의 규칙: 관리자 등급은 "운영자", 회원은 가린 이름(`홍*동`), 탈퇴·삭제한 회원은 "탈퇴한 회원". 로그인 id·이메일·전화·회원 번호는 HTML·JSON·헤더 어디에도 내지 않는다.
+- **작성자**는 글 화면에만 보인다(목록에는 없다). 관리자 등급은 "운영자", 회원은 가린 이름(`홍*동`, 두 글자는 `홍*`, 한 글자는 `*`), 탈퇴·삭제한 회원은 "탈퇴한 회원". 이름은 `Member_article::getUserLabel()` 하나로 만든다. `public.fields` 에는 넣지 않는다. 로그인 id·이메일·전화·회원 번호는 HTML·JSON·헤더 어디에도 내지 않는다.
 - **첨부**는 글을 거쳐서만 받는다. 받을 때마다 글과 게시판이 열려 있는지, 그 글의 파일인지 본다. 형식은 늘 `application/octet-stream` + `attachment` + `nosniff`, 캐시는 `private, no-store` 다. 다른 화면에서 쓰려면 컨트롤러 함수에서 `$this->sendRecordFile('리소스', $key, $fileId)` 를 부르고 화면을 `block.record` 의 `files` 에 적는다.
 - **첨부의 원래 주소**: 게시글 첨부는 기본으로 `public/uploads/articles/` 에 암호화한 이름으로 저장된다. 사용자 페이지는 그 주소를 내지 않지만, 주소를 아는 사람(관리자 화면에서 본 사람)은 게시판을 닫아도 연다. 완전히 닫으려면 `custom_upload_config.php` 의 article `uploads` 에 `'private' => true` 를 적는다. 새로 올리는 파일부터 적용된다.
 - **본문 안 이미지·링크**: 본문은 그릴 때 정화하지만 가리키는 곳이 열려 있는지는 보지 않는다. 공개 업로드 폴더의 이미지는 게시판을 닫아도 그 주소로 열린다. 관리자 첨부 받기(`/admin/…/downloader`)를 가리키면 관리자 로그인이 없는 방문자에게는 깨진 이미지다. 닫힌 글로 가는 링크는 404 다.
 
-**업그레이드**: 코드를 올리기 **전에** `docs/migrations/2026-12-24-board-access.sql` 을 실행한다. 칸이 없는 DB 에서는 관리자 게시판 화면과 게시글 저장이 실패한다. `resource_check web` 이 `run docs/migrations` 로 알린다. 게시판 화면이 필요 없는 프로젝트는 `resources/board.php`·`boards.php`·`articles.php` 와 `controllers/web/Board.php` 를 지운다.
+**회원의 글쓰기·수정·삭제** — 화면은 `controllers/web/Board.php`, 저장은 `POST /api/memberArticles/{add/{게시판}|edit/{글}|remove/{글}}`. 둘 다 `libraries/Member_article.php` 의 같은 함수(`getWritableBoard`·`getOwnArticle`)로 판정한다.
 
-시험은 `BoardPageTest`.
+- 읽기와 쓰기가 **둘 다** 열린 게시판에만 쓴다. 고치고 지우는 것은 본인 글이 지금 열려 있을 때만. 없는 것·남의 것·닫힌 것은 같은 404, 비로그인은 어느 번호든 같은 401 이다. 관리자가 닫은 글은 글쓴이가 다시 열거나 지울 수 없다. API 는 판정부터 저장까지 글과 게시판의 행을 잠근다.
+- 받는 것은 `subject`(300자)·`content`(서식 포함 10만 자)·`uploads[]`·`delete_files[]` 뿐이다. 나머지는 보내도 쓰지 않는다. 응답은 `article_id` 하나다.
+- **본문**은 `sanitize_member_html()` 로 저장할 때와 그릴 때 정화한다. class 는 quill 의 서식 이름만, `style`·이미지는 없고, 링크에는 모두 `rel="nofollow ugc noopener"` 가 붙는다. 글쓴이가 관리자 등급이면 전처럼 `sanitize_rich_html()` 만 쓴다(색·이미지가 남는다). 관리자가 **회원의 글**에 넣은 색·이미지는 사용자 페이지에 나오지 않는다.
+- **첨부**의 형식·크기는 관리자와 같은 `uploads_upload_config` 다. svg·html·php 처럼 실행되는 형식은 설정에 있어도 받지 않는다. 늘 `application/uploads/articles/` (비공개)에 둔다. 웹 서버가 이 폴더에 쓸 수 있어야 한다. 게시판에 한도(`attach_max`)가 없으면 회원은 10개까지다. 수정할 때 뺀 파일은 커밋한 뒤 저장소에서도 지운다. 저장이 실패하면 올린 파일을 지운다. 삭제한 글의 첨부와 댓글은 관리자 삭제와 같이 남는다(받을 수는 없다).
+- **도배**: 회원별 300초에 글쓰기 10, 수정·삭제 30(`api_method_config` 의 `memberArticles`). 틀린 입력도 센다. 60초 안에 같은 게시판에 제목·본문·첨부 이름이 같은 글을 다시 보내면 새로 만들지 않고 앞의 번호를 준다.
+- **편집기**는 `public/assets/builder/vendor/libs/quill/quill.js`(라이브러리)만 읽는다. 테마 css 는 읽지 않고 `theme.css` 의 `.web-post-*` 가 그린다. Tab 은 다음 칸으로 간다.
+- 로그인 화면이 필요하므로 `.env WEB_AUTH_API` 를 켠다. 글쓰기를 쓰지 않는 프로젝트는 `write_access` 를 `none`(기본)으로 두면 된다.
+
+**업그레이드**: 코드를 올리기 **전에** `docs/migrations/2026-12-24-board-access.sql` 을 실행한다. 칸이 없는 DB 에서는 관리자 게시판 화면과 게시글 저장이 실패한다. `resource_check web` 이 `run docs/migrations` 로 알린다. 게시판 화면이 필요 없는 프로젝트는 `resources/board.php`·`boards.php`·`articles.php` 와 `controllers/web/Board.php`·`controllers/api/MemberArticles.php` 를 지운다.
+
+시험은 `BoardPageTest`·`BoardWriteTest`·`MemberArticleRuleTest`, `tests/js/member-board.test.js`.
 
 ## 8. 지금 상태
 

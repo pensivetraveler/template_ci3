@@ -101,7 +101,7 @@ trait BuilderWebPublicBlockTrait
     }
 
     /** 화면 주소의 마지막 값(/products/item/12, /products/12). CI 는 주소의 값을 풀지 않고 준다. fragment 는 ?key= */
-    private function getAddressKey()
+    protected function getAddressKey()
     {
         return $this->fragment === null ? rawurldecode((string)$this->uri->rsegment(3, '')) : $this->input->get('key');
     }

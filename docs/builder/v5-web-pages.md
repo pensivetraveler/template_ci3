@@ -342,6 +342,19 @@ return [
       - `sanitize_rich_html()` 은 `class` 를 거르지 않는다. 회원이 `position-fixed`·`stretched-link` 를 적으면 화면을 덮을 수 있다. 회원이 쓰게 하기 전에 `ql-*` 만 남긴다.
       - 회원 첨부는 `'private' => true` 로 저장하는 것이 좋다. 이름은 `Public_reader::cleanFileName()` 을 거쳐 나간다.
     - W16 이 볼 것: 댓글은 글을 `getRecord('articles', $key)` 로 먼저 찾아 없으면 같은 404. 작성자 이름은 7-19 의 규칙을 함수 하나로 만들어 글과 함께 쓴다. 관리자 댓글 API 는 로그인 id 를 주므로 쓰지 않는다.
+  - W15 (2026-12-25, 빌더-226): 회원 글쓰기·수정·삭제 `/board/write/{게시판}`·`/board/modify/{글}`·`/api/memberArticles/*`. 쓰는 법과 규칙은 [components.md](components.md) 7-19, 시험은 `BoardWriteTest`. DB 는 바꾸지 않았다.
+    - 정한 것
+      - 회원의 글은 바로 열린다(`open_yn = Y`). 승인 뒤 공개는 넣지 않았다.
+      - 관리자 글의 정화는 그대로 두고 회원 글에만 좁은 정화를 쓴다. 같이 좁히면 관리자가 넣은 색과 이미지가 사라진다. 저장 뒤 회원이 관리자가 되거나 그 반대면 그때의 등급으로 그린다.
+      - 외부 이미지는 막는다. 보는 사람의 IP·시각이 이미지 주인에게 간다. 본문 이미지가 필요하면 올린 파일을 글을 거쳐 주는 길을 먼저 만든다.
+      - 수정·삭제도 POST 다. PHP 는 PUT 의 multipart 를 읽지 않는다.
+      - 로그인이 풀린 채 저장하면 화면을 옮기지 않고 알린다. 쓰던 글이 사라지지 않게.
+    - W16 이 볼 것
+      - 판정은 `Public_reader::getRecord('articles', $key)`. 댓글을 쓰는 게시판을 따로 둘지(`write_access` 를 함께 볼지) 정한다.
+      - 이름은 `Member_article::getUserLabel($user)`. `$user` 는 `user_cd·name·withdraw_yn·del_yn`. 댓글마다 조회하지 않게 한 번에 조인해서 넘긴다.
+      - 잠금은 `Member_article::lock($userId, $articleId)` 를 요청의 첫 조회로 부른다. 제한은 `memberArticles` 처럼 `limit_always`.
+      - 글을 지워도 댓글 행은 남는다. 댓글 화면은 글을 거쳐서만 그린다.
+      - 댓글은 글자로만 받으면 정화가 필요 없다. 보이는 글자가 있는지는 `hasVisibleText()`.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.
