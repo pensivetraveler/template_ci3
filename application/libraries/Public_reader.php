@@ -148,8 +148,10 @@ class Public_reader
             $parts[] = $this->column($model, $field).' IN ('.implode(', ', array_fill(0, count($values), '?')).')';
             foreach ($values as $value) $binds[] = (string)$value;
         };
-        if($model->isDelYn) $add(DEL_YN_COLUMN_NAME, ['N']);
-        if($model->isUseYn) $add(USE_YN_COLUMN_NAME, ['Y']);
+        // 칸이 있는데 isDelYn·isUseYn 을 켜지 않은 모델(Model_Sys_Code 등)도 있어 칸 목록도 본다
+        $columns = $model->getRequestColumnList();
+        if($model->isDelYn || in_array(DEL_YN_COLUMN_NAME, $columns, true)) $add(DEL_YN_COLUMN_NAME, ['N']);
+        if($model->isUseYn || in_array(USE_YN_COLUMN_NAME, $columns, true)) $add(USE_YN_COLUMN_NAME, ['Y']);
         foreach ($section['where'] ?? [] as $field => $value) $add($field, (array)$value);
         return [implode(' AND ', $parts), $binds];
     }

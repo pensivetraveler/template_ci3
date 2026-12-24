@@ -96,9 +96,12 @@ trait BuilderApiWidgetTrait
 
         $resource = ($settings['resource'] ?? '') ?: $class;
         $route = is_string($resource) ? $this->resourceLoader->routeEntry($resource) : [];
+        if(empty($route['methods']) || !is_array($route['methods'])) return false;
+        // 화면은 기본값(route_*_base_config 의 baseMethod 등)을 채운 뒤 고른다 (getBlockRoute)
+        $route = $this->fillRouteConfigProperties($resource, $route);
         $isOwn = is_string($resource) && $this->resourceLoader->routeKey($resource) === $this->resourceLoader->routeKey($class);
         $names = !empty($settings['method']) ? [$settings['method']]
-            : array_merge($isOwn ? [$method] : [], [$route['properties']['baseMethod'] ?? ''], array_keys($route['methods'] ?? []));
+            : array_merge($isOwn ? [$method] : [], [$route['properties']['baseMethod']], array_keys($route['methods']));
         foreach ($names as $name) {
             $config = $route['methods'][$name] ?? [];
             if(($config['category'] ?? '') !== 'list' || ($config['type'] ?? 'table') !== 'table') continue;

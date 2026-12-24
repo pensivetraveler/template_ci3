@@ -60,6 +60,8 @@ class Model_Pubdemo extends Model_Article
             'public_pubclosed5_config' => ['where' => ['nothing' => 'Y']] + $public,
             // 글자 칸을 숫자 0 과 견주면 모든 행이 맞는다
             'public_pubzero_config' => ['where' => ['subject' => 0]] + $public,
+            // use_yn 칸은 있지만 isUseYn 을 켜지 않은 모델
+            'public_pubcode_config' => ['model' => 'Model_Sys_Code', 'where' => ['big_cd' => 'BRD'], 'fields' => ['cmb_cd', 'cd_name']],
         ];
         $code = "<?php\n";
         foreach ($config as $name => $section) $code .= "\$config['{$name}'] = ".var_export($section, true).";\n";
@@ -168,6 +170,14 @@ class Model_Pubdemo extends Model_Article
         $this->assertSame(self::FIELDS, array_keys($this->read("/pubitem/record/$id")));
         foreach (['closed', 'deleted', 'other'] as $name) $this->assertNull($this->read('/pubitem/record/'.self::$ids[$name]), $name);
         foreach (['0', '-1', "0$id", "{$id}abc", "$id OR 1=1", " $id", str_repeat('9', 30), '', [$id]] as $key) $this->assertNull($this->read('/pubitem/record', ['key' => $key]), json_encode($key));
+    }
+
+    public function testUnusedRowsWithoutModelFlag(): void
+    {
+        $this->assertSame('N', TestDb::row("SELECT use_yn FROM tbl_sys_code WHERE cmb_cd = 'BRD000'")['use_yn']);
+        $codes = array_column($this->read('/pubitem', ['resource' => 'pubcode'])['rows'], 'cmb_cd');
+        $this->assertContains('BRD001', $codes);
+        $this->assertNotContains('BRD000', $codes);
     }
 
     /** 섹션이 없거나 틀린 리소스는 통째로 닫힌다 */

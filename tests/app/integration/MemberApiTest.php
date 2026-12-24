@@ -27,8 +27,16 @@ class MemberApiTest extends ApiTestCase
                 'open' => ['category' => 'blank', 'access' => 'public', 'widgets' => $stat('memberitem')],
                 'grade' => ['category' => 'blank', 'access' => ['USR000'], 'widgets' => $stat('memberitem')],
                 'deep' => ['category' => 'blank', 'access' => 'public', 'widgets' => $stat('memberitem', 'closed')],
+                'filled' => ['category' => 'blank', 'access' => 'public', 'widgets' => [['id' => 's1', 'component' => 'block.stat', 'settings' => ['resource' => 'memberbase', 'api' => 'memberitem']]]],
             ],
         ]], '', 'web');
+        // 기준 메서드를 적지 않은 리소스: 종류의 기본값(route_page_memberdemo_config, 아래)이 고른다
+        self::writeDemo('config/extra/web/resources/memberbase.php', '<?php
+return '.var_export(['route' => ['category' => 'page', 'type' => 'page', 'subtype' => 'memberdemo', 'methods' => [
+            'open' => $list + ['access' => 'member'],
+            'restricted' => $list + ['access' => ['USR000']],
+        ]]], true).';
+');
         foreach (['memberitem', 'memberwild', 'membertypo'] as $class) {
             self::writeDemo('controllers/api/'.ucfirst($class).'.php', '<?php
 require_once __DIR__."/Common.php";
@@ -53,7 +61,8 @@ class '.ucfirst($class).' extends Common
             'membertypo' => ['*' => ['*' => ['auth' => 'none', 'key' => false, 'permission' => ['public' => true, 'web' => 'membr']]]],
         ];
         self::$config = file_get_contents(self::$configFile);
-        file_put_contents(self::$configFile, self::$config."\n\$config['api_method_config'] += ".var_export($add, true).";\n");
+        file_put_contents(self::$configFile, self::$config."\n\$config['api_method_config'] += ".var_export($add, true).";\n"
+            ."\$config['route_page_memberdemo_config'] = ['properties' => ['baseMethod' => 'restricted']];\n");
     }
 
     public static function tearDownAfterClass(): void
@@ -153,9 +162,10 @@ class '.ucfirst($class).' extends Common
         [$client] = $this->member();
         $path = '/api/memberitem/widgetData?source=memberitem/';
         $this->assertSame(200, $client->request('GET', $path.'open/s1')->status);
-        foreach (['grade', 'deep'] as $method) $this->assertSame(404, $client->request('GET', $path.$method.'/s1')->status, $method);
+        foreach (['grade', 'deep', 'filled'] as $method) $this->assertSame(404, $client->request('GET', $path.$method.'/s1')->status, $method);
         $this->assertSame(200, $this->systemAdmin()->request('GET', $path.'grade/s1')->status);
         $this->assertSame(200, $this->systemAdmin()->request('GET', $path.'deep/s1')->status);
+        $this->assertSame(200, $this->systemAdmin()->request('GET', $path.'filled/s1')->status);
         $this->assertSame(401, (new ApiClient())->request('GET', $path.'open/s1')->status);
     }
 }
