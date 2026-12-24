@@ -193,7 +193,27 @@ class MemberAuthTest extends ApiTestCase
         }
         // 관리자 로그인 화면으로 로그인해도 같다
         $client = $this->login($id);
-        $this->assertStringContainsString('/admin/auth', self::location(self::open('/admin/dashboard', $client)));
+        $response = self::open('/admin/dashboard', $client);
+        $this->assertStringEndsWith('/', self::location($response));
+        $this->assertStringNotContainsString('/admin', self::location($response));
+        // 주소를 여는 것만으로 사용자 페이지에서 로그아웃되지 않는다
+        $this->assertSame(200, self::open('/myinfo', $client)->status);
+    }
+
+    /** 메뉴 권한 행을 회원 등급에 주어도 관리자 API 는 열리지 않는다 */
+    public function testMenuAuthRowDoesNotOpenAdminApi(): void
+    {
+        [$id] = self::makeUser('USR010');
+        $client = $this->login($id);
+        try {
+            foreach (['administrators', 'articles'] as $api) {
+                self::grant('USR010', $api, '111111');
+                $response = $client->request('GET', "/admin/api/$api", [], self::ENV + ['CACHING_MENU' => 'true']);
+                $this->assertSame(403, $response->status, $api);
+            }
+        } finally {
+            TestDb::exec("DELETE FROM tbl_menu_auth WHERE grade_cd = 'USR010'");
+        }
     }
 
     public function testScreensFollowSettings(): void

@@ -111,6 +111,20 @@ class MemberFindTest extends ApiTestCase
         }
     }
 
+    /** 관리자 쪽 찾기로 돌아가 물어도 회원이 있는지 알 수 없다. 관리자 등급은 전과 같다 */
+    public function testAdminFinderIgnoresMembers(): void
+    {
+        [$member] = self::makeUser('USR010');
+        [$admin] = self::makeUser('USR001');
+        foreach (['findId', 'findPassword'] as $method) {
+            $missing = self::post($method, ['id' => 'nobody', 'email' => 'nobody@example.test', 'tel' => '01000000000'], null, [], '/admin/api');
+            foreach ([[], ['user_cd' => 'USR010']] as $more) {
+                $this->assertSame($missing->json, self::post($method, self::identity($member) + $more, null, [], '/admin/api')->json, $method);
+            }
+            $this->assertNotSame($missing->json, self::post($method, self::identity($admin), null, [], '/admin/api')->json, $method);
+        }
+    }
+
     /** 어떤 계정이든, 없는 계정이든 응답이 같다. 메일은 쓸 수 있는 회원에게만 간다 */
     public function testAnswerDoesNotTellAccounts(): void
     {
@@ -216,10 +230,12 @@ class MemberFindTest extends ApiTestCase
         $this->setUserCfg(['PASSWORD_FIND_MODE' => 'reset']);
         [$id] = self::makeUser('USR010');
         $this->mailedToken($id);
-        $ask = function (string $prefix) use ($id): string {
+        // 관리자 쪽은 관리자 화면에 들어가는 등급만 찾는다
+        [$adminId] = self::makeUser('USR001');
+        $ask = function (string $prefix) use ($id, $adminId): string {
             @unlink(getenv('TEST_MAIL_FILE'));
             TestDb::exec('DELETE FROM tbl_password_reset');
-            self::post('findPassword', self::identity($id), null, [], $prefix);
+            self::post('findPassword', self::identity($prefix === '/api' ? $id : $adminId), null, [], $prefix);
             return self::mails()[0];
         };
         $this->assertStringContainsString(self::SITE.'/admin/auth/resetPassword?token=', $ask('/admin/api'));

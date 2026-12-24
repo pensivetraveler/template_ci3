@@ -9,6 +9,8 @@ require_once __DIR__.'/Common.php';
  *  - 목록·이름 있는 GET(옵션·중복 확인 등): 허용. 관리자 화면에 들어갈 수 없는 등급(사용자 페이지의 회원)은 자기 행만
  *  - 단건 조회·수정: 본인만, 수정 때 $selfProtectedFields 는 저장하지 않음(등급·상태·아이디·API 키)
  *  - 등록·삭제·이름 있는 쓰기 엔드포인트: 403
+ *  - 관리자 화면에 들어갈 수 없는 등급은 자기 행도 고치지 못한다. 회원의 수정·비밀번호 변경은 api/Auth(profile·changePassword)만 한다 —
+ *    여기로 바꾸면 현재 비밀번호를 묻지 않고 다른 기기의 로그인과 재설정 링크도 남는다 (v5 감사)
  * 계정 생성·관리는 administrators·partners API 가 맡는다.
  */
 class Users extends Common
@@ -32,6 +34,7 @@ class Users extends Common
         parent::checkApiPermission($http, $object, $arguments);
 
         if(!$this->isSelfScoped()) return;
+        if($http !== 'get' && !$this->isPlatformGrade()) $this->denyApiPermission('grade');
 
         if($object !== 'index' && method_exists($this, "{$object}_{$http}")) {
             if($http !== 'get') $this->denyApiPermission('self');
