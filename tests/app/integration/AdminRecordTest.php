@@ -392,6 +392,41 @@ class AdminRecordTest extends ApiTestCase
         $this->assertSame('0', TestDb::value("SELECT COUNT(*) FROM tbl_menu WHERE menu_id = $parent"));
     }
 
+    /** 남의 댓글은 API 로도 못 고친다. 답글을 고쳐도 답글로 남고, 작성자 계정이 지워져도 목록이 나온다 */
+    public function testCommentOwnerReplyAndDeletedWriter(): void
+    {
+        [$mineId, $mineUser] = self::makeUser('USR001');
+        [$otherId] = self::makeUser('USR001');
+        $mine = $this->login($mineId);
+        $other = $this->login($otherId);
+        $article = 990000 + random_int(1, 9999);
+        $add = function (int $parent) use ($mine, $article): int {
+            $response = $mine->request('POST', '/admin/api/comments', ['article_id' => $article, 'content' => '처음', 'parent_id' => $parent, 'depth' => $parent ? 1 : 0]);
+            $this->assertSame(201, $response->status, $response->body);
+            return (int)TestDb::value("SELECT MAX(comment_id) FROM tbl_comment WHERE article_id = $article");
+        };
+        $comment = $add(0);
+        $reply = $add($comment);
+        $edit = ['article_id' => $article, 'content' => '고침', 'parent_id' => 0, 'depth' => 0];
+
+        $this->assertSame(403, $other->request('PUT', "/admin/api/comments/$reply", $edit)->status);
+        $this->assertSame(403, $other->request('DELETE', "/admin/api/comments/$reply")->status);
+        $this->assertSame('처음|N', TestDb::value("SELECT CONCAT(content, '|', del_yn) FROM tbl_comment WHERE comment_id = $reply"));
+
+        $response = $mine->request('PUT', "/admin/api/comments/$reply", ['article_id' => $article + 1] + $edit);
+        $this->assertSame(200, $response->status, $response->body);
+        $this->assertSame("고침|$article|$comment|1", TestDb::value("SELECT CONCAT_WS('|', content, article_id, parent_id, depth) FROM tbl_comment WHERE comment_id = $reply"));
+
+        TestDb::exec("UPDATE tbl_user SET del_yn = 'Y' WHERE user_id = $mineUser");
+        $list = $other->request('GET', "/admin/api/comments?article_id=$article")->json['data'];
+        $this->assertSame([1, 1], [count($list), count($list[0]['reply_list'])]);
+        $this->assertSame('탈퇴한 회원', $list[0]['creater']['name'] ?? null);
+        $this->assertSame('탈퇴한 회원', $list[0]['reply_list'][0]['creater']['name'] ?? null);
+
+        $this->assertSame(200, $this->systemAdmin()->request('DELETE', "/admin/api/comments/$comment")->status, '시스템 관리자는 지울 수 있다');
+        TestDb::exec("DELETE FROM tbl_comment WHERE article_id = $article");
+    }
+
     public function testCommentSavedWithoutMessageTable(): void
     {
         [$writerId, $writerPk] = self::makeUser('USR001');
