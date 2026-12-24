@@ -2,7 +2,7 @@ import { globSync, readFileSync } from 'node:fs';
 import js from '@eslint/js';
 import globals from 'globals';
 
-const ownFiles = ['public/assets/builder/js/**/*.js', 'public/assets/admin/js/**/*.js'];
+const ownFiles = ['public/assets/builder/js/**/*.js', 'public/assets/admin/js/**/*.js', 'public/assets/web/js/**/*.js'];
 
 // 화면 스크립트는 모듈 없이 전역을 함께 쓴다. 파일 맨 위에 선언한 이름을 전역으로 알려 주면 no-undef 가 오타만 잡는다
 const sharedGlobals = {};

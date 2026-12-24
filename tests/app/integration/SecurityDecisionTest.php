@@ -82,9 +82,10 @@ class SecurityDecisionTest extends ApiTestCase
         $this->assertSame(200, $client->request('POST', '/admin/api/auth/passwordCheck', ['password' => self::PASSWORD])->status, 'Origin·Referer 없음');
         $this->assertSame(200, $client->request('GET', '/admin/api/users', [], [], $evil)->status, 'GET 은 보지 않음');
 
-        // 세션 없는 요청(로그인 전)은 보지 않는다
+        // 로그인 전 엔드포인트도 본다 (빌더-201). 인증이 필요한 엔드포인트에 세션 없이 온 요청(API 키만 쓰는 클라이언트)은 전처럼 401
         $anon = (new ApiClient())->request('POST', '/admin/api/auth/login', ['id' => 'nobody', 'password' => 'x'], [], $evil);
-        $this->assertNotSame(403, $anon->status, $anon->body);
+        $this->assertSame(403, $anon->status, $anon->body);
+        $this->assertSame(401, (new ApiClient())->request('POST', '/admin/api/companies', ['x' => 1], [], $evil)->status);
     }
 
     public function testMenuCodeIsNotRewrittenByGet(): void

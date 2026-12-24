@@ -25,6 +25,15 @@ class Auth extends Common
         // 엔드포인트별 인증·키·로그 설정은 config/extra/api/api_method_config.php 의 'auth' 항목
     }
 
+    /**
+     * 사람이 보낸 요청인지 확인할 자리(CAPTCHA 등). 기본은 아무것도 하지 않는다. 막으려면 response() 로 끝낸다.
+     * 로그인·가입·아이디 찾기·비밀번호 찾기가 값을 검사하기 전에 부른다. 관리자 로그인도 지나므로 $this->flag 값(web·admin)으로 나눈다
+     * @param string $action login | signup | findId | findPassword
+     */
+    protected function checkHuman(string $action): void
+    {
+    }
+
     public function dupCheck_get()
     {
         $key = $this->input->get('key');
@@ -95,6 +104,7 @@ class Auth extends Common
 
     public function login_post()
     {
+        $this->checkHuman('login');
         $this->validateFormRules('form_login_config');
 
         $params = [
@@ -221,6 +231,7 @@ class Auth extends Common
         $userCd = $this->config->item('signup_user_cd');
         if(!$userCd || in_array($this->flag, $this->permissionFlags, true)) show_404();
 
+        $this->checkHuman('signup');
         $this->validateAuthForm('form_signup_config', 'signup');
 
         // user_id 는 AUTO_INCREMENT 라 기본값을 넣지 않는다
@@ -266,6 +277,7 @@ class Auth extends Common
     {
         if(!find_id_enabled()) show_404();
 
+        $this->checkHuman('findId');
         $this->validateAuthForm('form_find_id_config', 'find_id');
 
         $params = [
@@ -301,6 +313,7 @@ class Auth extends Common
     {
         if(!find_password_enabled()) show_404();
 
+        $this->checkHuman('findPassword');
         $this->validateAuthForm('form_find_password_config', 'find_password');
 
         $params = [

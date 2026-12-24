@@ -287,6 +287,15 @@ return [
     - W9·W14 가 볼 것: 목록 화면의 링크는 상세 화면에서 `aria-current` 가 붙지 않는다(같은 화면일 때만).
     - W10 이 볼 것: 컨트롤러 없이 읽은 route 설정은 `render_error_site_block()` 처럼 `web_route_config.php` 와 `resources/*.php` 를 함께 봐야 한다.
     - W26 이 볼 것: 예시 글의 자리 표시(상호명, `contact@example.com`)를 바꾸라는 안내가 필요하다.
+  - W11 (2026-12-24, 빌더-201): 로그인·가입·로그아웃 화면(`controllers/web/Auth.php`), 등급 `USR010`. 쓰는 법은 [api-hooks.md](api-hooks.md) 8-4, 시험은 `MemberAuthTest`·`ReturnPathTest`·`tests/js/member-auth.test.js`.
+    - `noLoginRedirect` 는 `WEB_AUTH_API` 를 켰을 때만 `auth` 다. 끈 프로젝트는 로그인 화면이 404 라 전처럼 첫 화면으로 보낸다.
+    - 폼은 블록이 아니라 뷰다(`category: blank`). 빌더 스크립트를 싣지 않으려고 작은 스크립트 하나(`web/js/auth.js`)를 따로 두었다. 칸은 API 가 검사하는 폼 설정을 그대로 그린다.
+    - 4장의 `limit_always` 는 로그인·가입·찾기에 필요 없었다. auth `none` 이면 RestController 가 토큰을 읽지 않아 늘 IP 별로 센다(시험 `testMemberTokenDoesNotSkipLimits`).
+    - 가입 칸에 표의 길이(`max_length`)와 이메일 형식 검사를 넣었다. 없을 때는 넘친 아이디가 잘려 저장되어 그 아이디로 로그인할 수 없었다.
+    - 메뉴의 로그아웃은 폼이 아니라 확인 화면(`/auth/logout`)으로 가는 링크다. 버튼이 그 화면에 있어 메뉴 블록에 폼 자리를 만들지 않아도 된다. 로그인·가입·로그아웃 링크는 `web_nav_config.php` 에서 `.env` 값을 보고 넣는다.
+    - W12 가 볼 것: 찾기·재설정은 `web_route_config` 에 항목만 있고 컨트롤러에 함수가 없어 404 다. `controllers/web/Auth.php` 에 함수를 더하고 `views/web/auth/fields.php`·`message.php`·`auth.js` 를 다시 쓴다(칸이 있는 오류·한도·완료 안내가 이미 된다). Origin 검사·IP 한도·CAPTCHA 자리는 찾기에도 걸려 있고, 재설정(`resetPassword`)에는 CAPTCHA 자리가 없다. 찾기 API 는 계정이 없으면 없다고 답한다(기존 동작). 공개 화면에 열 때 그대로 둘지 정한다. `web_form_config` 의 찾기·재설정 폼은 `autocomplete` 를 아직 고치지 않았다.
+    - W13 이 볼 것: 로그인한 회원의 화면은 `access: 'member'` 만 적으면 로그인 뒤 돌아오기까지 된다. 탈퇴 뒤에는 `/auth/logout` 처럼 세션을 끝낸다. 컨트롤러 파일 이름은 `Myinfo.php` 다.
+    - W15·W20 이 볼 것: 회원이 쓰는 엔드포인트(auth `none` 아님)의 `limit` 은 토큰이 있으면 건너뛴다. `limit_always` 는 토큰별이라 다시 로그인하면 새로 센다. 회원별 한도가 필요하면 회원 번호로 세는 길을 만든다.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.

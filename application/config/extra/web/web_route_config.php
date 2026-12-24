@@ -6,7 +6,7 @@ $config['route_config_loaded'] = true;
 // 제목·검색 정보는 seo: title | description | image(사이트 안 경로 또는 http(s) 주소) | noindex (v5-web-pages.md 2-6)
 // 블록으로 만든 화면은 여기가 아니라 화면마다 파일 하나에 적는다: resources/home.php, resources/about.php
 $config['route_config'] = [
-	// auth·myinfo: 화면(controllers/web/Auth.php·MyInfo.php)은 아직 없다 (v5-web-pages.md 3장 W11~W13)
+	// 로그인·가입·로그아웃(controllers/web/Auth.php). .env WEB_AUTH_API 를 켜야 열린다. 찾기·재설정 화면은 아직 없다 (v5-web-pages.md 3장 W12)
 	'auth' => [
 		'category' => 'page',
 		'type' => 'page',
@@ -16,10 +16,19 @@ $config['route_config'] = [
 		],
 		'methods' => [
 			'login' => [
-				'category' => 'form',
-				'type' => 'auth',
+				'category' => 'blank',
 				'access' => 'guest',
-				'subtype' => 'login',
+				'seo' => ['title' => 'lang:member.login'],
+			],
+			'signup' => [
+				'category' => 'blank',
+				'access' => 'guest',
+				'seo' => ['title' => 'lang:member.signup'],
+			],
+			'logout' => [
+				'category' => 'blank',
+				'access' => 'member',
+				'seo' => ['title' => 'lang:member.logout'],
 			],
 			'findId' => [
 				'category' => 'form',
@@ -41,6 +50,7 @@ $config['route_config'] = [
 			],
 		],
 	],
+	// 화면(controllers/web/Myinfo.php)은 아직 없다 (W13)
 	'myinfo' => [
 		'category' => 'page',
 		'type' => 'page',

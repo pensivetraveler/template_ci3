@@ -138,16 +138,18 @@ class MY_Controller_API extends RestController
     }
 
     /**
-     * 로그인 세션으로 들어온 GET 외 요청은 다른 사이트에서 보낸 것이면 403 (CSRF, v3.0 감사 사용자 결정 2026-12-03).
+     * 로그인 세션으로 들어온 GET 외 요청과 로그인 전 엔드포인트(auth none: 로그인·가입·찾기 등)의 요청은 다른 사이트에서
+     * 보낸 것이면 403 (CSRF, v3.0 감사 사용자 결정 2026-12-03). 로그인 전 요청도 보는 까닭은 다른 사이트가 방문자를
+     * 자기 계정으로 로그인시키는 것(login CSRF)과 방문자의 브라우저로 가입·대입 요청을 보내는 것을 막기 위해서다 (빌더-201).
      * 세션 쿠키는 SameSite=Lax 라 대부분의 브라우저가 다른 사이트의 POST 에 쿠키를 붙이지 않지만, 같은 사이트의 다른
      * 하위 도메인·옛 브라우저와 세션만으로 통과하는 엔드포인트(key=false: withdraw·passwordCheck 등, 개발 모드는 전체)를 막는다.
      * Origin(없으면 Referer)의 호스트가 요청 Host·APP_URL·CORS_ALLOWED_ORIGINS 중 하나여야 한다.
-     * 둘 다 없는 요청(서버 간 호출·앱)과 세션 없는 요청(API 키만 쓰는 클라이언트)은 보지 않는다
+     * 둘 다 없는 요청(서버 간 호출·앱)과, 인증이 필요한 엔드포인트에 세션 없이 온 요청(API 키만 쓰는 클라이언트)은 보지 않는다
      */
     protected function checkRequestOrigin(): void
     {
         if(in_array(strtolower($this->input->method()), ['get', 'head', 'options'], true)) return;
-        if(!$this->session->userdata('user_id')) return;
+        if(!$this->session->userdata('user_id') && ($this->apiMethodFeature['auth'] ?? null) !== 'none') return;
 
         $source = (string)$this->input->server('HTTP_ORIGIN');
         if($source === '') $source = (string)$this->input->server('HTTP_REFERER');

@@ -1,6 +1,6 @@
 -- template_ci3 기본 행. schema.sql 다음에 실행한다. 시스템 관리자(USR000 계정)는 설치 화면에서 만든다.
 -- 출처: bizsoft-mig 개발 DB tbl_sys_code(2026-10-28)에서 템플릿 코드만(USR 사용자 구분, SCP 데이터 범위). BRD 게시판 구분은 2026-10-29 추가. bizsoft 전용 API·COM 은 뺐다.
--- 코드에서 고정으로 쓰는 값: USR000 시스템 관리자, USR001 관리자, USR002 파트너 (MY_Controller startUserSession)
+-- 코드에서 고정으로 쓰는 값: USR000 시스템 관리자, USR001 관리자, USR002 파트너 (MY_Controller startUserSession). USR010 회원은 사용자 페이지의 가입 등급(.env SIGNUP_USER_CD)이다
 -- tbl_sys_cfg 의 created_id 는 설치 전이라 사용자가 없어 0(설치) 으로 둔다.
 
 INSERT INTO `tbl_sys_code` (`cmb_cd`, `big_cd`, `sml_cd`, `cd_name`, `cd_val`, `cd_desc`, `cd_nick`, `cd_srt`, `use_yn`, `created_dt`) VALUES
@@ -19,7 +19,8 @@ INSERT INTO `tbl_sys_code` (`cmb_cd`, `big_cd`, `sml_cd`, `cd_name`, `cd_val`, `
 ('SCP006', 'SCP', '006', '본인 데이터만', NULL, NULL, NULL, 6, 'Y', NOW()),
 ('USR000', 'USR', '000', '사용자 구분', NULL, NULL, NULL, 0, 'N', NOW()),
 ('USR001', 'USR', '001', '관리자', NULL, NULL, NULL, 1, 'Y', NOW()),
-('USR002', 'USR', '002', '파트너', NULL, NULL, NULL, 2, 'Y', NOW());
+('USR002', 'USR', '002', '파트너', NULL, NULL, NULL, 2, 'Y', NOW()),
+('USR010', 'USR', '010', '회원', NULL, '사용자 페이지에서 가입한 회원. 관리자 화면에는 들어갈 수 없음', NULL, 10, 'Y', NOW());
 
 INSERT INTO `tbl_sys_cfg` (`cmb_cfg`, `big_cfg`, `sml_cfg`, `cfg_name`, `cfg_type`, `cfg_options`, `cfg_val`, `cfg_desc`, `created_dt`, `created_id`) VALUES
 ('SYS_USER_TOKEN_LIFETIME', 'SYS_USER', 'TOKEN_LIFETIME', '토큰 유효 시간(초)', 'text', NULL, '43200', '로그인 후 이 시간이 지나면 다시 로그인(자동 로그인 쿠키가 있으면 새 토큰). 초 단위, 43200 = 12시간, 0 = 만료 없음, 비우면 .env TOKEN_LIFETIME', NOW(), 0),

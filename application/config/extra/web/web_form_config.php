@@ -11,7 +11,7 @@ $config['form_login_config'] = [
 		'icon' => 'ri-user-line',
 		'attributes' => [
 			'autocapitalize' => 'none',
-			'autocomplete' => 'off',
+			'autocomplete' => 'username',
 			'placeholder' => 'Enter The User ID',
 		],
 	],
@@ -22,7 +22,7 @@ $config['form_login_config'] = [
 		'errors' => [],
 		'type' => 'password',
 		'attributes' => [
-			'autocomplete' => 'new-password',
+			'autocomplete' => 'current-password',
 			'placeholder' => 'Password Dots',
 		],
 	],
@@ -157,11 +157,13 @@ $config['form_password_check_config'] = [
 	],
 ];
 
+// 가입 화면(views/web/auth/signup.php)과 /api/auth/signup 의 검사가 함께 쓴다. 칸을 더하는 법: docs/builder/api-hooks.md 8-4
+// max_length 는 표의 칸 길이다. 없으면 넘친 글자가 잘려 저장되어 가입한 아이디로 로그인할 수 없다
 $config['form_signup_config'] = [
 	[
 		'field' => 'id',
 		'label' => 'lang:user.id',
-		'rules' => 'trim|required|min_length[4]|is_unique[user.id.user_id]',
+		'rules' => 'trim|required|min_length[4]|max_length[20]|is_unique[user.id.user_id]',
 		'form' => true,
 		'errors' => [],
 		'category' => 'custom',
@@ -171,7 +173,7 @@ $config['form_signup_config'] = [
 		'form_text' => 'Please enter at least 4 characters',
 		'attributes' => [
 			'autocapitalize' => 'none',
-			'autocomplete' => 'off',
+			'autocomplete' => 'username',
 			'placeholder' => 'Enter The User ID',
 		],
 		'form_attributes' => [
@@ -237,20 +239,22 @@ $config['form_signup_config'] = [
 	[
 		'field' => 'name',
 		'label' => 'lang:user.name',
-		'rules' => 'trim|required',
+		'rules' => 'trim|required|max_length[30]',
 		'form' => true,
+		'attributes' => ['autocomplete' => 'name'],
 		'list' => true,
 	],
 	[
 		'field' => 'email',
 		'label' => 'lang:user.email',
-		'rules' => 'trim|required|is_unique[user.email.user_id]',
+		'rules' => 'trim|required|max_length[100]|valid_email|is_unique[user.email.user_id]',
 		'form' => true,
 		'category' => 'custom',
 		'type' => 'text',
 		'subtype' => 'unique',
 		'icon' => 'ri-font-family',
 		'attributes' => [
+			'autocomplete' => 'email',
 			'placeholder' => 'Enter The User Email',
 		],
 		'form_attributes' => [
@@ -266,13 +270,13 @@ $config['form_signup_config'] = [
 		'field' => 'tel',
 		'label' => 'lang:user.tel',
 		'form' => true,
-		'rules' => 'trim|required',
+		'rules' => 'trim|required|max_length[20]',
 		'errors' => [],
 		'type' => 'tel',
 		'subtype' => 'cleave-hp',
 		'icon' => null,
 		'form_text' => '',
-		'attributes' => [],
+		'attributes' => ['autocomplete' => 'tel'],
 		'default' => '',
 		'list' => true,
 		'list_attributes' => [],

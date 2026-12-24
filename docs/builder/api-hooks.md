@@ -765,7 +765,7 @@ $config['api_method_config'] = [
 - 가입 필드와 비밀번호 찾기 방식은 시스템 > 환경값 설정의 SYS_USER 카테고리(`tbl_sys_cfg` `big_cfg=SYS_USER`)에서 정한다. 이메일을 쓰지 않으면 비밀번호 찾기, 전화번호를 쓰지 않으면 아이디 찾기가 404다. 재설정은 `MAIL_HOST`와 `APP_URL`이 있을 때만 메일 링크(`APP_URL` 기준)로 한다. 메일 설정이 없으면 재설정 토큰을 주지 않고 비밀번호 표시(아래)로 대신한다. 이때 회원 모델 `uniqueKeyList`에 `id` 말고 고유 칸(이메일 등)이 없으면 비밀번호 찾기를 닫는다(404, 로그인 화면 링크도 숨김 — `password_find_without_mail_allowed`, 2026-11-29 결정). 값을 정하지 않으면 복호화 가능한 행은 일부를 가린 비밀번호, 아니면 "관리자에게 문의"다.
 - 이름에 `password`가 들어간 필드와 `token`·`secret`·`api_key`·`authorization`은 요청 로그(`tbl_rest_logs`)와 오류 응답에서 가린다 (`is_sensitive_field()`). 다른 민감 필드가 있으면 이 함수에 추가한다.
 - `/api/auth/*`는 `.env WEB_AUTH_API`를 켠 프로젝트만 받고, 끄면 404다 (`permission.web`). `/admin/api/auth/*`와 가입은 이 값과 관계없다.
-- 회원가입은 `.env SIGNUP_USER_CD`가 있을 때만 `/api/auth/signup`으로 받고, 등급은 요청 값 대신 이 값으로 저장한다. 받는 값은 `form_signup_config`의 아이디·비밀번호·이름·이메일·전화번호이고, 템플릿에 가입 화면은 없다. 비어 있으면 404, `/admin/api/auth/signup`은 항상 404. 관리자 등급(`USR000`~`USR002`)을 넣지 않는다.
+- 회원가입은 `.env SIGNUP_USER_CD`가 있을 때만 `/api/auth/signup`으로 받고, 등급은 요청 값 대신 이 값으로 저장한다. 받는 값은 `form_signup_config`의 아이디·비밀번호·이름·이메일·전화번호이고, 사용자 페이지의 가입 화면은 8-4. 회원 등급은 `USR010`(회원)을 쓴다. 비어 있으면 404, `/admin/api/auth/signup`은 항상 404. 관리자 등급(`USR000`~`USR002`)을 넣지 않는다.
 - 가입 승인은 환경값 `SYS_USER_APPROVE_YN`(기본 `N`)으로 켠다. 켜면 가입한 회원은 `tbl_user.approve_yn`이 `N`으로 저장되고(요청 값은 쓰지 않음), 승인 전에는 로그인할 수 없다.
   - 막는 곳: 비밀번호 로그인(비밀번호가 맞은 뒤에만 `USER_NOT_APPROVED` 4033, HTTP 403), 자동 로그인 쿠키(키 행과 쿠키를 지움), 열린 세션·토큰(API 401, 화면은 안내 뒤 로그인 화면으로). 모두 `is_approval_pending()` 하나로 본다. 로그인 경로를 새로 만들면 이 함수를 부른다.
   - 승인: 관리자 화면 머리글의 가입 승인 아이콘(대기 수 표시) → `/admin/userApprovals`, API 는 `PATCH /admin/api/userApprovals/approve/{user_id}`. 메뉴 권한이 아니라 등급(`can_approve_signup()`: `USR000`·`USR001`)으로 열어 메뉴를 넣지 않아도 된다.
@@ -823,6 +823,40 @@ $config['api_method_config'] = [
 - `public: true` 와 함께 쓰지 않는다. `/api/*` 는 회원만 받지만 `public` 이 관리자 주소의 검사를 끈다.
 - `web` 의 값이 `true`·`false`·`'member'` 가 아니면 `public` 이어도 닫힌다.
 - `widgetData` 를 열면 블록이 놓인 화면과 블록이 가리키는 리소스 화면의 `access` 를 함께 본다. 둘 중 하나라도 열 수 없는 회원이면 404.
+
+### 8-4. 사용자 페이지의 로그인·가입·로그아웃 (빌더-201)
+
+화면은 `controllers/web/Auth.php` 와 `views/web/auth/`, 처리는 `/api/auth/*`(`controllers/api/Auth.php`)다. 화면은 폼만 그리고 `public/assets/web/js/auth.js` 가 보낸다(빌더 스크립트를 쓰지 않음).
+
+| `.env` | 결과 |
+|---|---|
+| `WEB_AUTH_API` 끔(기본) | `/auth/*` 화면은 404. 회원 화면을 거부하면 첫 화면으로 |
+| `WEB_AUTH_API=TRUE` | `/auth/login`(`/auth`)·`/auth/logout` 이 열리고, 회원 화면을 거부하면 로그인 화면으로 |
+| 위에 더해 `SIGNUP_USER_CD=USR010` | `/auth/signup` 과 로그인 화면의 가입 링크가 열린다 |
+
+이미 설치한 DB 에는 `docs/migrations/2026-12-24-member-grade.sql` 로 `USR010` 을 넣는다. 관리자 화면에 들어갈 등급(`allowedUserCds`)에는 넣지 않고, 메뉴 권한도 주지 않는다.
+
+- **칸**: 로그인은 `web_form_config` 의 `form_login_config`, 가입은 `form_signup_config` 를 화면과 API 가 함께 쓴다. 칸을 더하면 화면과 검사에 같이 생긴다. 그리는 종류는 text·email·tel·password·date·number·checkbox 다. 이메일·전화번호는 환경값 `SYS_USER` 로 뺀다. 약관 동의는 이렇게 더한다:
+
+```php
+[
+    'field' => 'agree_terms',
+    'label' => '이용약관에 동의합니다 (필수)',
+    'rules' => 'required|in_list[Y]',
+    'form' => true,
+    'type' => 'checkbox',
+],
+```
+
+  체크하면 `Y` 를 보낸다. 라벨은 글자로만 나오므로 약관 링크는 `views/web/auth/signup.php` 에 적는다. 동의한 사실을 남기려면 회원 표에 칸을 만들고 `Model_User` 의 `nullList` 에 넣는다(없는 칸은 저장하지 않는다).
+- **돌아갈 주소**: 로그인하지 않아 거부한 화면은 `?return=` 으로 자기 주소를 넘긴다. `get_return_path()` 가 받아들인 사이트 안의 사용자 페이지 경로만 따르고 나머지는 첫 화면으로 간다. 로그인·로그아웃 화면과 다른 플랫폼 주소로는 돌아가지 않는다. 등급이 달라 거부한 화면(403)은 넘기지 않는다.
+- **메뉴**: `web_nav_config.php` 의 `menu.links` 에 로그인·가입·로그아웃이 들어 있고 `.env` 값과 화면의 `access` 대로 보인다.
+- **로그아웃**: 메뉴에는 `/auth/logout` 을 링크로 건다. 그 화면의 버튼이 POST 로 로그아웃한다. 주소를 여는 것만으로 로그아웃되면 다른 사이트가 이미지 주소 하나로 시킬 수 있다.
+- **다른 사이트에서 보낸 요청**: 로그인 전 엔드포인트(auth `none`)의 POST 도 `Origin`(없으면 `Referer`)을 본다. 관리자 로그인도 같다. 둘 다 없는 요청(앱·서버 간 호출)은 받는다. 다른 도메인의 화면에서 부르면 `CORS_ALLOWED_ORIGINS` 에 적는다.
+- **요청 제한**: auth `none` 인 엔드포인트는 토큰을 읽지 않으므로 회원 토큰을 붙여 보내도 IP 별로 센다(`limit_always` 가 필요 없다). 화면은 401 을 "요청이 너무 많습니다"로 알린다. 프록시 뒤에 두면 `proxy_ips` 를 맞춰야 방문자마다 따로 세어진다.
+- **CAPTCHA**: 템플릿에는 없다. `api/Auth::checkHuman($action)` 이 붙일 자리다. 값은 폼에 칸을 더해 보내고, 틀리면 `response()` 로 끝낸다.
+- **자동 로그인**: 화면에 칸이 없다. API 는 `autologin=1` 을 받으므로 쓰려면 `views/web/auth/login.php` 에 체크박스를 넣는다.
+- 가입 뒤 바로 로그인되지는 않고 로그인 화면으로 안내한다. 가입 승인을 켠 프로젝트는 승인 안내가 나온다.
 
 ### form 설정 해석 (2026-10-26)
 

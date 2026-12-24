@@ -396,6 +396,17 @@ if ( ! function_exists('can_approve_signup'))
     }
 }
 
+if ( ! function_exists('web_auth_enabled'))
+{
+    /**
+     * 사용자 페이지의 로그인을 쓰는 프로젝트인지 (.env WEB_AUTH_API). api_method_config 의 auth 와 같은 값이다
+     */
+    function web_auth_enabled(): bool
+    {
+        return filter_var(getenv('WEB_AUTH_API'), FILTER_VALIDATE_BOOLEAN);
+    }
+}
+
 if ( ! function_exists('find_id_enabled'))
 {
     function find_id_enabled(): bool

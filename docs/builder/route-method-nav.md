@@ -72,7 +72,7 @@ builder 기반 플랫폼(현재 `admin`)에서 페이지 하나는 **route 항�
 |---|---|
 | `config/extra/builder/builder_base_config.php` | 기본값 |
 | `config/extra/admin/admin_base_config.php` | 바꿀 키만 적으면 builder 값 위에 덮어쓴다(지금은 builder와 같은 내용) |
-| `config/extra/web/web_base_config.php` | `loggedInRedirect`, `noLoginRedirect`만 있음 |
+| `config/extra/web/web_base_config.php` | `loggedInRedirect`(`home`), `noLoginRedirect`(`.env WEB_AUTH_API` 를 켜면 `auth`, 아니면 `home`)만 있음 |
 
 `MY_Builder_WEB::__construct()`에도 "base config 병합 필요" TODO가 남아 있다. 키 하나만 바꾸려 해도 플랫폼 파일에 전체를 다시 적어야 한다.
 

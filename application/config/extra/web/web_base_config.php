@@ -5,6 +5,6 @@ $config['web_base_config_loaded'] = true;
 
 $config['platform_config'] = [
 	'loggedInRedirect' => 'home',
-	// 로그인 화면(auth)이 아직 없다. 만들면 'auth' 로 바꾼다 (docs/builder/v5-web-pages.md W11)
-	'noLoginRedirect' => 'home',
+	// 로그인을 쓰지 않는 프로젝트(.env WEB_AUTH_API)는 로그인 화면이 404 라 첫 화면으로 보낸다
+	'noLoginRedirect' => web_auth_enabled() ? 'auth' : 'home',
 ];

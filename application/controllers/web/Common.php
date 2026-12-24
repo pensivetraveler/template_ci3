@@ -138,10 +138,27 @@ class Common extends MY_Builder_WEB
             if($url !== null && rtrim($url, '/') === rtrim(current_url(), '/')) {
                 $url = null;
                 if($message === '') $message = lang('Not Authorized');
+            }elseif($status === 401 && web_auth_enabled()) {
+                $path = $this->getReturnPath($this->getCurrentPath());
+                if($path !== '') $url .= '?return='.rawurlencode($path);
             }
             if($message !== '') set_status_header($status);
         }
         parent::denyScreen($message, $url, $status);
+    }
+
+    /** 로그인 뒤 돌아갈 수 있는 사용자 페이지의 경로면 그대로, 아니면 '' (get_return_path) */
+    protected function getReturnPath($path): string
+    {
+        return get_return_path($path, array_merge(['auth', 'web', 'index.php'], array_values($this->router->routes['except_folders'])));
+    }
+
+    /** 지금 화면의 경로와 쿼리. 주소를 연 것(GET)이 아니면 '' */
+    private function getCurrentPath(): string
+    {
+        if($this->input->method() !== 'get') return '';
+        $query = (string)($_SERVER['QUERY_STRING'] ?? '');
+        return '/'.$this->uri->uri_string().($query === '' ? '' : '?'.$query);
     }
 
     /* 제목·검색 정보와 바깥 틀 (views/web/layout/index.php) */

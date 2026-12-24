@@ -31,6 +31,30 @@ if ( ! function_exists('get_site_url'))
     }
 }
 
+if ( ! function_exists('get_return_path'))
+{
+    /**
+     * 로그인 뒤 돌아갈 주소로 쓸 수 있는 사이트 안 경로면 그대로, 아니면 ''.
+     *  - '/' 로 시작하는 경로와 쿼리만. 주소를 만들 때 앞에 사이트 주소를 붙인다(rtrim(base_url(), '/').경로)
+     *  - 브라우저·서버가 다르게 읽을 수 있는 경로는 받지 않는다: '//', 역슬래시, 공백·제어 문자, '.'·'..' 마디, 그것들과 '/'·'%' 의 % 표기
+     * @param string[] $closed 돌아가지 않을 첫 마디 (소문자). 로그인·로그아웃 화면, 다른 플랫폼
+     */
+    function get_return_path($value, array $closed): string
+    {
+        // 보이는 ASCII 만 (한글 주소는 % 표기로 온다). 역슬래시와 # 은 뺀다
+        if (!is_string($value) || strlen($value) > 1000 || !preg_match('~^/[\x21\x22\x24-\x5B\x5D-\x7E]*$~D', $value)) return '';
+
+        $path = explode('?', $value, 2)[0];
+        $decoded = rawurldecode($path);
+        if (substr_count($decoded, '/') !== substr_count($path, '/') || strpos($decoded, '//') !== false) return '';
+        if (preg_match('/[\p{C}\p{Z}\\\\%]/u', $decoded) !== 0) return '';
+
+        $segments = explode('/', strtolower(substr($decoded, 1)));
+        if (array_intersect($segments, ['.', '..']) || in_array($segments[0], $closed, true)) return '';
+        return $value;
+    }
+}
+
 if ( ! function_exists('get_page_meta'))
 {
     /**
