@@ -156,3 +156,75 @@ BuilderFieldTypes.register('field.tag', {
         });
     },
 });
+
+// 레코드 고르기. 저장되는 값은 숨은 입력이고 글자 칸({id}-text)은 보여 주기만 한다. 서버가 준비한 값은 data-picker 에 있다
+BuilderFieldTypes.register('field.record-picker', {
+    selector: '.record-picker',
+
+    parts(node) {
+        const id = node.dataset.fieldId;
+        return {
+            input: document.getElementById(id),
+            text: document.getElementById(`${id}-text`),
+            clear: node.querySelector('[data-picker-action="clear"]'),
+            open: node.querySelector('[data-picker-action="open"]'),
+            picker: JSON.parse(node.dataset.picker || '{}'),
+        };
+    },
+
+    set(node, id, text) {
+        const { input, text: textInput } = this.parts(node);
+        input.value = id;
+        textInput.value = text;
+        this.refresh(node);
+    },
+
+    /** 사용자가 바꿨다: 다른 칸(show_if 등)과 화면 검사에 알린다 */
+    change(node, form, id, text) {
+        const { input } = this.parts(node);
+        this.set(node, id, text);
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        const { fv } = BuilderForm.of(form);
+        if(fv?.fields?.[input.name]) fv.revalidateField(input.name);
+    },
+
+    init(node, form) {
+        const { clear, open, picker } = this.parts(node);
+        clear.addEventListener('click', () => this.change(node, form, '', ''));
+        open?.addEventListener('click', async () => {
+            const picked = await BuilderModal.open({ source: picker.source, mode: 'pick', text: picker.text, params: { filter: picker.where } });
+            if(picked) this.change(node, form, picked.id, picked.text);
+        });
+        this.refresh(node);
+    },
+
+    /** 저장된 값의 글자는 고를 목록의 API 에서 읽는다. 볼 수 없거나 지워진 행이면 식별자를 그대로 보여 준다 */
+    apply(form, value, field) {
+        const node = form.querySelector(`.record-picker[data-field-id="${field.id}"]`);
+        if(!node) return;
+        const id = String(value ?? '');
+        this.set(node, id, id);
+
+        const { input, text, picker } = this.parts(node);
+        if(id === '' || !picker.api || !picker.text) return;
+        $.ajax({ url: `${picker.api}/${encodeURIComponent(id)}`, dataType: 'json' }).done((response) => {
+            const row = Array.isArray(response.data) ? response.data[0] : response.data;
+            // 그 사이 다른 값으로 바뀌었으면 넣지 않는다
+            if(input.value === id && row?.[picker.text]) text.value = row[picker.text];
+        });
+    },
+
+    /** 고칠 수 없는 칸(editable·writable false)은 버튼을 잠근다 */
+    refresh(node) {
+        const { input, clear, open } = this.parts(node);
+        const isLocked = input.hasAttribute('readonly');
+        clear.classList.toggle('d-none', isLocked || input.value === '');
+        if(open) open.disabled = isLocked;
+    },
+
+    reset(node) {
+        const { input, text } = this.parts(node);
+        if(input.value === '') text.value = '';
+        this.refresh(node);
+    },
+});

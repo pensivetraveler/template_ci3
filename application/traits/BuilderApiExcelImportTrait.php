@@ -87,6 +87,7 @@ trait BuilderApiExcelImportTrait
 
         // 선택형 필드는 선택지 값만 받는다 (일반 등록·수정과 같은 기준)
         $optionValues = $this->getValidatableOptionValues($fieldConfig);
+        $pickers = array_filter($fieldConfig, 'is_record_picker');
 
         $errors = [];
         $rows = [];
@@ -133,6 +134,13 @@ trait BuilderApiExcelImportTrait
                         break;
                     }
                 }
+            }
+
+            foreach ($pickers as $item) {
+                $value = $clean[$item['field']] ?? '';
+                if($value === '' || $this->isPickable($item, $value)) continue;
+                $label = lang(str_replace('lang:', '', $item['label'] ?? $item['field']));
+                $addError($rowNo, $item['field'], 'in_list', $this->josa->__conv("{$label}{은} 선택할 수 있는 값이 아닙니다: ").$value);
             }
 
             // 모델 필수 컬럼

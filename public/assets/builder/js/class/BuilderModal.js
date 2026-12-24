@@ -166,6 +166,8 @@ const BuilderModal = {
             document.body.style.overflow = 'hidden';
         }
         const instance = (isModal ? bootstrap.Modal : bootstrap.Offcanvas).getInstance(open);
+        // 위 창이 이벤트만 떼어 가서 켜져 있는 줄로 남아 있다 → 껐다 켠다
+        instance?._focustrap?.deactivate?.();
         instance?._focustrap?.activate?.();
     },
 };

@@ -136,3 +136,4 @@ $lang['Close'] = '닫기';
 $lang['Open In New Window'] = '새 창으로 열기';
 $lang['File Not Found'] = '파일을 찾을 수 없습니다.';
 $lang['Too many windows are open'] = '겹쳐 열 수 있는 창의 수를 넘었습니다.';
+$lang['Clear'] = '지우기';

@@ -460,11 +460,33 @@ class Resource_checker
 
         foreach (array_values($value) as $index => $item) {
             $itemPath = "{$path}[{$index}]";
-            $this->checkValue($item, $items, $itemPath);
+            $this->checkValue($item, ($schema['items'] ?? null) === 'form_item' ? $this->formItemSchema($item) : $items, $itemPath);
+            if(($schema['items'] ?? null) === 'form_item') $this->checkPicker($item, $itemPath);
         }
         if(($schema['items'] ?? null) === 'widget') $this->checkWidgets(array_values($value), $path);
 
         if(isset($schema['max_depth'])) $this->context['depth']--;
+    }
+
+    /** 폼 칸 schema: 공통 props 에 그 칸(type.subtype)을 맡은 컴포넌트의 props 를 더한다 */
+    protected function formItemSchema($item): array
+    {
+        $schema = ['ref' => 'form_item'];
+        if(!is_array($item) || !is_string($item['type'] ?? '') || !is_string($item['subtype'] ?? '')) return $schema;
+
+        $key = ($item['type'] ?? 'text').'.'.($item['subtype'] ?? 'base');
+        foreach ($this->components as $component) {
+            if(isset($component['variants'][$key])) return $schema + ['props' => $component['props'] ?? []];
+        }
+        return $schema;
+    }
+
+    /** 레코드 고르기 칸: 고를 목록이 있고, 저장 때 검사하는 자리(기본 그룹)인지 */
+    protected function checkPicker($item, string $path): void
+    {
+        if(!is_array($item) || !is_array($item['picker'] ?? null)) return;
+        $this->checkSource($item['picker']['source'] ?? '', true, "{$path}.picker.source");
+        if(!in_array($item['group'] ?? 'base', ['', 'base'], true)) $this->addIssue('error', "{$path}.group", 'record-picker is not supported in a group');
     }
 
     /** 칸 rules: 규칙 이름 모양, required_mod[...] 의 mode, matches·password_matches 의 필드 */

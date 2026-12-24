@@ -216,10 +216,33 @@ trait BuilderWebFormTrait
             // view type
             $item['view'] = $item['subtype'];
 
+            if(is_record_picker($item)) $item['picker'] = $this->preparePicker($item);
+
             $result[] = $item;
         }
 
         return $result;
+    }
+
+    /**
+     * 레코드 고르기 칸(field.record-picker)이 화면에 쓸 값. 고를 목록을 열 권한이 없으면 allowed 가 false 라 고르기 버튼이 없다.
+     * 그룹 안의 칸은 저장 때 검사하지 않으므로(validateOptionValues 와 같음) 고르게 하지 않는다
+     */
+    protected function preparePicker(array $item): array
+    {
+        $picker = is_array($item['picker'] ?? null) ? $item['picker'] : [];
+        $source = $picker['source'] ?? '';
+        $allowed = $item['group'] === 'base' && $this->canOpenSource($source);
+        if($item['group'] !== 'base') log_message('error', "record-picker '{$item['field']}' : not supported in a group");
+
+        return [
+            'source' => $source,
+            'text' => $picker['text'] ?? '',
+            'where' => (object)($picker['where'] ?? []),
+            'allowed' => $allowed,
+            // 저장된 값의 글자를 읽을 곳
+            'api' => $allowed ? $this->apiUri.$this->getSourceApi($source) : '',
+        ];
     }
 
     /** @param string $widgetId 칸 id 접두가 될 상세 widget id */

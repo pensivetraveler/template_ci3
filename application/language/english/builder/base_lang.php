@@ -136,3 +136,4 @@ $lang['Close'] = 'Close';
 $lang['Open In New Window'] = 'Open In New Window';
 $lang['File Not Found'] = 'File Not Found.';
 $lang['Too many windows are open'] = 'Too many windows are open.';
+$lang['Clear'] = 'Clear';

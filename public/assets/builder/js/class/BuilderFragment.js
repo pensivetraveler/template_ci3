@@ -54,19 +54,21 @@ const BuilderFragment = {
         return path.startsWith(base.pathname) && /\.(js|css)$/.test(path) ? path : null;
     },
 
-    /** 아직 없는 자원만 적힌 차례로 싣는다 (뒤의 것이 앞의 것을 쓴다) */
+    /** 아직 없는 자원만 싣는다. 함께 요청하되 스크립트는 적힌 차례로 실행된다 (async = false) */
     async loadAssets(urls) {
-        for(const url of urls ?? []) {
+        const paths = (urls ?? []).map((url) => {
             const path = this.getAssetPath(url);
             if(!path) throw new Error(`BuilderFragment : asset is not allowed '${url}'`);
+            return path;
+        });
+        await Promise.all(paths.map((path) => {
             if(!this.assets.has(path)) this.assets.set(path, this.isLoaded(path) ? Promise.resolve() : this.loadAsset(path));
-            try {
-                await this.assets.get(path);
-            } catch (error) {
+            return this.assets.get(path).catch((error) => {
+                // 다음에 다시 싣는다
                 this.assets.delete(path);
                 throw error;
-            }
-        }
+            });
+        }));
     },
 
     isLoaded(path) {

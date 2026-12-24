@@ -33,7 +33,7 @@ class FieldComponentHtmlTest extends TestCase
     private static function pairs(): array
     {
         return [
-            'text' => ['base', 'readonly', 'identifier', 'cleave-bizno', 'cleave-version', 'zipcode'],
+            'text' => ['base', 'readonly', 'identifier', 'cleave-bizno', 'cleave-version', 'zipcode', 'record-picker'],
             'hidden' => ['base'],
             'password' => ['base'],
             'email' => ['base'],

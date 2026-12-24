@@ -250,6 +250,22 @@ class ResourceCheckerTest extends TestCase
         $this->assertStringContainsString('source: required key is missing', implode("\n", $this->lines($this->checkWidgets([['id' => 'x', 'component' => 'block.modal-trigger', 'settings' => ['label' => 'a']]]), 'error')));
     }
 
+    /** 레코드 고르기 칸의 picker 는 그 칸에서만 받고, 있는 목록을 가리킨다 */
+    public function testRecordPicker(): void
+    {
+        $check = function (array $item): string {
+            return implode("\n", $this->lines($this->check(['form_items_config' => [$item + ['field' => 'name', 'type' => 'text', 'subtype' => 'record-picker']]]), 'error'));
+        };
+        $picker = ['source' => 'items/list', 'model' => 'Model_Item', 'text' => 'name', 'where' => ['use_yn' => 'Y']];
+        $this->assertSame('', $check(['picker' => $picker]));
+        $this->assertStringContainsString('picker: required key is missing', $check([]));
+        $this->assertStringContainsString('picker.model: required key is missing', $check(['picker' => ['source' => 'items/list']]));
+        $this->assertStringContainsString("method 'nothing' is not in", $check(['picker' => ['source' => 'items/nothing'] + $picker]));
+        $this->assertStringContainsString('pick needs a block.list', $check(['picker' => ['source' => 'items/list/list-form'] + $picker]));
+        $this->assertStringContainsString('not supported in a group', $check(['picker' => $picker, 'group' => 'g1']));
+        $this->assertStringContainsString('picker: unknown key', $check(['picker' => $picker, 'subtype' => 'base']));
+    }
+
     public function testPositionIdsAvoidWrittenIds(): void
     {
         $widgets = Resource_loader::fillWidgetIds([['component' => 'block.list'], ['id' => 'list-1', 'component' => 'block.list'], ['component' => 'block.list']]);

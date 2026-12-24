@@ -386,6 +386,21 @@ trait BuilderWebFragmentTrait
         return false;
     }
 
+    /** source 목록의 API 이름. canOpenSource() 를 지난 값만 */
+    protected function getSourceApi(string $source): string
+    {
+        [$name, $method, $widget] = array_pad(explode('/', $source), 3, '');
+        $class = $this->resourceLoader->routeKey($name);
+        $route = $this->getBlockRoute($class);
+        $widgets = $route['methods'][$method === 'index' ? $route['properties']['baseMethod'] : $method]['widgets'] ?? [];
+        foreach (is_array($widgets) ? $widgets : [] as $item) {
+            if($widget !== '' && ($item['id'] ?? '') !== $widget) continue;
+            $settings = $item['settings'] ?? [];
+            return ($settings['api'] ?? '') ?: (($settings['resource'] ?? '') ?: $class);
+        }
+        return $class;
+    }
+
     protected function resolveTrigger(array $widget, array $settings): ?array
     {
         $source = $settings['source'] ?? '';

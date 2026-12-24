@@ -85,6 +85,12 @@ function builder_field_view(string $platform, string $position, string $kind, ar
     }
 }
 
+/** 레코드 고르기 칸(field.record-picker)인지 */
+function is_record_picker($item): bool
+{
+    return (get_field_component_variant((string)($item['type'] ?? ''), (string)($item['subtype'] ?? ''))['component'] ?? '') === 'field.record-picker';
+}
+
 /**
  * 화면 JS 등록표(app-page-field-types.js)에 넘기는 대응: ['{type}.{subtype}' => 컴포넌트 js 이름]. js 가 없는 variant 는 빠진다
  */

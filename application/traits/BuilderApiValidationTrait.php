@@ -40,7 +40,23 @@ trait BuilderApiValidationTrait
         }));
 
         $stored = null;
+        // 지금 저장된 값인지
+        $isStored = function (string $field, string $one, string $seperator = '') use (&$stored, $allowStored): bool {
+            if(!$allowStored || !count($this->idData) || !property_exists($this, 'Model') || !$this->Model) return false;
+            if($stored === null) $stored = (array)($this->Model->getDataWhere([], $this->idData) ?: []);
+            $value = (string)($stored[$field] ?? '');
+            return in_array($one, array_map('trim', $seperator === '' ? [$value] : explode($seperator, $value)), true);
+        };
         $errors = [];
+        $addError = function (string $field, $value, string $label) use (&$errors) {
+            $errors[] = [
+                'location' => 'BuilderApiValidationTrait::validateOptionValues',
+                'param' => $field,
+                'value' => $value,
+                'type' => 'in_list',
+                'msg' => $this->josa->__conv(lang(str_replace('lang:', '', $label))."{은} 선택할 수 있는 값이 아닙니다."),
+            ];
+        };
         foreach ($this->getValidatableOptionValues($fieldConfig) as $field => [$values, $seperator, $label]) {
             $value = $data[$field];
             if($value === null) continue;
@@ -50,21 +66,20 @@ trait BuilderApiValidationTrait
                 $one = is_scalar($one) ? trim((string)$one) : null;
                 if($one === '' || ($one !== null && in_array($one, $values, true))) continue;
 
-                if($one !== null && $allowStored && count($this->idData) && property_exists($this, 'Model') && $this->Model) {
-                    if($stored === null) $stored = (array)($this->Model->getDataWhere([], $this->idData) ?: []);
-                    $storedValues = array_map('trim', explode($seperator, (string)($stored[$field] ?? '')));
-                    if(in_array($one, $storedValues, true)) continue;
-                }
+                if($one !== null && $isStored($field, $one, $seperator)) continue;
 
-                $errors[] = [
-                    'location' => __METHOD__,
-                    'param' => $field,
-                    'value' => $one,
-                    'type' => 'in_list',
-                    'msg' => $this->josa->__conv(lang(str_replace('lang:', '', $label))."{은} 선택할 수 있는 값이 아닙니다."),
-                ];
+                $addError($field, $one, $label);
                 break;
             }
+        }
+
+        // 레코드 고르기 칸: 화면을 거치지 않고 보낸 값일 수 있으므로 그 행이 있는지 다시 본다
+        foreach ($fieldConfig as $item) {
+            $value = $data[$item['field']];
+            if(!is_record_picker($item) || $value === null || $value === '') continue;
+            $one = is_scalar($value) ? trim((string)$value) : null;
+            if($one !== null && ($isStored($item['field'], $one) || $this->isPickable($item, $one))) continue;
+            $addError($item['field'], $one, $item['label'] ?? $item['field']);
         }
 
         if(count($errors)) {
@@ -72,6 +87,32 @@ trait BuilderApiValidationTrait
                 'data' => $data,
             ], RestController::HTTP_UNPROCESSABLE_ENTITY);
         }
+    }
+
+    /**
+     * 레코드 고르기 칸의 값이 picker.model 에 있는 행의 식별자인지 (picker.where 조건까지).
+     * 식별자는 글자까지 같아야 한다 — 숫자 컬럼은 DB 가 '7x' 를 7 로 읽는다. 모델을 적지 않은 칸은 확인할 수 없으므로 거부한다
+     */
+    protected function isPickable(array $item, string $value): bool
+    {
+        static $checked = [];
+
+        $picker = is_array($item['picker'] ?? null) ? $item['picker'] : [];
+        $model = $picker['model'] ?? '';
+        if(!is_string($model) || !preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $model)) {
+            log_message('error', "record-picker '{$item['field']}' : picker.model is required to check the value");
+            return false;
+        }
+
+        $where = is_array($picker['where'] ?? null) ? $picker['where'] : [];
+        $cacheKey = json_encode([$model, $where, $value]);
+        if(!isset($checked[$cacheKey])) {
+            if(!isset($this->$model)) $this->load->model($model);
+            $identifier = $this->$model->identifier;
+            $row = (array)($this->$model->getDataWhere([], array_merge($where, [$identifier => $value])) ?: []);
+            $checked[$cacheKey] = isset($row[$identifier]) && (string)$row[$identifier] === $value;
+        }
+        return $checked[$cacheKey];
     }
 
     /**

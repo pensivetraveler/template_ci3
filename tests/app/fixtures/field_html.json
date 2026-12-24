@@ -329,6 +329,57 @@
         "assets": [],
         "html": "<input type=\"text\" name=\"email\" value=\"a&amp;quot;b\" id=\"common-form-email\"  placeholder=\"L(placeholder.email)\" class=\"form-control dt-email form-input_base form-input_with-button form-input_text-zipcode extra-class\" data-x=\"<y>\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"1\" data-with-btn=\"1\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-btn-type=\"dup_check\" data-unit=\"kg\" data-form-field=\"email\" aria-label=\"L(lang:sample.email)\" aria-describedby=\"common-form-email-ico\" autocomplete=\"false\" required=\"required\" minlength=\"2\" maxlength=\"10\" min=\"1\" max=\"9\" data-default-value=\"a\"b\" />\n"
     },
+    "text.record-picker/side/plain": {
+        "type": "text",
+        "options": {
+            "1": "One"
+        },
+        "assets": [],
+        "html": "<input type=\"hidden\" name=\"sample_field\" value=\"\" id=\"list-form-sample_field\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"0\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"list-form-sample_field-ico\">\n<input type=\"text\" id=\"list-form-sample_field-text\" readonly data-reset-value=\"1\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"list-form-sample_field-ico\" class=\"form-control dt-sample_field form-input_base form-input_text-record-picker border-end rounded-end\">\n<span class=\"record-picker position-absolute end-0 top-50 translate-middle-y pe-2 z-3\" data-field-id=\"list-form-sample_field\" data-picker=\"[]\">\n    <button type=\"button\" class=\"border-0 bg-transparent text-secondary d-none\" data-picker-action=\"clear\" aria-label=\"L(Clear)\"><i class=\"ri-close-line ri-18px\"></i></button>\n</span>\n<label for=\"list-form-sample_field\">L()</label>"
+    },
+    "text.record-picker/side/full": {
+        "type": "text",
+        "options": {
+            "1": "One",
+            "2": "<Two>"
+        },
+        "assets": [],
+        "html": "<input type=\"hidden\" name=\"email\" value=\"a&quot;b\" id=\"list-form-email\" placeholder=\"L(placeholder.email)\" data-x=\"<y>\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"0\" data-with-btn=\"1\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-btn-type=\"dup_check\" data-unit=\"kg\" data-form-field=\"email\" aria-label=\"L(lang:sample.email)\" aria-describedby=\"list-form-email-ico\" autocomplete=\"false\" required=\"required\" minlength=\"2\" maxlength=\"10\" min=\"1\" max=\"9\" data-default-value=\"a\"b\">\n<input type=\"text\" id=\"list-form-email-text\" readonly data-reset-value=\"1\" placeholder=\"L(placeholder.email)\" class=\"form-control dt-email form-input_base form-input_with-button form-input_text-record-picker extra-class border-end rounded-end\" aria-label=\"L(lang:sample.email)\" aria-describedby=\"list-form-email-ico\">\n<span class=\"record-picker position-absolute end-0 top-50 translate-middle-y pe-2 z-3\" data-field-id=\"list-form-email\" data-picker=\"[]\">\n    <button type=\"button\" class=\"border-0 bg-transparent text-secondary d-none\" data-picker-action=\"clear\" aria-label=\"L(Clear)\"><i class=\"ri-close-line ri-18px\"></i></button>\n</span>\n<label for=\"list-form-email\">L(lang:sample.email)</label>"
+    },
+    "text.record-picker/page/plain": {
+        "type": "text",
+        "options": {
+            "1": "One"
+        },
+        "assets": [],
+        "html": "<input type=\"hidden\" name=\"sample_field\" value=\"\" id=\"edit-form-sample_field\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"0\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"edit-form-sample_field-ico\">\n<input type=\"text\" id=\"edit-form-sample_field-text\" readonly data-reset-value=\"1\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"edit-form-sample_field-ico\" class=\"form-control dt-sample_field form-input_base form-input_text-record-picker border-end rounded-end\">\n<span class=\"record-picker position-absolute end-0 top-50 translate-middle-y pe-2 z-3\" data-field-id=\"edit-form-sample_field\" data-picker=\"[]\">\n    <button type=\"button\" class=\"border-0 bg-transparent text-secondary d-none\" data-picker-action=\"clear\" aria-label=\"L(Clear)\"><i class=\"ri-close-line ri-18px\"></i></button>\n</span>\n"
+    },
+    "text.record-picker/page/full": {
+        "type": "text",
+        "options": {
+            "1": "One",
+            "2": "<Two>"
+        },
+        "assets": [],
+        "html": "<input type=\"hidden\" name=\"email\" value=\"a&quot;b\" id=\"edit-form-email\" placeholder=\"L(placeholder.email)\" data-x=\"<y>\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"0\" data-with-btn=\"1\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-btn-type=\"dup_check\" data-unit=\"kg\" data-form-field=\"email\" aria-label=\"L(lang:sample.email)\" aria-describedby=\"edit-form-email-ico\" autocomplete=\"false\" required=\"required\" minlength=\"2\" maxlength=\"10\" min=\"1\" max=\"9\" data-default-value=\"a\"b\">\n<input type=\"text\" id=\"edit-form-email-text\" readonly data-reset-value=\"1\" placeholder=\"L(placeholder.email)\" class=\"form-control dt-email form-input_base form-input_with-button form-input_text-record-picker extra-class border-end rounded-end\" aria-label=\"L(lang:sample.email)\" aria-describedby=\"edit-form-email-ico\">\n<span class=\"record-picker position-absolute end-0 top-50 translate-middle-y pe-2 z-3\" data-field-id=\"edit-form-email\" data-picker=\"[]\">\n    <button type=\"button\" class=\"border-0 bg-transparent text-secondary d-none\" data-picker-action=\"clear\" aria-label=\"L(Clear)\"><i class=\"ri-close-line ri-18px\"></i></button>\n</span>\n<button type=\"button\" data-rel-field=\"email\" class=\"btn btn-outline-primary waves-effect btn-dup-check\"  data-action=\"check-duplicate\" disabled=\"disabled\">L(Check)</button>\n"
+    },
+    "text.record-picker/common/plain": {
+        "type": "text",
+        "options": {
+            "1": "One"
+        },
+        "assets": [],
+        "html": "<input type=\"hidden\" name=\"sample_field\" value=\"\" id=\"common-form-sample_field\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"0\" data-with-btn=\"0\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-form-field=\"sample_field\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"common-form-sample_field-ico\">\n<input type=\"text\" id=\"common-form-sample_field-text\" readonly data-reset-value=\"1\" placeholder=\"L()\" aria-label=\"L()\" aria-describedby=\"common-form-sample_field-ico\" class=\"form-control dt-sample_field form-input_base form-input_text-record-picker border-end rounded-end\">\n<span class=\"record-picker position-absolute end-0 top-50 translate-middle-y pe-2 z-3\" data-field-id=\"common-form-sample_field\" data-picker=\"[]\">\n    <button type=\"button\" class=\"border-0 bg-transparent text-secondary d-none\" data-picker-action=\"clear\" aria-label=\"L(Clear)\"><i class=\"ri-close-line ri-18px\"></i></button>\n</span>\n"
+    },
+    "text.record-picker/common/full": {
+        "type": "text",
+        "options": {
+            "1": "One",
+            "2": "<Two>"
+        },
+        "assets": [],
+        "html": "<input type=\"hidden\" name=\"email\" value=\"a&quot;b\" id=\"common-form-email\" placeholder=\"L(placeholder.email)\" data-x=\"<y>\" data-form-sync=\"1\" data-reset-value=\"1\" data-detect-changed=\"0\" data-with-btn=\"1\" data-with-list=\"0\" data-list-sorter=\"0\" data-list-onclick=\"download\" data-list-delete=\"0\" data-form-validation=\"1\" data-btn-type=\"dup_check\" data-unit=\"kg\" data-form-field=\"email\" aria-label=\"L(lang:sample.email)\" aria-describedby=\"common-form-email-ico\" autocomplete=\"false\" required=\"required\" minlength=\"2\" maxlength=\"10\" min=\"1\" max=\"9\" data-default-value=\"a\"b\">\n<input type=\"text\" id=\"common-form-email-text\" readonly data-reset-value=\"1\" placeholder=\"L(placeholder.email)\" class=\"form-control dt-email form-input_base form-input_with-button form-input_text-record-picker extra-class border-end rounded-end\" aria-label=\"L(lang:sample.email)\" aria-describedby=\"common-form-email-ico\">\n<span class=\"record-picker position-absolute end-0 top-50 translate-middle-y pe-2 z-3\" data-field-id=\"common-form-email\" data-picker=\"[]\">\n    <button type=\"button\" class=\"border-0 bg-transparent text-secondary d-none\" data-picker-action=\"clear\" aria-label=\"L(Clear)\"><i class=\"ri-close-line ri-18px\"></i></button>\n</span>\n"
+    },
     "hidden.base/side/plain": {
         "type": "hidden",
         "options": {
