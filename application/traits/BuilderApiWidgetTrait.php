@@ -67,7 +67,7 @@ trait BuilderApiWidgetTrait
         $component = $widget['component'] ?? '';
         $settings = is_array($widget['settings'] ?? null) ? $widget['settings'] : [];
         $api = ($settings['api'] ?? '') ?: (($settings['resource'] ?? '') ?: ($m[1] ?? ''));
-        if(!is_string($component) || !isset(WIDGET_DATA_FIELDS[$component]) || !is_string($api) || strcasecmp($api, $this->router->class) !== 0
+        if(!is_string($component) || !isset(WIDGET_DATA_FIELDS[$component]) || get_block_definition_error(get_builder_components()[$component] ?? [], PLATFORM_NAME) !== '' || !is_string($api) || strcasecmp($api, $this->router->class) !== 0
             || $this->isDisabledEndpoint('index', 'get') || !property_exists($this, 'Model') || !$this->Model) {
             $this->response(['code' => DATA_NOT_EXIST], RestController::HTTP_NOT_FOUND);
         }

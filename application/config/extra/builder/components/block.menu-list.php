@@ -9,6 +9,8 @@ return [
     'description' => 'Tree of the menus saved in the database: add, edit, order, cache and compare with the nav config.',
     'category' => 'system',
     'version' => 1,
+    'kind' => 'menu_list',
+    'platforms' => ['admin'],
     'props' => [
         'title' => ['type' => 'lang', 'overridable' => true, 'description' => 'Card title.'],
     ],

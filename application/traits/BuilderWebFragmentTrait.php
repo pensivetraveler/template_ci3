@@ -328,6 +328,7 @@ trait BuilderWebFragmentTrait
     {
         $title = $block['settings']['title'] ?? '';
         if(is_string($title) && $title !== '') return (string)lang(preg_replace('/^lang:/', '', $title));
+        if($block['kind'] === 'static') return (string)($this->getBlockDefinition($block['component'])['title'] ?? '');
         if($block['kind'] === 'view') return (string)lang('View Record');
         if($block['kind'] === 'comments') return (string)lang('Comments');
         if($block['kind'] === 'form') return (string)lang($block['mode'] === 'update' ? 'Edit Record' : 'Add Record');
@@ -426,22 +427,7 @@ trait BuilderWebFragmentTrait
         $source = $settings['source'] ?? '';
         if(!$this->canOpenSource($source)) return null;
 
-        $state = [];
-        foreach ($this->blockStateKeys as $name) $state[$name] = $this->$name;
-        return [
-            'id' => $widget['id'],
-            'component' => $widget['component'],
-            'kind' => 'trigger',
-            'colspan' => min(12, max(1, (int)($widget['colspan'] ?? 12))),
-            'settings' => $settings,
-            'own' => true,
-            'key' => '',
-            'mode' => '',
-            'class' => $this->router->class,
-            'method' => $this->router->method,
-            'state' => $state,
-            'identifier' => $this->jsVars['IDENTIFIER'] ?? [],
-        ];
+        return $this->makeScreenBlock($widget['id'], $widget['component'], 'trigger', $settings);
     }
 
     protected function addTriggerWidget(array $block): void

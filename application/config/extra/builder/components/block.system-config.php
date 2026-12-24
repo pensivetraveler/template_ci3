@@ -9,6 +9,8 @@ return [
     'description' => 'System settings by category tab. System administrators add, edit and delete settings and categories.',
     'category' => 'system',
     'version' => 1,
+    'kind' => 'system_config',
+    'platforms' => ['admin'],
     'props' => [
         'title' => ['type' => 'lang', 'overridable' => true, 'description' => 'Card title.'],
     ],

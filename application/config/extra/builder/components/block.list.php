@@ -8,6 +8,7 @@ return [
     'description' => 'DataTables list of a resource. The side form and modal view belong to the list.',
     'category' => 'data',
     'version' => 1,
+    'kind' => 'list',
     'extends' => 'block._base',
     'props' => [
         'actions' => ['type' => 'object', 'accepts' => ['object', 'bool'], 'key_ref' => 'url_name', 'values' => 'bool_value', 'description' => 'Row actions: edit, view, delete, duplicate.'],

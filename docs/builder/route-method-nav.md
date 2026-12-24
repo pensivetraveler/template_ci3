@@ -270,7 +270,8 @@ admin에서 실제로 쓰는 조합: `list/table/datatable`(administrators 등),
 | `properties.perform` | string | – | 컨트롤러에 해당 PHP 메서드가 **없을 때** 대신 실행할 메서드명(`_remap()`) |
 | `properties.redirectUri` | string | – | 컨트롤러에 해당 메서드가 없을 때 `perform` 뒤 `base_url(redirectUri)`로 이동(`_remap()`) |
 | `layout` | assoc | `{default:'base', allowed:[base, page, modal, offcanvas, fragment]}` | `allowed`: 이 화면의 블록을 fragment 주소로 줄 때 쓸 수 있는 틀([components.md](components.md) 7-2). 빼면 그 틀은 403. `default` 는 **미구현** — 읽는 코드 없음 |
-| `widgets` | list | `[]` | 적으면 기본 구성 대신 여러 블록을 칸 배치로 그린다. 항목 `{id, component, colspan, settings}` — [components.md](components.md) 7-1. 컨트롤러에 PHP 메서드가 없어도 그려진다 |
+| `sections` | list | 없음 | `widgets` 를 나눠 놓을 구역 `{id, width, background, space, hide}` — [components.md](components.md) 7-12 |
+| `widgets` | list | `[]` | 적으면 기본 구성 대신 여러 블록을 칸 배치로 그린다. 항목 `{id, component, section, colspan, hide, settings}` — [components.md](components.md) 7-1. 컨트롤러에 PHP 메서드가 없어도 그려진다 |
 
 ### category별 처리 (JS 변수 / 뷰 / asset)
 

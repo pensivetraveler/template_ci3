@@ -14,6 +14,113 @@ const WIDGET_DATA_DENIED_FIELDS = ['password', 'user_api_key', 'api_key', 'token
 /** 달력 일정의 색 이름 (fullcalendar.css 의 fc-event-{이름}) */
 const WIDGET_CALENDAR_COLORS = ['primary', 'secondary', 'success', 'info', 'warning', 'danger'];
 
+/**
+ * 블록 정의(components/block.*.php)의 kind. static 말고는 BuilderWebBlockTrait 에 그 종류를 준비하는 코드가 있다.
+ * static 은 리소스 없이 settings 와 뷰만으로 그린다 — 새 블록은 정의 파일과 뷰만 더하면 된다 (docs/builder/components.md 7-13)
+ */
+const BLOCK_KINDS = [
+    'static', 'list', 'filter', 'form', 'view', 'trigger', 'log', 'menu_list', 'comments', 'excel', 'system_config', 'system_code', 'calendar', 'chart', 'stat',
+];
+
+/** 폭 구간 이름 => Bootstrap 클래스의 가운데. base 는 768px 미만, md 는 768~991px, lg 는 992px 이상 */
+const WIDGET_BREAKPOINTS = ['base' => '', 'md' => '-md', 'lg' => '-lg'];
+
+/** 구역(sections)이 고를 수 있는 이름. 첫째가 기본이고 화면에는 builder-section-{키}-{이름} 클래스로만 나간다. schemas/route.php 의 section 과 같다 */
+const SECTION_OPTIONS = [
+    'width' => ['base', 'narrow', 'full'],
+    'background' => ['none', 'primary', 'primary-soft', 'muted', 'dark'],
+    'space' => ['base', 'none', 'sm', 'lg'],
+];
+
+/** 블록 정의를 이 플랫폼에서 쓸 수 있는지. platforms 를 적지 않으면 모두, 적었는데 모양이 틀리면 아무 데서도 못 쓴다 */
+function is_block_allowed_on(array $definition, string $platform): bool
+{
+    if(!array_key_exists('platforms', $definition)) return true;
+    return is_array($definition['platforms']) && in_array($platform, $definition['platforms'], true);
+}
+
+/**
+ * 블록 정의로 그릴 수 없는 이유, 그릴 수 있으면 ''. 설정 검사기·화면·데이터 API 가 함께 쓴다.
+ * 뷰 이름은 여기서 통과한 정의의 것만 쓴다 — 화면 설정(widgets)의 값은 뷰 이름이 되지 않는다
+ */
+function get_block_definition_error(array $definition, string $platform): string
+{
+    $name = $definition['name'] ?? '';
+    $kind = $definition['kind'] ?? '';
+    if(!in_array($kind, BLOCK_KINDS, true)) return "definition of '{$name}' needs a kind: ".implode(', ', BLOCK_KINDS);
+    if(!is_block_allowed_on($definition, $platform)) return "component '{$name}' cannot be used on '{$platform}'";
+
+    $view = $definition['render']['view'] ?? '';
+    if(!is_string($view) || !preg_match('/^block_[a-z0-9_]+$/D', $view)) return "definition of '{$name}' needs render.view: block_{name}";
+    $dir = defined('VIEWPATH') ? VIEWPATH : APPPATH.'views/';
+    if(!is_file("{$dir}{$platform}/layout/{$view}.php") && !is_file("{$dir}builder/layout/{$view}.php")) return "view file of '{$name}' is missing: {$platform}/layout/{$view}.php";
+
+    $prepare = $definition['prepare'] ?? '';
+    if($prepare !== '' && ($kind !== 'static' || !is_string($prepare) || !preg_match('/^[a-z][a-z0-9_]*$/D', $prepare))) return "definition of '{$name}': prepare is a lower-case name and only for kind static";
+    return '';
+}
+
+/** 숨길 구간(hide) → 클래스. 모양만 숨기고 HTML 은 그대로 나간다 */
+function get_widget_hide_class($hide): string
+{
+    $classes = [];
+    $isHidden = false;
+    foreach (WIDGET_BREAKPOINTS as $name => $infix) {
+        $hides = is_array($hide) && in_array($name, $hide, true);
+        // 좁은 폭의 값이 넓은 폭으로 이어지므로 바뀌는 구간에만 적는다
+        if($hides !== $isHidden) $classes[] = "d{$infix}-".($hides ? 'none' : 'block');
+        $isHidden = $hides;
+    }
+    return implode(' ', $classes);
+}
+
+/** 블록 칸의 클래스. colspan 이 정수면 768px 부터 그 칸수(그 아래는 한 줄), {base, md, lg} 면 구간마다. 적지 않은 구간은 더 좁은 구간의 값, base 가 없으면 12 */
+function get_widget_column_class(array $widget): string
+{
+    $colspan = $widget['colspan'] ?? 12;
+    $clamp = function ($value): int {
+        return min(12, max(1, (int)$value));
+    };
+    if(is_array($colspan)) {
+        $classes = [];
+        foreach (WIDGET_BREAKPOINTS as $name => $infix) {
+            if(isset($colspan[$name])) $classes[] = "col{$infix}-".$clamp($colspan[$name]);
+            elseif($name === 'base') $classes[] = 'col-12';
+        }
+        $class = implode(' ', $classes);
+    }else{
+        $class = 'col-md-'.$clamp($colspan);
+    }
+    return trim($class.' '.get_widget_hide_class($widget['hide'] ?? []));
+}
+
+/** 메서드 설정 sections → 그릴 구역 [['id' =>, 'class' =>], …]. id 가 틀렸거나 겹치면 빼고, 모르는 이름은 기본값으로 */
+function get_widget_sections($sections): array
+{
+    $list = [];
+    foreach (is_array($sections) ? $sections : [] as $section) {
+        $id = is_array($section) ? ($section['id'] ?? '') : '';
+        if(!is_string($id) || !preg_match('/^[a-z0-9][a-z0-9-]*$/D', $id) || in_array($id, array_column($list, 'id'), true)) continue;
+
+        $classes = ['builder-section'];
+        foreach (SECTION_OPTIONS as $name => $options) {
+            $value = $section[$name] ?? $options[0];
+            $classes[] = "builder-section-{$name}-".(in_array($value, $options, true) ? $value : $options[0]);
+        }
+        $list[] = ['id' => $id, 'class' => trim(implode(' ', $classes).' '.get_widget_hide_class($section['hide'] ?? []))];
+    }
+    return $list;
+}
+
+/** 블록이 놓일 구역 id. 적지 않으면 첫 구역(구역이 없는 화면은 ''), 없는 구역을 가리키면 null */
+function get_widget_section_id(array $widget, array $sections): ?string
+{
+    $ids = array_column($sections, 'id');
+    $id = $widget['section'] ?? '';
+    if($id === '') return $ids[0] ?? '';
+    return in_array($id, $ids, true) ? $id : null;
+}
+
 /** 날짜 단위(unit)를 적은 차트·통계 카드가 보는 최근 묶음 수 */
 function get_widget_period(array $settings): int
 {

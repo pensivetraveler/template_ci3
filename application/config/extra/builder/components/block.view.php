@@ -8,6 +8,7 @@ return [
     'description' => 'Read-only record of a resource.',
     'category' => 'data',
     'version' => 1,
+    'kind' => 'view',
     'extends' => 'block._base',
     'props' => [
         'actions' => ['type' => 'object', 'accepts' => ['object', 'bool'], 'key_ref' => 'url_name', 'values' => 'bool_value', 'description' => 'list, edit, delete.'],

@@ -9,6 +9,54 @@ require_once APPPATH.'helpers/builder/builder_widget_helper.php';
  */
 trait ResourceWidgetCheckTrait
 {
+    /** 구역: 겹치는 id, 블록이 가리키는 구역이 있는지, 모든 폭에서 숨긴 것. 값의 모양은 schema 가 본다 */
+    protected function checkSections(array $method, string $path): void
+    {
+        $sections = is_array($method['sections'] ?? null) ? array_values($method['sections']) : [];
+        $widgets = is_array($method['widgets'] ?? null) ? array_values($method['widgets']) : [];
+        if($sections && !$widgets) $this->addIssue('warning', $this->join($path, 'sections'), 'sections are read only with widgets');
+
+        $ids = [];
+        foreach ($sections as $index => $section) {
+            $id = is_array($section) ? ($section['id'] ?? null) : null;
+            if(is_string($id) && in_array($id, $ids, true)) $this->addIssue('error', $this->join($path, "sections[{$index}].id"), "section id '{$id}' is used twice on this screen");
+            $ids[] = $id;
+        }
+        foreach ($widgets as $index => $widget) {
+            $id = is_array($widget) ? ($widget['section'] ?? '') : '';
+            if(is_string($id) && $id !== '' && !in_array($id, $ids, true)) {
+                $this->addIssue('error', $this->join($path, "widgets[{$index}].section"), "section '{$id}' is not in sections of this screen - the block is not drawn");
+            }
+        }
+        foreach (['sections' => $sections, 'widgets' => $widgets] as $name => $items) {
+            foreach ($items as $index => $item) {
+                if(is_array($item) && is_array($item['hide'] ?? null) && !array_diff(array_keys(WIDGET_BREAKPOINTS), array_filter($item['hide'], 'is_string'))) {
+                    $this->addIssue('warning', $this->join($path, "{$name}[{$index}].hide"), 'hidden at every width');
+                }
+            }
+        }
+    }
+
+    /** widgets 를 적지 않은 화면도 블록 하나(로그·엑셀·전용 관리 화면)로 그린다. 그 블록을 이 플랫폼에서 쓸 수 있는지 (BuilderWebBlockTrait::isForbiddenScreen) */
+    protected function checkScreenPlatform(array $method, string $name, string $path): void
+    {
+        if(!empty($method['widgets'])) return;
+
+        $component = '';
+        if(($method['category'] ?? '') === 'list' && ($method['type'] ?? '') === 'log') $component = 'block.log-list';
+        elseif(($method['category'] ?? '') === 'excel') $component = 'block.excel-import';
+        foreach ($this->components as $id => $definition) {
+            $screen = $definition['screen'] ?? null;
+            if($screen !== null && $screen['method'] === $name && strcasecmp($screen['resource'], $this->context['routeClass']) === 0) $component = $id;
+        }
+        if(!$this->isAllowedHere($component)) $this->addIssue('error', $path, "component '{$component}' of this screen cannot be used on '{$this->flag}'");
+    }
+
+    protected function isAllowedHere(string $component): bool
+    {
+        return is_block_allowed_on($this->components[$component] ?? [], $this->flag);
+    }
+
     protected function checkWidgets(array $widgets, string $path): void
     {
         $filled = Resource_loader::fillWidgetIds($widgets);
@@ -49,8 +97,15 @@ trait ResourceWidgetCheckTrait
             $this->addIssue('error', "{$path}.component", "component '{$component}' cannot be placed on a screen");
             return;
         }
+        $error = get_block_definition_error($this->components[$component], $this->flag);
+        if($error !== '') {
+            $this->addIssue('error', "{$path}.component", $error);
+            return;
+        }
 
         $this->checkValue($settings, ['type' => 'object', 'extends' => $component], "{$path}.settings");
+        // 고르는 리소스가 없다
+        if($this->components[$component]['kind'] === 'static') return;
         if($component === 'block.modal-trigger') {
             $this->checkTrigger($settings, $components, "{$path}.settings");
             return;
@@ -186,6 +241,8 @@ trait ResourceWidgetCheckTrait
 
         if($component === null) {
             $this->addIssue('error', $path, "'{$source}' has no such block");
+        }elseif(!$this->isAllowedHere((string)$component)) {
+            $this->addIssue('error', $path, "'{$source}' is {$component}, which cannot be used on '{$this->flag}'");
         }elseif($needsList && $component !== 'block.list') {
             $this->addIssue('error', $path, "pick needs a block.list, '{$source}' is {$component}");
         }

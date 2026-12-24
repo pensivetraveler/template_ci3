@@ -8,6 +8,7 @@ return [
     'description' => 'Search form of a list. The list points to it with settings.filter.',
     'category' => 'data',
     'version' => 1,
+    'kind' => 'filter',
     'extends' => 'block._base',
     'props' => [
     ],

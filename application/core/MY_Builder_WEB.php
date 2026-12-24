@@ -607,6 +607,7 @@ class MY_Builder_WEB extends MY_Controller_WEB
 
         if($this->isBuilderAvailable()){
             $this->setupPlatform();
+            if($this->isForbiddenScreen()) show_404();
 
             if(!method_exists($this, $method)) {
                 // 1) perform 메소드 실행

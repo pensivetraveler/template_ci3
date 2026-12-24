@@ -121,7 +121,7 @@ Bootstrap 버튼처럼 색이 CSS 변수로 나오지 않는 부분이 이 테�
 - 히어로·가격표·FAQ 는 새 블록이 아니라 위 블록을 놓은 **예시 페이지 설정**으로 준다. 블록 종류를 늘리지 않기 위해서다.
 - `bind` 는 `{카드 자리: 칸 이름}` 이다(예: `{title: 'subject', image: 'thumbnail'}`). 식·템플릿 문자열은 받지 않는다. 값은 이스케이프하고, `format: 'html'` 로 적은 칸만 정화해서 HTML 로 낸다.
 - 메뉴·바닥글은 페이지마다 적지 않고 플랫폼 레이아웃 설정 한 곳에 둔다. 페이지는 `layout` 값으로 끌 수만 있다.
-- 정의 파일에 `platforms` 키를 더한다(예: `['admin']`, 없으면 모두 허용). web 에서 쓰면 검사기는 error, 화면은 그리지 않는다.
+- 정의 파일에 `platforms` 키를 더한다(예: `['admin']`, 없으면 모두 허용). 허용하지 않는 플랫폼에서 쓰면 검사기는 error, 화면은 그리지 않고, fragment·데이터 요청도 거부한다.
 
 ### 2-4. 접근: 누가 화면을 여나
 
@@ -243,6 +243,13 @@ Bootstrap 버튼처럼 색이 CSS 변수로 나오지 않는 부분이 이 테�
     - `app-page-*` 가 쓰는 `errorModal` 은 web 에 없다. 스크립트 오류는 콘솔에만 남는다(`builder-common.js`).
     - W5 가 볼 것: 토큰 `<style>` 자리는 `web/includes/head.php` 의 테마 CSS 뒤, `web/css/style.css` 앞이다. 404 화면도 같은 head 를 쓰므로 토큰은 `$this` 없이 읽을 수 있어야 한다.
     - W4·W7 이 볼 것: 틀은 본문을 `container-xxl` 에 넣는다. 구역이 폭을 정하는 화면은 `viewApp(['isFullWidth' => true])` 로 끈다. 메뉴·바닥글은 `layout/index.php` 의 `<main>` 앞뒤가 자리다. 모바일 메뉴에 Bootstrap JS 가 필요하면 스크립트 없는 화면에서도 붙도록 따로 넣는다.
+  - W4 (2026-12-24, 빌더-193): `sections`·`section`·반응형 `colspan`·`hide`, 정의의 `kind`·`platforms`·`prepare`. 쓰는 법은 [components.md](components.md) 7-12·7-13, 시험은 `SectionBlockTest`·`ResourceCheckerTest`.
+    - 고정된 블록 목록은 정의의 `kind` 로 옮겼다. 새 블록은 정의 파일과 뷰만 더한다(`kind: static`). PHP 준비가 필요하면 정의의 `prepare` 가 컨트롤러의 `prepareBlock{이름}()` 을 부른다. 종류마다 `switch` 를 늘리는 대신 이렇게 한 까닭은 W9 의 `block.repeat`·`block.record` 와 파생 프로젝트의 블록이 빌더 코드를 고치지 않고 붙게 하려는 것이다.
+    - 1-2 의 금지 블록에 `platforms: ['admin']` 을 적었다. `block.list`·`view`·`comments` 는 "공개 화면에는 쓰지 않음"일 뿐 회원 화면에서는 쓸 수 있어 막지 않았다.
+    - `hide` 는 모양일 뿐 권한이 아니다. HTML 은 그대로 나간다.
+    - W5 가 볼 것: 구역은 `builder-section-width-*`·`-background-*`·`-space-*` 클래스만 있고 CSS 가 없다. 이름을 더하면 `SECTION_OPTIONS` 와 schema 를 함께 고친다. 바깥 틀에 폭을 정하는 `container` 가 없으면 `row` 의 음수 여백 때문에 가로로 넘치므로 `width` 의 CSS 가 좌우 여백도 맡는다.
+    - W6 이 볼 것: `static` 블록의 `settings` 는 그릴 때 schema 로 다시 보지 않는다. 주소·HTML 정화는 뷰나 준비 함수가 한다.
+    - W7 이 볼 것: `layout/widgets.php` 는 web 에서도 맨 위에 경로 표시(breadcrumb)를 그린다. 첫 화면·소개 화면에서 뺄지 정한다.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.

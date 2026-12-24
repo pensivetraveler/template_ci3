@@ -9,6 +9,7 @@ return [
     'description' => 'One number of a resource: count, sum or average, optionally of the last days or months. Links to the list screen when the user may open it.',
     'category' => 'data',
     'version' => 1,
+    'kind' => 'stat',
     'extends' => 'block._base',
     'props' => [
         'aggregate' => ['type' => 'string', 'enum' => ['count', 'sum', 'avg'], 'default' => 'count', 'structure' => true],

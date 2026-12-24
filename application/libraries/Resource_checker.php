@@ -467,6 +467,8 @@ class Resource_checker
             $this->context['method'] = is_array($value) ? $value : [];
             $this->context['methodName'] = $key;
             $this->checkAccess($this->context['method'], $this->join($path, 'access'));
+            $this->checkSections($this->context['method'], $path);
+            $this->checkScreenPlatform($this->context['method'], $key, $path);
             $properties = $this->context['method']['properties'] ?? [];
             if(is_array($properties) && !empty($properties['isComments'])) $this->checkCommentTarget($this->context['routeClass'], $properties['commentApi'] ?? '', $this->join($path, 'properties.commentApi'));
         }

@@ -9,6 +9,8 @@ return [
     'description' => 'Menu permissions of a user grade: grade filter and a checkbox list of the menus.',
     'category' => 'system',
     'version' => 1,
+    'kind' => 'list',
+    'platforms' => ['admin'],
     'props' => [
         'title' => ['type' => 'lang', 'overridable' => true, 'description' => 'Card title.'],
         'buttons' => ['type' => 'object', 'accepts' => ['object', 'bool'], 'key_ref' => 'url_name', 'values' => 'method_button', 'description' => 'fillDefault, resetDB. false hides a button of the screen.'],

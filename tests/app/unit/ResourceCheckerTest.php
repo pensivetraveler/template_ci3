@@ -259,6 +259,106 @@ class ResourceCheckerTest extends TestCase
     }
 
     /** 모달 버튼은 있는 화면의 블록만 가리킨다 */
+    /** 구역·반응형 (빌더-193, components.md 7-12) */
+    public function testSectionsAndResponsive(): void
+    {
+        $lines = function (array $method, string $level = 'error'): string {
+            $route = $this->base()['route_config'];
+            $route['items']['methods']['board'] = $method + ['category' => 'blank'];
+            return implode("\n", $this->lines($this->check(['route_config' => $route]), $level));
+        };
+        $widget = function (array $more = []): array { return $more + ['id' => 'x1', 'component' => 'block.list', 'settings' => ['resource' => 'items']]; };
+        $sections = [['id' => 'top', 'width' => 'full', 'background' => 'primary-soft', 'space' => 'lg', 'hide' => ['base']], ['id' => 'main']];
+
+        $valid = ['sections' => $sections, 'widgets' => [$widget(['section' => 'main', 'colspan' => ['base' => 12, 'lg' => 7], 'hide' => ['md']]), $widget(['id' => 'x2'])]];
+        $this->assertSame(['', ''], [$lines($valid), $lines($valid, 'warning')]);
+
+        $cases = [
+            "widgets[0].section: section 'gone' is not in sections" => ['sections' => $sections, 'widgets' => [$widget(['section' => 'gone'])]],
+            "widgets[0].section: section 'top' is not in sections" => ['widgets' => [$widget(['section' => 'top'])]],
+            "sections[1].id: section id 'top' is used twice" => ['sections' => [['id' => 'top'], ['id' => 'top']], 'widgets' => [$widget()]],
+            'sections[0].id: required key is missing' => ['sections' => [['width' => 'full']], 'widgets' => [$widget()]],
+            "sections[0].background: value '#fff' is not one of" => ['sections' => [['id' => 'top', 'background' => '#fff']], 'widgets' => [$widget()]],
+            "sections[0].width: value '100px' is not one of" => ['sections' => [['id' => 'top', 'width' => '100px']], 'widgets' => [$widget()]],
+            'sections[0].space: expected string, got int' => ['sections' => [['id' => 'top', 'space' => 3]], 'widgets' => [$widget()]],
+            'sections[0].style: unknown key' => ['sections' => [['id' => 'top', 'style' => 'x']], 'widgets' => [$widget()]],
+            'colspan.lg: value 13 is out of range' => ['widgets' => [$widget(['colspan' => ['lg' => 13]])]],
+            'colspan.xl: unknown key' => ['widgets' => [$widget(['colspan' => ['xl' => 6]])]],
+            'colspan: must not be empty' => ['widgets' => [$widget(['colspan' => []])]],
+            'colspan: expected int|object, got list' => ['widgets' => [$widget(['colspan' => [6, 12]])]],
+            "hide[0]: value 'xl' is not one of" => ['widgets' => [$widget(['hide' => ['xl']])]],
+            'hide: expected list, got string' => ['widgets' => [$widget(['hide' => 'lg'])]],
+        ];
+        foreach ($cases as $message => $method) $this->assertStringContainsString($message, $lines($method));
+        $this->assertStringContainsString('widgets[0].hide: hidden at every width', $lines(['widgets' => [$widget(['hide' => ['lg', 'md', 'base']])]], 'warning'));
+        $this->assertStringContainsString('sections: sections are read only with widgets', $lines(['sections' => $sections], 'warning'));
+
+        // 화면이 받는 이름과 schema 가 받는 이름이 같다
+        $props = (include APPPATH.'config/extra/builder/schemas/route.php')['definitions'];
+        foreach (SECTION_OPTIONS as $name => $options) $this->assertSame([$options, $options[0]], [$props['section']['props'][$name]['enum'], $props['section']['props'][$name]['default']], $name);
+        $this->assertSame(array_keys(WIDGET_BREAKPOINTS), $props['breakpoint']['enum']);
+    }
+
+    public function testLayoutClasses(): void
+    {
+        $cases = [
+            'col-md-12' => [], 'col-md-8' => ['colspan' => 8], 'col-md-1' => ['colspan' => 0],
+            'col-12 col-lg-7' => ['colspan' => ['base' => 12, 'lg' => 7]], 'col-12 col-md-6' => ['colspan' => ['md' => 6]], 'col-6 col-md-12 col-lg-3' => ['colspan' => ['lg' => 3, 'md' => 40, 'base' => 6]],
+            'col-12' => ['colspan' => ['x" onload="' => 3]],
+            'col-md-6 d-none d-md-block' => ['colspan' => 6, 'hide' => ['base']], 'col-md-5 d-md-none d-lg-block' => ['colspan' => 5, 'hide' => ['md']],
+            'col-md-4 d-lg-none' => ['colspan' => 4, 'hide' => ['lg']], 'col-md-3 d-none d-lg-block' => ['colspan' => 3, 'hide' => ['md', 'base']],
+            'col-md-2 d-none' => ['colspan' => 2, 'hide' => ['base', 'md', 'lg']], 'col-md-11' => ['colspan' => 11, 'hide' => 'lg'],
+        ];
+        foreach ($cases as $class => $widget) $this->assertSame($class, get_widget_column_class($widget));
+
+        $sections = get_widget_sections([['id' => 'a', 'background' => '"><script>', 'width' => ['x'], 'hide' => ['lg']], ['id' => 'A"'], ['id' => 'a', 'space' => 'lg'], 'x', ['id' => 'b', 'space' => 'lg']]);
+        $this->assertSame([
+            ['id' => 'a', 'class' => 'builder-section builder-section-width-base builder-section-background-none builder-section-space-base d-lg-none'],
+            ['id' => 'b', 'class' => 'builder-section builder-section-width-base builder-section-background-none builder-section-space-lg'],
+        ], $sections);
+        $this->assertSame(['a', 'b', null, null, ''], [get_widget_section_id([], $sections), get_widget_section_id(['section' => 'b'], $sections),
+            get_widget_section_id(['section' => 'c'], $sections), get_widget_section_id(['section' => 'b'], []), get_widget_section_id([], [])]);
+    }
+
+    /** 정의의 platforms: 관리 화면의 블록은 web 에서 쓸 수 없다. 틀린 정의도 알린다 */
+    public function testBlockPlatformsAndDefinitions(): void
+    {
+        $components = Resource_checker::readDefinitionFiles(Resource_checker::componentDirs());
+        $errors = function (string $flag, array $methods, array $over = []) use ($components): string {
+            $config = $this->base();
+            unset($config['admin_nav_menu']);
+            $config['route_config']['items']['methods'] += $methods;
+            $config['route_config']['system'] = ['category' => 'page', 'methods' => []];
+            foreach (['menuList', 'menuAuth', 'sysCfg', 'sysCode'] as $name) $config['route_config']['system']['methods'][$name] = ['category' => 'blank', 'widgets' => [['id' => 'x', 'component' => 'block.list', 'settings' => ['resource' => 'items']]]];
+            return implode("\n", $this->lines((new Resource_checker(array_replace_recursive($components, $over)))->checkPlatform($config, $flag), 'error'));
+        };
+        $board = function (string $component, array $settings = []): array {
+            return ['log' => ['category' => 'base'], 'board' => ['category' => 'blank', 'widgets' => [['id' => 'x', 'component' => $component, 'settings' => $settings]]]];
+        };
+        foreach (['menu-list', 'menu-auth', 'system-config', 'system-code', 'log-list', 'excel-import'] as $name) {
+            $this->assertStringContainsString("widgets[0].component: component 'block.{$name}' cannot be used on 'web'", $errors('web', $board("block.{$name}")));
+            $this->assertStringNotContainsString('cannot be used', $errors('admin', $board("block.{$name}")), $name);
+        }
+        $this->assertSame('', $errors('web', $board('block.list', ['resource' => 'items'])), 'platforms 가 없으면 모두');
+
+        // widgets 를 적지 않은 화면, 다른 화면을 가리키는 버튼
+        $screens = ['logs' => ['category' => 'list', 'type' => 'log'], 'excel' => ['category' => 'excel']];
+        $button = $board('block.modal-trigger', ['label' => 'x', 'source' => 'items/logs']);
+        foreach (["methods.logs: component 'block.log-list' of this screen", "methods.excel: component 'block.excel-import' of this screen", "'items/logs' is block.log-list, which cannot be used on 'web'"] as $message) {
+            $this->assertStringContainsString($message, $errors('web', $screens + $button));
+        }
+        $this->assertSame('', $errors('admin', $screens + $button));
+
+        foreach ($components as $name => $definition) {
+            if (strpos($name, 'block.') === 0 && isset($definition['render'])) $this->assertSame('', get_block_definition_error($definition, 'admin'), $name);
+        }
+        $list = $board('block.list', ['resource' => 'items']);
+        foreach ([
+            'needs a kind' => ['kind' => 'lists'], 'needs render.view' => ['render' => ['view' => 'block_x/../../web/page/home']], 'view file of' => ['render' => ['view' => 'block_nothing']],
+            'only for kind static' => ['prepare' => 'x'], "cannot be used on 'web'" => ['platforms' => 'web'],
+        ] as $message => $over) $this->assertStringContainsString($message, $errors('web', $list, ['block.list' => $over]));
+    }
+
     public function testModalTrigger(): void
     {
         $list = ['id' => 'list001', 'component' => 'block.list', 'settings' => ['resource' => 'items']];

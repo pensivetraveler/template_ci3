@@ -11,7 +11,7 @@ require_once APPPATH.'libraries/Resource_checker.php';
 class ResourceOverrideTest extends TestCase
 {
     private const WIDGETS = [
-        ['id' => 'l000001', 'component' => 'block.list', 'colspan' => 8, 'settings' => ['resource' => 'items', 'title' => 'File', 'limit' => 5]],
+        ['id' => 'l000001', 'component' => 'block.list', 'section' => 'low', 'colspan' => ['base' => 12, 'lg' => 8], 'hide' => ['base'], 'settings' => ['resource' => 'items', 'title' => 'File', 'limit' => 5]],
         ['id' => '1234567', 'component' => 'block.list'],
         ['id' => 'g000001', 'component' => 'block.log-list', 'settings' => ['resource' => 'logs']],
         ['id' => 't000001', 'component' => 'block.modal-trigger', 'settings' => ['label' => 'Open', 'source' => 'items/list']],
@@ -19,7 +19,7 @@ class ResourceOverrideTest extends TestCase
 
     private static function routes(): array
     {
-        return ['items' => ['methods' => ['board' => ['category' => 'blank', 'widgets' => self::WIDGETS], 'list' => ['category' => 'list']]]];
+        return ['items' => ['methods' => ['board' => ['category' => 'blank', 'sections' => [['id' => 'top'], ['id' => 'low']], 'widgets' => self::WIDGETS], 'list' => ['category' => 'list']]]];
     }
 
     /** @return array [route_config, 버린 이유, set_item 횟수] */

@@ -59,6 +59,9 @@ v4 컴포넌트화([componentization-review.md](componentization-review.md) 방�
 | `js` | | 화면 JS 등록표(`BuilderFieldTypes`) 항목 이름(5장). 없으면 `null` — 값 넣기는 `app-page-form.js` 의 switch |
 | `controls` | | 속성 패널 묶음·표시 조건(시각 빌더 단계). 지금은 쓰지 않음 |
 | `children` | | 블록에 딸린 블록의 역할. `{id}-{역할}` 이 그 id 가 되므로 다른 블록에 쓰지 못한다(`block.list` 의 `side`·`modal`) |
+| `kind` | 블록 | 준비 코드의 종류. 리소스 없이 뷰만 그리면 `static`, 나머지는 `BLOCK_KINDS`(`builder_widget_helper.php`)에 있는 이름. 없거나 모르는 값이면 그리지 않는다(7-13) |
+| `platforms` | | 쓸 수 있는 플랫폼 목록(예 `['admin']`). 없으면 모두, 모양이 틀리면 아무 데서도 못 쓴다(7-13) |
+| `prepare` | | `static` 블록의 준비 함수 이름. 컨트롤러의 `prepareBlock{이름}()`(7-13) |
 | `screen` | | 리소스를 고르지 않는 전용 관리 화면의 블록(7-6): `{id, resource, method, api, params}` — 그 화면의 고정 id·클래스·메서드·API 와 처음 조회 조건 |
 | `definitions` | | 여러 prop 이 같이 쓰는 값 모양(`field._base` 의 `mode`·`function_name`·`html_attributes` 등). 이름은 컴포넌트·설정 schema 파일 전체에서 하나 — `ref` 가 어느 파일의 것이든 가리킨다 |
 | `generated` | | 설정에 쓰지 않는 자동 생성 키(`id`·`name`·`view`·`options`) |
@@ -238,7 +241,9 @@ $(function () {                                      // 마운트 뒤에 돈다.
 |---|---|
 | `id` | 화면 안에서 하나뿐인 이름. 새로 적을 때는 영소문자·숫자 7자. 없으면 로더가 위치 id(`list-1`)를 붙이고 검사기가 경고한다 — 순서를 바꾸면 id 도 바뀌므로 적어 두는 것이 좋다 |
 | `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view`·`block.modal-trigger`(7-3)·`block.log-list`(7-5)·`block.menu-list`·`block.menu-auth`(7-6)·`block.comments`(7-7)·`block.system-config`·`block.system-code`(7-8)·`block.calendar`·`block.chart`(7-10)·`block.stat`(7-11)·`block.excel-import`(7-9) |
-| `colspan` | 1~12, 기본 12 (`col-md-*`) |
+| `colspan` | 1~12, 기본 12 (`col-md-*`). 폭마다 다르면 `{base, md, lg}`(7-12) |
+| `section` | 놓일 구역의 id. 없으면 첫 구역(7-12) |
+| `hide` | 보이지 않을 폭 `['base'\|'md'\|'lg']`(7-12). 권한이 아니다 |
 | `settings` | 컴포넌트의 props. 아래 공통 + `components/block.{이름}.php` |
 
 공통 settings (`block._base`): `resource`(route 클래스. 없으면 이 화면의 리소스), `method`(바탕으로 삼을 그 리소스의 메서드. 없으면 종류가 맞는 첫 메서드), `title`, `config`(`resourceConfig` 대신), `api`(API 이름이 클래스 이름과 다를 때).
@@ -498,6 +503,73 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 - 엔드포인트를 스스로 좁힌 API(`checkApiPermission()` 에서 목록만 여는 `userApprovals` 등)는 `widgetData` 도 403 이라 카드에 오류가 보인다. 쓰려면 그 API 에서 `widgetData` GET 을 연다. 승인 대기 수는 머리글 알림에 이미 있어 대시보드에 넣지 않았다.
 
 **대시보드**(`dashboard/view`): 새 게시글(최근 30일)·전체 게시글·업체·관리자 카드 → 날짜별 게시글 차트 → 최근 게시글·최근 업체 목록. 권한이 없는 블록은 빠지고, 하나도 남지 않으면 안내가 보인다. 파생 프로젝트가 리소스를 `route_config` 에서 빼면 그 블록만 빠지지만 열 때마다 error 로그가 남고 `resource_check` 가 error 로 알리므로, 대시보드의 그 항목도 지운다.
+
+### 7-12. 구역과 반응형 (`sections`, `colspan`, `hide`)
+
+```php
+'sections' => [
+    ['id' => 'q7m2kd1', 'width' => 'full', 'background' => 'primary-soft', 'space' => 'lg'],
+    ['id' => 'b3x8p0a', 'hide' => ['base']],
+],
+'widgets' => [
+    ['id' => 'k3f9a2x', 'component' => 'block.list', 'section' => 'b3x8p0a', 'colspan' => ['base' => 12, 'lg' => 7], 'settings' => [...]],
+],
+```
+
+- `widgets` 는 평평한 목록 그대로이고 구역은 `section` 으로 가리키기만 한다. fragment·`widgetData`·덮어쓰기 층은 지금처럼 widget id 로 찾고 구역을 보지 않는다.
+- `sections` 를 적지 않은 화면은 전과 같은 HTML 이다. 적으면 구역마다 `<section class="builder-section …" data-section="{id}">` 안에 12칸 한 줄을 둔다. 구역 안의 순서는 `widgets` 의 순서다.
+- `section` 을 적지 않으면 첫 구역. **없는 구역을 가리키면** 그 블록을 화면에 그리지 않고 error 로그(검사기 error). 남은 블록이 없는 구역은 그리지 않는다.
+
+| 구역 키 | 값(첫째가 기본) |
+|---|---|
+| `id` (필수) | 화면 안에서 하나뿐인 이름. widget id 와 같은 모양이고 서로 겹쳐도 된다 |
+| `width` | `base`·`narrow`·`full` |
+| `background` | `none`·`primary`·`primary-soft`·`muted`·`dark` |
+| `space` | `base`·`none`·`sm`·`lg` |
+| `hide` | 아래와 같음 |
+
+이름은 `builder-section-width-full` 같은 클래스로만 나간다. **색·여백·폭의 실제 값은 아직 없다**(W5 의 토큰이 붙인다). 색 코드·길이·`style` 은 받지 않는다. 이름을 더할 때는 `SECTION_OPTIONS`(`builder_widget_helper.php`)와 `schemas/route.php` 의 `section` 을 함께 고친다(시험이 견준다).
+
+| 폭 이름 | 구간 |
+|---|---|
+| `base` | 768px 미만 |
+| `md` | 768~991px |
+| `lg` | 992px 이상 |
+
+- `colspan` 정수는 지금 뜻 그대로다: 768px 부터 그 칸수, 그 아래는 한 줄. `{base, md, lg}` 에서 적지 않은 폭은 더 좁은 폭의 값을 잇고, `base` 가 없으면 12 다.
+- `hide` 는 적은 구간에서만 숨긴다(이어지지 않는다).
+- **`hide` 는 권한이 아니다.** CSS 로 숨길 뿐 HTML·설정·데이터 요청은 그대로 나가 소스에서 보인다. 볼 수 없어야 하는 것은 메뉴 권한이나 `access` 로 막는다.
+
+### 7-13. 블록 정의: `kind`·`platforms`·새 블록 더하기
+
+**리소스가 없는 블록은 정의 파일과 뷰만 더한다.** 빌더 코드는 고치지 않는다.
+
+```php
+// config/extra/{플랫폼}/components/block.notice.php   (템플릿 공용은 config/extra/builder/components/)
+return [
+    'name' => 'block.notice', 'title' => 'Notice', 'description' => 'One line of text.', 'category' => 'text', 'version' => 1,
+    'kind' => 'static',
+    'platforms' => ['web'],                                  // 없으면 모든 플랫폼
+    'props' => ['text' => ['type' => 'lang', 'required' => true]],
+    'render' => ['path' => 'block', 'view' => 'block_notice'],
+    'save' => [],
+];
+```
+```php
+// views/{플랫폼}/layout/block_notice.php   (공용은 views/builder/layout/)
+<p data-widget="<?=$blockId?>"><?=html_escape($settings['text'] ?? '')?></p>
+```
+
+- 뷰가 받는 값: `$blockId`(요소의 `data-widget` 에 넣는다), `$settings`(정의의 `props` 에 있는 키만), `$blockTitle`, `$platformName`. **값의 모양은 화면을 그릴 때 검사하지 않는다**(검사기만 본다) — 뷰가 이스케이프하고, 주소·HTML 처럼 위험한 값은 뷰나 준비 함수가 다시 본다.
+- **PHP 준비가 필요하면** 정의에 `'prepare' => 'recent_news'` 를 적고 컨트롤러(보통 그 플랫폼의 `Common` 이나 거기에 붙인 trait)에 `protected function prepareBlockRecentNews(array $settings, string $id): ?array` 를 만든다. 돌려준 배열이 뷰의 변수가 된다(위의 이름은 바꿀 수 없다). `null` 이면 HTML 도 설정도 만들지 않는다. 화면·fragment 가 같은 함수를 지난다. `addWidgetVars($id, …)`·`$this->addJS` 도 여기서 한다.
+- 블록의 JS 가 필요하면 `BuilderWidgets.register('block.notice', …)`. 스크립트는 화면이나 준비 함수가 싣는다.
+- **`static` 블록은 화면을 연 사람 모두에게 보인다.** 다른 리소스의 자료를 보이는 블록은 준비 함수가 공개 여부를 본다.
+- 다른 `kind`(`list`·`form`·`calendar` 등)는 `BuilderWebBlockTrait` 에 준비·권한 코드가 있는 종류다. 정의의 `kind` 로 그 종류를 골라 뷰만 다른 블록을 만들 수 있다. 새 `kind` 를 더하는 것은 빌더 코드를 고치는 일이다.
+- 플랫폼 폴더에서 `block.*` 정의를 통째로 바꾼 v4 프로젝트는 그 파일에 `kind` 를 더해야 한다. 없으면 권한 검사를 고를 수 없으므로 그리지 않고 error 로그를 남긴다.
+
+**어떤 뷰를 그리는지는 정의만 정한다.** 화면 설정의 `component` 는 읽어 둔 정의의 이름과 같아야 하고, 뷰 이름은 그 정의의 `render.view`(`block_` 로 시작하는 영소문자·숫자·`_`)다. 뷰 파일 이름의 일부가 되는 `settings.subtype`·`formSubType` 은 정의의 enum(없으면 영소문자·숫자·`_`·`-`)이 아니면 그 블록을 그리지 않는다.
+
+**`platforms`** 밖에서 쓰면 검사기 error 이고, 화면은 그 블록을 빼고, fragment 는 403, `widgetData` 는 404 다. `widgets` 없이 그 블록으로 그리는 화면(`type: log` 목록, `excel`, 메뉴·시스템 관리)도 404 다. 관리자에게도 같다. 템플릿에서 `['admin']` 인 것은 `block.menu-list`·`menu-auth`·`system-config`·`system-code`·`log-list`·`excel-import` 다. 이 검사는 화면을 막는 것이고, 로그·엑셀 API 자체는 전처럼 각자의 권한으로 막는다.
 
 ## 8. 지금 상태
 

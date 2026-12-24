@@ -10,6 +10,8 @@ return [
     'description' => 'Upload an Excel file, check and edit the rows, then insert them through the API of the resource.',
     'category' => 'data',
     'version' => 1,
+    'kind' => 'excel',
+    'platforms' => ['admin'],
     'props' => [
         'resource' => ['type' => 'string', 'ref' => 'url_name', 'route_ref' => true, 'description' => 'route_config class with an excel method. Empty: the resource of the screen. Checked against the import permission of its menu.'],
         'method' => ['type' => 'string', 'ref' => 'url_name', 'description' => 'Excel method of the resource. Empty: first excel method.'],

@@ -9,6 +9,8 @@ return [
     'description' => 'System codes (tbl_sys_code) by category tab. System administrators add, edit and delete categories.',
     'category' => 'system',
     'version' => 1,
+    'kind' => 'system_code',
+    'platforms' => ['admin'],
     'props' => [
         'title' => ['type' => 'lang', 'overridable' => true, 'description' => 'Card title.'],
     ],

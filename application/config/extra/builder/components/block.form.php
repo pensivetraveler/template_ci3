@@ -8,6 +8,7 @@ return [
     'description' => 'Create or update form of a resource.',
     'category' => 'data',
     'version' => 1,
+    'kind' => 'form',
     'extends' => 'block._base',
     'props' => [
         'actions' => ['type' => 'object', 'accepts' => ['object', 'bool'], 'key_ref' => 'url_name', 'values' => 'bool_value', 'description' => 'list, delete. list false: stay on the screen after saving.'],

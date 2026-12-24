@@ -124,6 +124,8 @@ php index.php module/cli resource_check admin
 | web 메서드에 `access` 없음(회원만 열 수 있음), 예전 `allowNoLogin` 으로 열림 | 같음 | warning |
 | 자동 생성 키(`id`·`name`·`view`·`options`, `form_attributes.form_field`·`group_*`)를 설정에 씀 | schema `generated` | warning |
 | 화면 블록(메서드 `widgets`): 겹치는 id, id 모양, 등록 안 된 컴포넌트, `colspan`, 모르는 `settings`, 없는 리소스·메서드, 빈 화면인데 `resource` 없음, 레코드 없는 상세, 목록과 검색 폼의 연결. 모달 버튼(`block.modal-trigger`)·레코드 고르기 칸(`picker`)이 가리키는 화면·블록이 없거나 고를 수 없는 블록일 때, 로그 목록(`block.log-list`)이 `type: log` 가 아닌 메서드를 가리킬 때, 댓글(`block.comments`·`isComments`)이 `article_id` 가 아닌 리소스인데 `commentApi` 가 없을 때, 달력·차트·통계 카드(`block.calendar`·`block.chart`·`block.stat`)의 키 관계가 틀리거나 보일 수 없는 칸(비밀번호 등)을 가리킬 때, 엑셀 가져오기(`block.excel-import`)가 엑셀 메서드가 없는 리소스나 엑셀이 아닌 메서드를 가리킬 때 | 컴포넌트 props, 같은 화면의 다른 블록 ([components.md](components.md) 7-1) | error |
+| 구역(메서드 `sections`): 겹치는 id, 정해진 이름이 아닌 `width`·`background`·`space`, 블록의 `section` 이 가리키는 구역이 없음, `colspan`·`hide` 의 폭 이름. 이 플랫폼에서 쓸 수 없는 블록(정의의 `platforms`), `kind`·`render.view`·뷰 파일이 없는 정의 | 같은 화면의 `sections`, 컴포넌트 정의 ([components.md](components.md) 7-12·7-13) | error |
+| `widgets` 없는 `sections` / 모든 폭에서 숨긴 구역·블록 | | warning |
 | 화면 블록에 id 없음 / 어느 목록도 가리키지 않는 검색 폼 / 달력·차트·통계 카드의 칸이 그 리소스의 form·list·view 설정에 없음 | id 가 없으면 로더가 위치 id(`list-1`)를 붙인다 | warning |
 | 통합형 파일: 최상위 키, 분할형과 중복, `model`·`nav`(`parent`·`order`) | `Resource_loader::MERGED_KEYS`, schema `merged_nav` | error |
 | route 에 컨트롤러 파일(`controllers/{flag}/{Class}.php`)이 없음 | 파일 | warning — 계획된 엔티티를 설정에 먼저 적어 둘 수 있다(사용자 결정) |

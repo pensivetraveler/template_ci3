@@ -10,6 +10,7 @@ return [
     'description' => 'Comments and replies of one record, with the input form.',
     'category' => 'data',
     'version' => 1,
+    'kind' => 'comments',
     'extends' => 'block._base',
     'props' => [
         'key' => ['type' => 'mixed', 'accepts' => ['int', 'string'], 'description' => 'Record the comments belong to. Empty: the record of the screen.'],

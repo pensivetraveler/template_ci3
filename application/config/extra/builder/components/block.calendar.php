@@ -9,6 +9,7 @@ return [
     'description' => 'Records of a resource on a calendar. Read only; a click opens the record detail in a modal.',
     'category' => 'data',
     'version' => 1,
+    'kind' => 'calendar',
     'extends' => 'block._base',
     'definitions' => [
         'data_column' => ['type' => 'field', 'pattern' => '^[A-Za-z_][A-Za-z0-9_]*$', 'structure' => true],

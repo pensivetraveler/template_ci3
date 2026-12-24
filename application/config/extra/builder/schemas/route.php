@@ -122,6 +122,7 @@ return [
                         'validateBeforeImport' => ['type' => 'bool'],
                     ],
                 ],
+                'sections' => ['type' => 'list', 'items' => 'section', 'description' => 'Bands of the screen, top to bottom. A widget picks one with its section key. Read only with widgets.'],
                 'widgets' => ['type' => 'list', 'items' => 'widget', 'description' => 'Blocks drawn instead of the preset screen (components.md section 7).'],
             ],
         ],
@@ -145,6 +146,20 @@ return [
         ],
         'css_class' => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_:/.-]+$'],
 
+        // 폭 구간: base 768px 미만, md 768~991px, lg 992px 이상
+        'breakpoint' => ['type' => 'string', 'enum' => ['base', 'md', 'lg']],
+        // 화면의 구역 (v5-web-pages.md 2-1). 이름만 고르고 색·여백 값은 플랫폼 CSS 가 정한다. enum 은 builder_widget_helper.php 의 SECTION_OPTIONS 와 같다
+        'section' => [
+            'type' => 'object',
+            'props' => [
+                'id' => ['type' => 'string', 'pattern' => '^[a-z0-9][a-z0-9-]*$', 'structure' => true, 'required' => true],
+                'width' => ['type' => 'string', 'enum' => ['base', 'narrow', 'full'], 'default' => 'base'],
+                'background' => ['type' => 'string', 'enum' => ['none', 'primary', 'primary-soft', 'muted', 'dark'], 'default' => 'none'],
+                'space' => ['type' => 'string', 'enum' => ['base', 'none', 'sm', 'lg'], 'default' => 'base'],
+                'hide' => ['type' => 'list', 'items' => 'breakpoint', 'description' => 'Widths at which the section is not shown. Not a permission.'],
+            ],
+        ],
+
         // 화면 위 블록 (componentization-review.md 5-2·5-3). id 는 영소문자·숫자·- (새로 적을 때는 영소문자·숫자 7자), 없으면 로더가 위치 id 를 붙이고 경고.
         // settings 는 컴포넌트의 props 로 본다 (ResourceWidgetCheckTrait)
         'widget' => [
@@ -152,7 +167,17 @@ return [
             'props' => [
                 'id' => ['type' => 'string', 'pattern' => '^[a-z0-9][a-z0-9-]*$', 'structure' => true, 'widget_id' => true],
                 'component' => ['type' => 'string', 'pattern' => '^block\.[a-z0-9_][a-z0-9_-]*$', 'structure' => true, 'component_ref' => true, 'required' => true],
-                'colspan' => ['type' => 'int', 'min' => 1, 'max' => 12, 'description' => 'Bootstrap columns (md and up). Default 12.'],
+                'section' => ['type' => 'string', 'pattern' => '^[a-z0-9][a-z0-9-]*$', 'structure' => true, 'description' => 'id of a section of this screen. Empty: the first section.'],
+                'colspan' => [
+                    'type' => 'mixed', 'accepts' => ['int', 'object'], 'min' => 1, 'max' => 12, 'not_empty' => true,
+                    'props' => [
+                        'base' => ['type' => 'int', 'min' => 1, 'max' => 12],
+                        'md' => ['type' => 'int', 'min' => 1, 'max' => 12],
+                        'lg' => ['type' => 'int', 'min' => 1, 'max' => 12],
+                    ],
+                    'description' => 'Bootstrap columns. int: md and up, one row below. Object: per width, a missing one follows the narrower one. Default 12.',
+                ],
+                'hide' => ['type' => 'list', 'items' => 'breakpoint', 'description' => 'Widths at which the block is not shown. Looks only: the HTML is still sent, so it is not a permission.'],
                 'settings' => ['type' => 'object'],
             ],
         ],

@@ -9,6 +9,7 @@ return [
     'description' => 'Count, sum or average of a resource by a column or by date, aggregated on the server.',
     'category' => 'data',
     'version' => 1,
+    'kind' => 'chart',
     'extends' => 'block._base',
     'props' => [
         'type' => ['type' => 'string', 'enum' => ['line', 'bar', 'donut'], 'required' => true],

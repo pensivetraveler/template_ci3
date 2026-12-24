@@ -13,20 +13,13 @@ require_once APPPATH.'helpers/builder/builder_widget_helper.php';
  * 블록 하나는 "그 리소스 화면의 설정"으로 준비한다. withBlock() 이 router 의 class·method 와 routeConfig·methodConfig·pageAuth 등을
  * 그 블록의 값으로 바꾸고 목록·폼·상세의 기존 준비 함수를 부른 뒤 되돌린다. widgets 가 없는 화면은 이 코드를 지나지 않는다.
  *
+ * 블록 종류(준비 코드)와 뷰는 정의 파일의 kind·render.view 가 정한다. 화면 설정은 컴포넌트 이름으로 정의를 고를 뿐이고, 정의에 없는 이름은 그리지 않는다.
+ *
  * 권한: 다른 리소스(settings.resource)의 블록은 그 리소스 메뉴의 권한을 여기서 따로 본다. 없으면 HTML 도 common.WIDGETS 도 만들지 않는다.
  * API 쪽 권한 검사(BuilderApiPermissionTrait)는 이것과 상관없이 요청마다 한다.
  */
 trait BuilderWebBlockTrait
 {
-    /** 컴포넌트 → 블록 종류. 종류가 메서드 설정의 category 와 준비 함수를 정한다 */
-    protected array $blockKinds = [
-        'block.list' => 'list', 'block.filter' => 'filter', 'block.form' => 'form', 'block.tabs' => 'form', 'block.view' => 'view',
-        'block.modal-trigger' => 'trigger', 'block.log-list' => 'log', 'block.menu-list' => 'menu_list', 'block.menu-auth' => 'list',
-        'block.comments' => 'comments', 'block.excel-import' => 'excel',
-        'block.system-config' => 'system_config', 'block.system-code' => 'system_code',
-        'block.calendar' => 'calendar', 'block.chart' => 'chart', 'block.stat' => 'stat',
-    ];
-
     /** settings 에서 메서드 설정 properties 로 넘기는 키 */
     protected array $blockPropertyKeys = [
         'paging', 'limit', 'isCheckbox', 'isRowNumber', 'formExist', 'formConfig', 'formSubType', 'formStyle', 'viewConfig', 'tabsConfig', 'checkOwner', 'commentApi',
@@ -51,6 +44,7 @@ trait BuilderWebBlockTrait
     {
         $widgets = array_values(array_filter($this->methodConfig['widgets'], 'is_array'));
 
+        $sections = get_widget_sections($this->methodConfig['sections'] ?? []);
         $ids = array_column($widgets, 'component', 'id');
         foreach ($widgets as $widget) {
             // 다른 블록에 딸린 옆 폼·모달 상세 등이 쓰는 이름 (blockWidgetId)
@@ -58,8 +52,14 @@ trait BuilderWebBlockTrait
                 $this->skipBlock("widget id '{$widget['id']}' is taken by '{$m[1]}'");
                 continue;
             }
+            $section = get_widget_section_id($widget, $sections);
+            if($section === null) {
+                $this->skipBlock('a widget points to a section that is not in sections');
+                continue;
+            }
             $block = $this->resolveBlock($this->inheritListResource($widget, $widgets));
             if($block === null) continue;
+            $block += ['section' => $section, 'columnClass' => get_widget_column_class($widget)];
             $this->blocks[$block['id']] = $this->withBlock($block, function () use ($block) {
                 $this->addBlockVars($block);
             });
@@ -97,8 +97,11 @@ trait BuilderWebBlockTrait
 
         if(!$this->isWidgetId($id)) return $this->skipBlock('invalid widget id');
         if(isset($this->blocks[$id])) return $this->skipBlock("widget id '{$id}' is used twice");
-        $kind = is_string($component) ? ($this->blockKinds[$component] ?? '') : '';
-        if($kind === '') return $this->skipBlock("widget '{$id}' has no renderable component");
+        $definition = $this->getBlockDefinition($component);
+        if(!isset($definition['render'])) return $this->skipBlock("widget '{$id}' has no renderable component");
+        $error = get_block_definition_error($definition, PLATFORM_NAME);
+        if($error !== '') return $this->skipBlock("widget '{$id}' : {$error}");
+        $kind = $definition['kind'];
         if($kind === 'trigger') return $this->resolveTrigger($widget, $settings);
         if(isset(WIDGET_DATA_FIELDS[$component])) {
             $errors = get_widget_data_errors($component, $settings);
@@ -106,10 +109,17 @@ trait BuilderWebBlockTrait
         }
 
         // 전용 관리 화면의 블록은 화면이 정해져 있다. 설정이 리소스·메서드를 바꿀 수 없다
-        $definition = $this->getBlockDefinition($component);
         $screen = $definition['screen'] ?? null;
         // 정의(props)에 없는 설정은 쓰지 않는다. 검사기는 unknown key 로 알린다
         $settings = array_intersect_key($settings, ($definition['props'] ?? []) + (($definition['extends'] ?? '') === 'block._base' ? ($this->getBlockDefinition('block._base')['props'] ?? []) : []));
+        if($kind === 'static') return $this->resolveStatic($id, $component, $settings, (string)($definition['prepare'] ?? ''));
+        // 뷰 파일 이름의 일부가 되는 값 (view_{subtype}, form_{formSubType}_group_…)
+        foreach (['subtype', 'formSubType'] as $name) {
+            $value = $settings[$name] ?? '';
+            if($value === '') continue;
+            $enum = $definition['props'][$name]['enum'] ?? null;
+            if($enum === null ? !is_string($value) || !preg_match('/^[a-z0-9_-]+$/D', $value) : !in_array($value, $enum, true)) return $this->skipBlock("widget '{$id}' settings.{$name} is not allowed");
+        }
         if($screen !== null) $settings = array_merge($settings, ['resource' => $screen['resource'], 'method' => $screen['method'], 'api' => $screen['api'], 'key' => '']);
 
         $screenClass = $this->resourceLoader->routeKey($this->router->class);
@@ -146,7 +156,6 @@ trait BuilderWebBlockTrait
             'id' => $id,
             'component' => $component,
             'kind' => $kind,
-            'colspan' => min(12, max(1, (int)($widget['colspan'] ?? 12))),
             'settings' => $settings,
             'screen' => $screen,
             'own' => $own,
@@ -194,6 +203,60 @@ trait BuilderWebBlockTrait
             if(!count($headers)) return $this->skipBlock("widget '{$id}' (block.excel-import) has no header: excel_{$class}_config or form_{$class}_config");
         }
         return $block;
+    }
+
+    /**
+     * 리소스가 없는 블록(kind static). 화면을 연 사람에게 보인다.
+     * 정의에 prepare 가 있으면 컨트롤러의 prepareBlock{이름}(settings, id) 이 뷰에 넘길 값을 만든다. null 이면 그리지 않는다
+     */
+    protected function resolveStatic(string $id, string $component, array $settings, string $prepare): ?array
+    {
+        $block = $this->makeScreenBlock($id, $component, 'static', $settings);
+        $block['data'] = [];
+        if($prepare === '') return $block;
+
+        $function = 'prepareBlock'.str_replace('_', '', ucwords($prepare, '_'));
+        if(!method_exists($this, $function)) return $this->skipBlock("widget '{$id}' ({$component}) needs {$function}() in the controller");
+        $data = null;
+        $this->withBlock($block, function () use ($function, $settings, $id, &$data) {
+            $data = $this->$function($settings, $id);
+        });
+        if(!is_array($data)) {
+            unset($this->jsVars['WIDGETS'][$id]);
+            return null;
+        }
+        $block['data'] = $data;
+        return $block;
+    }
+
+    /** 자기 리소스를 고르지 않는 블록의 바탕: 화면의 값을 그대로 쓴다 */
+    protected function makeScreenBlock(string $id, string $component, string $kind, array $settings): array
+    {
+        $state = [];
+        foreach ($this->blockStateKeys as $name) $state[$name] = $this->$name;
+        return [
+            'id' => $id,
+            'component' => $component,
+            'kind' => $kind,
+            'settings' => $settings,
+            'own' => true,
+            'key' => '',
+            'mode' => '',
+            'class' => $this->router->class,
+            'method' => $this->router->method,
+            'state' => $state,
+            'identifier' => $this->jsVars['IDENTIFIER'] ?? [],
+        ];
+    }
+
+    /** widgets 를 적지 않은 화면(로그·엑셀·전용 관리 화면)의 블록이 이 플랫폼에서 쓸 수 없는 것인지 */
+    protected function isForbiddenScreen(): bool
+    {
+        if(empty($this->methodConfig) || $this->hasWidgets()) return false;
+        foreach ($this->getScreenWidgets() as $widget) {
+            if(!is_block_allowed_on($this->getBlockDefinition($widget['component']), PLATFORM_NAME)) return true;
+        }
+        return false;
     }
 
     /** 컴포넌트 정의 (components/{이름}.php). 없으면 빈 배열 */
@@ -455,6 +518,9 @@ trait BuilderWebBlockTrait
             case 'trigger' :
                 $this->addTriggerWidget($block);
                 return;
+            case 'static' :
+                $this->addWidgetVars($block['id'], ['component' => $block['component']]);
+                return;
             case 'list' :
                 $this->dropBlockSideForm();
                 $this->addListWidget($this->methodConfig);
@@ -613,14 +679,21 @@ trait BuilderWebBlockTrait
     /** widgets 화면을 그린다 */
     protected function viewWidgets(array $data = []): void
     {
-        $data['blocks'] = [];
+        $blocks = [];
         foreach ($this->blocks as $id => $block) {
             $html = '';
             $this->blocks[$id] = $this->withBlock($block, function () use ($block, &$html) {
                 $html = $this->renderBlock($block);
             });
-            $data['blocks'][] = ['colspan' => $block['colspan'], 'html' => $html];
+            $blocks[$block['section']][] = ['class' => $block['columnClass'], 'html' => $html];
         }
+
+        // 남은 블록이 없는 구역은 배경만 남지 않게 그리지 않는다
+        $data['sections'] = [];
+        foreach (get_widget_sections($this->methodConfig['sections'] ?? []) ?: [['id' => '', 'class' => '']] as $section) {
+            if(isset($blocks[$section['id']])) $data['sections'][] = $section + ['blocks' => $blocks[$section['id']]];
+        }
+        if(!count($data['sections'])) $data['sections'][] = ['id' => '', 'class' => '', 'blocks' => []];
 
         $data['backLink'] = WEB_HISTORY_BACK;
         $data['subPage'] = BUILDER_FLAGNAME.'/layout/widgets';
@@ -633,6 +706,9 @@ trait BuilderWebBlockTrait
     {
         $data = ['platformName' => PLATFORM_NAME, 'titleList' => $this->titleList, 'subPage' => '', 'blockTitle' => $block['settings']['title'] ?? ''];
         switch ($block['kind']) {
+            case 'static' :
+                $data = array_merge($block['data'], $data, ['blockId' => $block['id'], 'settings' => $block['settings']]);
+                break;
             case 'trigger' :
                 $data['triggerWidgetId'] = $block['id'];
                 $data['triggerLabel'] = $block['settings']['label'] ?? '';
@@ -690,7 +766,8 @@ trait BuilderWebBlockTrait
         }
         $this->addDropzoneAssets();
 
-        $html = (string)builder_view(PLATFORM_NAME."/layout/block_{$block['kind']}", $data, true);
+        // 정의의 뷰 이름은 resolveBlock() 이 검사했다 (get_block_definition_error)
+        $html = (string)builder_view(PLATFORM_NAME."/layout/{$this->getBlockDefinition($block['component'])['render']['view']}", $data, true);
         // CI 는 뷰에 넘긴 값을 다음 뷰에도 남긴다 — 앞 블록의 값이 섞이지 않게 비운다
         $this->load->clear_vars();
         return $html;

@@ -9,6 +9,7 @@ return [
     'description' => 'Button that opens a block of another screen in a modal.',
     'category' => 'action',
     'version' => 1,
+    'kind' => 'trigger',
     'props' => [
         'label' => ['type' => 'lang', 'overridable' => true, 'required' => true],
         'source' => ['type' => 'string', 'pattern' => '^[A-Za-z][A-Za-z0-9_]*/[A-Za-z][A-Za-z0-9_]*(/[a-z0-9][a-z0-9-]*)?$', 'structure' => true, 'required' => true, 'source_ref' => true, 'description' => '{class}/{method} or {class}/{method}/{widget id} of an existing screen.'],
