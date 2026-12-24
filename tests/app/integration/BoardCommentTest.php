@@ -380,6 +380,27 @@ class BoardCommentTest extends ApiTestCase
         }
     }
 
+    /** 남의 댓글이면 글의 잠금을 기다리지 않고 답한다. 댓글을 잠근 채 기다리면 글을 잠근 주인의 저장과 교착된다 */
+    public function testOthersDoNotWaitForTheArticle(): void
+    {
+        [, $ownerId] = $this->member();
+        [$other] = $this->member();
+        $articleId = self::addArticle('public');
+        $commentId = self::addComment($articleId, '처음', $ownerId);
+        TestDb::exec('START TRANSACTION');
+        TestDb::exec("SELECT article_id FROM tbl_article WHERE article_id = $articleId FOR UPDATE");
+        foreach (['edit', 'remove'] as $method) {
+            $socket = $this->send($other, "/api/memberComments/$method/$commentId", ['content' => '남의 글']);
+            $wait = [$socket];
+            $none = null;
+            $this->assertSame(1, stream_select($wait, $none, $none, 10), "$method waited");
+            $this->assertMatchesRegularExpression('#^HTTP/\S+ 404#', stream_get_contents($socket));
+            fclose($socket);
+        }
+        TestDb::exec('ROLLBACK');
+        $this->assertSame('처음', self::row($commentId)['content']);
+    }
+
     /** 답을 기다리지 않고 보낸다 @return resource */
     private function send(ApiClient $client, string $path, array $data)
     {

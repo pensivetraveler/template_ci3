@@ -37,15 +37,16 @@ class Member_comment
     }
 
     /**
-     * 고치거나 지울 댓글과 그 글을 판정부터 저장까지 잠그고 글 번호를 돌려준다(없으면 null). 요청의 첫 조회여야 한다(Member_article::lock).
-     * 차례는 회원 → 댓글(공유) → 글 → 게시판. 답글 쓰기는 글을 잠근 뒤 부모 댓글을 공유로 잠그므로 서로 막지 않는다
+     * 고치거나 지울 자기 댓글과 그 글을 판정부터 저장까지 잠그고 글 번호를 돌려준다(없거나 남의 것이면 null). 요청의 첫 조회여야 한다(Member_article::lock).
+     * 차례는 회원 → 댓글(공유) → 글 → 게시판. 답글 쓰기는 글을 잠근 뒤 부모 댓글을 공유로 잠그므로 서로 막지 않는다.
+     * 남의 요청은 글을 기다리지 않는다. 댓글을 잠근 채 기다리면 글을 잠근 주인의 저장과 교착된다
      */
     public function lockComment($userId, $commentId): ?string
     {
         $this->CI->memberArticle->lock($userId, null);
         $commentId = Public_reader::parseKey($commentId, true);
-        $row = $commentId === null ? null : $this->query("SELECT article_id FROM {$this->table('comment')} WHERE comment_id = ? LOCK IN SHARE MODE", [$commentId])[0] ?? null;
-        if($row === null) return null;
+        $row = $commentId === null ? null : $this->query("SELECT article_id, created_id FROM {$this->table('comment')} WHERE comment_id = ? LOCK IN SHARE MODE", [$commentId])[0] ?? null;
+        if($row === null || (string)$row['created_id'] !== (string)$userId) return null;
         $this->CI->memberArticle->lock($userId, (string)$row['article_id']);
         return (string)$row['article_id'];
     }
