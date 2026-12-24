@@ -209,9 +209,12 @@ class EditorDraft {
         this.setValue(() => this.settingsOf(id), name, value, group === null ? null : `settings.${id}.${name}.${group}`);
     }
 
-    /** 여러 값을 한 번에. 되돌리기 한 번으로 함께 돌아간다 */
+    /** 여러 값을 한 번에. undefined 는 지운다. 되돌리기 한 번으로 함께 돌아간다 */
     setSettings(id, values) {
-        this.change(() => Object.assign(this.settingsOf(id), values));
+        this.change(() => {
+            const settings = Object.assign(this.settingsOf(id), EditorDraft.copy(values));
+            Object.keys(values).filter((name) => values[name] === undefined).forEach((name) => delete settings[name]);
+        });
     }
 
     settingsOf(id) {

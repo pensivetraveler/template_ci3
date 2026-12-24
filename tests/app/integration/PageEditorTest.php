@@ -111,7 +111,7 @@ class PageEditorTest extends ApiTestCase
         $page = self::get($admin, self::EDITOR);
         $this->assertSame(200, $page->status, $page->body);
         $this->assertStringNotContainsString('A PHP Error', $page->body);
-        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorImage', 'EditorList', 'EditorRichText', 'EditorLink', 'EditorPanel'] as $name) $this->assertSame(1, substr_count($page->body, "/js/editor/$name.js"), $name);
+        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorImage', 'EditorList', 'EditorRichText', 'EditorLink', 'EditorData', 'EditorPanel'] as $name) $this->assertSame(1, substr_count($page->body, "/js/editor/$name.js"), $name);
         $this->assertSame(1, substr_count($page->body, '/quill/quill.js'));
         // CSP 차단 모드에서도 움직이게: 인라인 스크립트에는 nonce 가 있고, 인라인 이벤트는 없다
         $this->assertSame(0, preg_match('~<script(?![^>]*\b(?:src|nonce)=)[^>]*>~i', $page->body));
@@ -127,12 +127,30 @@ class PageEditorTest extends ApiTestCase
         return json_decode($m[1], true);
     }
 
-    /** 고를 페이지 */
+    /** 고를 페이지와 공개 자료. 공개하지 않은 것은 이름도 보내지 않는다 */
     private static function choices(ApiClient $admin, array $env = []): array
     {
         $body = self::get($admin, self::EDITOR, $env + self::ENV)->body;
-        self::assertSame(1, preg_match('~"choices":(\{"pages":.*?\})\}[;,]~s', $body, $m), 'choices 는 EDITOR 의 마지막 값');
+        self::assertSame(1, preg_match('~"choices":(\{"pages":.*?,"resources":\{.*?\}\})\}[;,]~s', $body, $m), 'choices 는 EDITOR 의 마지막 값');
         return json_decode($m[1], true) + ['json' => $m[1]];
+    }
+
+    public function testOnlyPublicResourcesAndFieldsAreSent(): void
+    {
+        self::needsOpenEditor();
+        $public = ['model' => 'Model_Article', 'where' => ['open_yn' => 'Y'], 'fields' => ['subject', 'created_dt']];
+        self::makeDemo('demoopen', ['public' => $public], '', 'web');
+        self::makeDemo('demohidden', ['list' => []], '', 'web');
+        // 검사를 지나지 못한 섹션은 방문자에게도 닫혀 있다
+        self::makeDemo('demobad', ['public' => ['fields' => ['subject', 'user_email']] + $public], '', 'web');
+        self::makeDemo('demogone', ['public' => ['fields' => ['subject', 'nothing']] + $public], '', 'web');
+        self::writeDemo('config/extra/web/web_demosplit_config.php', "<?php\n\$config['public_demosplit_config'] = ".var_export($public, true).';');
+
+        ['resources' => $resources, 'json' => $json] = self::choices($this->systemAdmin());
+        $this->assertSame(['articles', 'boards', 'demoopen', 'demosplit'], array_keys($resources));
+        $this->assertSame(['title' => '게시글', 'fields' => [['name' => 'subject', 'label' => '제목'], ['name' => 'created_dt', 'label' => '등록일자']], 'key' => '', 'links' => []], $resources['demoopen']);
+        $this->assertSame([['name' => 'article_id', 'label' => '게시글 번호'], 'article_id', ['/board/article']], [$resources['articles']['fields'][0], $resources['articles']['key'], array_column($resources['articles']['links'], 'path')]);
+        foreach (['Model_', 'open_yn', 'read_access', 'where', 'user_email', 'demohidden', 'demobad'] as $text) $this->assertStringNotContainsStringIgnoringCase($text, $json);
     }
 
     public function testLinkPagesAreThoseVisitorsCanOpen(): void
@@ -256,9 +274,9 @@ class PageEditorTest extends ApiTestCase
             $this->assertSame([], array_keys(array_diff_key($named, $props)), $name);
             $this->assertSame([], array_diff_key($labels[$name]['sample'] ?? [], $definition['controls']['sample'] ?? []), $name);
             if (isset($definition['controls'])) $this->assertSame([], array_keys(array_diff_key($props, $named)), "$name: 이름 없는 칸");
-            // 넣을 수 있는 블록은 목록 항목 안의 칸에도 이름이 있다
+            // 넣을 수 있는 블록은 목록 항목과 묶음 값 안의 칸에도 이름이 있다
             foreach (isset($definition['controls']) ? $props : [] as $prop => $schema) {
-                $inside = $schema['items']['props'] ?? null;
+                $inside = $schema['items']['props'] ?? $schema['props'] ?? null;
                 if (is_array($inside)) $this->assertSame(array_keys($inside), array_keys($named[$prop]['props'] ?? []), "$name.$prop");
             }
             foreach ($named as $prop => $label) $this->assertEqualsCanonicalizing($props[$prop]['enum'] ?? [], array_keys($label['options'] ?? []), "$name.$prop");

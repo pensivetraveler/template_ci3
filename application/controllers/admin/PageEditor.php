@@ -112,11 +112,11 @@ class PageEditor extends Common
             'isPublic' => ($this->screens[$this->screen]['access'] ?? null) === 'public',
             'blocks' => $this->getBlockDefinitions(),
             'fields' => $this->getScreenFields(),
-            'choices' => ['pages' => $this->getLinkPages()],
+            'choices' => ['pages' => $this->getLinkPages(), 'resources' => (object)$this->getPublicResources()],
         ]]);
         $this->addCSS[] = base_url('public/assets/builder/css/editor.css');
         $this->addJS['tail'][] = base_url('public/assets/builder/vendor/libs/quill/quill.js');
-        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorImage', 'EditorList', 'EditorRichText', 'EditorLink', 'EditorPanel'] as $name) $this->addJS['tail'][] = base_url("public/assets/builder/js/editor/{$name}.js");
+        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorImage', 'EditorList', 'EditorRichText', 'EditorLink', 'EditorData', 'EditorPanel'] as $name) $this->addJS['tail'][] = base_url("public/assets/builder/js/editor/{$name}.js");
 
         $this->viewApp(['subPage' => 'builder/editor/index', 'screenTitle' => $this->getScreenTitle($this->screen), 'screenPath' => $this->getScreenPath($this->screen), 'text' => $this->lang->line('editor')]);
     }

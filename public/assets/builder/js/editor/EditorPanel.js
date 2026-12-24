@@ -6,8 +6,10 @@
  */
 class EditorPanel {
     constructor({ root, title, draft, fields, text, getName, images, announce = () => {}, choices = {} }) {
-        // choices: 서버가 준 고를 것 {site, pages} (traits/PageEditorChoiceTrait.php)
-        Object.assign(this, { root, title, draft, definitions: fields, text, getName, images, announce, choices: { site: '', pages: [], ...choices } });
+        // choices: 서버가 준 고를 것 {site, pages, resources} (traits/PageEditorChoiceTrait.php)
+        Object.assign(this, { root, title, draft, definitions: fields, text, getName, images, announce, choices: { site: '', pages: [], resources: {}, ...choices } });
+        // 직접 적기와 자료를 오갈 때 앞서 쓰던 값 {블록 id: {items, resource}}
+        this.kept = {};
         this.fields = [];
         this.parts = [];
         // 정화된 HTML 은 칸을 떠난 뒤에 보여 준다
@@ -85,7 +87,15 @@ class EditorPanel {
         const { label, help, options, error, item, props: itemLabels } = labels[name] ?? {};
         const get = (key) => draft.widget(id)?.settings?.[key];
         const other = controls?.show_if?.[name];
+        // 카드를 직접 적거나 자료의 행으로 채우는 블록
+        const block = controls && props.items && props.resource && {
+            get: () => draft.widget(id)?.settings ?? {},
+            set: (values) => draft.setSettings(id, values),
+            sample: draft.blocks[draft.widget(id).component].sample,
+            kept: this.kept[id] ??= {},
+        };
         return this.makeField(name, props[name] ?? {}, {
+            block,
             label,
             help,
             error,
@@ -96,7 +106,7 @@ class EditorPanel {
             get: () => get(name),
             set: (value, group) => draft.setSetting(id, name, value, group),
             image: { key: `${id}.${name}`, read: () => draft.widget(id)?.settings, write: (values) => draft.setSettings(id, values), props, sample, focusAlt: () => this.focus('alt') },
-            isShown: () => other === undefined || EditorPanel.isFilled(get(other) ?? props[other]?.default),
+            isShown: () => (other === undefined || EditorPanel.isFilled(get(other) ?? props[other]?.default)) && !(block && name === 'items' && get('resource') !== undefined),
         });
     }
 
@@ -150,6 +160,8 @@ class EditorPanel {
 
     /** 자기 파일이 있는 입력. 블록의 칸과 목록 항목 안의 칸이 모두 여기를 지난다 */
     static findMaker(schema, option) {
+        const maker = option.block && EditorData.findMaker(schema);
+        if(maker) return maker;
         if(schema.type === 'list' && schema.items?.type === 'object' && option.item) return EditorList.make;
         if(option.input === 'rich_text') return EditorRichText.make;
         // 이미지를 고르는 입력(V5)도 여기에 잇는다: schema.url_ref === 'image'
