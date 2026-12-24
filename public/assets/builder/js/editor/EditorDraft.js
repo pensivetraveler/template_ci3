@@ -228,14 +228,18 @@ class EditorDraft {
         return this.screen.widgets.length < EditorDraft.MAX_ITEMS;
     }
 
-    /** 고른 블록 뒤, 고른 구역 끝, 아무것도 고르지 않았으면 마지막 구역 끝에 넣는다 */
-    addWidget(component, settings, { type, id: selected } = {}) {
+    get canAddSection() {
+        return this.screen.sections.length < EditorDraft.MAX_ITEMS;
+    }
+
+    /** 끌어 놓은 자리(place {section, index}), 없으면 고른 블록 뒤, 고른 구역 끝, 아무것도 고르지 않았으면 마지막 구역 끝에 넣는다 */
+    addWidget(component, settings, { type, id: selected } = {}, place = null) {
         if(!this.canAdd) return null;
         const id = this.newId();
         const near = type === 'widget' ? this.widget(selected) : null;
         const section = near ? this.sectionOf(near) : type === 'section' ? selected : this.sectionIds.at(-1);
-        const index = near ? this.widgetsIn(section).indexOf(near) + 1 : this.widgetsIn(section).length;
-        this.change(() => this.place({ id, component, settings: EditorDraft.copy(settings) }, section, index));
+        const to = place ?? { section, index: near ? this.widgetsIn(section).indexOf(near) + 1 : this.widgetsIn(section).length };
+        this.change(() => this.place({ id, component, settings: EditorDraft.copy(settings) }, to.section, to.index));
         return id;
     }
 
@@ -252,9 +256,11 @@ class EditorDraft {
         this.change((screen) => { screen.widgets = screen.widgets.filter((widget) => widget.id !== id); });
     }
 
-    /** 끌기(V7)와 버튼·키보드가 함께 쓴다. index 는 그 블록을 뺀 구역 안의 자리 */
+    /** 끌기와 버튼·키보드가 함께 쓴다. index 는 그 블록을 뺀 구역 안의 자리 */
     moveWidget(id, section, index) {
         const widget = this.widget(id);
+        // 구역의 블록이 배열에서 이어져 있지 않으면, 제자리에 놓아도 배열의 차례는 바뀔 수 있다
+        if(section === this.sectionOf(widget) && index === this.widgetsIn(section).indexOf(widget)) return;
         this.change((screen) => {
             const from = this.sectionOf(widget);
             screen.widgets.splice(screen.widgets.indexOf(widget), 1);
@@ -296,11 +302,16 @@ class EditorDraft {
         this.screen.widgets.forEach((widget) => { if(!widget.section) widget.section = this.sectionOf(widget); });
     }
 
-    addSection(afterId = null) {
-        if(this.screen.sections.length >= EditorDraft.MAX_ITEMS) return null;
+    /** 끌어 놓은 자리(index), 없으면 afterId 의 뒤, 그것도 없으면 끝에 넣는다 */
+    addSection(afterId = null, index = null) {
+        if(!this.canAddSection) return null;
         const id = this.newId();
-        const index = this.screen.sections.findIndex((section) => section.id === afterId);
-        this.change((screen) => screen.sections.splice(index < 0 ? screen.sections.length : index + 1, 0, { id }));
+        const after = this.screen.sections.findIndex((section) => section.id === afterId);
+        const to = index ?? (after < 0 ? this.screen.sections.length : after + 1);
+        this.change((screen) => {
+            if(to === 0 && this.hasSections) this.fixSections();
+            screen.sections.splice(to, 0, { id });
+        });
         return id;
     }
 
@@ -314,14 +325,20 @@ class EditorDraft {
     }
 
     moveSectionBy(id, step) {
-        const index = this.sectionIds.indexOf(id);
-        const to = index + step;
+        const to = this.sectionIds.indexOf(id) + step;
         if(to < 0 || to >= this.screen.sections.length) return null;
+        this.moveSection(id, to);
+        return { index: to };
+    }
+
+    /** index 는 그 구역을 뺀 자리 */
+    moveSection(id, index) {
+        const from = this.sectionIds.indexOf(id);
+        if(from === index) return;
         this.change((screen) => {
             this.fixSections();
-            screen.sections.splice(to, 0, ...screen.sections.splice(index, 1));
+            screen.sections.splice(index, 0, ...screen.sections.splice(from, 1));
         });
-        return { index: to };
     }
 
     /* 저장 */

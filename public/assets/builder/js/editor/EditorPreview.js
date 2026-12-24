@@ -3,8 +3,8 @@
  * 블록의 settings 만 바뀌면 그 블록의 조각만 받아 갈아 끼우고, 나머지는 다시 읽는다. iframe 안의 누르기는 블록 고르기로 쓴다.
  */
 class EditorPreview {
-    constructor({ frame, note, info, text, onPick, onReload }) {
-        Object.assign(this, { frame, note, info, text, onPick, onReload });
+    constructor({ frame, note, info, text, onPick, onReload, onDraw = () => {} }) {
+        Object.assign(this, { frame, note, info, text, onPick, onReload, onDraw });
         this.stage = frame.parentElement;
         this.draftId = null;
         this.width = 1280;
@@ -12,6 +12,10 @@ class EditorPreview {
         this.isLoading = false;
         // 읽는 동안 초안이 또 바뀌었다
         this.isStale = false;
+        // 화면에 블록이 그려져 있다. 오류 화면이면 false
+        this.isDrawn = false;
+        // 끄는 동안에는 다시 읽지 않는다
+        this.isHeld = false;
         // 다시 읽은 횟수. 읽기 전에 요청한 조각을 새 화면에 넣지 않는다
         this.turn = 0;
         this.requests = {};
@@ -37,15 +41,28 @@ class EditorPreview {
     }
 
     reload() {
-        if(this.isLoading) {
+        if(this.isLoading || this.isHeld) {
             this.isStale = true;
             return;
         }
         this.isLoading = true;
+        this.isDrawn = false;
         this.turn++;
         this.scroll = this.document?.defaultView.scrollY ?? 0;
         // src 를 바꾸면 창의 뒤로 가기에 쌓인다
         this.frame.contentWindow.location.replace(this.getUrl(this.info.method));
+    }
+
+    /** 미리보기에서 누르고 있는 동안 화면이 바뀌면 손을 뗀 것을 모른다. release() 까지 다시 읽기를 미룬다 */
+    hold() {
+        this.isHeld = true;
+    }
+
+    release() {
+        this.isHeld = false;
+        if(!this.isStale || this.isLoading) return;
+        this.isStale = false;
+        this.reload();
     }
 
     /** 같은 출처의 화면만 읽을 수 있다. 오류 화면이면 null */
@@ -62,7 +79,7 @@ class EditorPreview {
         // 처음의 빈 문서
         if(page?.URL === 'about:blank') return;
         this.isLoading = false;
-        if(this.isStale) {
+        if(this.isStale && !this.isHeld) {
             this.isStale = false;
             this.reload();
             return;
@@ -73,7 +90,9 @@ class EditorPreview {
             return;
         }
         this.setNote(this.draftId === null ? 'note_file' : 'note_draft');
-        ['click', 'auxclick', 'submit', 'dragstart'].forEach((name) => page.addEventListener(name, (event) => this.block(event), true));
+        this.isDrawn = true;
+        ['click', 'auxclick', 'submit', 'dragstart'].forEach((name) => page.addEventListener(name, (event) => this.block(event), { capture: true }));
+        this.onDraw();
         page.defaultView.scrollTo({ top: this.scroll, behavior: 'instant' });
         this.mark(false);
     }
@@ -84,11 +103,15 @@ class EditorPreview {
         event.stopImmediatePropagation();
         // iframe 의 요소는 이 창의 Element 가 아니다
         if(event.type !== 'click' || !event.target.closest) return;
-        const block = event.target.closest('[data-block-id], main [data-widget]');
-        const section = event.target.closest('[data-section]');
-        if(block) this.onPick({ type: 'widget', id: block.dataset.blockId ?? block.dataset.widget });
-        else if(section) this.onPick({ type: 'section', id: section.dataset.section });
-        else this.onPick({ type: 'screen', id: '' });
+        this.onPick(this.read(event.target));
+    }
+
+    /** 이 요소가 든 블록이나 구역 */
+    read(target) {
+        const block = target.closest?.('[data-block-id], main [data-widget]');
+        const section = target.closest?.('[data-section]');
+        if(block) return { type: 'widget', id: block.dataset.blockId ?? block.dataset.widget };
+        return section ? { type: 'section', id: section.dataset.section } : { type: 'screen', id: '' };
     }
 
     setNote(name, canReload = false) {
@@ -176,6 +199,43 @@ class EditorPreview {
         const view = page.defaultView;
         // scrollIntoView 는 편집 화면까지 움직인다
         if(isScrolled && (top < 0 || bottom > view.innerHeight)) view.scrollBy({ top: top - Math.max(80, (view.innerHeight - (bottom - top)) / 2), behavior: 'instant' });
+    }
+
+    /* 끌 때 쓰는 좌표 (EditorDrag) */
+
+    /** 줄여 보이는 배율 */
+    get scale() {
+        return this.frame.getBoundingClientRect().width / this.frame.offsetWidth;
+    }
+
+    /** 미리보기 안의 좌표를 편집 화면의 좌표로 */
+    toScreen({ x, y }) {
+        const { left, top } = this.frame.getBoundingClientRect();
+        return { x: left + x * this.scale, y: top + y * this.scale };
+    }
+
+    /** 보이는 구역·블록의 상자와, 블록이 없을 때 선을 그릴 곳(end). 모두 편집 화면의 좌표. 그린 화면이 없으면 null */
+    getLayout() {
+        if(!this.isDrawn || this.frame.hidden) return null;
+        const page = this.document;
+        const toBox = (node) => {
+            const box = node.getBoundingClientRect();
+            const { x: left, y: top } = this.toScreen({ x: box.left, y: box.top });
+            const { x: right, y: bottom } = this.toScreen({ x: box.right, y: box.bottom });
+            return { left, top, right, bottom };
+        };
+        // 이 기기에서 숨긴 블록은 크기가 없다
+        const collect = (selector, getId) => [...page.querySelectorAll(selector)].map((node) => ({ id: getId(node), section: node.closest('[data-section]')?.dataset.section, ...toBox(node) })).filter(({ left, top, right, bottom }) => right > left && bottom > top);
+        const drawn = collect('[data-block-id]', (node) => node.dataset.blockId);
+        // 첫 저장 전의 화면에는 data-block-id 가 없다
+        const blocks = drawn.length ? drawn : collect('main [data-widget]', (node) => node.dataset.widget);
+        const { left, right, bottom } = toBox(page.querySelector('[data-widgets-empty]') ?? page.querySelector('main') ?? page.body);
+        return { sections: collect('[data-section]', (node) => node.dataset.section), blocks, end: { left, right, top: bottom, bottom } };
+    }
+
+    /** distance 는 편집 화면에서 보이는 길이 */
+    scrollBy(distance) {
+        if(distance && this.isDrawn) this.document.defaultView.scrollBy({ top: distance / this.scale, behavior: 'instant' });
     }
 
     /* 기기 폭 */

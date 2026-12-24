@@ -26,6 +26,8 @@ class EditorTree {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'btn btn-sm btn-outline-primary';
+            // 끌어서도 넣는다 (EditorDrag)
+            button.dataset.add = name;
             button.append(...Object.entries({ strong: title, small: description }).map(([tag, textContent]) => Object.assign(document.createElement(tag), { textContent })));
             button.addEventListener('click', () => this.add(name));
             return button;
@@ -59,6 +61,11 @@ class EditorTree {
         }
         const widget = this.draft.widget(id);
         return `${this.blockTitle(widget.component)}: ${this.getText(widget) || this.text.untitled}`;
+    }
+
+    /** 새로 넣을 것의 이름 */
+    getNewName(name) {
+        return name === 'section' ? this.text.add_section : this.blockTitle(name);
     }
 
     getNumber(section) {
@@ -158,13 +165,22 @@ class EditorTree {
         event.preventDefault();
     }
 
-    add(name) {
+    canAdd(name) {
+        return name === 'section' ? this.draft.canAddSection : this.draft.canAdd;
+    }
+
+    announceLimit() {
+        this.announce(this.fill('limit', { n: EditorDraft.MAX_ITEMS }), true);
+    }
+
+    /** place 는 끌어 놓은 자리 {section, index}. 없으면 고른 것의 뒤 */
+    add(name, place = null) {
         const isSection = name === 'section';
         const { type, id: selected } = this.selection;
         const near = type === 'widget' ? this.draft.sectionOf(this.draft.widget(selected)) : selected;
-        const id = isSection ? this.draft.addSection(near) : this.draft.addWidget(name, this.draft.blocks[name].sample, this.selection);
+        const id = isSection ? this.draft.addSection(near, place?.index) : this.draft.addWidget(name, this.draft.blocks[name].sample, this.selection, place);
         if(!id) {
-            this.announce(this.fill('limit', { n: EditorDraft.MAX_ITEMS }), true);
+            this.announceLimit();
             return;
         }
         const selection = { type: isSection ? 'section' : 'widget', id };
@@ -183,7 +199,26 @@ class EditorTree {
         const { type, id } = this.selection;
         if(type === 'screen') return;
         const isMoved = type === 'section' ? this.draft.moveSectionBy(id, step) : this.draft.moveWidgetBy(id, step);
-        this.announce(isMoved ? this.fill('live_moved', { name: this.getName(this.selection), place: this.getPlace(this.find(this.selection)) }) : this.text.live_edge);
+        if(isMoved) this.announceMoved();
+        else this.announce(this.text.live_edge);
+    }
+
+    announceMoved() {
+        this.announce(this.fill('live_moved', { name: this.getName(this.selection), place: this.getPlace(this.find(this.selection)) }));
+    }
+
+    /** 끌어 놓음. source 는 옮길 것 {type, id} 이나 새로 넣을 것 {name}. 버튼·키보드와 같은 초안의 함수를 부른다 */
+    drop({ type, id, name }, place) {
+        if(name) {
+            this.add(name, place);
+            return;
+        }
+        if(type === 'section') this.draft.moveSection(id, place.index);
+        else this.draft.moveWidget(id, place.section, place.index);
+        // 고른 것이 그대로면 속성의 칸을 새로 만들지 않는다
+        if(this.selection.type === type && this.selection.id === id) this.focus();
+        else this.select({ type, id }, true);
+        this.announceMoved();
     }
 
     duplicate() {
@@ -191,7 +226,7 @@ class EditorTree {
         if(type !== 'widget') return;
         const copy = this.draft.duplicateWidget(id);
         if(!copy) {
-            this.announce(this.fill('limit', { n: EditorDraft.MAX_ITEMS }), true);
+            this.announceLimit();
             return;
         }
         const name = this.getName(this.selection);

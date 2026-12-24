@@ -524,7 +524,7 @@ function startPageEditor() {
 
     const draft = new EditorDraft({ request, blocks: info.blocks, onEvent: (name, ...values) => handlers[name](...values) });
     const images = new EditorImage({ info, text, announce, root });
-    const preview = new EditorPreview({ frame: get('frame'), note: get('preview-note'), info, text, onPick: (selection) => pick(selection), onReload: () => preview.show(draft.info.draft_id) });
+    const preview = new EditorPreview({ frame: get('frame'), note: get('preview-note'), info, text, onPick: (selection) => pick(selection), onReload: () => preview.show(draft.info.draft_id), onDraw: () => drag.watchPreview() });
     const tree = new EditorTree({
         root: get('tree'), tools: root, adder: get('add'), draft, text, announce,
         onSelect: (selection) => {
@@ -540,6 +540,8 @@ function startPageEditor() {
     });
     const panel = new EditorPanel({ root: get('panel'), title: get('panel-title'), draft, fields: info.fields, text, announce, choices: { ...info.choices, site: info.site }, getName: (selection) => tree.getName(selection), images });
 
+    const drag = new EditorDrag({ root, tree, preview, draft });
+
     /** 미리보기에서 누름. 초점을 구조로 옮겨 단축키가 이어지게 한다 */
     function pick(selection) {
         // 아직 저장되지 않은 지우기 뒤에는 미리보기에만 남은 블록이 있다
@@ -549,6 +551,7 @@ function startPageEditor() {
     const handlers = {
         open() {
             body.inert = false;
+            drag.cancel();
             images.cancel();
             tree.select({ type: 'screen', id: '' });
             preview.show(draft.info.draft_id);
@@ -559,6 +562,7 @@ function startPageEditor() {
             // 고른 것이 그대로면 칸을 새로 만들지 않는다. 치던 칸이 사라진다
             if(tree.selection.type !== type || tree.selection.id !== id) tree.select(tree.selection);
             else panel.refresh();
+            drag.check();
         },
         saved(before, after) {
             panel.refresh();
@@ -705,7 +709,7 @@ function startPageEditor() {
     // 좁은 창에서는 PC 화면의 글자가 읽히지 않게 작다
     if(window.innerWidth < 992) root.querySelector('[data-device="375"]').click();
     openDraft();
-    return { draft, tree, preview, panel, images };
+    return { draft, tree, preview, panel, images, drag };
 }
 
 document.addEventListener('DOMContentLoaded', startPageEditor);
