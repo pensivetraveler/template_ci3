@@ -196,7 +196,7 @@ class ResourceCheckerTest extends TestCase
         require_once BASEPATH.'libraries/Form_validation.php';
         require_once APPPATH.'libraries/MY_Form_validation.php';
         $missing = array_filter(Resource_checker::CALLABLES['rules'], function ($name) { return !method_exists('MY_Form_validation', $name); });
-        $this->assertSame(['is_array', 'trim', 'min', 'max', 'dropzone_required', 'required_if_article_file_empty'], array_values($missing));
+        $this->assertSame(['is_array', 'trim', 'dropzone_required', 'required_if_article_file_empty'], array_values($missing));
         foreach (['run', 'set_rules', 'set_data', 'set_message', 'reset_validation', 'addMethod', 'error_array', 'get_error_msg', 'set_value', '__call', '__construct'] as $name) {
             $this->assertTrue(method_exists('MY_Form_validation', $name), $name);
             $issues = $this->check($this->form(['rules' => 'trim|'.$name]));

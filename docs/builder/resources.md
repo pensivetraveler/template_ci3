@@ -169,7 +169,7 @@ php index.php module/cli resource_check admin json > check.json
 
 | 자리 | 부르는 곳 | 목록 | 템플릿의 이름 |
 |---|---|---|---|
-| 칸의 `rules` | CI `Form_validation::_execute()`. 모르는 규칙과 같은 이름의 PHP 함수가 있으면 **요청 값을 넣어** 부른다. `callback_x` 는 컨트롤러의 `x()` | `rules` | CI·`MY_Form_validation` 의 규칙, `trim`·`min`·`max`, 화면 JS 에만 있는 파일 칸 규칙 둘 |
+| 칸의 `rules` | CI `Form_validation::_execute()`. 모르는 규칙과 같은 이름의 PHP 함수가 있으면 **요청 값을 넣어** 부른다. `callback_x` 는 컨트롤러의 `x()` | `rules` | CI·`MY_Form_validation` 의 규칙, `trim`, 화면 JS 에만 있는 파일 칸 규칙 둘 |
 | `option_type: custom` 의 `option_data.method`·`params` | `getOptions()` 의 `call_user_func_array` | `functions` | `get_lang_options` |
 | `option_type: model` 의 `method`·`params` | `getOptions()`. 모델의 메서드 | `model_methods` | `getList`·`getBigCfgList`·`getBigCodeList`·`getParentList` |
 | `option_type: method` 의 `method`·`params` | `getOptions()`. 컨트롤러의 메서드(`protected` 도) | `controller_methods` | `getClassList` |

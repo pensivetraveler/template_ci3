@@ -41,9 +41,9 @@ class Resource_checker
             'less_than', 'less_than_equal_to', 'in_list', 'is_natural', 'is_natural_no_zero', 'valid_base64', 'prep_url', 'strip_image_tags', 'encode_php_tags', 'is_array',
             // MY_Form_validation (config 'regexp' 의 이름은 checkRules 가 더한다)
             'strong_password', 'required_if', 'check_conditions', 'edit_unique', 'required_mod', 'required_if_value', 'required_if_empty_data', 'required_if_empty_file',
-            'is_numeric', 'valid_youtube', 'max_files', 'do_nothing', 'password_matches', 'alpha_uppercase', 'concat',
-            // PHP 함수. min·max 의 뜻은 화면 JS 에 있다
-            'trim', 'min', 'max',
+            'is_numeric', 'valid_youtube', 'max_files', 'do_nothing', 'password_matches', 'alpha_uppercase', 'concat', 'min', 'max',
+            // PHP 함수
+            'trim',
             // 화면 JS 에만 있는 규칙(파일 칸). 서버에서는 값이 비어 있어 실행되지 않는다
             'dropzone_required', 'required_if_article_file_empty',
         ],
