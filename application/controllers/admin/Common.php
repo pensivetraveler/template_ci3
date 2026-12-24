@@ -33,8 +33,9 @@ class Common extends MY_Builder_WEB
             if(!in_array($userCd, $allowed, true)) $valid = false;
 
             if(!$valid) {
-                // 세션은 사용자 페이지와 함께 쓴다. 회원이 관리자 주소를 여는 것만으로 로그아웃되지 않게 첫 화면으로 보낸다
-                if(web_auth_enabled()) $this->denyScreen('', base_url(), 403);
+                // 세션은 사용자 페이지와 함께 쓴다. 회원이 관리자 주소를 여는 것만으로 로그아웃되지 않게 첫 화면으로 보낸다.
+                // 첫 주소가 관리자 화면인 프로젝트(default_platform)는 되돌아오므로 전처럼 로그아웃한다
+                if(web_auth_enabled() && $this->router->routes['default_platform'] !== $this->flag) $this->denyScreen('', base_url(), 403);
                 $this->destroyUserData();
                 $this->denyScreen('', base_url($this->noLoginRedirect), 403);
             }

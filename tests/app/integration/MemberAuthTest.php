@@ -198,6 +198,23 @@ class MemberAuthTest extends ApiTestCase
         $this->assertStringNotContainsString('/admin', self::location($response));
         // 주소를 여는 것만으로 사용자 페이지에서 로그아웃되지 않는다
         $this->assertSame(200, self::open('/myinfo', $client)->status);
+
+        // 첫 주소가 관리자 화면이면 서로 되돌려 보내지 않고 로그인 화면에서 끝난다
+        $file = APPPATH.'config/extra/custom_routes.php';
+        $source = file_get_contents($file);
+        try {
+            file_put_contents($file, str_replace("\$route['default_platform'] = 'web';", "\$route['default_platform'] = 'admin';", $source, $count));
+            $this->assertSame(1, $count);
+            $path = '/dashboard';
+            for ($i = 0; $i < 5 && $path !== ''; $i++) {
+                $response = self::open($path, $client);
+                $path = (string)parse_url(self::location($response), PHP_URL_PATH);
+            }
+            $this->assertSame(['', 200], [$path, $response->status]);
+            $this->assertStringContainsString('name="password"', $response->body);
+        } finally {
+            file_put_contents($file, $source);
+        }
     }
 
     /** 메뉴 권한 행을 회원 등급에 주어도 관리자 API 는 열리지 않는다 */
