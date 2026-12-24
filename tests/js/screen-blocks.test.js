@@ -152,13 +152,14 @@ function openFormModal() {
 }
 
 test('저장 중에 닫은 모달 폼은 화면을 옮기지 않고, 저장이 끝난 뒤에 바뀌었다고 알린다. 실패만 알림창을 띄운다', () => {
-    for(const [state, args, changed] of [['done', [{ data: [{ redirect_to: '/x' }] }], true], ['fail', [{ status: 422, responseJSON: { errors: [] } }], false]]) {
+    for(const [state, args, changed] of [['done', [{ data: [{ redirect_to: '/x' }] }], true], ['fail', [{ status: 422, responseJSON: { errors: [{ param: 'a', msg: 'A 오류' }, { param: 'b', msg: 'B 오류' }] } }], false]]) {
         const { BuilderModal, request, alerts, moves, result } = openFormModal();
         BuilderModal.close();
         assert.strictEqual(result(), undefined, '저장이 끝나기 전에는 알리지 않는다');
         request.settle(state, ...args);
         alerts.forEach((alert) => alert.callback?.());
         assert.deepStrictEqual([alerts.length, moves, result()], [changed ? 0 : 1, [], { changed }]);
+        if(!changed) assert.strictEqual(alerts[0].text, 'A 오류\nB 오류');
     }
 });
 

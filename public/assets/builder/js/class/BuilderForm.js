@@ -235,10 +235,16 @@ class BuilderForm {
             error: (jqXHR) => {
                 console.warn(jqXHR.responseJSON);
                 // 칸이 이미 없으므로 422 도 알림으로. 말없이 두면 저장된 줄 안다
-                if(this.isDestroyed) showAlert({ type: 'warning', text: getAjaxErrorMessage(jqXHR) });
+                if(this.isDestroyed) showAlert({ type: 'warning', text: this.getErrorText(jqXHR) });
                 else error(jqXHR);
             },
         }, query) ?? this.saving;
+    }
+
+    /** 칸에 표시할 수 없을 때의 문구. 422 는 칸마다의 서버 문구를 줄로 잇는다 */
+    getErrorText(jqXHR) {
+        const messages = jqXHR.status === 422 ? (jqXHR.responseJSON?.errors ?? []).map((error) => error.msg).filter(Boolean) : [];
+        return messages.length ? messages.map((message) => getLocale(message, common.LOCALE)).join('\n') : getAjaxErrorMessage(jqXHR);
     }
 
     /** 저장 실패: 422 는 칸마다 서버 문구를 표시하고, 나머지는 알림으로 보여 준다 */

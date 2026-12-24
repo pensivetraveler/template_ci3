@@ -55,7 +55,7 @@
 
 			<?php if(isset($approvalPendingCount)): ?>
 			<!-- Signup Approval -->
-			<li class="nav-item">
+			<li class="nav-item position-relative">
 				<a
 						class="nav-link btn btn-text-secondary rounded-pill btn-icon"
 						id="nav-user-approvals"
@@ -63,10 +63,10 @@
 						title="<?=html_escape(lang('Signup Approval Pending'))?> <?=$approvalPendingCount?>"
 						aria-label="<?=html_escape(lang('Signup Approval Pending'))?> <?=$approvalPendingCount?>">
 					<i class="ri-user-add-line ri-22px"></i>
-					<?php if($approvalPendingCount > 0): ?>
-					<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"><?=$approvalPendingCount > 99 ? '99+' : $approvalPendingCount?></span>
-					<?php endif; ?>
 				</a>
+				<?php if($approvalPendingCount > 0): // 버튼은 물결 효과 때문에 넘친 것을 자르므로 밖에 둔다 ?>
+				<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger mt-1 pe-none" aria-hidden="true"><?=$approvalPendingCount > 99 ? '99+' : $approvalPendingCount?></span>
+				<?php endif; ?>
 			</li>
 			<!--/ Signup Approval -->
 			<?php endif; ?>

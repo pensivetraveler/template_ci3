@@ -1152,3 +1152,18 @@ body[data-class="system"] .form-input_text-base:read-only,
     font-size: 0.8125rem;
 }
 
+/*********************************************
+    달력 블록(block.calendar)
+    반 너비로 놓으면 칸이 좁아 시각이 제목을 밀어낸다 → 월 모양에서는 제목만 보인다 (시각은 목록 모양에 있다)
+ *********************************************/
+[data-calendar="body"] {
+    container-type: inline-size;
+}
+[data-calendar="body"] .fc-daygrid-event {
+    overflow: hidden;
+}
+@container (max-width: 800px) {
+    [data-calendar="body"] .fc-daygrid-event .fc-event-time {
+        display: none;
+    }
+}
