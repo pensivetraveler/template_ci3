@@ -113,6 +113,20 @@ class ResourceExportCliTest extends TestCase
         $this->assertStringContainsString('"seo": {}', $after[1][1]);
     }
 
+    /** 메서드 설정이 통합형과 분할형에 나뉘어 있어도 빠지지 않는다 */
+    public function testMethodsInBothFormatsAreExported(): void
+    {
+        self::writeDemo('config/extra/web/resources/demoExport.php', "<?php\nreturn ['route' => ['methods' => ['list' => ['category' => 'list', 'access' => 'member'], 'edit' => ['category' => 'form', 'access' => 'member']]], 'methods' => ['edit' => ['form' => [['field' => 'subject']]]]];\n");
+        foreach (glob(APPPATH.'config/extra/web/*.php') as $path) $this->backup[$path] = file_get_contents($path);
+        $file = APPPATH.'config/extra/web/web_list_config.php';
+        file_put_contents($file, $this->backup[$file]."\n\$config['list_demo_export_list_config'] = [['field' => 'a']];\n\$config['tabs_demo_export_edit_config'] = ['one' => ['label' => 'b']];\n");
+
+        $this->assertSame([
+            'list' => ['list' => [['field' => 'a']]],
+            'edit' => ['form' => [['field' => 'subject']], 'tabs' => ['one' => ['label' => 'b']]],
+        ], $this->export('web demoExport')['resource']['methods']);
+    }
+
     /** 실행할 때 정해지는 값이 든 곳은 값을 내지 않고 위치만 알린다. 그 값이 없는 화면은 같은 파일이어도 나간다 */
     public function testComputedValuesAreNotExported(): void
     {

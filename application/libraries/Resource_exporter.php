@@ -36,6 +36,10 @@ class Resource_exporter
         $resource = [];
         foreach ($settings as $setting) {
             if($setting['path'][0] === 'methods' && isset($setting['path'][2])) $resource['methods'][$setting['path'][1]][$setting['path'][2]] = $setting['value'];
+            elseif($setting['path'] === ['methods'] && is_array($setting['value'])) {
+                // 다른 메서드의 설정이 분할형에도 있을 수 있다 (같은 설정이 둘이면 findSettings 가 멈춘다)
+                foreach ($setting['value'] as $method => $kinds) $resource['methods'][$method] = is_array($kinds) ? $kinds + ($resource['methods'][$method] ?? []) : $kinds;
+            }
             else $resource[$setting['path'][0]] = $setting['value'];
         }
 
@@ -89,14 +93,14 @@ class Resource_exporter
     {
         $settings = [];
 
-        [$data, $configKeys] = $this->loader->splitResource($class);
+        $file = APPPATH."config/extra/{$flag}/resources/{$class}.php";
+        $merged = is_file($file) ? $this->loader->readMergedFile($file) : null;
+        [$data, $configKeys] = $this->loader->splitResource($class, array_keys($merged['route']['methods'] ?? []));
         if(isset($data['route'])) $settings[] = $this->findSplitSetting($flag, ['route'], ['route_config', $this->loader->routeKey($class)], $data['route']);
         foreach ($configKeys as $key => $path) $settings[] = $this->findSplitSetting($flag, $path, [$key], $this->config[$key]);
         $settings = array_values(array_filter($settings));
 
-        $file = APPPATH."config/extra/{$flag}/resources/{$class}.php";
-        if(is_file($file)) {
-            $merged = $this->loader->readMergedFile($file);
+        if($merged !== null) {
             $conflicts = $this->loader->findSplitConflicts($class, $merged);
             if(count($conflicts)) throw new RuntimeException("{$class} is defined in both its merged file and split config: ".implode(', ', $conflicts));
             $code = file_get_contents($file);

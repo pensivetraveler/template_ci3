@@ -209,15 +209,16 @@ class Resource_loader
 
     /**
      * 분할형에 적힌 리소스 설정을 통합형과 같은 모양으로 모은다. loadMergedResources() 전에 부른다(형식 변환·내보내기).
+     * @param string[] $methods route 가 통합형에 있을 때 그 메서드 이름들
      * @return array [통합형 모양의 값, [설정 키 => 그 값의 통합형 위치](route 제외)]
      */
-    public function splitResource(string $class): array
+    public function splitResource(string $class, array $methods = []): array
     {
         $data = [];
         $configKeys = [];
         if($this->routeKey($class) !== '') $data['route'] = $this->routeEntry($class);
 
-        $methods = array_unique(array_merge(array_keys($data['route']['methods'] ?? []), self::ENTITY_KINDS));
+        $methods = array_unique(array_merge($methods, array_keys($data['route']['methods'] ?? []), self::ENTITY_KINDS));
         foreach (self::ENTITY_KINDS as $kind) {
             $key = $this->entityConfigName($kind, $class);
             if($this->CI->config->item($key) !== null) { $data[$kind] = $this->CI->config->item($key); $configKeys[$key] = [$kind]; }
