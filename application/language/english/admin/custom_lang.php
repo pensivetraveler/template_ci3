@@ -50,4 +50,10 @@ $lang['form_text'] = [
     'Board read_access' => 'Opening shows every shared article (share: Y) and its attachments on the site, including those already written.',
     'Board write_access' => 'Members can write only when reading is open too. Members can edit and delete only their own posts.',
     'Board comment_access' => 'Shown only when reading is open. Comments already written on the admin screen are shown too.',
+    'Product sale_status' => 'Only products on sale appear on the site. Sold out is shown when the stock is 0.',
+    'Product price' => 'VAT included.',
+    'Product variants' => 'Without options, keep one row with an empty name. Otherwise use one row per combination, such as "Red / L". Deleting a saved row takes effect at once.',
+    'Product images' => 'gif, jpg or png only. Deleting a saved row takes effect at once.',
+    'Product alt_text' => 'Read aloud to people who cannot see the image.',
+    'Product internal' => 'Visible to administrators only.',
 ];

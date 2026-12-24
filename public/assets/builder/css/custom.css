@@ -1167,3 +1167,11 @@ body[data-class="system"] .form-input_text-base:read-only,
         display: none;
     }
 }
+
+/* 페이지 폼의 리피터: 한 줄의 칸을 여러 열로 (form_base_group_repeater_manual.php) */
+.form-repeater-columns [data-repeater-item] > .col-sm-12 {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: 1rem;
+    margin-top: .5rem;
+}

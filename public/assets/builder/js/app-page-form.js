@@ -141,7 +141,7 @@ function preparePlugins(form) {
                         showSwalAlert({
                             type: 'delete',
                             callback: deleteRepeater,
-                            params: {repeater, deleteElement},
+                            params: [repeater, deleteElement],
                         })
                     }
                 },
@@ -935,6 +935,10 @@ function setFormListItemFile(field, item, identifier = '', context = common) {
 function setFormListItemThumbnail(field, item, identifier = '', context = common) {
     const url = context.CURRENT_URI;
     const fullItem = escapeHtml(JSON.stringify(item));
+    // 리피터 안에서는 줄을 지워 이미지를 뺀다 (deleteRepeater)
+    const button = field.group_attributes?.group_repeater ? '' : `<button class="btn btn-danger waves-effect p-1" type="button" data-action="delete-file" data-file-type="${escapeHtml(field.form_attributes.list_delete || field.field)}">
+                    <i class="ri-close-line ri-16px align-middle"></i>
+                </button>`;
     return `
         <div class="form-list-item d-flex align-items-start flex-column justify-content-center" data-identifier-val="${escapeHtml(identifier)}" data-full-item="${fullItem}">
             <div class="d-flex align-items-center justify-content-between w-100 mb-2">
@@ -944,9 +948,7 @@ function setFormListItemThumbnail(field, item, identifier = '', context = common
                         <span class="h6 mb-0 align-middle">${escapeHtml(item.orig_name)}</span>
                     </a>
                 </div>
-                <button class="btn btn-danger waves-effect p-1" type="button" data-action="delete-file" data-file-type="${escapeHtml(field.form_attributes.list_delete || field.field)}">
-                    <i class="ri-close-line ri-16px align-middle"></i>
-                </button>
+                ${button}
             </div>
             <div class="border rounded-3 overflow-hidden">
                 <img src="${escapeHtml(item.file_link)}" alt="${escapeHtml(item.orig_name)}" class="mw-100 not-draggable" draggable="false">
@@ -1482,7 +1484,7 @@ function removeManualRepeaterRow(row) {
     showSwalAlert({
         type: 'delete',
         callback: deleteRepeater,
-        params: {repeater: row, deleteElement: removeRow},
+        params: [row, removeRow],
     });
 }
 

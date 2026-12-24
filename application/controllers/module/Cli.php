@@ -196,6 +196,8 @@ class Cli extends Common
                 foreach ($items as $idx => $item) {
                     if(!is_array($item) || !is_string($item['field'] ?? null) || $item['field'] === '') continue;
                     if(in_array($item['type'] ?? '', ['common'], true)) continue;
+                    // 묶어 보내는 그룹(group[칸])은 다른 표의 줄이거나 컨트롤러가 다루는 값이다
+                    if(!empty($item['group_attributes']['envelope_name'])) continue;
                     if(in_array($item['filter_attributes']['type'] ?? '', ['like', 'date'], true)) continue;
                     // 확인 칸(password_confirm 등 matches[…])은 저장하지 않는 칸이다
                     if(preg_match('/(^|\|)(password_)?matches\[/', (string)($item['rules'] ?? ''))) continue;
