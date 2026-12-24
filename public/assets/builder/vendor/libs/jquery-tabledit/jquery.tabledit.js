@@ -24,6 +24,11 @@ if (typeof jQuery === 'undefined') {
 
         var $table = this;
 
+        // [template_ci3 수정] 칸의 글자를 HTML 로 이어 붙이므로 이스케이프한다 (엑셀 파일의 태그가 실행되던 것)
+        var escapeText = function(text) {
+            return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        };
+
         var defaults = {
             url: window.location.href,
             inputClass: 'form-control input-sm',
@@ -95,8 +100,8 @@ if (typeof jQuery === 'undefined') {
 
                     $td.each(function() {
                         // Create hidden input with row identifier.
-                        var span = '<span class="tabledit-span tabledit-identifier">' + $(this).text() + '</span>';
-                        var input = '<input class="tabledit-input tabledit-identifier" type="hidden" name="' + settings.columns.identifier[1] + '" value="' + $(this).text() + '" disabled>';
+                        var span = '<span class="tabledit-span tabledit-identifier">' + escapeText($(this).text()) + '</span>';
+                        var input = '<input class="tabledit-input tabledit-identifier" type="hidden" name="' + settings.columns.identifier[1] + '" value="' + escapeText($(this).text()) + '" disabled>';
 
                         // Add elements to table cell.
                         $(this).html(span + input);
@@ -119,7 +124,7 @@ if (typeof jQuery === 'undefined') {
                             }
 
                             // Create span element.
-                            var span = '<span class="tabledit-span">' + text + '</span>';
+                            var span = '<span class="tabledit-span">' + escapeText(text) + '</span>';
 
                             // Check if exists the third parameter of editable array.
                             if (typeof settings.columns.editable[i][2] !== 'undefined') {
@@ -139,7 +144,7 @@ if (typeof jQuery === 'undefined') {
                                 input += '</select>';
                             } else {
                                 // Create text input element.
-                                var input = '<input class="tabledit-input ' + settings.inputClass + '" type="text" name="' + settings.columns.editable[i][1] + '" value="' + $(this).text() + '" style="display: none;" disabled>';
+                                var input = '<input class="tabledit-input ' + settings.inputClass + '" type="text" name="' + settings.columns.editable[i][1] + '" value="' + escapeText($(this).text()) + '" style="display: none;" disabled>';
                             }
 
                             // Add elements and class "view" to table cell.
@@ -375,6 +380,11 @@ if (typeof jQuery === 'undefined') {
 
             if (result === false) {
                 return false;
+            }
+
+            // [template_ci3 수정] url: false 면 보내지 않고 화면의 값만 바꾼다 (전에는 표 내용을 지금 화면 주소로 POST)
+            if (settings.url === false) {
+                return true;
             }
 
             var jqXHR = $.post(settings.url, serialize, function(data, textStatus, jqXHR) {
