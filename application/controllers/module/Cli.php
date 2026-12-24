@@ -221,10 +221,20 @@ class Cli extends Common
             if(!preg_match('/^public_[a-z0-9_]+_config$/', (string)$name) || count(Public_reader::getSectionErrors($section))) continue;
             try {
                 $errors = $this->publicReader->getModelErrors($section);
+                // 쓰지 않는 기능의 표가 없는 것은 잘못이 아니다. 그 화면만 404 다
+                if(isset($errors['table'])) throw new RuntimeException($errors['table']);
                 $columns = $this->db->list_fields($this->{$section['model']}->table);
                 if(!$columns) throw new RuntimeException('no table or no database');
                 foreach (array_merge($section['fields'], array_keys($section['where'] ?? [])) as $field) {
                     if(!count($errors) && !in_array($field, $columns, true)) $errors[$field] = "'{$field}' is not in the table of {$section['model']}";
+                }
+                if(isset($section['has'])) {
+                    $child = $this->config->item('public_'.builder_config_name($section['has']['resource']).'_config');
+                    if(!is_array($child) || count(Public_reader::getSectionErrors($child))) $errors['has.resource'] = "'{$section['has']['resource']}' is not public";
+                    else {
+                        $this->load->model($child['model']);
+                        if(!in_array($section['has']['key'], $this->{$child['model']}->getRequestColumnList(), true)) $errors['has.key'] = "'{$section['has']['key']}' is not a column of {$child['model']}";
+                    }
                 }
                 // 마이그레이션을 실행하지 않은 DB 에서는 화면이 500 이 된다
                 $access = $section['access'] ?? null;
