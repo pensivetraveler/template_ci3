@@ -51,6 +51,19 @@ class AuthApiTest extends ApiTestCase
         $this->login($data['id'], $data['password']);
     }
 
+    /** 가입 폼에 없는 회원 칸은 요청 값으로 저장하지 않는다 */
+    public function testSignupIgnoresColumnsNotInForm(): void
+    {
+        $data = $this->signupData(['user_id' => 987654321, 'user_api_key' => str_repeat('a', 32), 'withdraw_yn' => 'Y', 'withdraw_dt' => '2026-01-01', 'del_yn' => 'Y']);
+        $response = (new ApiClient())->request('POST', '/api/auth/signup', $data, ['SIGNUP_USER_CD' => 'USR003']);
+
+        $this->assertSame(201, $response->status, $response->body);
+        $row = TestDb::row("SELECT user_id, user_api_key, withdraw_yn, withdraw_dt, del_yn FROM tbl_user WHERE id = '{$data['id']}'");
+        $this->assertNotSame('987654321', (string)$row['user_id']);
+        unset($row['user_id']);
+        $this->assertSame(['user_api_key' => null, 'withdraw_yn' => 'N', 'withdraw_dt' => null, 'del_yn' => 'N'], $row);
+    }
+
     public function testSignupRejectsMissingPasswordAndDuplicates(): void
     {
         $env = ['SIGNUP_USER_CD' => 'USR003'];

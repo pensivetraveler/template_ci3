@@ -237,8 +237,10 @@ class Auth extends Common
         // beforePost() 는 [$key, $data] 를 돌려준다. 저장은 파이프라인(executeAdd)을 거쳐 비밀번호 해시·FK 채우기를 적용
         // (예전 코드는 정의되지 않은 Model_Child 를 사용해 회원가입이 동작하지 않았다)
         list(, $dto) = $this->beforePost(0);
-        $dto[USER_CD_COLUMN_NAME] = $userCd; // 등급은 요청 값을 쓰지 않는다
-        $dto['approve_yn'] = $approveYn; // 승인 여부도
+        // 가입 폼에 없는 회원 칸(user_id·user_api_key·del_yn 등)과 등급·승인 여부는 요청 값을 쓰지 않는다. 이 컨트롤러는 formConfig 가 없어 beforePost 가 거르지 않는다
+        $formFields = array_column($this->config->item('form_signup_config') ?: [], 'field');
+        $dto = array_diff_key($dto, array_flip(array_diff(array_merge($this->Model->notNullList, $this->Model->nullList), $formFields)));
+        $dto = array_merge($dto, $this->defaultList);
         $this->executeAdd($dto, false);
 
         $this->loggingUserlog();
