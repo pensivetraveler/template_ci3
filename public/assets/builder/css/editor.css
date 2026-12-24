@@ -113,6 +113,23 @@
 .editor-images li span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-images li [aria-current] { box-shadow: inset 0 0 0 2px var(--bs-primary); }
 
+/* 사이트 공통 모양 (EditorSite.js) */
+.editor-site-item { display: block; width: 100%; padding: .5rem; border: 0; border-radius: .375rem; background: none; color: var(--bs-heading-color); font-size: .875rem; font-weight: 600; text-align: start; }
+.editor-site-item:hover { background: rgba(var(--bs-primary-rgb), .06); }
+.editor-site-item[aria-current="true"] { background: rgba(var(--bs-primary-rgb), .16); }
+.editor-site-item:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
+.editor-page { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem 0; font-size: .8125rem; color: #3b3b46; }
+.editor-page label { flex: none; }
+.editor-page select { max-width: 24rem; min-width: 0; background-color: #fff; }
+.editor-color { display: flex; gap: .375rem; }
+.editor-color [type="color"] { flex: none; width: 2.75rem; height: auto; padding: .25rem; }
+.editor-lengths { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; align-items: end; }
+.editor-contrast { margin: .25rem 0 0; font-size: .8125rem; color: #6b4a00; }
+.editor-contrast:empty { display: none; }
+.editor-reset { padding-inline: .25rem; text-transform: none; }
+.editor-closed { font-size: .8125rem; margin-bottom: 1rem; }
+.editor-closed ul { padding-inline-start: 1.25rem; overflow-wrap: anywhere; }
+
 /* 좁은 화면은 한 번에 한 곳만 */
 @media (max-width: 991.98px) {
     .editor-panes { display: flex; padding: .5rem .75rem; }

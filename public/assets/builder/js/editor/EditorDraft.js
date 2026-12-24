@@ -17,6 +17,8 @@ class EditorDraft {
     static RETRY = [3000, 10000, 30000];
     static HISTORY = 50;
     static MAX_ITEMS = 100;
+    /** 읽기 전의 값. 초안의 값(screen)이 다른 편집기는 이것과 merge·findErrors·findField·toJson·getFileName 을 바꾼다 (EditorSite.js) */
+    static EMPTY = { seo: {}, sections: [], widgets: [] };
 
     constructor({ request, blocks = {}, onEvent = () => {}, now = () => Date.now(), setTimer = (run, delay) => setTimeout(run, delay), clearTimer = (id) => clearTimeout(id) }) {
         Object.assign(this, { request, blocks, onEvent, now, setTimer, clearTimer });
@@ -24,7 +26,7 @@ class EditorDraft {
         this.timer = null;
         // 새로 읽거나 버리는 동안에는 저장하지 않는다
         this.isBusy = false;
-        this.reset({ draft_id: null, row_version: 0, screen: { seo: {}, sections: [], widgets: [] } });
+        this.reset({ draft_id: null, row_version: 0, screen: this.constructor.EMPTY });
         this.isOpen = false;
     }
 
@@ -422,7 +424,7 @@ class EditorDraft {
         if(response.status === 409 && type === 'conflict' && await this.acceptUnanswered()) return;
         if(response.status === 409) return this.stop(type === 'file_changed' ? type : 'conflict');
         if(response.status === 413) return this.stop('too_large');
-        if(response.status === 422) return this.stop('invalid', response.errors.map((error) => EditorDraft.findField(error, sent)));
+        if(response.status === 422) return this.stop('invalid', response.errors.map((error) => this.constructor.findField(error, sent)));
         if(response.status === 404 || response.status === 401) return this.stop('denied');
         if(response.status >= 500 || response.status === 200) return this.fail('server', sent);
         this.stop('refused');
@@ -433,7 +435,7 @@ class EditorDraft {
         const before = this.saved;
         this.setInfo(data);
         this.saved = data.screen;
-        this.screen = EditorDraft.merge(this.screen, sent, data.screen);
+        this.screen = this.constructor.merge(this.screen, sent, data.screen);
         this.problem = null;
         this.unanswered = [];
         this.failures = 0;
@@ -542,5 +544,9 @@ class EditorDraft {
     /** resource_export 의 화면 JSON 과 같은 모양. 아직 저장되지 않은 것도 넣는다 */
     toJson({ platform, class: name, method }) {
         return `${JSON.stringify({ format: 1, platform, class: name, method, base_hash: this.info.base_hash, screen: this.screen }, null, 4)}\n`;
+    }
+
+    getFileName({ platform, class: name, method }) {
+        return `${platform}-${name}-${method}.json`;
     }
 }

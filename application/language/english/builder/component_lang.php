@@ -9,6 +9,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  */
 $align = ['start' => 'Left', 'center' => 'Center', 'end' => 'Right'];
 
+// 위 메뉴·바닥글의 링크 하나 (편집 화면의 "사이트 모양")
+$siteLink = ['text' => ['label' => 'Text'], 'url' => ['label' => 'Address'], 'new_tab' => ['label' => 'Open in a new window'], 'access' => ['label' => 'Who sees it']];
+
 $lang['component'] = [
     'block.text' => [
         'title' => 'Text',
@@ -94,8 +97,21 @@ $lang['component'] = [
             'back' => ['label' => 'Link back to the list'],
         ],
     ],
-    'block.site-menu' => ['title' => 'Top menu'],
-    'block.footer' => ['title' => 'Footer'],
+    'block.site-menu' => [
+        'title' => 'Top menu',
+        'props' => [
+            'logo' => ['label' => 'Logo image', 'help' => 'Leave it empty to show the site name as text.'],
+            'align' => ['label' => 'Place of the links', 'help' => 'For wide screens only. On narrow screens the links are behind a "Menu" button.', 'options' => $align],
+            'links' => ['label' => 'Links', 'help' => 'A link is not shown to visitors who cannot open its page. Example: signed-in visitors do not see the sign-in link. If the site does not use sign-in or sign-up, those links are not shown at all.', 'item' => 'Link', 'props' => $siteLink],
+        ],
+    ],
+    'block.footer' => [
+        'title' => 'Footer',
+        'props' => [
+            'html' => ['label' => 'Text', 'help' => 'Text for every page, such as the company name, address and contact.'],
+            'links' => ['label' => 'Links', 'help' => 'A link is not shown to visitors who cannot open its page. Example: signed-in visitors do not see the sign-in link. If the site does not use sign-in or sign-up, those links are not shown at all.', 'item' => 'Link', 'props' => $siteLink],
+        ],
+    ],
     'block.list' => ['title' => 'Table'],
     'block.filter' => ['title' => 'Search form'],
     'block.form' => ['title' => 'Form'],

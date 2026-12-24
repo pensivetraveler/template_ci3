@@ -1,8 +1,10 @@
 <?php
 /**
  * 편집 화면의 틀 (controllers/admin/PageEditor.php). 초안의 값은 여기서 그리지 않고 브라우저가 textContent·value 로 넣는다.
+ * $previewPages 는 사이트 공통 모양(traits/PageEditorSiteTrait.php)일 때만 있다: 구조 대신 고칠 곳의 목록, 미리볼 페이지 고르기
  * 동작: public/assets/builder/js/editor/
  */
+$isSite = isset($previewPages);
 $t = function (string $key) use ($text): string { return html_escape($text[$key]); };
 ?>
 <div class="page-editor" id="page-editor" data-pane="tree">
@@ -30,13 +32,17 @@ $t = function (string $key) use ($text): string { return html_escape($text[$key]
 
 	<div class="editor-panes btn-group btn-group-sm" role="group" aria-label="<?=$t('panes')?>">
 		<?php foreach (['tree', 'preview', 'panel'] as $name): ?>
-		<button type="button" class="btn btn-outline-secondary<?=$name === 'tree' ? ' active' : ''?>" data-pane-button="<?=$name?>" aria-pressed="<?=$name === 'tree' ? 'true' : 'false'?>"><?=$t("pane_{$name}")?></button>
+		<button type="button" class="btn btn-outline-secondary<?=$name === 'tree' ? ' active' : ''?>" data-pane-button="<?=$name?>" aria-pressed="<?=$name === 'tree' ? 'true' : 'false'?>"><?=$isSite && $name === 'tree' ? html_escape($text['site']['pane_tree']) : $t("pane_{$name}")?></button>
 		<?php endforeach; ?>
 	</div>
 
 	<div class="editor-body">
 		<section class="editor-side" aria-labelledby="editor-tree-title">
-			<h2 id="editor-tree-title"><?=$t('pane_tree')?></h2>
+			<h2 id="editor-tree-title"><?=$isSite ? html_escape($text['site']['pane_tree']) : $t('pane_tree')?></h2>
+<?php if($isSite): ?>
+			<ul class="editor-tree" id="editor-tree" aria-labelledby="editor-tree-title"></ul>
+			<p class="editor-help"><?=html_escape($text['site']['scope'])?></p>
+<?php else: ?>
 			<ul class="editor-tree" id="editor-tree" role="tree" aria-labelledby="editor-tree-title" aria-describedby="editor-tree-help"></ul>
 			<div class="editor-tools" role="group" aria-label="<?=$t('tools')?>">
 				<button type="button" class="btn btn-sm btn-outline-secondary" data-editor="up"><?=$t('up')?></button>
@@ -47,8 +53,20 @@ $t = function (string $key) use ($text): string { return html_escape($text[$key]
 			<p class="editor-help" id="editor-tree-help"><?=$t('tree_help')?></p>
 			<h2 id="editor-add-title"><?=$t('add')?></h2>
 			<div class="editor-add" id="editor-add" role="group" aria-labelledby="editor-add-title"></div>
+			<p class="editor-help mt-4"><?=$t('site_hint')?> <a href="<?=html_escape(base_url('admin/pageEditor?class=_site'))?>"><?=html_escape($text['site']['title'])?></a></p>
+<?php endif; ?>
 		</section>
 		<section class="editor-preview" aria-label="<?=$t('pane_preview')?>">
+<?php if($isSite): ?>
+			<div class="editor-page">
+				<label for="editor-page"><?=html_escape($text['site']['page'])?></label>
+				<select class="form-select form-select-sm" id="editor-page">
+					<?php foreach ($previewPages as $index => $page): ?>
+					<option value="<?=$index?>"><?=html_escape($page['title'])?></option>
+					<?php endforeach; ?>
+				</select>
+			</div>
+<?php endif; ?>
 			<p class="editor-preview-note" id="editor-preview-note"></p>
 			<div class="editor-stage" id="editor-stage"><iframe id="editor-frame" title="<?=$t('frame')?>" tabindex="-1"></iframe></div>
 		</section>

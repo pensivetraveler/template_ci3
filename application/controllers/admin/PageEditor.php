@@ -5,16 +5,19 @@ require_once __DIR__.'/Common.php';
 require_once APPPATH.'libraries/Resource_checker.php';
 require_once APPPATH.'libraries/Page_image.php';
 require_once APPPATH.'traits/PageEditorChoiceTrait.php';
+require_once APPPATH.'traits/PageEditorSiteTrait.php';
 
 /**
  * 시각 빌더의 편집 화면 (빌더-220, docs/builder/v6-visual-builder.md 2장·3-9)
  *  - /admin/pageEditor                          고칠 수 있는 사용자 페이지 목록
  *  - /admin/pageEditor?class=about&method=index 편집 화면. 초안은 브라우저가 /api/pageDrafts 로 읽고 저장한다
- * 편집 권한(canEditPage)이 없거나 편집기를 닫은 곳에서는 없는 주소와 같은 404 다. 로그인 화면으로 옮기지 않는다.
+ *  - /admin/pageEditor?class=_site             사이트 공통 모양: 토큰, 위 메뉴·바닥글 (traits/PageEditorSiteTrait.php)
+ * 편집 권한(canEditPage·canEditSite)이 없거나 편집기를 닫은 곳에서는 없는 주소와 같은 404 다. 로그인 화면으로 옮기지 않는다.
  */
 class PageEditor extends Common
 {
     use PageEditorChoiceTrait;
+    use PageEditorSiteTrait;
 
     private const PLATFORM = 'web';
 
@@ -24,6 +27,8 @@ class PageEditor extends Common
     private array $screens = [];
     /** 고칠 화면 'class/method'. 목록이면 '' */
     private string $screen = '';
+    /** 사이트 공통 모양을 고치는지 */
+    private bool $isSite = false;
 
     /** 관리자 설정·상수를 읽기 전에 본다. 뒤에서 끝내면 관리자 모양의 404 가 나와 없는 주소와 구별된다 */
     protected function loadConfigs($builderConfigs = []): void
@@ -34,7 +39,10 @@ class PageEditor extends Common
         $isList = $class === null && $method === null;
         $this->screen = $isList || !is_string($class) || !is_string($method) ? '' : "{$class}/{$method}";
 
-        $target = $isList ? (string)array_key_first($this->screens) : $this->screen;
+        $this->isSite = $class === Site_draft::NAME && $method === null;
+
+        $target = $isList || $this->isSite ? (string)array_key_first($this->screens) : $this->screen;
+        if($this->isSite && (!$this->canEditSite() || !count($this->getPreviewPages()))) $this->denyEditor();
         if($this->router->method !== 'index' || $this->uri->total_rsegments() > 2 || !isset($this->screens[$target]) || !$this->canEditPage(self::PLATFORM, ...explode('/', $target))) $this->denyEditor();
 
         parent::loadConfigs($builderConfigs);
@@ -77,7 +85,8 @@ class PageEditor extends Common
     public function index()
     {
         $this->titleList[] = 'Page Editor';
-        if($this->screen === '') $this->viewScreens();
+        if($this->isSite) $this->viewSite();
+        elseif($this->screen === '') $this->viewScreens();
         else $this->viewEditor();
     }
 
@@ -90,36 +99,50 @@ class PageEditor extends Common
             $row = $this->Model_Page_Draft->findScreen(self::PLATFORM, $class, $method);
             $list[] = ['title' => $this->getScreenTitle($screen), 'path' => $this->getScreenPath($screen), 'href' => $this->href.'?'.http_build_query(['class' => $class, 'method' => $method]), 'saved' => $row ? ($row->updated_dt ?? $row->created_dt) : null];
         }
-        $this->viewApp(['subPage' => 'builder/editor/screens', 'screens' => $list, 'text' => $this->lang->line('editor')]);
+        $row = $this->Model_Page_Draft->findScreen(...array_values(Site_draft::PLACE));
+        $site = ['href' => $this->href.'?'.http_build_query(['class' => Site_draft::NAME]), 'saved' => $row ? ($row->updated_dt ?? $row->created_dt) : null];
+        $this->viewApp(['subPage' => 'builder/editor/screens', 'screens' => $list, 'site' => count($this->getPreviewPages()) ? $site : null, 'text' => $this->lang->line('editor')]);
     }
 
     private function viewEditor(): void
     {
         [$class, $method] = explode('/', $this->screen);
+        $this->viewEditorFrame([
+            'class' => $class,
+            'method' => $method,
+            'api' => base_url('api/pageDrafts'),
+            'sample' => $this->getPreviewSample($this->screens[$this->screen]),
+            // 첫 저장 전에는 파일 화면을 띄운다. 편집자가 방문자와 다르게 보는 화면(비로그인 전용 등)은 띄우지 않는다
+            'isPublic' => ($this->screens[$this->screen]['access'] ?? null) === 'public',
+            'blocks' => $this->getBlockDefinitions(),
+            'fields' => $this->getScreenFields(),
+        ], [], ['screenTitle' => $this->getScreenTitle($this->screen), 'screenPath' => $this->getScreenPath($this->screen)]);
+    }
+
+    /**
+     * 편집 화면의 틀. 화면 편집과 사이트 공통 모양이 함께 쓴다
+     * @param array $info 브라우저의 common.EDITOR 에 더할 것 (class·method 는 미리보기로 띄우고 이미지를 올릴 화면)
+     * @param string[] $scripts 더 실을 js/editor 의 파일
+     */
+    private function viewEditorFrame(array $info, array $scripts, array $data): void
+    {
         $this->output->enable_profiler(false);
         $this->routeConfig['properties']['includes'] = ['header' => false, 'footer' => false, 'modalPrepend' => false, 'modalAppend' => false] + $this->routeConfig['properties']['includes'];
 
         $upload = $this->config->item('page_image_upload_config') ?: $this->config->item('thumbnail_upload_config');
         $this->addJsVars(['EDITOR' => [
             'platform' => self::PLATFORM,
-            'class' => $class,
-            'method' => $method,
-            'api' => base_url('api/pageDrafts'),
             'images' => base_url('api/pageImages'),
             'image' => ['max_bytes' => Page_image::maxBytes($upload), 'extensions' => Page_image::extensions($upload)],
             'site' => rtrim(base_url(), '/'),
-            'sample' => $this->getPreviewSample($this->screens[$this->screen]),
-            // 첫 저장 전에는 파일 화면을 띄운다. 편집자가 방문자와 다르게 보는 화면(비로그인 전용 등)은 띄우지 않는다
-            'isPublic' => ($this->screens[$this->screen]['access'] ?? null) === 'public',
-            'blocks' => $this->getBlockDefinitions(),
-            'fields' => $this->getScreenFields(),
+        ] + $info + [
             'choices' => ['pages' => $this->getLinkPages(), 'resources' => (object)$this->getPublicResources()],
         ]]);
         $this->addCSS[] = base_url('public/assets/builder/css/editor.css');
         $this->addJS['tail'][] = base_url('public/assets/builder/vendor/libs/quill/quill.js');
-        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorDrag', 'EditorImage', 'EditorList', 'EditorRichText', 'EditorLink', 'EditorData', 'EditorPanel'] as $name) $this->addJS['tail'][] = base_url("public/assets/builder/js/editor/{$name}.js");
+        foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorDrag', 'EditorImage', 'EditorList', 'EditorRichText', 'EditorLink', 'EditorData', 'EditorPanel', ...$scripts] as $name) $this->addJS['tail'][] = base_url("public/assets/builder/js/editor/{$name}.js");
 
-        $this->viewApp(['subPage' => 'builder/editor/index', 'screenTitle' => $this->getScreenTitle($this->screen), 'screenPath' => $this->getScreenPath($this->screen), 'text' => $this->lang->line('editor')]);
+        $this->viewApp(['subPage' => 'builder/editor/index', 'text' => $this->lang->line('editor')] + $data);
     }
 
     /** 화면의 제목, 없으면 메뉴가 부르는 이름. 어느 화면인지는 옆의 주소로 안다 */

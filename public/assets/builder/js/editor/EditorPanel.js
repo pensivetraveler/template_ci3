@@ -29,10 +29,14 @@ class EditorPanel {
         this.title.textContent = this.getName(selection);
         this.fields = [];
         this.parts = [];
-        const { type, id } = selection;
-        this.root.replaceChildren(...{ screen: () => this.makeScreen(), section: () => this.makeSection(id), widget: () => this.makeWidget(id) }[type]());
+        this.root.replaceChildren(...this.makeBody(selection));
         if(!this.root.childElementCount) this.root.append(this.make('p', 'form-text', this.text.no_fields));
         this.refresh(true);
+    }
+
+    /** 고른 것의 칸들 */
+    makeBody({ type, id }) {
+        return { screen: () => this.makeScreen(), section: () => this.makeSection(id), widget: () => this.makeWidget(id) }[type]();
     }
 
     makeScreen() {
@@ -51,6 +55,7 @@ class EditorPanel {
         const get = (name) => () => draft.section(id)?.[name];
         const list = Object.entries(this.definitions.section).filter(([, schema]) => schema.enum).map(([name, schema]) => this.makeField(name, schema, {
             label: text[`section_${name}`],
+            help: text[`section_${name}_help`],
             names: text.section_options[name],
             get: get(name),
             set: (value) => draft.setSection(id, name, value),
@@ -412,6 +417,11 @@ class EditorPanel {
         return `${this.text.error_value} (${message})`;
     }
 
+    /** 저장은 됐지만 확인할 것 한 줄 */
+    explainWarning({ path, message }) {
+        return `${path}: ${message}`;
+    }
+
     /** path 는 칸 안의 칸까지('items[2].title') */
     focus(prop = null, path = '') {
         const field = this.fields.find(({ name }) => name === prop);
@@ -432,7 +442,9 @@ class EditorPanel {
 /** 편집 화면을 시작한다. 이 파일은 편집 화면에만 실린다 (controllers/admin/PageEditor.php) */
 function startPageEditor() {
     const info = common.EDITOR;
-    const text = common.LOCALE.editor;
+    // 사이트 공통 모양의 편집(EditorSite.js)은 이 부분들과 문구 몇을 바꾼다
+    const { Draft, Tree, Preview, Panel, Drag } = { Draft: EditorDraft, Tree: EditorTree, Preview: EditorPreview, Panel: EditorPanel, Drag: EditorDrag, ...common.EDITOR_PARTS };
+    const text = { ...common.LOCALE.editor, ...(common.EDITOR_PARTS && common.LOCALE.editor.site) };
     const root = document.getElementById('page-editor');
     const get = (id) => document.getElementById(`editor-${id}`);
     // 읽기 전에 넣은 블록은 저장할 곳이 없다
@@ -522,10 +534,10 @@ function startPageEditor() {
 
     /* 부분들 */
 
-    const draft = new EditorDraft({ request, blocks: info.blocks, onEvent: (name, ...values) => handlers[name](...values) });
+    const draft = new Draft({ request, blocks: info.blocks, onEvent: (name, ...values) => handlers[name](...values) });
     const images = new EditorImage({ info, text, announce, root });
-    const preview = new EditorPreview({ frame: get('frame'), note: get('preview-note'), info, text, onPick: (selection) => pick(selection), onReload: () => preview.show(draft.info.draft_id), onDraw: () => drag.watchPreview() });
-    const tree = new EditorTree({
+    const preview = new Preview({ frame: get('frame'), note: get('preview-note'), info, text, onPick: (selection) => pick(selection), onReload: () => preview.show(draft.info.draft_id), onDraw: () => drag?.watchPreview() });
+    const tree = new Tree({
         root: get('tree'), tools: root, adder: get('add'), draft, text, announce,
         onSelect: (selection) => {
             tree.render(draft.problem?.fields);
@@ -538,9 +550,9 @@ function startPageEditor() {
             panel.focus();
         },
     });
-    const panel = new EditorPanel({ root: get('panel'), title: get('panel-title'), draft, fields: info.fields, text, announce, choices: { ...info.choices, site: info.site }, getName: (selection) => tree.getName(selection), images });
+    const panel = new Panel({ root: get('panel'), title: get('panel-title'), draft, fields: info.fields, text, announce, choices: { ...info.choices, site: info.site }, getName: (selection) => tree.getName(selection), images });
 
-    const drag = new EditorDrag({ root, tree, preview, draft });
+    const drag = Drag && new Drag({ root, tree, preview, draft });
 
     /** 미리보기에서 누름. 초점을 구조로 옮겨 단축키가 이어지게 한다 */
     function pick(selection) {
@@ -551,7 +563,7 @@ function startPageEditor() {
     const handlers = {
         open() {
             body.inert = false;
-            drag.cancel();
+            drag?.cancel();
             images.cancel();
             tree.select({ type: 'screen', id: '' });
             preview.show(draft.info.draft_id);
@@ -562,7 +574,7 @@ function startPageEditor() {
             // 고른 것이 그대로면 칸을 새로 만들지 않는다. 치던 칸이 사라진다
             if(tree.selection.type !== type || tree.selection.id !== id) tree.select(tree.selection);
             else panel.refresh();
-            drag.check();
+            drag?.check();
         },
         saved(before, after) {
             panel.refresh();
@@ -603,7 +615,7 @@ function startPageEditor() {
         }else if(draft.info.draft_id !== null && draft.info.file_hash !== draft.info.base_hash) {
             showNotice('file', text.file_changed_note, []);
         }else if(draft.info.warnings.length) {
-            showNotice('warnings', fill('warnings', { n: draft.info.warnings.length }), [], 'warning', draft.info.warnings.map(({ path, message }) => `${path}: ${message}`));
+            showNotice('warnings', fill('warnings', { n: draft.info.warnings.length }), [], 'warning', draft.info.warnings.map((warning) => panel.explainWarning(warning)));
         }else{
             showNotice('', '', []);
         }
@@ -629,7 +641,7 @@ function startPageEditor() {
         const url = URL.createObjectURL(new Blob([draft.toJson(info)], { type: 'application/json' }));
         const link = document.createElement('a');
         link.href = url;
-        link.download = `${info.platform}-${info.class}-${info.method}.json`;
+        link.download = draft.getFileName(info);
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     }

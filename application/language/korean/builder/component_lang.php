@@ -9,6 +9,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  */
 $align = ['start' => '왼쪽', 'center' => '가운데', 'end' => '오른쪽'];
 
+// 위 메뉴·바닥글의 링크 하나 (편집 화면의 "사이트 모양")
+$siteLink = ['text' => ['label' => '글자'], 'url' => ['label' => '갈 주소'], 'new_tab' => ['label' => '새 창에서 열기'], 'access' => ['label' => '보일 사람']];
+
 $lang['component'] = [
     'block.text' => [
         'title' => '글',
@@ -94,8 +97,21 @@ $lang['component'] = [
             'back' => ['label' => '목록으로 돌아가는 링크'],
         ],
     ],
-    'block.site-menu' => ['title' => '위 메뉴'],
-    'block.footer' => ['title' => '바닥글'],
+    'block.site-menu' => [
+        'title' => '위 메뉴',
+        'props' => [
+            'logo' => ['label' => '로고 이미지', 'help' => '비우면 사이트 이름이 글자로 나옵니다.'],
+            'align' => ['label' => '링크의 자리', 'help' => '넓은 화면에서만 다릅니다. 좁은 화면에서는 "메뉴" 버튼 안에 있습니다.', 'options' => $align],
+            'links' => ['label' => '링크', 'help' => '방문자가 열 수 없는 페이지의 링크는 그 방문자에게 보이지 않습니다. 예: 로그인한 사람에게는 로그인 링크가 없습니다. 로그인이나 가입을 쓰지 않는 사이트에서는 그 링크가 나오지 않습니다.', 'item' => '링크', 'props' => $siteLink],
+        ],
+    ],
+    'block.footer' => [
+        'title' => '바닥글',
+        'props' => [
+            'html' => ['label' => '글', 'help' => '상호, 대표자, 주소, 연락처처럼 모든 페이지에 보일 글입니다.'],
+            'links' => ['label' => '링크', 'help' => '방문자가 열 수 없는 페이지의 링크는 그 방문자에게 보이지 않습니다. 예: 로그인한 사람에게는 로그인 링크가 없습니다. 로그인이나 가입을 쓰지 않는 사이트에서는 그 링크가 나오지 않습니다.', 'item' => '링크', 'props' => $siteLink],
+        ],
+    ],
     'block.list' => ['title' => '목록 표'],
     'block.filter' => ['title' => '검색 조건'],
     'block.form' => ['title' => '입력 폼'],
