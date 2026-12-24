@@ -38,6 +38,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 |     public: true 면 메뉴 권한을 검사하지 않는 플랫폼(/api/* 등)에도 연다. 없으면 그 경로는 404.
 |             관리자 경로(/admin/api/*)에서도 권한 검사를 건너뛴다
 |     web   : false 면 public 이어도 /api/* 에서는 닫는다 (관리자 경로에는 영향 없음)
+|             'member' 면 public 없이 /api/* 에서 로그인한 회원에게만 연다 (비로그인 401). 관리자 경로의 권한 검사는 그대로다.
+|             엔드포인트와 HTTP 메서드에 직접 적은 것만 열린다('*' 에 적으면 404 + error 로그). true·false·'member' 말고는 닫힌다
+|             회원에게는 메뉴 권한이 없다. 관리자 화면의 API 에 적지 말고 회원용 컨트롤러를 따로 만들어 본인 행만 다루게 한다 (docs/builder/api-hooks.md 8-3)
 |   resource   : 이 API 가 쓸 엔티티 설정 이름 (form·list·view, MY_Builder_API). 생략하면 API 클래스명.
 |                화면이 route 의 resourceConfig 로 다른 설정을 쓰면 API 도 같은 값을 준다 (예: users → myinfo)
 |

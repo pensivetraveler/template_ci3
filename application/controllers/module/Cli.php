@@ -90,6 +90,7 @@ class Cli extends Common
      *  - schema (Resource_checker): route·method·nav·form·list·filter·view·tabs·excel 설정의 키·타입·enum·구조 값·참조
      *  - route: admin 컨트롤러 파일이 없는 클래스 (warning)
      *  - 필드: 엔티티 설정의 field 가 API 컨트롤러 모델 테이블에 없음 (warning, DB 가 있을 때만)
+     *  - 공개 데이터(public): 칸이 모델·표에 없음 (error, DB 가 있을 때만)
      * 검사는 로더가 값을 고치기(normalizeConfigs) 전의 설정을 본다 — 예전 mode add·edit 를 경고하려고.
      */
     public function resource_check($flag = 'admin')
@@ -129,7 +130,7 @@ class Cli extends Common
             if(!in_array(strtolower($class), $controllers, true)) $problem('warning', 'route_config', "{$class}: controllers/{$flag}/".ucfirst($class).".php not found (the page returns 404 until it exists)");
         }
 
-        $issues = array_merge($issues, $this->modelFieldIssues($loader));
+        $issues = array_merge($issues, $this->modelFieldIssues($loader), $this->publicFieldIssues());
 
         $errors = array_filter($issues, function ($issue) { return $issue['level'] === 'error'; });
         foreach (['error', 'warning'] as $level) {
@@ -208,6 +209,30 @@ class Cli extends Common
         return $issues;
     }
 
+    /** 공개 데이터 설정의 칸이 모델과 표에 있는지. 없으면 화면이 그 리소스를 닫거나 조회가 실패하므로 error */
+    protected function publicFieldIssues(): array
+    {
+        $issues = [];
+        $this->load->library('public_reader', null, 'publicReader');
+        foreach ($this->config->config as $name => $section) {
+            // 섹션 자체의 잘못은 Resource_checker 가 알렸다
+            if(!preg_match('/^public_[a-z0-9_]+_config$/', (string)$name) || count(Public_reader::getSectionErrors($section))) continue;
+            try {
+                $errors = $this->publicReader->getModelErrors($section);
+                $columns = $this->db->list_fields($this->{$section['model']}->table);
+                if(!$columns) throw new RuntimeException('no table or no database');
+                foreach (array_merge($section['fields'], array_keys($section['where'] ?? [])) as $field) {
+                    if(!count($errors) && !in_array($field, $columns, true)) $errors[$field] = "'{$field}' is not in the table of {$section['model']}";
+                }
+            } catch (Throwable $e) {
+                $issues[] = ['level' => 'warning', 'config' => $name, 'path' => '', 'message' => 'column check skipped: '.$e->getMessage()];
+                continue;
+            }
+            foreach ($errors as $path => $message) $issues[] = ['level' => 'error', 'config' => $name, 'path' => $path, 'message' => $message];
+        }
+        return $issues;
+    }
+
     /* --------------------------------------------------------------- */
     /* 리소스 형식 변환                                                  */
     /*   php index.php module/cli resource_to_merged admin projects       */
@@ -242,6 +267,7 @@ class Cli extends Common
         foreach (Resource_loader::ENTITY_KINDS as $kind) {
             $key = $loader->entityConfigName($kind, $class);
             if($this->config->item($key) !== null) { $data[$kind] = $this->config->item($key); $configKeys[] = $key; }
+            if(!in_array($kind, Resource_loader::METHOD_KINDS, true)) continue;
             foreach ($methods as $method) {
                 $key = "{$kind}_".builder_config_name($class).'_'.builder_config_name($method).'_config';
                 if($this->config->item($key) !== null) { $data['methods'][$method][$kind] = $this->config->item($key); $configKeys[] = $key; }

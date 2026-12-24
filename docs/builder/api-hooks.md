@@ -739,7 +739,7 @@ $config['api_method_config'] = [
 | `limit` / `time` | int / 초(기본 3600) | `time` 초 동안 허용할 요청 수(`rest_enable_limits`) | 〃 → `_check_limit()` |
 | `level` | int | 필요한 API 키 레벨 | 〃 |
 | `resource` | 엔티티 설정 이름 | 이 API가 쓸 form·list·view 설정 이름(생략하면 API 클래스명). 화면이 route `resourceConfig`로 다른 설정을 쓰면 같은 값을 준다(예: `users` → `myinfo`) | `MY_Builder_API::__construct()` |
-| `permission` | `menu`·`mode`·`super`·`check`·`public` | 메뉴 권한 검사(`/admin/api/*`). `menu`: 연결할 메뉴 `class` 또는 `class/method`(생략하면 API 클래스명), `mode`: 검사할 권한 자리, `super`: 시스템 관리자만, `check: false`: 검사 생략, `public: true`: `/api/*`에도 열고 검사 생략 | `MY_Builder_API::checkApiPermission()` |
+| `permission` | `menu`·`mode`·`super`·`check`·`public`·`web` | 메뉴 권한 검사(`/admin/api/*`). `menu`: 연결할 메뉴 `class` 또는 `class/method`(생략하면 API 클래스명), `mode`: 검사할 권한 자리, `super`: 시스템 관리자만, `check: false`: 검사 생략, `public: true`: `/api/*`에도 열고 검사 생략, `web`: `false` 면 `/api/*`에서 닫음, `'member'` 면 로그인한 회원에게만 엶(8-3) | `MY_Builder_API::checkApiPermission()` |
 
 - 파일 위치: `custom_routes.php`의 `api_folders`에 있는 폴더마다 `config/extra/{폴더}/{폴더}_method_config.php`(`$config['{폴더}_method_config']`)를 둔다. 기본 `api` 폴더는 `config/extra/api/api_method_config.php`. API 폴더의 컨트롤러는 모두 `MY_Controller_API`를 상속하므로(빌더 기능이 필요하면 `MY_Builder_API`) 빌더를 쓰지 않는 API에도 적용된다.
 - 읽는 곳: `MY_Controller_API::applyApiMethodAuth()`(부모 생성자 전), `applyApiMethodFeatures()`(부모 생성자 후). 현재 요청에 적용된 값은 `$this->apiMethodFeature`에 있다.
@@ -754,7 +754,7 @@ $config['api_method_config'] = [
 
 `MY_Builder_API::_remap()`이 요청마다 부른다. 적용 플랫폼은 `$permissionFlags`(기본 `['admin']`, 즉 `/admin/api/*`).
 
-그 밖의 플랫폼(`/api/*` 등)은 `permission.public => true`로 연 API만 받고 나머지는 404다 (`MY_Builder_API::__construct()`). 템플릿에서 열린 API는 `auth`·`setup`뿐이다. 같은 컨트롤러가 두 경로로 열리므로, 공개하면 메뉴 권한 없이 호출된다는 점을 확인하고 연다.
+그 밖의 플랫폼(`/api/*` 등)은 `permission.public => true`나 `permission.web => 'member'`(8-3)로 연 API만 받고 나머지는 404다 (`MY_Builder_API::__construct()`). 템플릿에서 열린 API는 `auth`·`setup`뿐이다. 같은 컨트롤러가 두 경로로 열리므로, 공개하면 메뉴 권한 없이 호출된다는 점을 확인하고 연다.
 
 - 시스템 관리자가 아니면 자기보다 높은 회원 등급(코드 숫자가 작을수록 높음)을 저장할 수 없고(`checkUserGradeValue()`: 등록·수정·복제·엑셀 값), 그런 등급의 회원 행을 수정·삭제할 수 없다(`checkUserGradeTarget()`). 위반은 403 `reason=grade`. 등급 순서가 다른 프로젝트는 오버라이드한다.
 - 부모·자식 표의 수정 대상은 메인 행이 가리키는 행으로 정한다 (`executeModify()`). 본문의 `user_id` 같은 부모 키는 대상 지정에도 저장에도 쓰지 않는다.
@@ -778,7 +778,7 @@ $config['api_method_config'] = [
 | 1 | 시스템 관리자, 로그인 전 요청(auth `none` 엔드포인트), `permission.check === false`, `permission.public` | 통과 |
 | 2 | `permission.super`, 또는 연결된 메뉴가 `isSuper` | 시스템 관리자가 아니면 403 |
 | 3 | 연결된 메뉴 없음 | 관리자 등급(`is_admin`)만, 아니면 403 |
-| 4 | `CACHING_MENU=false`, 또는 메뉴 `isAuth=false` | 통과(화면과 같음) |
+| 4 | `CACHING_MENU=false`, 또는 메뉴 `isAuth=false` | 관리자 화면에 들어갈 수 있는 등급(`admin_base_config` 의 `allowedUserCds`)만 통과, 아니면 403 `reason=grade`(화면과 같음) |
 | 5 | 메뉴 권한 행 없음·숨김 | 403 |
 | 6 | 요청 권한 자리가 꺼짐(여럿이면 모두 꺼짐) | 403 |
 
@@ -805,6 +805,24 @@ $config['api_method_config'] = [
 - 범위 필드가 메인 Model 컬럼이 아니고 `Model_Parent`(join 한 부모 표) 컬럼이면 조회 조건은 `{부모 표}.col`로 붙는다(예: 관리자 목록을 `user_cd`로 나누기 → `user.user_cd`). 필드 이름은 `col` 그대로 주고, 저장 값 검사도 `col`로 한다.
 - 첫 인자가 식별자인 프로젝트 엔드포인트(예: `getDefaultStyle/{id}`)는 엔티티에서 `$scopeKeyEndpoints`에 추가한다.
 - 회사 컬럼이 없고 다른 키로 이어지는 엔티티(예: 로그 → `frame_id`)는 엔티티에서 `getDataScope()`를 오버라이드해 그 키의 허용 값을 반환한다.
+
+### 8-3. 회원 API (`permission.web: 'member'`)
+
+사용자 페이지의 회원이 쓰는 API 를 `/api/*` 에서 로그인한 회원에게만 연다(빌더-197). 비로그인은 401, 적지 않은 엔드포인트는 404.
+
+```php
+'myOrders' => [
+    'index'  => ['get'  => ['permission' => ['web' => 'member']]],
+    'cancel' => ['post' => ['permission' => ['web' => 'member']]],
+],
+```
+
+- **엔드포인트와 HTTP 메서드에 직접 적은 것만** 열린다. `'*'` 에 적으면 404 이고 error 로그가 남는다. 클래스 전체로 열면 물려받은 엔드포인트(삭제·내보내기·복제·선택지 …)까지 회원에게 열리기 때문이다.
+- `/api/*`(`web`)만 연다. `/admin/api/*` 의 메뉴 권한 검사는 그대로고 `/app/api/*` 등은 닫혀 있다.
+- 회원에게는 메뉴 권한이 없으므로 **행을 거르는 것은 컨트롤러 몫이다.** 관리자 화면의 API 에 적지 말고 회원용 컨트롤러를 따로 만들어 본인 행만 다루게 한다. `index` 의 GET 을 열면 목록과 단건이 함께 열린다.
+- `public: true` 와 함께 쓰지 않는다. `/api/*` 는 회원만 받지만 `public` 이 관리자 주소의 검사를 끈다.
+- `web` 의 값이 `true`·`false`·`'member'` 가 아니면 `public` 이어도 닫힌다.
+- `widgetData` 를 열면 블록이 놓인 화면과 블록이 가리키는 리소스 화면의 `access` 를 함께 본다. 둘 중 하나라도 열 수 없는 회원이면 404.
 
 ### form 설정 해석 (2026-10-26)
 

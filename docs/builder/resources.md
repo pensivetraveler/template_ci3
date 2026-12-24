@@ -60,7 +60,9 @@ return [
     'excel'  => [ /* = excel_projects_config  */ ],
     'tabs'   => [ /* = tabs_projects_config (폼 탭 정의, form.md 8-4) */ ],
 
-    'methods' => [                       // 메서드별 설정
+    'public' => [ /* = public_projects_config (web 만, 9장) */ ],
+
+    'methods' => [                       // 메서드별 설정 (public 은 적을 수 없다)
         'add' => ['form' => [ /* = form_projects_add_config */ ]],
     ],
 ];
@@ -73,7 +75,7 @@ return [
 | 통합형 | 들어가는 설정 키 |
 |---|---|
 | `route` | `route_config[{클래스}]` |
-| `form` / `list` / `filter` / `view` / `excel` / `tabs` | `{종류}_{builder_config_name(클래스)}_config` |
+| `form` / `list` / `filter` / `view` / `excel` / `tabs` / `public` | `{종류}_{builder_config_name(클래스)}_config` |
 | `methods[{메서드}][{종류}]` | `{종류}_{클래스}_{builder_config_name(메서드)}_config` |
 | `nav` | `{flag}_nav_menu` 안의 해당 클래스 항목 |
 
@@ -94,7 +96,7 @@ return [
 
 - **엔티티 단위로 한 형식만 쓴다.** 통합형 파일이 넣으려는 키(route, 엔티티 설정)가 분할형에 이미 있으면, 개발 환경(`ENVIRONMENT=development`)에서는 에러로 멈추고 그 밖에서는 error 로그를 남기고 통합형 파일을 건너뛴다. 섹션 일부만 나눠 쓰는 것은 허용하지 않는다.
 - 메뉴 트리에서 클래스를 참조하는 것(`['class' => 'projects']`)은 중복이 아니다.
-- 최상위 키는 `route`, `nav`, `form`, `list`, `filter`, `view`, `excel`, `tabs`, `methods`, `model`만 쓴다. 다른 키가 있으면 에러.
+- 최상위 키는 `route`, `nav`, `form`, `list`, `filter`, `view`, `excel`, `tabs`, `public`, `methods`, `model`만 쓴다. 다른 키가 있으면 에러.
 - 파일 이름이 클래스 이름이다(`projects.php` → `projects`).
 
 ## 6. 확인 명령
@@ -115,7 +117,7 @@ php index.php module/cli resource_check admin
 
 | 보는 것 | 무엇으로 | 수준 |
 |---|---|---|
-| `route_config`(route·methods), `{flag}_nav_menu`, `form_*`·`list_*`·`filter_*`·`view_*`·`tabs_*`·`excel_*_config` 의 **모르는 키·타입·enum** | 칸은 컴포넌트 schema `components/field._base.php`, 나머지는 `config/extra/builder/schemas/{route,nav,form,list,filter,view,tabs,excel}.php` | error |
+| `route_config`(route·methods), `{flag}_nav_menu`, `form_*`·`list_*`·`filter_*`·`view_*`·`tabs_*`·`excel_*`·`public_*_config` 의 **모르는 키·타입·enum** | 칸은 컴포넌트 schema `components/field._base.php`, 나머지는 `config/extra/builder/schemas/{route,nav,form,list,filter,view,tabs,excel,public}.php` | error |
 | **구조 값** — 뷰·경로 이름(type·subtype·group 뷰·list_type), 함수 이름(`render.callback`·`onclick.kind`·`onchange`·`change_after.callback`·option `method`·`script`·`perform`·버튼 `action`), 태그 이름(`help_block.tag`), HTML 속성 이름(`on*` 이벤트 속성은 거부) | schema 의 `pattern`·`enum` (`structure: true`) | error |
 | 없는 설정·필드 참조 — `formConfig`·`filterConfig`·`viewConfig`·`tabsConfig`·`resourceConfig` 가 가리키는 설정, `baseMethod`, `show_if_field`·`matches[x]`, 칸의 `tab`(탭 정의가 있을 때), 메뉴의 `class`·`method` | 같은 플랫폼 설정 | error (`allows` 에 없는 메서드는 warning) |
 | 예전 칸 mode `add`·`edit` (`required_mod[…]`·`view_mod`) | `field._base` `definitions.mode.legacy` | warning — 로더가 `create`·`update` 로 바꿔 넣으므로 동작은 같다 |
@@ -125,6 +127,8 @@ php index.php module/cli resource_check admin
 | 자동 생성 키(`id`·`name`·`view`·`options`, `form_attributes.form_field`·`group_*`)를 설정에 씀 | schema `generated` | warning |
 | 화면 블록(메서드 `widgets`): 겹치는 id, id 모양, 등록 안 된 컴포넌트, `colspan`, 모르는 `settings`, 없는 리소스·메서드, 빈 화면인데 `resource` 없음, 레코드 없는 상세, 목록과 검색 폼의 연결. 모달 버튼(`block.modal-trigger`)·레코드 고르기 칸(`picker`)이 가리키는 화면·블록이 없거나 고를 수 없는 블록일 때, 로그 목록(`block.log-list`)이 `type: log` 가 아닌 메서드를 가리킬 때, 댓글(`block.comments`·`isComments`)이 `article_id` 가 아닌 리소스인데 `commentApi` 가 없을 때, 달력·차트·통계 카드(`block.calendar`·`block.chart`·`block.stat`)의 키 관계가 틀리거나 보일 수 없는 칸(비밀번호 등)을 가리킬 때, 엑셀 가져오기(`block.excel-import`)가 엑셀 메서드가 없는 리소스나 엑셀이 아닌 메서드를 가리킬 때 | 컴포넌트 props, 같은 화면의 다른 블록 ([components.md](components.md) 7-1) | error |
 | 구역(메서드 `sections`): 겹치는 id, 정해진 이름이 아닌 `width`·`background`·`space`, 블록의 `section` 이 가리키는 구역이 없음, `colspan`·`hide` 의 폭 이름. 이 플랫폼에서 쓸 수 없는 블록(정의의 `platforms`), `kind`·`render.view`·뷰 파일이 없는 정의 | 같은 화면의 `sections`, 컴포넌트 정의 ([components.md](components.md) 7-12·7-13) | error |
+| 공개 데이터(`public_*_config`, 9장): 비밀번호·토큰·전화·이메일 이름의 칸, `fields` 밖의 `search`·`sort` 칸, 없는 모델, 모델·표에 없는 칸(DB 가 있을 때만), web 이 아닌 플랫폼·`methods` 안에 적음 | `Public_reader` 와 같은 규칙 | error |
+| 공개 데이터의 `where` 가 비었거나 `del_yn`·`use_yn` 뿐 | 이 두 칸은 적지 않아도 걸러진다 | warning |
 | `widgets` 없는 `sections` / 모든 폭에서 숨긴 구역·블록 | | warning |
 | 화면 블록에 id 없음 / 어느 목록도 가리키지 않는 검색 폼 / 달력·차트·통계 카드의 칸이 그 리소스의 form·list·view 설정에 없음 | id 가 없으면 로더가 위치 id(`list-1`)를 붙인다 | warning |
 | 통합형 파일: 최상위 키, 분할형과 중복, `model`·`nav`(`parent`·`order`) | `Resource_loader::MERGED_KEYS`, schema `merged_nav` | error |
@@ -180,3 +184,34 @@ v6 의 "개발자 화면은 파일(git), 고객사가 고친 것은 DB 에 따�
 - **검사**: 값은 props schema 를 통과해야 한다. 막힌 키·틀린 값은 **그 키만** 버리고, 없는 화면·widget id 는 통째로 무시한다. 모두 error 로그(`Resource override skipped - …`)를 남기고 파일 값으로 그린다.
 - `resource_check`·`resource_dump`·형식 변환 명령은 파일 값만 본다.
 - 정하지 않은 것(v6): 파일 원본이 바뀌었을 때 누가 이기는지, 되돌리는 방법([componentization-review.md](componentization-review.md) 8장 9).
+
+## 9. 공개 데이터 (`public`, web 만)
+
+로그인하지 않은 방문자에게 보여 줄 행과 칸. **적은 것만 나가고, 섹션이 없으면 그 리소스는 공개되지 않는다.** 분할형은 `config/extra/web/web_public_config.php` 의 `$config['public_{이름}_config']`.
+
+```php
+// config/extra/web/resources/articles.php
+'public' => [
+    'model'  => 'Model_Article',
+    'where'  => ['open_yn' => 'Y', 'board_id' => [3, 5]],   // 요청으로 바꿀 수 없다. 목록은 IN
+    'fields' => ['article_id', 'subject', 'thumbnail', 'created_dt'],
+    'sort'   => ['created_dt' => 'desc', 'title' => ['subject' => 'asc']],   // 첫 줄이 기본. 요청은 이름만 고른다(?sort=title)
+    'search' => ['subject'],
+    'limit'  => 20,                                          // 1~100, 없으면 20
+],
+```
+
+읽는 길은 `Public_reader` 하나다. 화면(PHP)에서 부르고, 이것을 여는 JSON API 는 없다.
+
+```php
+$this->load->library('public_reader', null, 'publicReader');
+$list = $this->publicReader->getList('articles', $this->input->get() ?: []);   // rows, total, page, pages, limit, search, sort
+$row  = $this->publicReader->getRecord('articles', $id);                        // 없거나 닫힌 행이면 null → show_404()
+```
+
+- 요청에서 읽는 것은 `page`·`search`·`sort` 뿐이다. 틀린 값은 1쪽·검색 없음·기본 정렬로 읽는다. 셋째 인자로 줄 수를 줄일 수 있고 `limit` 을 넘지 못한다.
+- `del_yn`·`use_yn` 이 있는 모델은 삭제·미사용 행이 늘 빠진다. 그 밖의 조건은 모두 `where` 에 적는다. **모델의 조회 함수·조인·훅은 쓰지 않으므로 거기서 더하던 조건도 붙지 않는다.**
+- `search`·`sort` 는 `fields` 의 칸만 쓴다. 보이지 않는 칸을 검색하게 두면 결과가 있고 없음으로 그 값을 한 글자씩 알아낼 수 있다.
+- 모델 `fileList` 의 칸은 파일 번호 대신 주소로 나간다. 비공개 파일은 `''`.
+- 값은 이스케이프·정화하지 않은 원문이다.
+- 섹션이 틀리면 일부만 읽지 않고 리소스 전체를 닫는다(error 로그 `public_{이름}_config is closed - …`). DB 조회가 실패하면 없는 것으로 답하지 않고 500 이다.

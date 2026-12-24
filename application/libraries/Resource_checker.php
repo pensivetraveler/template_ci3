@@ -2,6 +2,7 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 require_once __DIR__.'/Resource_loader.php';
+require_once __DIR__.'/Public_reader.php';
 require_once APPPATH.'traits/ResourceWidgetCheckTrait.php';
 require_once APPPATH.'helpers/builder/builder_theme_helper.php';
 
@@ -25,7 +26,7 @@ class Resource_checker
 
     /** 검사하는 엔티티 설정: {kind}_{이름}_config → schema 이름 */
     public const ENTITY_SCHEMAS = [
-        'form' => 'form', 'list' => 'list', 'filter' => 'filter', 'view' => 'view', 'tabs' => 'tabs', 'excel' => 'excel',
+        'form' => 'form', 'list' => 'list', 'filter' => 'filter', 'view' => 'view', 'tabs' => 'tabs', 'excel' => 'excel', 'public' => 'public',
     ];
 
     /** @var array 컴포넌트 정의 [이름 => 정의] */
@@ -157,6 +158,9 @@ class Resource_checker
             $this->addIssue('error', 'model', 'model must be a model class name (Model_Xxx)');
         }
         if(isset($data['nav'])) $this->checkValue($data['nav'], ['type' => 'object', 'ref' => 'merged_nav'], 'nav');
+        foreach (is_array($data['methods'] ?? null) ? $data['methods'] : [] as $method => $kinds) {
+            if(is_array($kinds) && array_key_exists('public', $kinds)) $this->addIssue('error', "methods.{$method}.public", 'public is read only at the top level of the resource');
+        }
         return $this->issues;
     }
 
@@ -194,7 +198,7 @@ class Resource_checker
     /** 검사할 엔티티 설정 키면 kind, 아니면 '' (builder_* 기본값·*_loaded 는 제외) */
     public function entityKind(string $name): string
     {
-        if(!preg_match('/^(form|list|filter|view|tabs|excel)_([a-z0-9_]+)_config$/', $name, $m)) return '';
+        if(!preg_match('/^(form|list|filter|view|tabs|excel|public)_([a-z0-9_]+)_config$/', $name, $m)) return '';
         return $m[1];
     }
 
@@ -229,7 +233,23 @@ class Resource_checker
             return;
         }
 
+        $count = count($this->issues);
         $this->checkValue($value, $schema, '');
+        // 모양이 틀렸으면 같은 잘못을 두 번 알리지 않는다
+        if($schemaName === 'public' && count($this->issues) === $count) $this->checkPublic($value);
+    }
+
+    /** 공개 데이터: 화면을 그릴 때(Public_reader)와 같은 규칙으로 본다. 모델에 없는 칸은 resource_check 가 모델을 읽어 본다 */
+    protected function checkPublic(array $section): void
+    {
+        if(!in_array($this->flag, self::ACCESS_PLATFORMS, true)) {
+            $this->addIssue('error', '', "public is not read on '{$this->flag}'");
+            return;
+        }
+        foreach (Public_reader::getSectionErrors($section) as $path => $message) $this->addIssue('error', $path, $message);
+
+        // 삭제·미사용 행은 늘 빠지므로 조건으로 세지 않는다
+        if(!count(array_diff(array_keys($section['where'] ?? []), ['del_yn', 'use_yn']))) $this->addIssue('warning', 'where', 'no condition - every row of this resource is public');
     }
 
     protected function collectFields($items): array

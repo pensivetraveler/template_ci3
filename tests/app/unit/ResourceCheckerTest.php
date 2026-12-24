@@ -717,4 +717,39 @@ class ResourceCheckerTest extends TestCase
             $this->assertDoesNotMatchRegularExpression('/[<>]/', json_encode($schema), "{$file}: HTML 조각");
         }
     }
+
+    /** 공개 데이터(public): 개인 정보 칸·없는 모델·보이지 않는 칸의 검색과 정렬은 error, 조건이 없으면 warning (빌더-197) */
+    public function testPublicSection(): void
+    {
+        $valid = ['model' => 'Model_Article', 'where' => ['open_yn' => 'Y'], 'fields' => ['article_id', 'subject'], 'sort' => ['article_id' => 'desc', 'title' => ['subject' => 'asc']], 'search' => ['subject'], 'limit' => 20];
+        $check = function (array $over, string $flag = 'web') use ($valid): array {
+            return (new Resource_checker(null, null, $flag))->checkPlatform(['public_items_config' => array_merge($valid, $over)], $flag);
+        };
+        $this->assertSame([], $check([]));
+
+        $cases = [
+            'fields[1]' => ['fields' => ['article_id', 'user_tel'], 'sort' => [], 'search' => []],
+            'fields[0]' => ['fields' => ['*'], 'sort' => [], 'search' => []],
+            'model' => ['model' => 'Model_Nothing'],
+            'search[0]' => ['search' => ['content']],
+            'sort.view_count' => ['sort' => ['view_count' => 'desc']],
+            'sort.article_id' => ['sort' => ['article_id' => 'up']],
+            'where.open_yn' => ['where' => ['open_yn' => false]],
+            'limit' => ['limit' => 1000],
+            'join' => ['join' => []],
+        ];
+        foreach ($cases as $path => $over) {
+            $issues = $check($over);
+            $this->assertCount(1, $issues, $path.json_encode($issues));
+            $this->assertSame(['error', $path], [$issues[0]['level'], $issues[0]['path']]);
+        }
+        foreach ([[], ['del_yn' => 'N']] as $where) {
+            $issues = $check(['where' => $where]);
+            $this->assertSame([['warning', 'where']], array_map(function ($issue) { return [$issue['level'], $issue['path']]; }, $issues));
+        }
+        $this->assertStringContainsString("not read on 'admin'", $this->lines($check([], 'admin'), 'error')[0]);
+
+        $checker = new Resource_checker(null, null, 'web');
+        $this->assertSame('methods.list.public', $checker->checkMergedFile('items', ['methods' => ['list' => ['public' => $valid]]])[0]['path']);
+    }
 }

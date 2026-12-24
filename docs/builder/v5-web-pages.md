@@ -24,7 +24,7 @@
 | `web_page_config` | 읽는 코드가 없는 옛 파일 | `config/extra/web/web_page_config.php` |
 | `web_form_config` | 로그인·가입·비밀번호 폼은 `/api/auth/*` 가 쓴다. 나머지(works·notices·inquiries)에는 옛 프로젝트 값이 남아 있다(`student_id`, 등급 `USR002`, 고정 `board_id`) | `config/extra/web/web_form_config.php:511-517` 등 |
 | 회원 API | 로그인·가입·아이디/비밀번호 찾기·재설정·탈퇴가 구현됨. `.env` 의 `WEB_AUTH_API` 를 켜야 열린다 | `controllers/api/Auth.php` |
-| 그 밖의 `/api/*` | `permission.public` 을 켠 것만 열리고 나머지는 404(로그인 전에는 401) | `core/MY_Builder_API.php:112-123` |
+| 그 밖의 `/api/*` | `permission.public` 을 켠 것만 열리고 나머지는 404(로그인 전에는 401). W8 부터 `permission.web: 'member'` 로 회원에게 열 수 있다 | `core/MY_Builder_API.php:112-123` |
 | 메타 정보 | 관리자 head 는 설명·canonical·OG 가 없고, 제목도 늘 앱 이름만 나온다(로그인 화면에서 확인) | `views/builder/includes/head.php:3` |
 | 쇼핑 | 상품·주문·결제 표 없음. `.env.example` 에 KCP·아임포트·네이버페이 자리만 있고 읽는 코드는 없다 | `docs/schema/schema.sql`, `.env.example` |
 
@@ -161,7 +161,7 @@ return [
 | 허용 목록 | `fields` 에 적은 칸만 `SELECT` 한다. 섹션이 없으면 그 리소스는 공개되지 않는다 |
 | 고정 조건 | `where` 는 요청으로 바꾸거나 뺄 수 없다. 상세도 같은 조건으로 찾고, 없으면 404 |
 | 요청이 고르는 것 | 쪽 번호, `search` 칸의 검색어, 적어 둔 정렬 이름뿐. `limit` 은 서버 값이 상한 |
-| 검사기 | 비밀번호·토큰·전화·이메일 이름의 칸이 `fields` 에 있으면 error. `where` 가 비면 warning |
+| 검사기 | 비밀번호·토큰·전화·이메일 이름의 칸이 `fields` 에 있으면 error. `where` 가 비면 warning. `search`·`sort` 의 칸이 `fields` 밖이면 error(닫힌 칸의 값을 검색 결과나 순서로 알아낼 수 있다) |
 | 익명 JSON API | **만들지 않는다.** 목록 쪽 넘김은 주소(`?page=2`)로 서버가 그린다. 나중에 필요하면 같은 `Public_reader` 를 쓰는 별도 컨트롤러로만 연다 |
 | 회원의 쓰기 | web 전용 API 컨트롤러를 따로 둔다. `api_method_config` 의 `permission.web` 에 `'member'` 값을 더해 **`/api/*` 에서 로그인 회원에게만** 연다. 관리자 주소의 검사는 그대로 남는다 |
 | 회원 쓰기의 칸 | 저장할 칸도 허용 목록. 소유자는 세션에서 넣고, 수정·삭제는 본인 행만(`checkOwner`) |
@@ -260,6 +260,15 @@ return [
     - W6 이 볼 것: 버튼의 모양은 `btn-primary`(채움)·`btn-outline-primary`(외곽)·`btn-label-primary`(연함) 클래스가 토큰을 따른다. `btn-label-primary` 는 `primary-soft` 구역에서 배경과 같은 색이라 글자만 보인다. `ref: token` 은 덮어쓰기 층이 받지 않는다(`isOverridable()` 은 `ref` 가 있는 prop 을 막는다).
     - W7 이 볼 것: 메뉴·바닥글을 `<main>` 밖에 두면 구역의 규칙이 닿지 않는다. `builder-section` 클래스와 `row` 를 쓰면 같은 폭·여백·색 뒤집기를 얻는다.
     - v6 이 볼 것: 고객사 값은 `get_site_theme()` 이 돌려주는 배열에 같은 키로 덮어 `get_theme_css()` 로 보낸다. 라우터에서 난 404 는 컨트롤러 없이 그려지므로 그 화면에서도 DB 값을 쓰려면 파일 캐시 같은 길이 필요하다. 편집 화면의 저장 검사는 `get_theme_issues()` 를 쓴다.
+  - W8 (2026-12-24, 빌더-197): `libraries/Public_reader.php`, schema `schemas/public.php`, `permission.web: 'member'`. 쓰는 법은 [resources.md](resources.md) 9장·[api-hooks.md](api-hooks.md) 8-3, 시험은 `PublicReaderTest`·`PublicDataTest`·`MemberApiTest`.
+    - 틀린 섹션은 고쳐 읽지 않고 리소스 전체를 닫는다(error 로그). 검사기와 조회가 같은 함수(`getSectionErrors()`)를 써서, 검사를 돌리지 않은 서버에서도 전화·이메일 칸이 나가지 않는다.
+    - 모델의 조회 함수를 부르지 않는다. 조인·훅이 칸을 더할 수 없는 대신, 모델이 조회 함수에서 더하던 조건도 붙지 않는다 → 필요한 조건은 `where` 에 적는다. 삭제·미사용 행은 적지 않아도 빠진다.
+    - 관리자 주소의 우회 두 곳을 막았다. ① `CACHING_MENU=false` 나 메뉴 `isAuth: false` 이면 로그인한 회원 누구나 메뉴에 있는 관리자 API 를 쓸 수 있었다 → `allowedUserCds` 등급만. ② `/admin/api/users` 의 목록이 모든 회원에게 전체 회원을 보여 주었다 → 그 밖의 등급은 자기 행만.
+    - 게시글 예시는 붙이지 않았다. `open_yn` 기본값이 `Y` 이고 게시판에 접근 칸이 없어, 내부 게시판의 글까지 공개된다. W14 가 접근 칸을 만든 뒤 붙인다.
+    - W9 가 볼 것: `prepareBlock{이름}()` 에서 `getList($resource, $this->input->get() ?: [], $settings['limit'] ?? null)` 을 부른다. `null` 은 공개하지 않은 리소스, `getRecord()` 의 `null` 은 404 다. 값은 정화하지 않은 원문이라 글은 이스케이프, HTML 은 정화한다. 상세 링크를 만들려면 식별자를 `fields` 에 적는다. `page` 가 `pages` 보다 크면 `rows` 가 비므로 404 로 할지 정한다.
+    - W10 이 볼 것: 한 번에 100행까지다. 사이트맵은 `pages` 만큼 되풀이한다.
+    - W13·W15 가 볼 것: 회원용 컨트롤러는 따로 만들고 엔드포인트마다 `'member'` 를 적는다. 폼 설정이 없는 엔티티는 본문의 칸을 거르지 않으므로 저장할 칸을 직접 고른다.
+    - W14 가 볼 것: `where` 는 한 표의 칸만 본다. 게시판의 접근 칸으로 글을 거르려면 글 표에 칸을 두거나 `Public_reader` 에 조건 방식을 더해야 한다.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.

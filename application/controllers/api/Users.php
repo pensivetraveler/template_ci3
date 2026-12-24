@@ -6,7 +6,7 @@ require_once __DIR__.'/Common.php';
 /**
  * 회원 API. 관리자 화면에서는 내 정보(myInfo)가 쓴다.
  * 시스템 관리자가 아니면
- *  - 목록·이름 있는 GET(옵션·중복 확인 등): 허용
+ *  - 목록·이름 있는 GET(옵션·중복 확인 등): 허용. 관리자 화면에 들어갈 수 없는 등급(사용자 페이지의 회원)은 자기 행만
  *  - 단건 조회·수정: 본인만, 수정 때 $selfProtectedFields 는 저장하지 않음(등급·상태·아이디·API 키)
  *  - 등록·삭제·이름 있는 쓰기 엔드포인트: 403
  * 계정 생성·관리는 administrators·partners API 가 맡는다.
@@ -45,6 +45,14 @@ class Users extends Common
         if($http === 'get' && $targetId === null) return;
         if($http === 'delete' || $targetId === null) $this->denyApiPermission('self');
         if((string)$targetId !== (string)$this->session->userdata('user_id')) $this->denyApiPermission('self');
+    }
+
+    /** 가입한 회원이 관리자 주소로 회원 목록·내보내기를 읽지 못하게 자기 행으로 좁힌다 */
+    protected function getDataScope(): array
+    {
+        $scope = parent::getDataScope();
+        if($this->session->userdata('user_id') && !$this->isPlatformGrade()) $scope['user_id'] = [$this->session->userdata('user_id')];
+        return $scope;
     }
 
     protected function beforePost($key = 0, $model = null): array

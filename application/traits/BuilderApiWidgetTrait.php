@@ -12,6 +12,7 @@ require_once APPPATH.'helpers/builder/builder_widget_helper.php';
  * - 요청이 고르는 것은 서버 설정(route_config 의 widgets)에 있는 블록과 달력의 기간뿐이다. 칸·집계 방식·조건·행 수는 그 블록의 settings 에서만 읽는다
  * - 행은 목록 API 와 같은 조건으로 고른다: 데이터 범위 → beforeList → 데이터 범위, 삭제·미사용 행 제외는 모델 where()
  * - 권한은 그 리소스 메뉴의 read (permissionEndpointModes). 목록 GET 과 달리 메뉴 표시만으로는 안 된다
+ * - 메뉴 권한이 없는 플랫폼(/api/*)에서는 api_method_config 로 연 다음에도 블록이 놓인 화면과 블록 리소스 화면의 access 를 본다
  */
 trait BuilderApiWidgetTrait
 {
@@ -72,6 +73,10 @@ trait BuilderApiWidgetTrait
             $this->response(['code' => DATA_NOT_EXIST], RestController::HTTP_NOT_FOUND);
         }
 
+        if(!in_array($this->flag, $this->permissionFlags, true) && !$this->canOpenWidgetScreens($m[1], $m[2], $settings)) {
+            $this->response(['code' => DATA_NOT_EXIST], RestController::HTTP_NOT_FOUND);
+        }
+
         $errors = get_widget_data_errors($component, $settings);
         if(count($errors)) $this->denyWidgetData(reset($errors), (string)key($errors), $source);
 
@@ -81,6 +86,25 @@ trait BuilderApiWidgetTrait
             }
         }
         return [$component, $settings];
+    }
+
+    /** 블록이 놓인 화면과 블록 리소스의 목록 화면을 이 회원이 열 수 있는지. 화면이 블록을 그리는 기준(findBlockMethod·getResourceAuth)과 같다 */
+    protected function canOpenWidgetScreens(string $class, string $method, array $settings): bool
+    {
+        $grade = $this->getMemberGrade();
+        if(!is_route_access_allowed(get_route_access($this->resourceLoader->routeEntry($class), $method), $grade)) return false;
+
+        $resource = ($settings['resource'] ?? '') ?: $class;
+        $route = is_string($resource) ? $this->resourceLoader->routeEntry($resource) : [];
+        $isOwn = is_string($resource) && $this->resourceLoader->routeKey($resource) === $this->resourceLoader->routeKey($class);
+        $names = !empty($settings['method']) ? [$settings['method']]
+            : array_merge($isOwn ? [$method] : [], [$route['properties']['baseMethod'] ?? ''], array_keys($route['methods'] ?? []));
+        foreach ($names as $name) {
+            $config = $route['methods'][$name] ?? [];
+            if(($config['category'] ?? '') !== 'list' || ($config['type'] ?? 'table') !== 'table') continue;
+            return is_route_access_allowed(get_route_access($route, (string)$name), $grade);
+        }
+        return false;
     }
 
     protected function denyWidgetData(string $message, string $param, string $source = ''): void

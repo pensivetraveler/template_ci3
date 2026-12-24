@@ -19,7 +19,7 @@ interface Resource_override_provider
  *
  * WEB(MY_Builder_WEB)과 API(MY_Builder_API)가 엔티티별 설정을 찾을 때 모두 이 클래스를 거친다.
  * - route 설정  : route_config[{class}]
- * - 엔티티 설정 : {kind}_{name}_config (kind = form | list | filter | view | excel | tabs)
+ * - 엔티티 설정 : {kind}_{name}_config (kind = form | list | filter | view | excel | tabs | public)
  *
  * 지금은 분할형(종류별 파일: admin_form_config.php 등)만 읽는다.
  * 엔티티당 파일 하나인 통합형은 이 클래스에 추가해서, WEB·API 코드는 바꾸지 않고 지원할 예정이다.
@@ -119,10 +119,13 @@ class Resource_loader
     public array $mergedResources = [];
 
     /** 통합형 파일에서 쓸 수 있는 최상위 키 */
-    public const MERGED_KEYS = ['route', 'nav', 'form', 'list', 'filter', 'view', 'excel', 'tabs', 'methods', 'model'];
+    public const MERGED_KEYS = ['route', 'nav', 'form', 'list', 'filter', 'view', 'excel', 'tabs', 'public', 'methods', 'model'];
 
-    /** 통합형 파일 안의 엔티티 설정 종류 (tabs: 폼 탭 정의, resolve_form_tabs()) */
-    public const ENTITY_KINDS = ['form', 'list', 'filter', 'view', 'excel', 'tabs'];
+    /** 통합형 파일 안의 엔티티 설정 종류 (tabs: 폼 탭 정의, resolve_form_tabs(). public: 공개 데이터, Public_reader) */
+    public const ENTITY_KINDS = ['form', 'list', 'filter', 'view', 'excel', 'tabs', 'public'];
+
+    /** 메서드마다 따로 적을 수 있는 종류. public 은 리소스에 하나뿐이다 */
+    public const METHOD_KINDS = ['form', 'list', 'filter', 'view', 'excel', 'tabs'];
 
     /**
      * config/extra/{flag}/resources/{클래스}.php 를 읽어, 분할형과 같은 설정 키로 넣는다.
@@ -194,7 +197,7 @@ class Resource_loader
             if(isset($data[$kind]) && is_array($data[$kind])) $keys[$this->entityConfigName($kind, $class)] = $data[$kind];
         }
         foreach (($data['methods'] ?? []) as $method => $kinds) {
-            foreach (self::ENTITY_KINDS as $kind) {
+            foreach (self::METHOD_KINDS as $kind) {
                 if(isset($kinds[$kind]) && is_array($kinds[$kind])) {
                     $keys["{$kind}_".builder_config_name($class).'_'.builder_config_name($method).'_config'] = $kinds[$kind];
                 }

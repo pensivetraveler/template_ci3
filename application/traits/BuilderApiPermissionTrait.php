@@ -22,11 +22,54 @@ trait BuilderApiPermissionTrait
     ];
 
     /**
+     * 메뉴 권한을 검사하지 않는 플랫폼에서 이 엔드포인트를 여는지. 열지 않았으면 404 (생성자에서, v5-web-pages.md 2-5)
+     *  - permission.public: 그 플랫폼 모두에 연다. permission.web 이 true(기본)가 아니면 닫는다 — 모르는 값도 닫는 쪽
+     *  - permission.web 'member': /api/* 에서 로그인한 회원에게만 연다. 관리자 주소의 권한 검사는 그대로다.
+     *    엔드포인트와 HTTP 메서드에 직접 적은 것만 센다. '*' 로 적으면 물려받은 엔드포인트(전체 목록·삭제·내보내기·복제 …)까지
+     *    권한 검사 없이 회원에게 열리므로 받지 않는다
+     */
+    protected function checkPlatformAccess(): void
+    {
+        $permission = $this->apiMethodFeature['permission'] ?? [];
+        $web = $permission['web'] ?? true;
+        if($web !== 'member') {
+            if(empty($permission['public']) || $web !== true) show_404();
+            return;
+        }
+
+        if(empty($this->apiMethodFeature['_member'])) {
+            log_message('error', "api_method_config '{$this->router->class}': permission.web 'member' must be written on the endpoint and HTTP method, not on '*'");
+            show_404();
+        }
+        if($this->flag !== 'web') show_404();
+
+        $this->load->helper('builder/builder_route');
+        if(is_route_access_allowed('member', $this->getMemberGrade())) return;
+        $this->response([
+            $this->config->item('rest_status_field_name') => FALSE,
+            $this->config->item('rest_message_field_name') => $this->lang->line('text_rest_unauthorized'),
+        ], RestController::HTTP_UNAUTHORIZED);
+    }
+
+    /** 로그인한 회원의 등급, 아니면 null. auth none 엔드포인트는 checkSessionToken 이 보지 않으므로 토큰도 여기서 본다 */
+    protected function getMemberGrade(): ?string
+    {
+        return $this->session->userdata('user_id') && $this->isSessionTokenCurrent() ? (string)$this->session->userdata('user_cd') : null;
+    }
+
+    /** 관리자 화면에 들어갈 수 있는 등급인지 (admin/Common 과 같은 설정). 사용자 페이지의 회원은 아니다 */
+    protected function isPlatformGrade(): bool
+    {
+        $allowed = (array)$this->config->get('platform_config.allowedUserCds', ['USR000', 'USR001', 'USR002'], false);
+        return in_array($this->session->userdata('user_cd'), $allowed, true);
+    }
+
+    /**
      * 요청이 메뉴 권한에 맞는지 검사한다. 맞지 않으면 403.
      *  1. 시스템 관리자, 로그인 전 요청(auth none 엔드포인트), permission.check === false, permission.public → 통과
      *  2. permission.super 또는 연결된 메뉴가 isSuper → 시스템 관리자만
      *  3. 메뉴와 연결되지 않은 API → 관리자 등급(is_admin)만
-     *  4. CACHING_MENU=false(권한 데이터 없음) 또는 메뉴 isAuth=false → 통과 (화면과 같음)
+     *  4. CACHING_MENU=false(권한 데이터 없음) 또는 메뉴 isAuth=false → 관리자 화면에 들어갈 수 있는 등급만 통과 (화면과 같음)
      *  5. 메뉴 권한 행이 없거나 숨김 → 403, 요청 권한 자리(create·read·update·delete·export·import)가 꺼져 있으면 403
      *     권한 자리가 'read|update' 처럼 여럿이면 하나만 켜져 있어도 통과, '' 이면 메뉴 표시(is_show)만 확인
      * 메뉴 연결: api_method_config 의 permission.menu ('class' 또는 'class/method'), 없으면 API 클래스와 같은 이름의 메뉴
@@ -49,8 +92,11 @@ trait BuilderApiPermissionTrait
             return;
         }
         if(!empty($menu['isSuper'])) $this->denyApiPermission('super');
-        if(!env('CACHING_MENU')) return;
-        if(array_key_exists('isAuth', $menu) && !$menu['isAuth']) return;
+        if(!env('CACHING_MENU') || (array_key_exists('isAuth', $menu) && !$menu['isAuth'])) {
+            // 화면은 이 등급을 로그아웃시킨다. 여기서 통과시키면 사용자 페이지로 가입한 회원이 관리자 API 를 쓴다
+            if(!$this->isPlatformGrade()) $this->denyApiPermission('grade');
+            return;
+        }
 
         $auth = $this->getApiMenuAuth($menu);
         if(!$auth || (int)($auth->is_show ?? 0) !== 1) $this->denyApiPermission('menu');

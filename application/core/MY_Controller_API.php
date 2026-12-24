@@ -105,6 +105,8 @@ class MY_Controller_API extends RestController
         }
         $this->apiMethodFeature = $this->resolveApiMethodFeature($classConfig, $featureMethod, $http);
         $this->apiMethodFeature['_method'] = $featureMethod;
+        // permission.web 'member' 는 그 엔드포인트·HTTP 메서드에 직접 적은 것만 센다 (BuilderApiPermissionTrait::checkPlatformAccess)
+        $this->apiMethodFeature['_member'] = ($classConfig[$featureMethod][$http]['permission']['web'] ?? null) === 'member';
 
         if(isset($this->apiMethodFeature['auth'])) {
             $overrides = $config->item('auth_override_class_method_http') ?: [];
