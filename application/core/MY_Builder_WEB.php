@@ -233,7 +233,8 @@ class MY_Builder_WEB extends MY_Controller_WEB
 
     public function downloader($key = 0)
     {
-        $result = parent::downloader($key);
+        // 로그인 전에 열리는 화면(auth 등)의 주소로도 불린다
+        $result = $this->isLoggedIn ? parent::downloader($key) : false;
         if($result !== true) alert(lang('File Not Found'));
     }
 
