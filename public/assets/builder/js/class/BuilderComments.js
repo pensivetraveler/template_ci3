@@ -66,10 +66,16 @@ class BuilderComments {
 		this.resetForm();
 	}
 
+	/** 지울 수 있는지는 서버가 알린다. 그 값이 없는 댓글 API 는 자기 댓글만 */
+	isRemovable(comment) {
+		return comment.removable_yn ?? comment.mine_yn;
+	}
+
 	renderButtons(comment, isReply = false) {
 		const button = (name, color, label) => `<button class="btn p-1 btn-outline-${color} btn-comment btn-comment-${name}">${escapeHtml(getLocale(label, common.LOCALE))}</button>`;
 		return (isReply ? '' : button('reply', 'primary', 'Reply'))
-			+ (comment.mine_yn ? button('edit', 'primary', 'Edit') + button('delete', 'danger', 'Delete') : '');
+			+ (comment.mine_yn ? button('edit', 'primary', 'Edit') : '')
+			+ (this.isRemovable(comment) ? button('delete', 'danger', 'Delete') : '');
 	}
 
 	renderBody(comment, isReply = false) {
@@ -90,12 +96,12 @@ class BuilderComments {
 
 	renderComment(comment) {
 		const replies = comment.reply_list.map((reply) => `
-			<li class="ms-8 py-4" data-comment-id="${escapeHtml(reply.comment_id)}" data-mine-yn="${escapeHtml(reply.mine_yn)}" data-comment-depth="1">
+			<li class="ms-8 py-4" data-comment-id="${escapeHtml(reply.comment_id)}" data-mine-yn="${escapeHtml(reply.mine_yn)}" data-removable-yn="${escapeHtml(this.isRemovable(reply))}" data-comment-depth="1">
 				<i class="ri-corner-down-right-line"></i>${this.renderBody(reply, true)}
 			</li>`).join('');
 
 		return `
-			<li class="py-6" data-comment-id="${escapeHtml(comment.comment_id)}" data-mine-yn="${escapeHtml(comment.mine_yn)}" data-comment-depth="0" data-is-admin="${escapeHtml(comment.is_admin)}">
+			<li class="py-6" data-comment-id="${escapeHtml(comment.comment_id)}" data-mine-yn="${escapeHtml(comment.mine_yn)}" data-removable-yn="${escapeHtml(this.isRemovable(comment))}" data-comment-depth="0" data-is-admin="${escapeHtml(comment.is_admin)}">
 				${this.renderBody(comment)}
 				<ul class="comment-reply-list list-unstyled rounded-2">${replies}</ul>
 			</li>`;
@@ -131,7 +137,8 @@ class BuilderComments {
 			return;
 		}
 
-		if(item.getAttribute('data-mine-yn') !== 'true') {
+		const isDelete = button.classList.contains('btn-comment-delete');
+		if(item.getAttribute(isDelete ? 'data-removable-yn' : 'data-mine-yn') !== 'true') {
 			showAlert({
 				type: 'warning',
 				text: getLocale("It's not my comment.", 'ko'),
@@ -144,7 +151,7 @@ class BuilderComments {
 			this.showTarget(content, 'Edit');
 			this.form.content.value = content;
 		}
-		if(button.classList.contains('btn-comment-delete')) this.confirmDelete(commentId);
+		if(isDelete) this.confirmDelete(commentId);
 	}
 
 	confirmDelete(commentId) {

@@ -247,6 +247,55 @@ class BoardCommentTest extends ApiTestCase
         $this->assertSame([$added], self::shown(self::open($articleId, $owner)));
     }
 
+    /** 관리자 화면: 회원이 쓴 댓글은 운영자가 지운다. 수정은 본인만, 관리자끼리는 본인만(시스템 관리자는 모두) */
+    public function testOperatorRemovesMemberComment(): void
+    {
+        [$operatorId, $operator] = self::makeUser('USR002');
+        $admin = self::makeUser('USR001')[1];
+        [$member, $memberId] = $this->member();
+        $gone = self::makeUser('USR010', ['del_yn' => 'Y'])[1];
+        $articleId = self::addArticle('public');
+        $ids = ['member' => self::addComment($articleId, '비밀이었던 말', $memberId), 'admin' => self::addComment($articleId, '관리자', $admin), 'mine' => self::addComment($articleId, '운영자', $operator),
+            'gone' => self::addComment($articleId, '지운 계정', $gone), 'missing' => self::addComment($articleId, '없는 계정', 99999999)];
+        $replies = ['member' => self::addComment($articleId, '회원 답글', $memberId, $ids['member']), 'admin' => self::addComment($articleId, '관리자 답글', $admin, $ids['member'])];
+
+        $flags = function (ApiClient $client) use ($articleId): array {
+            $flags = [];
+            foreach ($client->request('GET', "/admin/api/comments?article_id=$articleId")->json['data'] as $comment) {
+                foreach (array_merge([$comment], $comment['reply_list']) as $row) {
+                    // 등급은 화면에 내지 않는다
+                    $this->assertSame(['name', 'id'], array_keys($row['creater']));
+                    $flags[$row['comment_id']] = [$row['mine_yn'], $row['removable_yn']];
+                }
+            }
+            return $flags;
+        };
+        $client = $this->login($operatorId);
+        $expected = [$ids['member'] => [false, true], $ids['admin'] => [false, false], $ids['mine'] => [true, true], $ids['gone'] => [false, true], $ids['missing'] => [false, true], $replies['member'] => [false, true], $replies['admin'] => [false, false]];
+        $this->assertEquals($expected, $flags($client));
+        $this->assertSame([[false, true]], array_values(array_unique($flags($this->systemAdmin()), SORT_REGULAR)));
+
+        $edit = ['article_id' => $articleId, 'content' => '고침', 'parent_id' => 0, 'depth' => 0];
+        foreach ([$ids['member'], $ids['admin'], $ids['gone'], $replies['member']] as $id) $this->assertSame(403, $client->request('PUT', "/admin/api/comments/$id", $edit)->status);
+        foreach ([$ids['admin'], $replies['admin']] as $id) $this->assertSame(403, $client->request('DELETE', "/admin/api/comments/$id")->status);
+        // 다른 공통 검사는 그대로: 다른 사이트의 요청, 관리자가 아닌 회원, 사용자 페이지의 주소
+        $this->assertSame(403, $client->request('DELETE', "/admin/api/comments/{$ids['member']}", [], [], ['Origin: https://evil.test'])->status);
+        $this->assertSame(403, $member->request('DELETE', "/admin/api/comments/{$ids['gone']}")->status);
+        $this->assertSame(404, $client->request('DELETE', "/api/comments/{$ids['member']}")->status);
+        $this->assertSame(0, (int)TestDb::value("SELECT COUNT(*) FROM tbl_comment WHERE article_id = $articleId AND (del_yn = 'Y' OR content = '고침')"));
+
+        foreach ([$ids['member'], $ids['gone'], $ids['missing'], $replies['member'], $ids['mine']] as $id) {
+            $response = $client->request('DELETE', "/admin/api/comments/$id");
+            $this->assertSame([200, 'Y'], [$response->status, self::row($id)['del_yn']], $response->body);
+        }
+        // 사용자 페이지에는 "지운 댓글" 자리와 남은 답글이 보인다
+        $page = self::open($articleId);
+        $this->assertSame([$ids['member'], $replies['admin'], $ids['admin']], self::shown($page));
+        foreach (['지운 댓글입니다.', '관리자 답글'] as $word) $this->assertStringContainsString($word, $page->body);
+        $this->assertStringNotContainsString('비밀이었던', $page->body);
+        $this->assertSame(200, $this->systemAdmin()->request('DELETE', "/admin/api/comments/{$ids['admin']}")->status);
+    }
+
     public function testParentAndDeletedComment(): void
     {
         [$client] = $this->member('USR010', ['name' => '지운이']);
