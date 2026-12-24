@@ -167,7 +167,17 @@ class Common extends MY_Builder_WEB
             $properties['formExist'] = false;
             $properties['formConfig'] = '';
         }
-        if(!$this->canOpen($this->router->class, 'view')) $properties['viewConfig'] = '';
+        if(!$this->canOpen($this->router->class, 'view')) {
+            $properties['viewConfig'] = '';
+            $this->methodConfig['actions']['view'] = false;
+        }
+    }
+
+    /** 모달로 쌓는 목록과 달력도 열 수 없는 폼·상세의 주소를 내려 주지 않는다 */
+    protected function hasListChild(array $list, string $role): bool
+    {
+        $isOpen = $role === 'modal' ? $this->canOpen($list['class'], 'view') : $this->canOpen($list['class'], 'add') || $this->canOpen($list['class'], 'edit');
+        return $isOpen && parent::hasListChild($list, $role);
     }
 
     protected function dropBlockSideForm(): void

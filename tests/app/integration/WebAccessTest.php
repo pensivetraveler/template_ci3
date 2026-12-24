@@ -71,6 +71,7 @@ class WebAccessTest extends ApiTestCase
                 'methods' => [
                     'list' => $child,
                     'board' => $screen + ['access' => 'member', 'widgets' => [['id' => 'side', 'component' => 'block.list', 'settings' => ['resource' => 'webside']]]],
+                    'dates' => $screen + ['access' => 'member', 'layout' => ['allowed' => ['page', 'fragment', 'modal']], 'widgets' => [['id' => 'cal', 'component' => 'block.calendar', 'settings' => ['resource' => 'webside', 'start' => 'created_dt', 'title_field' => 'name']]]],
                     'add' => ['category' => 'form', 'type' => 'base', 'mode' => 'create', 'access' => ['USR000']],
                     'edit' => ['category' => 'form', 'type' => 'base', 'mode' => 'update', 'access' => ['USR000']],
                     'view' => ['category' => 'view', 'type' => 'base', 'access' => ['USR000']],
@@ -183,6 +184,12 @@ class WebAccessTest extends ApiTestCase
                 $this->assertSame($isOpen, strpos($response->body, 'secret') !== false, $path);
             }
             $this->assertSame($isOpen ? 200 : 403, $client->request('GET', '/webside/add')->status);
+            // 모달로 쌓는 목록·달력이 상세와 폼을 여는 주소
+            foreach (['fragment/list/list-table?layout=modal&mode=manage' => 'webside/list/list-', 'fragment/dates/cal?layout=fragment' => 'webside/dates/cal-modal'] as $path => $source) {
+                $response = $client->request('GET', "/webside/$path");
+                $this->assertSame(200, $response->status, $path.substr($response->body, -300));
+                $this->assertSame($isOpen, strpos(str_replace('\\/', '/', $response->body), $source) !== false, $path);
+            }
         }
     }
 
