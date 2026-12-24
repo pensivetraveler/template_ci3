@@ -1,0 +1,269 @@
+# v5 사용자 페이지(`web` 플랫폼) 설계 (빌더-183)
+
+- 날짜: 2026-12-24, 기준 커밋 v4 `f4aefe5`. 문서만 쓴 단계이고 코드는 바꾸지 않았다.
+- 이미 정해진 것은 [componentization-review.md](componentization-review.md) 0-1·7-2~7-5·8장을 따른다. 여기서는 그 아래 결정만 한다.
+- 표시: **[확인]** 코드·명령으로 본 것, **[제안]** 이 문서가 정하는 것(구현 전), **[미확인]** 추정이거나 돌려 보지 않은 것. 경로는 `application/` 아래를 줄여 쓴다.
+
+**한 줄 요약**: 관리자와 같은 `route_config` + `widgets` 를 쓰되, 화면은 **서버에서 그리고**, 접근과 데이터는 **적은 것만 열린다**(메서드·칸 허용 목록). 익명 방문자용 JSON API 는 만들지 않는다.
+
+---
+
+## 1. 지금 상태
+
+### 1-1. 되는 것과 안 되는 것 [확인]
+
+| 항목 | 상태 | 근거 |
+|---|---|---|
+| 주소 | `/` → `/home`, `/x/y` → `web/x/y`, `/api/*` 는 web 플랫폼의 API | `config/extra/custom_routes.php:4-6,20-28,60-69` |
+| 화면 | `home` 하나. CI 환영 화면이고 doctype 이 두 번 나온다 | `controllers/web/Home.php:13-18`, `views/web/page/home.php`, `views/web/layout/index.php:2-5` |
+| 빌더 연결 | **없음**. `web/Common` 이 `MY_Controller_WEB` 을 상속해 route·widgets·fragment·메뉴를 타지 않는다 | `controllers/web/Common.php:4` |
+| `web_route_config` | 옛 형식. auth·myinfo 두 항목에 `methods` 가 없고 컨트롤러도 없다 | `config/extra/web/web_route_config.php:4-27` |
+| `resource_check web` | **error 5, warning 2** (요청에 적힌 8건과 다르다. 위 기준 커밋에서 잰 값) | auth·myinfo 의 `methods` 없음 2, `baseMethod` 2, `formProperties` 1. warning 은 컨트롤러 없음 2 |
+| `web_page_config` | 읽는 코드가 없는 옛 파일 | `config/extra/web/web_page_config.php` |
+| `web_form_config` | 로그인·가입·비밀번호 폼은 `/api/auth/*` 가 쓴다. 나머지(works·notices·inquiries)에는 옛 프로젝트 값이 남아 있다(`student_id`, 등급 `USR002`, 고정 `board_id`) | `config/extra/web/web_form_config.php:511-517` 등 |
+| 회원 API | 로그인·가입·아이디/비밀번호 찾기·재설정·탈퇴가 구현됨. `.env` 의 `WEB_AUTH_API` 를 켜야 열린다 | `controllers/api/Auth.php` |
+| 그 밖의 `/api/*` | `permission.public` 을 켠 것만 열리고 나머지는 404(로그인 전에는 401) | `core/MY_Builder_API.php:112-123` |
+| 메타 정보 | 관리자 head 는 설명·canonical·OG 가 없고, 제목도 늘 앱 이름만 나온다(로그인 화면에서 확인) | `views/builder/includes/head.php:3` |
+| 쇼핑 | 상품·주문·결제 표 없음. `.env.example` 에 KCP·아임포트·네이버페이 자리만 있고 읽는 코드는 없다 | `docs/schema/schema.sql`, `.env.example` |
+
+### 1-2. 관리자 것 중 web 에서 쓸 수 있는 것
+
+`web/Common` 을 `MY_Builder_WEB` 에 붙인다고 보고 코드를 읽은 결과다. 실제로 붙여 돌려 보지는 않았다.
+
+| 대상 | 판단 | 이유 |
+|---|---|---|
+| 정의 파일·schema·검사기 | 그대로 | `config/extra/{플랫폼}/components/` 자리도 이미 있다(`helpers/builder/builder_form_helper.php:13-16`) |
+| 뷰 폴백 `builder_view()` | 그대로 | `views/web/…` 가 없으면 `views/builder/…` 를 쓴다 |
+| 칸(`field.*`)·`block.form` | 회원 화면에서 사용 | 저장 주소는 `/api/*`. 관리자 CSS·JS 를 함께 읽어야 한다 |
+| `block.list`·`block.view`·`block.comments` | **공개 화면에는 쓰지 않음** | 내용을 브라우저가 API 로 받아 그린다 → 서버 HTML 이 비어 SEO 가 안 되고, 익명 API 를 열어야 한다 |
+| `block.menu-*`·`system-*`·`log-list`·`excel-import` | **금지** | 시스템 관리자·메뉴 권한 전제 |
+| fragment | 조건부 | 권한 검사를 화면과 같이 쓴다. `/x/fragment/y` 주소가 web 에서 되는지는 [미확인] |
+| 덮어쓰기 층 | 그대로 | 화면·widget id 로 찾으므로 플랫폼과 무관하다 |
+
+### 1-3. 그대로 붙이면 막히는 곳 [확인: 코드]
+
+| 문제 | 근거 | 맡을 이슈 |
+|---|---|---|
+| 메뉴 캐시와 `tbl_menu` 에 플랫폼 구분이 없다. `CACHING_MENU=true` 에서 web 이 먼저 열리면 web 메뉴가 관리자 메뉴 자리에 들어간다 | `traits/BuilderCommonTrait.php:143-151,218-246` | W2 |
+| 로그인한 일반 회원은 메뉴에 없는 화면에서 `loggedInRedirect` 로 돌려보내진다. web 의 그 주소(`dashboard`)는 없는 화면이다 | `traits/BuilderWebPlatformTrait.php:122-125`, `config/extra/web/web_base_config.php:6-9` | W2 |
+| 비로그인이면 다른 리소스 블록을 그리지 않고, 메뉴에 없으면 관리자만 통과한다 | `traits/BuilderWebBlockTrait.php:338,353` | W2 |
+| 블록 종류가 코드에 고정된 목록이다. 새 블록은 여기에도 더해야 한다 | `traits/BuilderWebBlockTrait.php:22-31` | W4 |
+| head 에 확대 금지, 우클릭 막기, 관리자 CSS·JS 전부가 있다 | `views/builder/includes/head.php:14,110-114` | W3 |
+| 배치가 `col-md-{colspan}` 한 가지다 | `views/builder/layout/widgets.php:13` | W4 |
+| `permission.public` 은 관리자 주소의 권한 검사까지 건너뛴다. 관리자 API 를 web 에 열려고 켜면 `/admin/api/*` 도 풀린다 | `traits/BuilderApiPermissionTrait.php:40` | W8 |
+
+---
+
+## 2. 정할 구조 [제안]
+
+### 2-1. 페이지 설정
+
+페이지 하나 = 컨트롤러 메서드 하나 = 설정 파일의 `methods` 항목 하나. 관리자와 같은 모양에 키 세 개(`access`·`seo`·`sections`)만 더한다.
+
+```php
+// config/extra/web/resources/about.php
+return [
+    'route' => [
+        'methods' => [
+            'index' => [
+                'category' => 'blank',
+                'access'   => 'public',
+                'seo'      => ['title' => '회사 소개', 'description' => '…'],
+                'sections' => [
+                    ['id' => 'q7m2kd1', 'width' => 'full', 'background' => 'primary-soft', 'space' => 'lg'],
+                    ['id' => 'b3x8p0a', 'width' => 'base'],
+                ],
+                'widgets'  => [
+                    ['id' => 'k3f9a2x', 'component' => 'block.text', 'section' => 'q7m2kd1',
+                     'colspan' => ['base' => 12, 'lg' => 7], 'settings' => ['html' => '<h1>…</h1>']],
+                ],
+            ],
+        ],
+    ],
+];
+```
+
+| 정한 것 | 이유 |
+|---|---|
+| `widgets` 는 **평평한 목록** 그대로 두고, 구역은 `sections` 에 따로 적어 widget 이 `section` 으로 가리킨다 | 덮어쓰기(`Resource_loader::findWidgetIndex`)·fragment·`widgetData` 가 모두 평평한 목록에서 id 로 찾는다. 중첩하면 셋을 다 고쳐야 한다. v6 에서도 구역 옮기기가 값 하나 바꾸기가 된다 |
+| 구역 안에 구역은 두지 않는다 | 랜딩·목록·상세는 "구역 → 12칸" 한 단으로 된다. 부족한 화면은 그 플랫폼의 블록을 하나 만든다 |
+| `section` 을 적지 않으면 첫 구역, `sections` 가 없으면 기본 구역 하나 | 관리자 화면 설정이 그대로 동작한다 |
+| 반응형은 `colspan` 에 정수 또는 `{base, md, lg}` | 정수는 지금 뜻(md 이상) 그대로. 기기 이름은 Bootstrap 것을 쓰고 셋으로 제한한다 |
+| 그 밖의 반응형 값은 `sections`·widget 의 `hide: ['base'|'md'|'lg']` 하나만 | 글자 크기·여백은 토큰이 기기별 값을 가진다 |
+| 페이지마다 통합형 파일 하나 | 한 파일에 모이지 않고, v6 가 파일 하나만 바꾸면 된다. 분리형도 계속 읽는다 |
+
+### 2-2. 스타일 토큰
+
+| 항목 | 결정 |
+|---|---|
+| 두는 곳 | `config/extra/web/web_theme_config.php` — `color`·`font`·`space`·`radius` 네 묶음. 값은 문자열과 `{base, lg}` 뿐 |
+| 화면에 나가는 모양 | head 의 `<style>` 한 곳에 CSS 변수(`--b-color-primary` …). Bootstrap 변수에도 이어 준다(`--bs-primary` 등) |
+| 덮는 방법 | 파생 프로젝트는 이 파일의 키만 바꾼다. v6 고객사 편집은 DB 덮어쓰기 층에 같은 키로 넣는다 |
+| 블록이 쓰는 방법 | props 에는 **토큰 이름만** 적는다(schema `ref: token`). 색 코드·임의 CSS·`style` 문자열은 받지 않는다 |
+| 검사 | 토큰 값은 색·길이·글꼴 이름 형식만 통과. `;`·`{`·`<`·`url(` 이 있으면 error |
+
+Bootstrap 버튼처럼 색이 CSS 변수로 나오지 않는 부분이 이 테마에 얼마나 있는지는 [미확인]. W5 에서 먼저 재고, 많으면 web 용 버튼 CSS 를 따로 둔다.
+
+### 2-3. 블록 (처음 만드는 것)
+
+| 블록 | 하는 일 | 주요 props |
+|---|---|---|
+| `block.text` | 글(제목 포함). 저장된 설정도 그릴 때 `sanitize_rich_html` 을 거친다 | `html`, `align` |
+| `block.image` | 이미지. `alt` 필수, 크기를 적어 밀림 방지 | `src`, `alt`, `ratio`, `link` |
+| `block.button` | 링크 버튼 | `text`, `url`, `style`(토큰) |
+| `block.repeat` | 카드 반복. 직접 적은 항목 또는 공개 리소스의 행 | `items` 또는 `resource`, `limit`, `paging`, `card`(정해진 카드 모양), `bind` |
+| `block.record` | 공개 레코드 하나를 서버에서 그림 | `resource`, `bind`, `layout` |
+| `block.site-menu` | 상단 메뉴. `web_nav_config` 를 읽는다(DB 메뉴 아님) | `logo`, `align` |
+| `block.footer` | 바닥글 | `html`, `links` |
+
+- 히어로·가격표·FAQ 는 새 블록이 아니라 위 블록을 놓은 **예시 페이지 설정**으로 준다. 블록 종류를 늘리지 않기 위해서다.
+- `bind` 는 `{카드 자리: 칸 이름}` 이다(예: `{title: 'subject', image: 'thumbnail'}`). 식·템플릿 문자열은 받지 않는다. 값은 이스케이프하고, `format: 'html'` 로 적은 칸만 정화해서 HTML 로 낸다.
+- 메뉴·바닥글은 페이지마다 적지 않고 플랫폼 레이아웃 설정 한 곳에 둔다. 페이지는 `layout` 값으로 끌 수만 있다.
+- 정의 파일에 `platforms` 키를 더한다(예: `['admin']`, 없으면 모두 허용). web 에서 쓰면 검사기는 error, 화면은 그리지 않는다.
+
+### 2-4. 접근: 누가 화면을 여나
+
+| 정한 것 | 이유 |
+|---|---|
+| 메서드의 `access`: `public` · `guest`(비로그인만) · `member` · 등급 목록(`['USR010']`). **적지 않으면 `member`** | 빠뜨렸을 때 닫히는 쪽이 안전하다 |
+| 옛 `allowNoLogin: true` 는 `public` 으로 읽는다 | 호환 |
+| `web/Common` 의 `_remap` 이 **route 의 `methods` 에 있는 이름만** 실행하고 나머지는 404 | 지금은 상속받은 public 도우미가 주소로 불린다(5장 결함 1·2) |
+| 메뉴는 `web_nav_config` 만 읽고 `tbl_menu`·메뉴 권한은 쓰지 않는다 | 사용자 화면에는 등급별 메뉴 권한표가 필요 없고, 관리자 메뉴와 섞이지 않는다 |
+| 회원은 관리자와 같은 `tbl_user`·세션을 쓰되 **새 등급 `USR010` 회원**을 둔다 | 회원 API·토큰 검사를 그대로 쓴다. `USR002`(파트너)는 관리자 화면에 들어갈 수 있는 등급이라 가입 등급으로 쓰면 안 된다(`config/extra/admin/admin_base_config.php:17`) |
+
+### 2-5. 공개 데이터: 무엇이 나가나
+
+관리자 API 는 "빼는 칸"(거부 목록) 방식이다. `open_yn` 도 보지 않고, 작성자 로그인 id 를 함께 준다(`controllers/api/Common.php:65-71`, `api/Comments.php:62-70`). 그래서 **관리자 API 컨트롤러는 익명에게 열지 않는다.**
+
+```php
+// config/extra/web/resources/articles.php 의 새 섹션
+'public' => [
+    'model'  => 'Model_Article',
+    'where'  => ['open_yn' => 'Y', 'del_yn' => 'N'],
+    'fields' => ['article_id', 'subject', 'content', 'thumbnail', 'created_dt'],
+    'sort'   => ['created_dt' => 'desc'],
+    'search' => ['subject'],
+    'limit'  => 20,
+],
+```
+
+| 기준 | 내용 |
+|---|---|
+| 읽는 길은 하나 | 새 라이브러리 `Public_reader` 가 이 섹션만 보고 조회한다. `block.repeat`·`block.record`·사이트맵이 모두 이것을 쓴다 |
+| 허용 목록 | `fields` 에 적은 칸만 `SELECT` 한다. 섹션이 없으면 그 리소스는 공개되지 않는다 |
+| 고정 조건 | `where` 는 요청으로 바꾸거나 뺄 수 없다. 상세도 같은 조건으로 찾고, 없으면 404 |
+| 요청이 고르는 것 | 쪽 번호, `search` 칸의 검색어, 적어 둔 정렬 이름뿐. `limit` 은 서버 값이 상한 |
+| 검사기 | 비밀번호·토큰·전화·이메일 이름의 칸이 `fields` 에 있으면 error. `where` 가 비면 warning |
+| 익명 JSON API | **만들지 않는다.** 목록 쪽 넘김은 주소(`?page=2`)로 서버가 그린다. 나중에 필요하면 같은 `Public_reader` 를 쓰는 별도 컨트롤러로만 연다 |
+| 회원의 쓰기 | web 전용 API 컨트롤러를 따로 둔다. `api_method_config` 의 `permission.web` 에 `'member'` 값을 더해 **`/api/*` 에서 로그인 회원에게만** 연다. 관리자 주소의 검사는 그대로 남는다 |
+| 회원 쓰기의 칸 | 저장할 칸도 허용 목록. 소유자는 세션에서 넣고, 수정·삭제는 본인 행만(`checkOwner`) |
+| 첨부 | 글이 공개일 때만 글을 거쳐 받는다. 파일 번호만으로 받는 주소는 web 에서 닫는다 |
+
+### 2-6. SEO
+
+| 항목 | 결정 |
+|---|---|
+| 본문 | 공개 화면은 서버 HTML 에 내용이 있어야 한다. 스크립트는 보조로만 |
+| 메서드 `seo` | `title`·`description`·`image`·`noindex`. 상세 화면은 `bind` 로 레코드 칸에 연결. 이름이 같은 기존 `properties.seo`(불, 읽는 코드 없음)는 건드리지 않는다 |
+| 자동 처리 | canonical·OG 는 `seo` 값으로 만든다. `member`·`guest` 화면과 검색 결과는 `noindex` |
+| 주소의 기준 | canonical·사이트맵은 설정에 적은 사이트 주소로 만든다. `base_url` 이 비어 있으면 요청의 Host 를 따를 수 있다(`config/config.php:26`) |
+| 상태 코드 | 없는 레코드·닫힌 글은 404. 메인으로 돌려보내지 않는다 |
+| 사이트맵·robots | `public` 이고 `noindex` 가 아닌 화면 + `Public_reader` 의 행. `robots.txt` 는 지금 없다 |
+
+---
+
+## 3. 이슈 나누기 [제안]
+
+번호 W 는 이 문서 안의 이름이다. 실제 `빌더-N` 은 시작할 때 붙인다. 크기: S = 파일 몇 개, M = 한 세션, L = 한 세션을 꽉 채움. 모든 이슈의 공통 확인은 `resource_check web`·`admin` error 0, `npm run lint`, `scripts/test.sh all` 이다.
+
+| # | 이슈 | 먼저 | 크기 | 따로 확인할 것 | 감사 |
+|---|---|---|---|---|---|
+| **바탕** | | | | | |
+| W1 | `web_route_config` 를 `methods` 형식으로. redirect 기본값을 있는 화면으로. 옛 파일은 지우지 않음 | – | S | `resource_check web` error 5 → 0 | – |
+| W2 | web 바탕 클래스: `MY_Builder_WEB` 상속, 메뉴 DB 안 씀, `access`, `_remap` 허용 목록 | W1 | L | 비로그인·회원·관리자 × `access` 값마다 상태 코드. 도우미 주소 404. `CACHING_MENU=true` 에서 `tbl_menu` 가 안 바뀜 | **예** |
+| W3 | web 레이아웃·head, 제목·`seo`·canonical·404 | W2 | M | curl 로 받은 HTML 의 제목·설명·상태 코드 | – |
+| W4 | `sections`·반응형 `colspan`·`hide`, 정의의 `platforms`, 블록 목록 고정 풀기 | W2 | M | 관리자 화면 HTML 이 전과 같음. web 에서 금지 블록 거부. 375·768·1280 폭 화면 | – |
+| W5 | 스타일 토큰 | W3 | M | 토큰을 바꾸면 버튼·배경이 바뀜. 나쁜 값은 검사기 error | – |
+| **소개·랜딩** | | | | | |
+| W6 | `block.text`·`image`·`button`, `block.repeat`(직접 적은 항목만) | W4, W5 | M | 스크립트·`javascript:` 주소를 넣은 설정이 그대로 나가지 않음 | – |
+| W7 | `block.site-menu`·`block.footer`, 예시 페이지(메인·소개), 환영 화면 교체 | W6 | M | 모바일 메뉴, 키보드 이동, 실제 화면 | – |
+| **공개 데이터** | | | | | |
+| W8 | `public` 섹션 schema, `Public_reader`, `permission.web: 'member'`, 검사기 규칙 | W2 | L | 적지 않은 칸·닫힌 행이 어떤 요청으로도 안 나감. 관리자 API 권한 시험이 그대로 통과 | **예** |
+| W9 | `block.repeat` 데이터 연결, `block.record`, 쪽 넘김·검색 | W6, W8 | M | 서버 HTML 에 내용이 있음. 상세 404 | – |
+| W10 | 사이트맵·robots | W3, W8 | S | 닫힌 글과 회원 화면이 빠짐 | – |
+| **회원** | | | | | |
+| W11 | 로그인·로그아웃·가입 화면, 등급 `USR010` | W3, W4 | M | 가입 등급을 요청으로 못 바꿈. 로그인 뒤 돌아갈 주소는 사이트 안만. 회원이 `/admin` 에 못 들어감 | **예** |
+| W12 | 아이디·비밀번호 찾기, 재설정 화면. `password_reset_path` 기본값을 플랫폼별로 | W11 | M | 메일 링크가 web 화면으로 감. 관리자 재설정도 그대로 됨 | **예** |
+| W13 | 내 정보·비밀번호 변경·탈퇴 | W11 | M | 남의 번호로 조회·수정 불가. 회원 목록 GET 이 안 열림 | **예** |
+| **게시판** | | | | | |
+| W14 | `tbl_board` 에 읽기·쓰기 접근 칸(기본 닫힘) + migration, 게시판 목록·상세, 첨부 받기 | W9 | L | 닫힌 게시판·닫힌 글의 상세와 첨부 404. 작성자 로그인 id 가 안 나감 | **예** |
+| W15 | 회원 글쓰기·수정·삭제 | W11, W14 | M | 본인 글만. 닫힌 게시판에 쓰기 거부. 본문 정화 | **예** |
+| W16 | 댓글(서버에서 그리고 쓰기만 API) | W15 | M | 표시 이름만 나감. 닫힌 글에 댓글 거부 | – |
+| **쇼핑** | | | | | |
+| W17 | 상품·옵션·재고 표, 관리자 상품 관리(v4 블록) | W8 | M | `schema.sql` 과 migration 이 같음 | – |
+| W18 | 상품 목록·상세 | W9, W17 | S | 판매 중지 상품 404. 원가 같은 내부 칸이 안 나감 | – |
+| W19 | 장바구니 | W11, W18 | M | 가격은 보여 줄 때마다 상품에서 다시 읽음 | – |
+| W20 | 주문 만들기(결제 전까지), 주문 상태표 | W19 | L | 요청에 금액을 넣어도 무시. 재고가 음수가 안 됨(동시 요청) | **예** |
+| W21 | 내 주문, 관리자 주문 관리 | W20 | M | 남의 주문 번호 404. 허용된 상태 이동만 | **예** |
+| **결제** | | | | | |
+| W22 | 결제 어댑터 하나 + 승인 | W20, 5장 결정 | L | 4장 결제 항목 전부를 시험으로. 시험 키로 실제 한 번 | **예** |
+| W23 | 웹훅, 취소·환불, 승인 결과가 모호할 때 맞추기 | W22 | L | 같은 웹훅 두 번, 순서가 바뀐 웹훅, 위조 웹훅 | **예** |
+| **끝** | | | | | |
+| W24 | `resource_export`(JSON) | W4, W8 | M | 내보내고 다시 읽은 값이 같음(admin·web 모두) | – |
+| W25 | `resource_apply`: schema 검사 → 임시 파일 `php -l` → 바꾸기 → 실패하면 되돌림 | W24 | L | 나쁜 이름·경로·값 거부. 중간 실패 뒤 원래 파일. CLI 에서만 실행 | **예** |
+| W26 | 새 프로젝트 안내, 전체 감사, 태그 | 전부 | M | `docs/template-audit.md` 절차 | **예** |
+
+- **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
+- **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
+- `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.
+
+---
+
+## 4. 위험과 막을 자리
+
+| 위험 | 어디서 생기나 | 막는 방법 | 이슈 |
+|---|---|---|---|
+| XSS | 글 블록, 게시글 본문, `bind` 값, 링크 주소 | 기본 이스케이프. HTML 은 정화한 것만. 주소는 `http(s)`·`mailto`·`tel`·사이트 안 경로만. CSP 는 지금 정책 유지 | W6, W9, W15 |
+| CSS 주입 | 토큰 값 | 값 형식 검사, 임의 CSS 없음 | W5 |
+| 권한 없는 데이터 | 관리자 API 를 web 에 열기, 칸 추가 때 자동 노출 | `Public_reader` 허용 목록. 관리자 API 는 열지 않음 | W8 |
+| 닫힌 글의 첨부 | 파일 번호만으로 받는 주소 | `_remap` 으로 닫고, 글을 거친 받기만 | W2, W14 |
+| 남의 정보(번호 바꾸기) | 내 정보, 주문, 글 수정 | 서버가 세션의 회원으로 조건을 건다. 없으면 404 | W13, W15, W21 |
+| 관리자 메뉴 오염 | `tbl_menu`·메뉴 캐시 공유 | web 은 DB 메뉴를 쓰지 않음 | W2 |
+| 자동 요청 | 로그인 대입, 대량 가입, 글 도배, 긁어 가기 | 기존 IP 별 `limit` 을 쓰기 전부에 적용. 로그인 회원은 한도를 건너뛰므로(`libraries/RestController.php:1164-1165`) `limit_always` 를 켠다. CAPTCHA 는 넣지 않고 붙일 훅만 둔다 | W11, W15, W20 |
+| CSRF | 비로그인 POST 는 Origin 검사를 안 한다(`core/MY_Controller_API.php:145-167`) | 로그인·가입·찾기 요청에도 Origin 검사 | W11 |
+| 캐시로 남의 화면이 보임 | 회원 이름이 든 화면을 공유 캐시가 저장 | 지금의 `no-store` 를 유지한다. v5 에서는 공개 화면도 캐시하지 않는다(세션 쿠키가 모든 방문자에게 나가므로 먼저 그것을 나눠야 함) | W3 |
+| **결제 금액 위조** | 브라우저가 보낸 금액으로 승인 | 금액은 주문을 만들 때 서버가 상품 표로 계산해 저장. 승인 전 저장 금액과 대조. 승인 응답의 금액·주문 번호·상태도 다시 대조. 다르면 확정하지 않고 취소 | W20, W22 |
+| 두 번 결제·두 번 확정 | 새로고침, 웹훅과 화면이 동시에 도착 | 주문 행을 잠그고 상태 이동을 조건부 `UPDATE` 로. 승인 요청에 멱등 키 | W22 |
+| 위조 웹훅 | 누구나 웹훅 주소를 부를 수 있음 | 서명이 있으면 검증하고, **본문 값을 믿지 않고** 결제사에 다시 조회한 결과로만 상태를 바꾼다 | W23 |
+| 돈은 나갔는데 주문이 미결제 | 승인 응답이 끊김, 요청 트랜잭션이 되돌아감 | 결제사 호출은 DB 트랜잭션 밖에서 하고, 호출 전에 시도 기록을 커밋한다. 모호하면 "확인 중"으로 두고 다시 조회. 이 엔드포인트는 `noTransactionEndpoints` 에 넣는다(`core/MY_Builder_API.php:937`) | W22, W23 |
+| 비밀 키 노출 | 화면 설정·로그·JSON 내보내기 | 키는 `.env` 에만. 카드 정보는 저장하지 않고, 로그에서 키를 지움 | W22, W24 |
+| 설정으로 코드 실행 | `resource_apply` 가 PHP 파일을 씀 | 값은 데이터로만 받아 `Resource_converter::exportValue` 로 쓴다. 파일 이름은 허용 형식만 | W25 |
+
+결제 쪽 사실은 2026-12-24 에 Context7 로 찾은 공식 문서 내용이다.
+- 토스페이먼츠: 브라우저에서 금액을 바꿔 인증할 수 있으므로 승인 전에 서버의 주문 금액과 대조하라고 안내한다. POST 는 멱등 키 헤더를 받는다. 웹훅의 서명 방식은 [미확인].
+- 포트원 V2: 웹훅 서명을 검증한 뒤 결제 단건 조회로 금액을 대조하는 예시를 준다. 구형 PHP 에서 서버 SDK 를 쓸 수 있는지는 [미확인]. REST 로 부르면 SDK 는 필요 없다.
+
+---
+
+## 5. 사용자가 정할 것
+
+| # | 질문 | 선택지 | 추천 | 언제까지 |
+|---|---|---|---|---|
+| 1 | v5 브랜치를 언제 만드나 | A: v4 감사·태그 뒤 / B: 지금 v4 에서 바로 | **A**. v4 도 같은 방식이었고, W2·W4 가 v4 의 블록 코드를 고친다 | W1 전 |
+| 2 | 첫 결제사와 시험 계정 | A: 토스페이먼츠 직접 / B: 포트원 V2(여러 결제사를 묶음) / C: KCP 직접 | **A**. 결제사 하나를 REST 로 붙이는 가장 작은 범위다. 고객사마다 결제사가 다를 것 같으면 B. 시험 키는 사용자가 발급해 `.env` 에 직접 넣는다 | W22 전 |
+| 3 | 쇼핑의 첫 범위 | A: 회원 주문만, 배송지 1개, 전체 취소만 / B: A + 비회원 주문 / C: B + 부분 환불·배송 조회 | **A**. 비회원 주문은 주문 조회 인증이 따로 필요해 뒤에 더하는 편이 낫다 | W19 전 |
+
+이 문서가 정한 것 중 바꾸고 싶을 수 있는 것: 회원과 관리자가 같은 계정 표를 씀(2-4), 익명 JSON API 를 만들지 않음(2-5), 공개 화면도 캐시하지 않음(4장).
+
+### 읽다가 찾은 결함 (고치지 않음)
+
+| # | 내용 | 위치 | 확인 정도 |
+|---|---|---|---|
+| 1 | 로그인하지 않아도 `/home/downloader/{번호}` 가 실행된다. 코드로는 비공개 폴더가 아닌 업로드를 번호만으로 받을 수 있고, 닫힌 글의 첨부도 포함된다 | `core/MY_Controller.php:211` | 주소가 실행되는 것까지 확인(없는 번호에 200). 실제 파일을 받아 보지는 않음 |
+| 2 | 상속받은 public 도우미가 web 주소로 불린다: `logging`(500), `response`(200), `getAttachCd`(200), `web_sendmail`, `switchLang` | `core/MY_Controller.php:78,91,517,583` | 앞의 셋은 호출로 확인. `web_sendmail` 은 부르지 않음. `SMTP_HOST` 기본값은 비어 있고, SMTP 를 설정한 프로젝트에서 외부인이 메일을 보낼 수 있는지는 미확인 |
+| 3 | `permission.public` 이 관리자 주소의 권한 검사도 건너뛴다 | `traits/BuilderApiPermissionTrait.php:40` | 코드 |
+| 4 | 메뉴 캐시·`tbl_menu` 에 플랫폼 구분이 없다. 지금은 web 이 빌더를 타지 않아 드러나지 않는다 | `traits/BuilderCommonTrait.php:143-151,218-246` | 코드 |
+| 5 | 화면 제목이 늘 앱 이름만 나온다. 레이아웃은 `$data['title']` 을 보는데 값은 `$title` 로 온다 | `views/builder/includes/head.php:3` | 관리자 로그인 화면에서 확인 |
+| 6 | 관리자 레이아웃 끝에 디버그용 숨은 `div` 가 남아 있다 | `views/builder/includes/tail.php:70-82` | 코드 |
+
+1·2 는 v3 에도 같은 함수가 있고 web 컨트롤러에 막는 코드가 없다(코드로만 확인, v3 를 띄워 보지는 않음). 운영 중인 파생 프로젝트에 해당할 수 있으므로 v5 를 기다리지 말고 따로 고치는 것을 권한다.
