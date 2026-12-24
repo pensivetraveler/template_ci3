@@ -225,6 +225,7 @@ category/type/subtype이 없으면 각각 `'base'`로 본다. 각 단계는 해�
 | `method_list_base_config` | category | list/table/base/read | `buttons{add:true, excel:true}`, `actions{duplicate:false, edit:true, view:false, delete:true}`, `exports{print,csv,excel,pdf,copy: 모두 false}`, `properties{plugin:'', isCheckbox:false, formExist:false, formConfig:'', formType:'side', formSubType:'base', formStyle:'base', filterConfig:'', isRowNumber:true, …}` |
 | `method_list_table_datatable_config` | cat_type_sub | list/table/**datatable** | `properties.plugin='datatable'` |
 | `method_list_log_config` | cat_type | list/**log**/base/read | `isRowNumber:false`, `isCheckbox:false`, `formExist:false`. `actions=[]`, `buttons=[]`도 적혀 있지만 **주의** — 빈 배열이라 list_base의 add/excel/edit/delete가 그대로 채워짐 |
+| `method_list_log_access_config`·`method_list_log_error_config` | cat_type_sub | list/log/**access**·**error** | 로그 블록의 `properties`(`display`·`badge`·`details`·`limit`·`interval`, 기본값은 `method_list_log_config`) — [components.md](components.md) 7-5 |
 | `method_form_base_config` | category (+ type=base면 cat_type에서도) | form/base/base/**''** | `actions{list:true, delete:true}`, `buttons=[]` |
 | `method_form_base_grid_config` | cat_type_sub | form/base/**grid** | form_base와 같은 값 |
 | `method_form_article_config` | cat_type | form/**article**/base | `properties{editor{type:'quill',imageUpload:true}, thumbnail, attachments, seo, preview}` — **미구현**(읽는 코드 없음) |
@@ -277,7 +278,7 @@ admin에서 실제로 쓰는 조합: `list/table/datatable`(administrators 등),
 | list | `type === 'table'` | `LIST_BUTTONS`, `LIST_ACTIONS`, `LIST_EXPORTS`, `LIST_COLUMNS`, `LIST_PLUGIN`, `LIST_OPTIONS`(=properties 전체), `LIST_CHEKBOX`, `LIST_PAGING=true` — 상세 [list-filter.md](list-filter.md) | `list()` → `prepareListData()` → 기본 `subPage='builder/layout/list'` |
 | list | 항상 | `FILTER_COLUMNS` | `layout/filter` |
 | list | `properties.formExist` | `FORM_DATA`, `FORM_REGEXP`, `FORM_TYPE`(=properties.formType), `FORM_STYLE` — 상세 [form.md](form.md) | `addFormScripts()`: tagify, form-validation, maxlength, autosize, repeater, quill |
-| list | `subtype === 'datatable'` | – | `addListScripts()`: datatables CSS/JS + `app-page-list.js`(인스턴스는 `class/BuilderList.js`). 다른 subtype은 아무것도 로드하지 않음(log는 `Logs::userAccess()` 등이 `CommonLogList.js`를 직접 추가) |
+| list | `subtype === 'datatable'` | – | `addListScripts()`: datatables CSS/JS + `app-page-list.js`(인스턴스는 `class/BuilderList.js`). 다른 subtype은 아무것도 로드하지 않음(`type: log`는 `prepareLogData()`가 `CommonLogList.js`·`BuilderLogList.js`를 추가 — [components.md](components.md) 7-5) |
 | form | 항상 | `FORM_DATA`(`resourceConfig` 기준), `FORM_REGEXP`, `FORM_TYPE`(=**subtype**) | `add()`/`edit()` → `prepareFormData()` → `layout/form` → `layout/form_{type}.php`. `app-page-add.js` / `app-page-edit.js` |
 | view | `subtype === 'view'`일 때만 | `VIEW_COLUMNS`, `VIEW_TYPE` — 상세 [view-excel.md](view-excel.md) | `view()` → `prepareViewData()` → `layout/view` → `layout/view_{subtype}.php`, `app-page-view.js` |
 | excel | (분기 없음) | – | `excel()`은 method 설정과 무관하게 `app-page-excel.js`, tabledit, xlsx 로드. 헤더 구성은 `getExcelHeaders()` — [view-excel.md](view-excel.md) |

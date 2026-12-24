@@ -173,6 +173,7 @@ BuilderFieldTypes.register('field.rating', {
 | 목록 표 | `list-table` | `block.list` · `BuilderList` | `LIST_*`, `form`·`filter`·`view`(함께 쓰는 widget id) |
 | 필터 폼 | `list-filter` | `block.filter` · `BuilderForm` | `FILTER_COLUMNS` |
 | 목록 옆 폼 | `list-form` | `block.form` · `BuilderForm` | `FORM_*` |
+| 로그 목록(`type: log`) | `list-log` | `block.log-list` · `BuilderLogList` | `LOG_*`, `filter`(검색 폼 `list-filter`) — 7-5 |
 | 목록 모달 상세 | `list-view` | `block.view` · `BuilderView` | `VIEW_*` |
 | 폼 화면 | `{메서드}-form` — `add-form`·`edit-form`·`sys-cfg-form`·`menu-list-form`·`login-form` | `block.form` · `BuilderForm` | `FORM_*` |
 | 상세 화면 | `view-detail` | `block.view` · `BuilderView` | `VIEW_*` |
@@ -224,7 +225,7 @@ $(function () {                                      // 마운트 뒤에 돈다.
 | 항목 키 | 뜻 |
 |---|---|
 | `id` | 화면 안에서 하나뿐인 이름. 새로 적을 때는 영소문자·숫자 7자. 없으면 로더가 위치 id(`list-1`)를 붙이고 검사기가 경고한다 — 순서를 바꾸면 id 도 바뀌므로 적어 두는 것이 좋다 |
-| `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view`·`block.modal-trigger`(7-3) |
+| `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view`·`block.modal-trigger`(7-3)·`block.log-list`(7-5) |
 | `colspan` | 1~12, 기본 12 (`col-md-*`) |
 | `settings` | 컴포넌트의 props. 아래 공통 + `components/block.{이름}.php` |
 
@@ -310,6 +311,26 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 - 고를 목록을 열 권한이 없으면 고르기 버튼이 없다. 값은 그대로 보인다.
 - 기본 그룹의 칸 하나, 값 하나만 된다. 그룹(리피터)·검색 폼·여러 개 고르기는 아직 없다. 목록·상세 화면에서 이 칸은 식별자로 보이므로 글자가 필요하면 API 가 이름을 함께 준다.
 
+### 7-5. 로그 목록 (`block.log-list`)
+
+`category: list`·`type: log` 메서드의 화면(오류 로그·사용자 접근 로그)은 이 블록 하나다. 검색 폼·새로고침·자동 갱신(Play/Stop)·쪽 번호까지 한 블록이고, 검색 폼은 블록 안에 딸려 `{id}-filter`(로그 화면에서는 `list-filter`)가 된다.
+
+| settings | 뜻 | 기본 |
+|---|---|---|
+| `resource`·`method` | **어느 로그인지.** API 는 늘 `{class}/{method}` 다. 비우면 이 화면의 로그, 없으면 그 리소스의 첫 로그 메서드 | |
+| `display` | `list`(왼쪽 선)·`timeline`(점) | `list` |
+| `badge` | 색 배지로 보일 필드. `message`·`time`·`flag`(색)는 정해져 있다 | `level` |
+| `details` | 아래 칸으로 보일 필드들(항목의 `display` 가 `d-none` 이면 숨김) | `[]` |
+| `limit`·`interval` | 한 쪽의 행 수(10·25·50·100), 자동 갱신 간격(ms) | 10 · 5000 |
+| `filterConfig`·`title` | 검색 폼 설정 이름(없으면 `filter_{class}_{method}_config`), 카드 제목 | |
+
+- 같은 이름(`resource`·`method`·`title` 빼고)을 로그 메서드의 `properties` 에 적으면 그 화면의 값이 된다. 두 화면의 차이는 `method_list_log_error_config`·`method_list_log_access_config` 의 이 값뿐이다.
+- **권한**: 다른 화면에 놓으면 **그 로그 화면을 가리키는 메뉴**의 `read` 로 본다. 같은 class 의 다른 로그도 따로 보고, 메뉴가 없는 로그는 시스템 관리자만이다. `isSuper` 인 오류 로그는 시스템 관리자에게만 나간다.
+- API 주소·파일 이름·경로를 적는 설정은 없다(적으면 검사기가 `unknown key`). 읽을 파일은 API 가 날짜로만 정한다.
+- 로그 내용은 외부에서 들어온 글자다. 항목 템플릿의 `{필드}` 는 이스케이프한 값으로 바뀐다(`flag`·`display` 는 클래스 글자만).
+- 새 로그 화면: API 컨트롤러에 `{method}_get`, route 에 `type: log` 메서드, `filter_{class}_{method}_config`, 메뉴. 화면 컨트롤러 함수는 제목·`API_URI` 를 정하고 `$this->list()` 를 부른다. fragment 로 내주려면 `$fragmentMethods` 에 적는다(7-2).
+- `new CommonLogList({...})` 를 직접 부르는 화면은 그대로 된다. `BuilderLogList` 는 그것을 이어받아 블록 설정과 요소(`data-log="…"`)를 잇는다. 옛 화면의 요소 id(`#log-list`·`#btn-play` 등)와 `window.errorLogList` 는 없다 → `BuilderWidgets.get('list-log')`.
+
 ## 8. 지금 상태
 
 1단계(빌더-122)에서 옮긴 것:
@@ -364,3 +385,7 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 - 목록의 옆 폼·모달 상세를 틀 뷰로 옮겼고 화면 HTML 은 전과 같다. 메서드 설정 `layout.allowed` 를 읽기 시작했다(`default` 는 아직 읽지 않음).
 - 칸 컴포넌트가 처음으로 자기 props(`picker`)를 더했다. 검사기는 그 칸에서만 받는다.
 - 시험: `FragmentTest`(권한 거부·고정된 값만·id 접미), `RecordPickerTest`(저장·엑셀 검증), `ResourceCheckerTest`, `tests/js/modal-stack.test.js`(허용 경로·깊이·정리).
+
+7단계 — 전용 관리 화면:
+
+- 로그 화면(빌더-169, 7-5): 두 화면의 뷰(`views/builder/logs/`)와 화면별 스크립트(`logs_*_onload.js`)를 `block.log-list` 하나로. 화면 HTML 은 요소 id 가 `data-log` 로 바뀐 것 말고 같다. 시험: `LogBlockTest`(권한·fragment·읽는 파일), `ResourceCheckerTest`, `tests/js/log-list.test.js`(이스케이프·정리).

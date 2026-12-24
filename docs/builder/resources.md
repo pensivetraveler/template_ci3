@@ -119,7 +119,7 @@ php index.php module/cli resource_check admin
 | 없는 설정·필드 참조 — `formConfig`·`filterConfig`·`viewConfig`·`tabsConfig`·`resourceConfig` 가 가리키는 설정, `baseMethod`, `show_if_field`·`matches[x]`, 칸의 `tab`(탭 정의가 있을 때), 메뉴의 `class`·`method` | 같은 플랫폼 설정 | error (`allows` 에 없는 메서드는 warning) |
 | 예전 칸 mode `add`·`edit` (`required_mod[…]`·`view_mod`) | `field._base` `definitions.mode.legacy` | warning — 로더가 `create`·`update` 로 바꿔 넣으므로 동작은 같다 |
 | 자동 생성 키(`id`·`name`·`view`·`options`, `form_attributes.form_field`·`group_*`)를 설정에 씀 | schema `generated` | warning |
-| 화면 블록(메서드 `widgets`): 겹치는 id, id 모양, 등록 안 된 컴포넌트, `colspan`, 모르는 `settings`, 없는 리소스·메서드, 빈 화면인데 `resource` 없음, 레코드 없는 상세, 목록과 검색 폼의 연결. 모달 버튼(`block.modal-trigger`)·레코드 고르기 칸(`picker`)이 가리키는 화면·블록이 없거나 고를 수 없는 블록일 때 | 컴포넌트 props, 같은 화면의 다른 블록 ([components.md](components.md) 7-1) | error |
+| 화면 블록(메서드 `widgets`): 겹치는 id, id 모양, 등록 안 된 컴포넌트, `colspan`, 모르는 `settings`, 없는 리소스·메서드, 빈 화면인데 `resource` 없음, 레코드 없는 상세, 목록과 검색 폼의 연결. 모달 버튼(`block.modal-trigger`)·레코드 고르기 칸(`picker`)이 가리키는 화면·블록이 없거나 고를 수 없는 블록일 때, 로그 목록(`block.log-list`)이 `type: log` 가 아닌 메서드를 가리킬 때 | 컴포넌트 props, 같은 화면의 다른 블록 ([components.md](components.md) 7-1) | error |
 | 화면 블록에 id 없음 / 어느 목록도 가리키지 않는 검색 폼 | id 가 없으면 로더가 위치 id(`list-1`)를 붙인다 | warning |
 | 통합형 파일: 최상위 키, 분할형과 중복, `model`·`nav`(`parent`·`order`) | `Resource_loader::MERGED_KEYS`, schema `merged_nav` | error |
 | route 에 컨트롤러 파일(`controllers/{flag}/{Class}.php`)이 없음 | 파일 | warning — 계획된 엔티티를 설정에 먼저 적어 둘 수 있다(사용자 결정) |
