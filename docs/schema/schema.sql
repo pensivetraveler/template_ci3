@@ -516,7 +516,9 @@ CREATE TABLE `tbl_order` (
   UNIQUE KEY `uk_order_no` (`order_no`),
   UNIQUE KEY `uk_order_request_key` (`request_key`),
   KEY `idx_order_user` (`user_id`,`status`),
-  KEY `idx_order_expires` (`status`,`expires_dt`)
+  KEY `idx_order_expires` (`status`,`expires_dt`),
+  KEY `idx_order_receiver` (`receiver_name`),
+  KEY `idx_order_created` (`created_dt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `tbl_order_item` (
@@ -533,4 +535,16 @@ CREATE TABLE `tbl_order_item` (
   `stock_taken_yn` enum('Y','N') NOT NULL COMMENT '재고에서 뺐는지. Y 인 줄만 취소·만료 때 되돌린다',
   PRIMARY KEY (`order_item_id`),
   KEY `idx_order_item_order` (`order_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `tbl_order_log` (
+  `order_log_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT 'auto_increment',
+  `order_id` bigint(20) unsigned NOT NULL COMMENT '주문 (tbl_order.order_id)',
+  `from_status` varchar(20) NOT NULL COMMENT '바꾸기 전 상태',
+  `to_status` varchar(20) NOT NULL COMMENT '바꾼 상태',
+  `actor` varchar(10) NOT NULL COMMENT '바꾼 쪽: member, admin, system (libraries/Shop_order.php 의 BY_*)',
+  `user_id` bigint(20) unsigned DEFAULT NULL COMMENT '바꾼 사람 (tbl_user.user_id). system 이면 NULL',
+  `created_dt` datetime NOT NULL COMMENT '바꾼 일시',
+  PRIMARY KEY (`order_log_id`),
+  KEY `idx_order_log_order` (`order_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

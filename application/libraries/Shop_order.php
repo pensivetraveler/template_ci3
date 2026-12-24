@@ -5,6 +5,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  * 주문의 상태와 설정 (docs/builder/components.md 7-21). 상태를 바꾸는 곳은 move() 하나다.
  *  - 주문을 만들 때 재고를 빼고(Member_order), 취소·만료로 옮길 때 여기서 되돌린다
  *  - 상태는 조건부 UPDATE 로 바꾼다. 두 곳에서 동시에 옮겨도 한 번만 되고 재고도 한 번만 돌아온다
+ *  - 누가 어디로 옮길 수 있는지는 ALLOWED 하나가 정하고, 옮길 때마다 tbl_order_log 에 남긴다
  */
 class Shop_order
 {
@@ -25,6 +26,27 @@ class Shop_order
         self::COMPLETED => [],
         self::CANCELLED => [],
         self::EXPIRED => [],
+    ];
+
+    /** 옮기는 쪽. tbl_order_log.actor 의 값 */
+    public const BY_MEMBER = 'member';
+    public const BY_ADMIN = 'admin';
+    public const BY_SYSTEM = 'system';
+
+    /**
+     * 지금 열어 둔 이동 [옮기는 쪽 => [지금 상태 => 옮길 상태]]. 버튼과 move() 가 함께 본다. MOVES 에 있어도 여기 없으면 아무도 옮기지 못한다.
+     *  - 결제 완료로 옮기는 것은 결제 승인(W22)만 한다: BY_SYSTEM 의 결제 대기에 PAID 를 더한다
+     *  - 결제한 주문의 취소는 환불(W23)과 함께 연다. 지금 열면 돈은 받은 채 주문만 취소된다
+     */
+    public const ALLOWED = [
+        self::BY_MEMBER => [self::PENDING => [self::CANCELLED]],
+        self::BY_ADMIN => [
+            self::PENDING => [self::CANCELLED],
+            self::PAID => [self::PREPARING],
+            self::PREPARING => [self::SHIPPED],
+            self::SHIPPED => [self::COMPLETED],
+        ],
+        self::BY_SYSTEM => [self::PENDING => [self::EXPIRED]],
     ];
 
     /** .env 의 값 [기본값, 최소, 최대] */
@@ -53,11 +75,17 @@ class Shop_order
         return $db->table_exists('product') && $db->table_exists('cart_item');
     }
 
-    /** 주문 표가 있는지 (docs/migrations 의 order-tables). 주문 받기를 끈 뒤에도 남은 주문은 만료시킨다 */
+    /** 주문 표가 있는지 (docs/migrations 의 order-tables). 주문 받기를 끈 뒤에도 남은 주문은 보고, 취소하고, 만료시킨다 */
     public static function hasTables(): bool
     {
         $db = get_instance()->db;
-        return $db->table_exists('order') && $db->table_exists('order_item');
+        return $db->table_exists('order') && $db->table_exists('order_item') && $db->table_exists('order_log');
+    }
+
+    /** 이 쪽이 지금 상태에서 옮길 수 있는 상태. 모르는 상태면 [] @return string[] */
+    public static function getMoves(string $by, string $from): array
+    {
+        return array_values(array_intersect(self::MOVES[$from] ?? [], self::ALLOWED[$by][$from] ?? []));
     }
 
     /** 잘못 적은 값을 0원이나 기본값으로 읽지 않는다 → 500 */
@@ -77,22 +105,28 @@ class Shop_order
     }
 
     /**
-     * 주문을 $from 에서 $to 로 옮긴다. 취소·만료면 뺐던 재고를 되돌린다.
+     * 주문을 $from 에서 $to 로 옮기고 기록을 남긴다. 취소·만료면 뺐던 재고를 되돌린다.
      * 잠그는 차례는 주문 → 옵션(번호가 작은 것부터)이다. 바깥 트랜잭션 안에서 불렀으면 예외를 삼키지 말고 바깥도 되돌린다
+     * @param string $by 옮기는 쪽(BY_*). 열어 두지 않은 이동(getMoves)이면 InvalidArgumentException
+     * @param string|null $userId 옮기는 사람. BY_SYSTEM 이면 null
      * @return bool 옮겼는지. 그 사이에 $from 이 아니게 되었거나 아직 만료할 때가 아니면 false
      */
-    public function move(string $orderId, string $from, string $to): bool
+    public function move(string $orderId, string $from, string $to, string $by, ?string $userId = null): bool
     {
-        if(!in_array($to, self::MOVES[$from] ?? [], true)) throw new InvalidArgumentException("order status cannot move from {$from} to {$to}");
+        if(!in_array($to, self::getMoves($by, $from), true)) throw new InvalidArgumentException("{$by} cannot move an order from {$from} to {$to}");
 
         $db = $this->CI->db;
         $now = date('Y-m-d H:i:s');
         if(!$db->trans_begin()) throw new RuntimeException('Shop_order: transaction failed');
         try {
-            $this->write("UPDATE {$this->table('order')} SET status = ?, status_dt = ? WHERE order_id = ? AND status = ?".($to === self::EXPIRED ? ' AND expires_dt <= ?' : ''),
+            // 상태의 색인으로 찾으면 색인을 먼저 잠가, 겹친 취소·만료와 서로 기다리다 하나가 실패한다(교착)
+            $this->write("UPDATE {$this->table('order')} FORCE INDEX (PRIMARY) SET status = ?, status_dt = ? WHERE order_id = ? AND status = ?".($to === self::EXPIRED ? ' AND expires_dt <= ?' : ''),
                 array_merge([$to, $now, $orderId, $from], $to === self::EXPIRED ? [$now] : []));
             $isMoved = $db->affected_rows() === 1;
-            if($isMoved && in_array($to, [self::CANCELLED, self::EXPIRED], true)) $this->returnStock($orderId);
+            if($isMoved) {
+                $this->write("INSERT INTO {$this->table('order_log')} (order_id, from_status, to_status, actor, user_id, created_dt) VALUES (?, ?, ?, ?, ?, ?)", [$orderId, $from, $to, $by, $userId, $now]);
+                if(in_array($to, [self::CANCELLED, self::EXPIRED], true)) $this->returnStock($orderId);
+            }
             if(!$db->trans_commit()) throw new RuntimeException('Shop_order: commit failed');
         } catch (Throwable $e) {
             $db->trans_rollback();
@@ -112,7 +146,7 @@ class Shop_order
             foreach ($rows as $row) {
                 $lastId = (int)$row['order_id'];
                 try {
-                    if($this->move((string)$lastId, self::PENDING, self::EXPIRED)) $result['expired']++;
+                    if($this->move((string)$lastId, self::PENDING, self::EXPIRED, self::BY_SYSTEM)) $result['expired']++;
                 } catch (Throwable $e) {
                     $result['failed']++;
                     log_message('error', "order {$lastId}: not expired - ".$e->getMessage());
@@ -126,7 +160,7 @@ class Shop_order
     public function cancelPending(string $userId): void
     {
         foreach ($this->query("SELECT order_id FROM {$this->table('order')} WHERE user_id = ? AND status = ? ORDER BY order_id", [$userId, self::PENDING]) as $row) {
-            $this->move((string)$row['order_id'], self::PENDING, self::CANCELLED);
+            $this->move((string)$row['order_id'], self::PENDING, self::CANCELLED, self::BY_MEMBER, $userId);
         }
     }
 
