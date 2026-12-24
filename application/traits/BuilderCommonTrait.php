@@ -87,10 +87,8 @@ trait BuilderCommonTrait
     protected function canEditPage(string $platform, string $class, string $method): bool
     {
         if(page_editor_mode() !== 'file' || $platform !== 'web' || $class === '' || $method === '') return false;
-        if($this->session->userdata('user_cd') !== 'USR000' || !$this->isSessionTokenCurrent()) return false;
-        // 로그인한 뒤 등급이 내려가거나 삭제·탈퇴된 계정의 열린 세션도 막는다
-        $user = $this->Model_User->getDataWhere([], ['user_id' => $this->session->userdata('user_id')]);
-        return is_object($user) && $user->user_cd === 'USR000' && ($user->del_yn ?? 'N') !== 'Y' && $user->withdraw_yn !== 'Y';
+        // 로그인한 뒤 등급이 내려가거나 삭제·탈퇴된 계정의 세션은 isSessionTokenCurrent 가 막는다
+        return $this->session->userdata('user_cd') === 'USR000' && $this->isSessionTokenCurrent();
     }
 
     protected function fillRouteConfigProperties($className, $config = [], $base = []): array
