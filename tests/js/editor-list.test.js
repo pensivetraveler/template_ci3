@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { document, load, plain, openPanel } = require('./support/editor-dom.js');
 
-const classes = load('EditorDraft', 'EditorList', 'EditorPanel');
+const classes = load('EditorDraft', 'EditorImage', 'EditorList', 'EditorPanel');
 const { EditorDraft } = classes;
 
 const BLOCKS = {
@@ -153,4 +153,98 @@ test('목록 자체의 오류는 목록에 보인다', async () => {
     const { panel, find } = await open(cards('하나'));
     panel.showErrors([{ kind: 'widget', id: 'a', prop: 'items', message: 'required key' }]);
     assert.strictEqual(find('items').error.textContent, '<error_value> (required key)');
+});
+
+/** 카드의 이미지 칸에서 파일을 고르고, 서버의 답을 미룬다 */
+async function upload(editor, row) {
+    let answer;
+    editor.panel.images.request = () => new Promise((resolve) => { answer = resolve; });
+    if(editor.rows()[row].body.hidden) editor.rows()[row].toggle.click();
+    const box = editor.input(row, 'image').parent;
+    box.all.find((node) => node.textContent === '<image_upload>').focus();
+    const file = box.all.find((node) => node.type === 'file');
+    file.files = [{ name: 'a.png', size: 1 }];
+    file.fire('change');
+    return async () => {
+        answer({ status: 201, data: { url: '/up.png', name: 'a.png', width: 8, height: 6 } });
+        await new Promise((resolve) => setTimeout(resolve));
+    };
+}
+const images = (editor) => editor.items().map(({ title, image }) => (image ? `${title}=${image}` : title));
+
+test('카드에 이미지를 올리면 주소와 빈 설명이 함께 들어가고 설명 칸으로 간다. 되돌리기 한 번에 돌아온다', async () => {
+    const editor = await open(cards('하나', '둘'));
+    const finish = await upload(editor, 1);
+    await finish();
+    assert.deepStrictEqual(editor.items(), [{ title: '하나' }, { title: '둘', image: '/up.png', alt: '' }]);
+    assert.strictEqual(document.activeElement, editor.input(1, 'alt'));
+    assert.strictEqual(editor.input(1, 'image').value, '/up.png');
+    editor.draft.undo();
+    assert.deepStrictEqual(editor.items(), cards('하나', '둘'));
+});
+
+test('올리는 동안 카드를 옮기고 고치고 앞의 카드를 지워도 그 카드에 들어간다. 내용이 같은 카드와 섞이지 않는다', async () => {
+    const editor = await open(cards('같음', '같음', '셋'));
+    const finish = await upload(editor, 1);
+    editor.rows()[1].down.click();
+    editor.rows()[0].duplicate.click();
+    editor.rows()[0].remove.click();
+    assert.deepStrictEqual(editor.titles(), ['같음', '셋', '같음']);
+    editor.type(editor.input(2, '제목'), '고침');
+    editor.rows()[0].toggle.click();
+    const focused = document.activeElement;
+    await finish();
+    assert.deepStrictEqual(images(editor), ['같음', '셋', '고침=/up.png']);
+    assert.strictEqual(document.activeElement, focused, '칸을 떠났으면 초점을 빼앗지 않는다');
+});
+
+test('올리는 동안 카드를 지우면 아무 카드에도 넣지 않고 알린다', async () => {
+    const editor = await open(cards('하나', '둘', '셋'));
+    const finish = await upload(editor, 1);
+    editor.rows()[1].remove.click();
+    await finish();
+    assert.deepStrictEqual(images(editor), ['하나', '셋']);
+    assert.strictEqual(editor.said.at(-1), '<image_target_gone>');
+});
+
+test('올리는 동안 다른 것을 골라도, 그 사이 되돌려도, 돌아와 옮겨도 그 카드에 들어간다', async () => {
+    const editor = await open(cards('하나', '둘', '셋'));
+    const { draft, panel, rows } = editor;
+    rows()[0].remove.click();
+    const finish = await upload(editor, 1);
+    panel.show({ type: 'screen', id: '' });
+    draft.undo();
+    assert.deepStrictEqual(editor.titles(), ['하나', '둘', '셋']);
+    panel.show({ type: 'widget', id: 'a' });
+    rows()[2].up.click();
+    panel.show({ type: 'screen', id: '' });
+    await finish();
+    assert.deepStrictEqual(images(editor), ['하나', '셋=/up.png', '둘']);
+    // 돌아와 펴면 안내가 그 카드에 있다
+    panel.show({ type: 'widget', id: 'a' });
+    rows()[1].toggle.click();
+    assert.ok(rows()[1].body.all.some((node) => node.className.startsWith('editor-image-status') && node.textContent.includes('<image_added>')));
+});
+
+test('다른 것을 고른 동안 되돌리기로 그 카드가 사라졌으면 넣지 않는다', async () => {
+    const editor = await open(cards('하나'));
+    editor.adder.click();
+    const finish = await upload(editor, 1);
+    editor.panel.show({ type: 'screen', id: '' });
+    editor.draft.undo();
+    await finish();
+    assert.deepStrictEqual([images(editor), editor.said.at(-1)], [['하나'], '<image_target_gone>']);
+});
+
+test('다른 것을 고른 동안 여러 번 되돌려도 한 번씩 좇아, 사라진 카드의 이미지가 남은 카드에 들어가지 않는다', async () => {
+    const editor = await open(cards('하나', '셋'));
+    editor.rows()[1].toggle.click();
+    editor.type(editor.input(1, '제목'), '셋!');
+    editor.rows()[0].duplicate.click();
+    const finish = await upload(editor, 1);
+    editor.panel.show({ type: 'screen', id: '' });
+    editor.draft.undo();
+    editor.draft.undo();
+    await finish();
+    assert.deepStrictEqual([images(editor), editor.said.at(-1)], [['하나', '셋'], '<image_target_gone>']);
 });

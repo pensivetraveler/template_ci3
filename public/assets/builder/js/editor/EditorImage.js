@@ -88,7 +88,9 @@ class EditorImage {
     /** 그 칸에 적고 화면 낭독기로도 알린다. 칸이 보이지 않을 때의 실패는 위 알림에도 보인다 */
     tell(target, text, isError = false) {
         this.notes[target.key] = { text, isError, url: target.get() };
-        this.announce(text, isError && !this.views[target.key].box.isConnected);
+        // 접힌 카드 안의 칸도 보이지 않는다
+        const { box } = this.views[target.key];
+        this.announce(text, isError && (!box.isConnected || box.offsetParent === null));
         this.render();
     }
 

@@ -10,6 +10,8 @@ class EditorPanel {
         Object.assign(this, { root, title, draft, definitions: fields, text, getName, images, announce, choices: { site: '', pages: [], resources: {}, ...choices } });
         // 직접 적기와 자료를 오갈 때 앞서 쓰던 값 {블록 id: {items, resource}}
         this.kept = {};
+        // 화면에 만들었던 목록 {'블록 id.칸': EditorList}. 떠난 블록의 항목도 끝까지 좇는다 (올리던 이미지가 들어갈 곳)
+        this.lists = {};
         this.fields = [];
         this.parts = [];
         // 정화된 HTML 은 칸을 떠난 뒤에 보여 준다
@@ -95,6 +97,7 @@ class EditorPanel {
             kept: this.kept[id] ??= {},
         };
         return this.makeField(name, props[name] ?? {}, {
+            key: `${id}.${name}`,
             block,
             label,
             help,
@@ -164,7 +167,6 @@ class EditorPanel {
         if(maker) return maker;
         if(schema.type === 'list' && schema.items?.type === 'object' && option.item) return EditorList.make;
         if(option.input === 'rich_text') return EditorRichText.make;
-        // 이미지를 고르는 입력(V5)도 여기에 잇는다: schema.url_ref === 'image'
         if(schema.url_ref === 'link') return EditorLink.make;
         return null;
     }
@@ -351,6 +353,7 @@ class EditorPanel {
     refresh(isForced = false) {
         if(this.selection) this.title.textContent = this.getName(this.selection);
         this.fields.forEach((field) => this.refreshField(field, isForced));
+        Object.values(this.lists).forEach((list) => list.follow());
         this.hideEmptyParts();
     }
 

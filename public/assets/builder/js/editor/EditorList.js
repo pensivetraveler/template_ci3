@@ -2,6 +2,7 @@
  * 항목 목록의 입력(카드): 접히는 항목, 추가·복제·옮기기·지우기 (docs/builder/v6-visual-builder.md 3-7).
  * 항목 안의 칸은 정의의 items schema 로 EditorPanel.makeField() 가 만든다. 값은 언제나 목록 통째로 넣는다.
  * 항목에는 id 가 없다. 되돌리기 뒤에는 값이 같은 항목을 찾아 펴 둔 것과 초점을 잇는다 (match)
+ * 줄마다 편집 화면 안에서만 쓰는 이름(id)이 있다. 올리는 동안 카드를 옮기거나 다른 블록에 다녀와도 이미지가 그 카드에 들어간다 (getImage)
  */
 class EditorList {
     static make(panel, name, schema, option) {
@@ -10,8 +11,9 @@ class EditorList {
 
     constructor(panel, name, schema, option) {
         Object.assign(this, { panel, name, props: schema.items.props, option });
-        // {node, toggle, tools, body, fields, text 마지막으로 본 값, isOpen}
-        this.rows = [];
+        // {id, node, toggle, tools, body, fields, text 마지막으로 본 값, isOpen}
+        this.rows = (panel.lists[option.key]?.rows ?? []).map(({ text, id }) => this.makeRow(text, id));
+        panel.lists[option.key] = this;
         this.shownErrors = '';
 
         const box = panel.makeGroup(option.label, option.help);
@@ -60,9 +62,9 @@ class EditorList {
         return button;
     }
 
-    makeRow(text) {
+    makeRow(text, id = this.panel.makeId()) {
         const { panel } = this;
-        const row = { text, fields: [], isOpen: false };
+        const row = { id, text, fields: [], isOpen: false };
         row.node = panel.make('li', 'editor-item');
         row.toggle = this.makeButton('', '', () => this.open(row, !row.isOpen));
         row.toggle.className = 'editor-item-toggle';
@@ -107,7 +109,38 @@ class EditorList {
             get: () => get(name),
             set: (value) => this.setValue(row, name, value),
             isShown: () => other === undefined || EditorPanel.isFilled(get(other)),
+            ...(this.props[name].url_ref === 'image' && this.getImage(row, name)),
         });
+    }
+
+    /** 이미지 칸이 읽고 쓸 카드. 이 목록을 떠났으면 새로 만든 목록에서 같은 이름의 줄을 찾는다. 지워졌으면 undefined */
+    getImage({ id }, name) {
+        const find = () => {
+            const list = this.panel.lists[this.option.key];
+            const row = list.rows.find((item) => item.id === id);
+            return { list, row, item: list.items[list.rows.indexOf(row)] };
+        };
+        return {
+            get: () => find().item?.[name],
+            image: {
+                key: `${this.option.key}.${id}.${name}`,
+                read: () => find().item,
+                write: (values) => {
+                    const { list, row } = find();
+                    list.setValues(row, values);
+                },
+                props: this.props,
+                focusAlt: () => {
+                    const { list, row } = find();
+                    list.panel.focusField(row.fields.find((field) => field.name === 'alt'));
+                },
+            },
+        };
+    }
+
+    /** 화면에 없는 동안(다른 블록을 골랐을 때) 되돌리기로 바뀐 항목을 좇는다. 블록이 지워졌으면 되살릴 때까지 그대로 둔다 */
+    follow() {
+        if(!this.root.isConnected && Array.isArray(this.option.get())) this.match(this.items.map((item) => EditorDraft.text(item)));
     }
 
     /** 초안의 값에 맞춘다. 초점이 있는 칸의 글자는 isForced 일 때만 다시 쓴다 */
@@ -165,15 +198,18 @@ class EditorList {
     }
 
     setValue(row, name, value) {
-        const index = this.rows.indexOf(row);
+        this.setValues(row, { [name]: value }, `${this.name}[${this.rows.indexOf(row)}].${name}`);
+    }
+
+    /** undefined 는 지운다 */
+    setValues(row, values, group = null) {
         const { items } = this;
-        const item = items[index];
-        if(value === undefined) delete item[name];
-        else item[name] = value;
+        const item = Object.assign(items[this.rows.indexOf(row)], values);
+        Object.keys(values).filter((name) => values[name] === undefined).forEach((name) => delete item[name]);
         // 이미지가 있으면 설명(alt)은 빈 글자라도 적혀 있어야 저장된다. 빈 글자는 꾸밈 이미지라는 뜻이다
         const hasImage = Object.keys(this.props).some((key) => this.props[key].url_ref === 'image' && EditorPanel.isFilled(item[key]));
         if(this.props.alt && hasImage) item.alt ??= '';
-        this.change(items, `${this.name}[${index}].${name}`);
+        this.change(items, group);
     }
 
     /** 꼭 채울 칸만 빈 글자로 넣어 둔다 */

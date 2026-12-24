@@ -25,6 +25,8 @@ class Node {
         const set = (name, isOn) => { this.className = [...this.className.split(' ').filter((item) => item && item !== name), ...(isOn ? [name] : [])].join(' '); };
         return { add: (name) => set(name, true), toggle: set };
     }
+    /** 패널의 뿌리(openPanel)까지 이어져 있나 */
+    get isConnected() { return this.isRoot ?? this.parent?.isConnected ?? false; }
     append(...nodes) {
         nodes.forEach((node) => {
             if(node instanceof Node) {
@@ -139,7 +141,7 @@ class Quill {
 function load(...names) {
     const DOMParser = class { parseFromString(html) { return { body: parseHtml(html) }; } };
     const code = names.map((name) => fs.readFileSync(path.join(__dirname, `../../../public/assets/builder/js/editor/${name}.js`), 'utf8')).join('\n');
-    return vm.runInNewContext(`${code}; ({ ${names.join(', ')} })`, { document, Option, DOMParser, Quill, setTimeout, clearTimeout, console, URL });
+    return vm.runInNewContext(`${code}; ({ ${names.join(', ')} })`, { document, Option, DOMParser, Quill, setTimeout, clearTimeout, console, URL, AbortController });
 }
 
 /** vm 안에서 만든 값은 원형이 달라 deepStrictEqual 이 다르다고 본다 */
@@ -151,7 +153,7 @@ const TEXT = new Proxy({
 }, { get: (target, name) => target[name] ?? `<${String(name)}>` });
 
 /** 블록 하나를 고른 속성 패널. 바뀔 때마다 편집 화면처럼 칸을 맞춘다 */
-async function openPanel({ EditorDraft, EditorPanel }, blocks, settings, option = {}) {
+async function openPanel({ EditorDraft, EditorImage, EditorPanel }, blocks, settings, option = {}) {
     let panel = null;
     const said = [];
     const component = Object.keys(blocks)[0];
@@ -159,7 +161,8 @@ async function openPanel({ EditorDraft, EditorPanel }, blocks, settings, option 
         request: async () => ({ status: 200, data: { draft_id: null, row_version: 0, screen: { seo: {}, sections: [], widgets: [{ id: 'a', component, settings }] } }, errors: [] }),
         blocks, setTimer: () => 1, clearTimer() {}, onEvent: (name) => { if(name === 'change') panel.refresh(); },
     });
-    panel = new EditorPanel({ root: new Node('div'), title: new Node('h2'), draft, fields: { seo: {}, section: {} }, text: TEXT, getName: () => '블록', announce: (message) => said.push(message), ...option });
+    const images = EditorImage && new EditorImage({ info: { image: { max_bytes: 100, extensions: ['png'] }, site: '' }, text: TEXT, announce: (message) => said.push(message) });
+    panel = new EditorPanel({ images, root: Object.assign(new Node('div'), { isRoot: true }), title: new Node('h2'), draft, fields: { seo: {}, section: {} }, text: TEXT, getName: () => '블록', announce: (message) => said.push(message), ...option });
     await draft.open();
     document.activeElement = null;
     panel.show({ type: 'widget', id: 'a' });
