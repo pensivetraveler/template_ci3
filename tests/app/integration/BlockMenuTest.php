@@ -45,6 +45,7 @@ class BlockMenuTest extends ApiTestCase
 
     protected function setUp(): void
     {
+        parent::setUp();
         TestDb::exec("DELETE FROM tbl_menu_auth WHERE grade_cd = 'USR002' AND menu_id IN (SELECT menu_id FROM tbl_menu WHERE class IN ('menusplit', 'menuchild', 'menuboard'))");
     }
 
@@ -76,6 +77,27 @@ class BlockMenuTest extends ApiTestCase
         $client = $this->login($id);
         $this->assertSame(403, $client->request('GET', '/admin/menusplit/fragment/list')->status);
         $this->assertSame(['split'], $this->blocks($client));
+    }
+
+    /** 메뉴 캐시를 쓰지 않으면 메뉴에 menuId 가 없다. 그래도 시스템 관리자 메뉴의 화면은 블록으로도 나가지 않는다 */
+    public function testWithoutMenuCache(): void
+    {
+        $nav = APPPATH.'config/extra/admin/admin_nav_config.php';
+        $cache = APPPATH.'cache/menu_done';
+        $saved = [$nav => file_get_contents($nav), $cache => file_get_contents($cache)];
+        [$id] = self::makeUser('USR002');
+        $client = $this->login($id);
+        try {
+            file_put_contents($nav, $saved[$nav]."\n\$config['admin_nav_menu'][] = ['title' => 'Demo', 'class' => 'menusplit'];\n"
+                ."\$config['admin_nav_menu'][] = ['title' => 'Demo', 'class' => 'menusplit', 'method' => 'other', 'isSuper' => true];\n");
+            unlink($cache);
+            $open = function (ApiClient $client, string $path): ApiResponse { return $client->request('GET', "/admin/menusplit/$path", [], ['CACHING_MENU' => '']); };
+            $this->assertSame(403, $open($client, 'fragment/other')->status);
+            foreach (['same' => 200, 'split' => 403] as $block => $status) $this->assertSame($status, $open($client, "fragment/board/$block")->status, $block);
+            $this->assertSame(200, $open($this->systemAdmin(), 'fragment/board/split')->status);
+        } finally {
+            foreach ($saved as $file => $content) file_put_contents($file, $content);
+        }
     }
 
     /** 블록의 화면도 기준 화면도 가리키는 메뉴가 없으면 지금 메뉴로 본다 (그 화면을 여는 규칙과 같다) */

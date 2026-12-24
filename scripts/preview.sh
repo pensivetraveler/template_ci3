@@ -1,7 +1,8 @@
 #!/bin/bash
 # 작업 트리(v4·이슈 브랜치)의 화면을 브라우저로 보는 임시 서버. 사용: scripts/preview.sh [up|down]   주소: http://127.0.0.1:8090/admin
 # localhost:8080 은 원래 체크아웃(v3)만 보여 주므로, 실행한 작업 트리를 다른 포트에 띄운다.
-#  - DB: 개발 DB(template)를 복사한 template_preview. 업로드 파일도 복사본이라 저장·삭제해 봐도 개발 자료는 바뀌지 않는다. 로그인 계정은 개발 DB 와 같다
+#  - DB: 개발 DB(template)를 복사한 template_preview. 업로드 파일도 복사본이라 저장·삭제해 봐도 개발 자료는 바뀌지 않는다. 로그인 계정은 개발 DB 와 같다.
+#    원래 체크아웃에 없는 docs/migrations/*.sql 은 이 복사본에만 적용한다(이미 개발 DB 에 적용했어도 다시 실행할 수 있게 쓴다)
 #  - up 을 다시 하면 복사부터 새로 한다(전에 입력한 것은 사라짐). down 은 컨테이너와 복사본을 지운다
 #  - 주소는 127.0.0.1 로 연다: localhost 로 열면 8080 과 쿠키를 같이 써서 서로 로그아웃된다
 #  - 메일·문자·S3·결제 등 바깥 서비스 값은 비운다. 여기 없는 이름의 키를 더 쓰는 프로젝트는 아래 sed 에 더한다
@@ -37,6 +38,11 @@ dbroot 'set -e; trap "rm -f /tmp/preview.sql" EXIT; export MYSQL_PWD="$MARIADB_R
     mariadb -uroot -e "CREATE DATABASE '"$DBNAME"' CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci; GRANT ALL ON '"$DBNAME"'.* TO \"$MARIADB_USER\"@\"%\""
     mariadb-dump -uroot --single-transaction "$MARIADB_DATABASE" > /tmp/preview.sql
     mariadb -uroot '"$DBNAME"' < /tmp/preview.sql'
+for file in docs/migrations/*.sql; do
+    [ -e "$MAIN/$file" ] && continue
+    echo "복사본에 적용: $file"
+    dbroot 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -uroot '"$DBNAME" < "$file" >/dev/null
+done
 
 # vendor·.env.development 는 작업 트리에서 ../../../ 링크라 컨테이너 안에서는 /vendor·/.env.development 를 가리킨다
 mkdir -p public/uploads

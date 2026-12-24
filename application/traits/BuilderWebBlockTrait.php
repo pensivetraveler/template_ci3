@@ -366,13 +366,17 @@ trait BuilderWebBlockTrait
      */
     protected function hasSameMenu(string $class, string $method, string $baseMethod): bool
     {
-        $find = function (string $name) use ($class, $baseMethod): array {
-            return array_column($this->findPageMenus($this->fullMenuList, $name, $baseMethod, $class) ?: $this->findPageMenus($this->fullMenuList, $baseMethod, $baseMethod, $class), 'menuId');
+        // 메뉴는 가리키는 화면(method)으로 견준다. 메뉴 캐시를 쓰지 않으면(CACHING_MENU=false) menuId 가 없다
+        $screenOf = function (array $menu) use ($baseMethod): string {
+            return in_array($menu['method'] ?? '', ['', 'index'], true) ? $baseMethod : $menu['method'];
+        };
+        $find = function (string $name) use ($class, $baseMethod, $screenOf): array {
+            return array_map($screenOf, $this->findPageMenus($this->fullMenuList, $name, $baseMethod, $class) ?: $this->findPageMenus($this->fullMenuList, $baseMethod, $baseMethod, $class));
         };
         $target = $find($method);
         if(!count($target)) return true;
         // 시스템 관리자·로그인 전 화면은 연 메뉴가 없을 수 있다
-        return empty($this->currentMenu) ? $target === $find($this->blockScreenMethod()) : in_array($this->currentMenu['menuId'], $target);
+        return empty($this->currentMenu) ? $target === $find($this->blockScreenMethod()) : in_array($screenOf($this->currentMenu), $target, true);
     }
 
     protected function hasClassMenu(array $menus, string $class): bool
