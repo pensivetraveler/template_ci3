@@ -665,6 +665,8 @@ $config['web_nav_config'] = [
 | `links` 의 항목 | **`text`**, **`url`**(7-15 의 주소 규칙), `new_tab`, `access` |
 
 - **열 수 없는 화면의 링크는 그 방문자에게 나가지 않는다.** 주소가 가리키는 화면을 `route_config` 에서 찾아 그 화면의 `access` 로 본다(화면을 여는 검사와 같은 함수). 그래서 로그인 화면은 `access: guest`, 내 정보는 `member` 라고 화면에만 적으면 메뉴도 따라온다. 링크의 `access` 는 더 좁힐 때만 적고, 넓힐 수는 없다. `methods` 에 없는 화면의 링크도 빠진다.
+- **이 프로젝트가 쓰지 않는 화면의 링크도 숨는다.** `web_route_config.php` 의 `$config['web_closed_screens']` 에 `'class'` 나 `'class/method'` 로 적는다. 템플릿은 `.env` 를 보고 로그인·내 정보(`WEB_AUTH_API`)와 가입(`SIGNUP_USER_CD`)을 넣는다. 그래서 `web_nav_config.php` 에는 조건이 없다: 로그인 링크는 늘 적혀 있고 그릴 때 숨는다. 이 값이 없으면 아무것도 더 숨기지 않는다.
+- **`web_nav_config.php` 에는 값만 적는다.** 상수·함수·`.env` 로 계산해도 화면은 그대로 나오지만 편집기의 "사이트 모양"에서는 보기만 되고 `resource_apply` 가 받지 않는다.
 - 다른 사이트, 파일, `/admin` 같은 주소는 화면이 아니므로 `access` 를 적지 않으면 늘 보인다.
 - 지금 화면의 링크에는 `aria-current="page"` 가 붙는다. `?`·`#` 이 있는 링크에는 붙지 않는다.
 - 하위 메뉴는 없다.

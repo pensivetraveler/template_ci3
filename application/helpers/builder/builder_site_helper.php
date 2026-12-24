@@ -42,10 +42,12 @@ function find_site_screen($url, array $routes): ?array
  * 설정의 links 가운데 이 방문자에게 보일 것 [['text', 'url', 'new_tab', 'isCurrent'], …]. 열 수 없는 화면, 틀린 주소, 글자가 없는 것은 뺀다
  * @param callable $isOpen (access) => bool. access 는 get_route_access() 의 값
  * @param string $current 지금 화면의 경로. 없으면 ''
+ * @param mixed $closed 이 프로젝트가 쓰지 않는 화면 ['class', 'class/method', …] (web_route_config.php 의 web_closed_screens)
  */
-function get_site_links($links, array $routes, callable $isOpen, string $current = ''): array
+function get_site_links($links, array $routes, callable $isOpen, string $current = '', $closed = []): array
 {
     $list = [];
+    $closed = is_array($closed) ? $closed : [];
     $currentScreen = $current === '' ? null : find_site_screen($current, $routes);
     foreach (is_array($links) ? $links : [] as $link) {
         if(!is_array($link)) continue;
@@ -57,6 +59,7 @@ function get_site_links($links, array $routes, callable $isOpen, string $current
         $screen = find_site_screen($link['url'], $routes);
         if($screen !== null) {
             [$class, $method] = $screen;
+            if(in_array($class, $closed, true) || in_array("$class/$method", $closed, true)) continue;
             if(!isset($routes[$class]['methods'][$method]) || !$isOpen(get_route_access($routes[$class], $method))) continue;
         }
         $list[] = [
@@ -102,7 +105,7 @@ function render_error_site_block(string $name, string $siteName): string
             if($route !== null) $routes[basename($file, '.php')] = $route;
         }
         $settings = $config['web_nav_config'][$name] ?? [];
-        return render_site_block($name, $settings, get_site_links($settings['links'] ?? [], $routes, function ($access): bool { return $access === 'public'; }), $siteName);
+        return render_site_block($name, $settings, get_site_links($settings['links'] ?? [], $routes, function ($access): bool { return $access === 'public'; }, '', $config['web_closed_screens'] ?? []), $siteName);
     } catch (Throwable $e) {
         log_message('error', "site {$name} of the error page : ".$e->getMessage());
         return '';

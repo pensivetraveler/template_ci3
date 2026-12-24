@@ -205,6 +205,50 @@ class SiteMenuTest extends ApiTestCase
         }
     }
 
+    /**
+     * 템플릿의 메뉴: 로그인·가입·내 정보는 .env 로 그 화면을 연 프로젝트에만 (빌더-232).
+     * $hasLogin·$hasSignup 은 메뉴 설정이 .env 를 직접 보던 때의 판정이다 — 값만 있는 파일로 바꾼 뒤에도 방문자의 메뉴가 같아야 한다
+     */
+    public function testTemplateMenuFollowsEnv(): void
+    {
+        [$user] = self::makeUser('USR010');
+        $member = $this->login($user);
+        $current = file_get_contents(self::$file);
+        file_put_contents(self::$file, self::$original);
+        try {
+            foreach (['', 'false', '0', 'TRUE', '1', 'on', 'x'] as $auth) foreach (['', '0', 'USR010', 'USR000', ' '] as $signup) {
+                $env = ['WEB_AUTH_API' => $auth, 'SIGNUP_USER_CD' => $signup];
+                $hasLogin = filter_var($auth, FILTER_VALIDATE_BOOLEAN);
+                $hasSignup = $hasLogin && $signup;
+                $menus = [
+                    '비로그인' => ['/home', null, array_merge(['홈', '소개'], $hasLogin ? ['로그인'] : [], $hasSignup ? ['회원가입'] : [])],
+                    '회원' => ['/home', $member, array_merge(['홈', '소개'], $hasLogin ? ['내 정보', '로그아웃'] : [])],
+                    '404' => ['/no-such-page', null, ['홈', '소개']],
+                    '회원 404' => ['/no-such-page', $member, ['홈', '소개']],
+                ];
+                foreach ($menus as $who => [$path, $client, $menu]) {
+                    $x = self::xpath(($client ?? new ApiClient())->request('GET', $path, [], $env, ['X-Requested-With: none'])->body);
+                    $label = $who.' '.json_encode($env);
+                    $this->assertSame($menu, self::texts($x, '//body/header//div[contains(@class,"d-lg-block")]//li/a'), $label);
+                    $this->assertSame($menu, self::texts($x, '//body/header//details//li/a'), $label);
+                    $this->assertSame(['소개'], self::texts($x, '//body/footer//li/a'), $label);
+                }
+            }
+        } finally {
+            file_put_contents(self::$file, $current);
+        }
+    }
+
+    /** 값만 있는 파일이라야 편집기에서 고치고 resource_apply 로 적용한다 */
+    public function testTemplateMenuIsLiteral(): void
+    {
+        require_once APPPATH.'libraries/Resource_converter.php';
+        $converter = new Resource_converter();
+        $statements = $converter->findConfigStatements(self::$original);
+        $this->assertSame([['web_nav_config']], array_column($statements, 'keys'));
+        $this->assertSame([], $converter->findComputed(self::$original, $statements[0]));
+    }
+
     /** 관리자 화면에는 붙지 않고, 관리자 메뉴(tbl_menu·캐시)는 그대로다 */
     public function testAdminIsUntouched(): void
     {

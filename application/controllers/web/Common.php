@@ -285,7 +285,7 @@ class Common extends MY_Builder_WEB
     {
         $links = get_site_links($settings['links'] ?? [], $this->config->item('route_config') ?: [], function ($access): bool {
             return $this->isOpenToViewer($access);
-        }, $this->canonicalPath);
+        }, $this->canonicalPath, $this->config->item('web_closed_screens'));
         return ['links' => $links, 'siteName' => $this->getSiteName()];
     }
 
