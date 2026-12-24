@@ -414,6 +414,7 @@ JS 가 직접 읽는 attributes:
 | `base` | `form_side_group_base.php` | **미구현** (`form_group_base.php` 는 빈 파일) | 없음 | 자유 |
 | `repeater_base` | `form_side_group_repeater_base.php` | 없음 | 없음 | 자유 |
 | `repeater_jquery` | `form_side_group_repeater_jquery.php` | 없음 | 없음 | 자유 |
+| `repeater_manual` | `form_side_group_repeater_manual.php` | `form_base_group_repeater_manual.php` (한 줄의 칸을 여러 열로) | 없음 | 자유. 칸마다 `form_attributes` 의 `detect_changed`·`form_validation` 을 false 로 (본보기: 상품 `products.php`) |
 | `addr_daum` | `form_side_group_addr_daum.php` | `form_base_group_addr_daum.php` | 없음 | `zipcode`, `addr1`, `addr2` |
 | `new_password` | `form_side_group_new_password.php` | `form_base_group_new_password.php` | `form_grid_group_new_password.php` | `password`, `password_confirm` |
 | `reply_list` | `form_side_group_reply_list.php` | `form_base_group_reply_list.php` | 없음 | `reply_content` 등 |
@@ -441,7 +442,7 @@ JS 가 직접 읽는 attributes:
 | non-envelope, repeater | 최상위 `field[i]` 들을 행으로 재조립. **주의** — 루프 범위가 한 행 더 많음 | `field[i]` |
 | non-envelope, non-repeater | 최상위 필드 | `field` |
 
-`deleteRepeater()`(`app-page-common.js`)는 행의 `data-group-field` 값들을 `PATCH {API}/deleteRepeater/{identifier}` 로 보내지만 서버 `deleteRepeater_patch()` 는 `DATA_DELETED` 만 응답하는 스텁이다. 실제 삭제는 컨트롤러에서 오버라이드해야 한다.
+`deleteRepeater()`(`app-page-common.js`)는 행의 `data-group-field` 값들을 `PATCH {API}/deleteRepeater/{identifier}` 로 보내지만 서버 `deleteRepeater_patch()` 는 `DATA_DELETED` 만 응답하는 스텁이다. 실제 삭제는 컨트롤러에서 오버라이드해야 한다. 본보기: `api/Products::deleteRepeater_patch()`.
 
 ---
 
