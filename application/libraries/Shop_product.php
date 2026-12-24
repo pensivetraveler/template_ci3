@@ -57,6 +57,31 @@ class Shop_product
             .' WHERE p.product_id = ? ORDER BY v.sort_order, v.variant_id', [$productId]));
     }
 
+    /**
+     * 번호를 아는 옵션 여럿의 지금 상태(장바구니). 조회는 한 번이고, 없는 번호는 빠진다.
+     * 지운 옵션도 돌려주고 상품이 보이는지도 보지 않는다 → 부르는 쪽이 isDeleted 와 Public_reader 로 거른다
+     * @param array $quantities [variant_id => 사려는 수량]
+     * @return array [variant_id => {product_id, name, price, isDeleted, isSoldOut, isShort}]. isShort 는 팔고 있지만 재고가 그 수량보다 적은 것
+     */
+    public function getVariantStates(array $quantities): array
+    {
+        if(!count($quantities)) return [];
+        $states = [];
+        foreach ($this->query('SELECT v.variant_id, v.product_id, v.option_name, v.price_add, v.stock_yn, v.stock_qty, v.del_yn, p.price, '.self::IS_OPEN.' AS is_open'
+            ." FROM {$this->table('product_variant')} v JOIN {$this->table('product')} p ON p.product_id = v.product_id"
+            .' WHERE v.variant_id IN ('.implode(', ', array_fill(0, count($quantities), '?')).')', array_map('strval', array_keys($quantities))) as $row) {
+            $states[$row['variant_id']] = [
+                'product_id' => (string)$row['product_id'],
+                'name' => (string)$row['option_name'],
+                'price' => (int)$row['price'] + (int)$row['price_add'],
+                'isDeleted' => $row['del_yn'] !== 'N',
+                'isSoldOut' => !$row['is_open'],
+                'isShort' => $row['is_open'] && $row['stock_yn'] === 'Y' && (int)$row['stock_qty'] < (int)$quantities[$row['variant_id']],
+            ];
+        }
+        return $states;
+    }
+
     /** 대표 이미지 말고 더 보일 이미지 [{url, alt}]. 비공개·없는 파일은 뺀다 */
     public function getImages(string $productId): array
     {
