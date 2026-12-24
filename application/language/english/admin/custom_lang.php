@@ -25,6 +25,7 @@ $lang['filter'] = [
     'Select The Search Category' => 'Select The Search Category.',
     'search_word' => 'Search Word',
     'Enter The Search Word' => 'Enter The Search Word.',
+    'Select The User' => 'Select The User.',
     'Select The User Kind' => 'Select The User Kind',
     'Display Only Set Shown' => 'Display Only Set Shown',
     'Select The Depth' => 'Select The Category Depth.',
