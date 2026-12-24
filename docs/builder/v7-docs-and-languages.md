@@ -360,13 +360,13 @@ PMS 안의 설계는 하지 않는다. 템플릿이 주고받는 것만 적는�
 
 | 주고받는 것 | 방향 | 지금 | 모자란 것 |
 |---|---|---|---|
-| 리소스 전체 JSON | 양쪽 | `resource_export`·`resource_apply` [확인] | 이어진 설정 알림 |
+| 리소스 전체 JSON | 양쪽 | `resource_export`·`resource_apply` [확인]. 이어진 설정은 표준 오류의 `linked:` 와 `_list` 로 안다 | – |
 | **새 리소스** | PMS → | **안 된다**. 없는 이름은 `no such resource` 로 멈춘다 [확인]. `page_create` 는 web 의 빈 화면만 만든다 | `resource_create`(D8) |
 | 화면 JSON, 초안 | 양쪽 | `resource_apply`, `page_apply`, 편집기의 JSON 받기 | 관리자 화면의 초안(v6 7장) |
 | 토큰·위 메뉴·바닥글 | 양쪽 | `_site` | – |
-| 리소스 목록, 관리자 메뉴 트리 | → PMS | `resource_dump` 는 사람용 글 | D4 |
+| 리소스 목록, 메뉴 | → PMS | `resource_export {플랫폼} _list`·`_menu` ([resources.md](resources.md) 10장) | 메뉴를 JSON 으로 적용하는 길은 없다 |
 | 정의와 계약 | → PMS | 없음 | D1 |
-| 검사 결과 | → PMS | `resource_check` 의 글과 종료 코드 | JSON 출력(D4) |
+| 검사 결과 | → PMS | `resource_check {플랫폼} json` ([resources.md](resources.md) 6장) | – |
 | 문서 | 양쪽 | Markdown 파일 | 양식(D5) |
 
 - 연결 방법은 v6 의 결정대로다: **편집기는 새 창, 자료는 JSON.** 헤더를 넓히지 않고, 운영 서버에서 파일을 쓰지 않는다.
@@ -385,7 +385,7 @@ PMS 안의 설계는 하지 않는다. 템플릿이 주고받는 것만 적는�
 | D1 (끝, 빌더-271) | `contract_export`: 정의·schema·이름 목록을 JSON 하나로 | – | S | 다시 읽은 값이 원본과 같음. 같은 커밋이면 같은 바이트 | – |
 | D2 (끝, 빌더-271) | 공통 시험 자료와 PHP 실행기. 있는 초안 예제도 여기로 | – | M | 참조 검사 8개와 블록 규칙마다 좋은 예·나쁜 예. 규칙 하나를 끄면 시험이 실패 | – |
 | D3 (끝, 빌더-264) | 이름 허용 목록: 선택지의 PHP 함수(`custom`·`method`)와 검사 규칙. 파생 프로젝트가 더하는 자리 포함 | – | M | 1-5 의 세 JSON 이 error. 실행할 때는 막지 않음(바깥 값이 닿는 길이 없다, [resources.md](resources.md) 6-1). 템플릿 설정은 error 0 | **예** |
-| D4 | 내보내기의 빈틈: 이어진 설정 알림, 리소스 목록·관리자 메뉴 트리의 JSON, `resource_check` 의 JSON 출력 | – | M | `companies` 를 내보내면 `company` 를 알림. 메뉴 트리를 다시 읽은 값이 같음 | – |
+| D4 (끝, 빌더-272) | 내보내기의 빈틈: 이어진 설정 알림, 리소스 목록·관리자 메뉴 트리의 JSON, `resource_check` 의 JSON 출력 | – | M | `companies` 를 내보내면 `company` 를 알림. 메뉴 트리를 다시 읽은 값이 같음 | – |
 | D5 | 문서 양식 셋(`docs/spec/` 견본)과 게시판 보기, [new-project.md](../new-project.md) 에 순서 | – | S | 양식만 보고 새 엔티티 하나의 문서를 채울 수 있음 | – |
 | D6 | `doc_sync`: 표시 자리 네 종류를 채우고 견줌 | D5 | M | 설정의 칸을 바꾸면 종료 코드 1. 자리 밖의 글은 바이트까지 그대로 | – |
 | D7 | 계약 문서: schema 키, 참조 검사, 규칙 17개, API 모양의 뜻 | D1, D2 | M | D2 의 자료와 이름이 하나씩 맞음 | – |
@@ -410,6 +410,13 @@ PMS 안의 설계는 하지 않는다. 템플릿이 주고받는 것만 적는�
 - 2-5 의 보기와 다른 것: 화면 표에 제목과 여는 사람을, 칸 표에 이름을 더했다. "폼"·"목록" 두 칸은 "나오는 곳" 하나로 합쳐 상세·검색까지 적는다. 선택지는 값과 이름을 함께 적는다.
 - 관리자의 여는 사람은 순수한 함수가 없어, 화면의 메뉴 함수(`setupPlatformMenuAuth`·`setupPlatformMenuWithoutAuth`)에 권한 행이 없을 때와 다 있을 때를 넣어 정한다.
 - 하지 않은 것: `widgets` 화면의 블록 안에 있는 칸, 모든 문서를 한 번에 보는 명령(문서마다 부른다).
+
+### 5-2. D4 의 결과 (빌더-272, 2026-12-25)
+
+- 새 명령은 없다. `resource_export` 에 `_list`·`_menu`, `resource_check` 에 `json` 을 더했다. 이름을 찾는 곳은 `libraries/Resource_catalog.php` 다.
+- **이어진 설정은 JSON 이 아니라 표준 오류로 알린다.** `resource_apply` 는 모르는 키를 거부하므로 칸을 더하면 형식이 갈리고, 그 칸은 `base_hash` 밖이라 낡아도 모른다. 기계가 읽을 이름은 `_list` 의 `configs` 에 있다.
+- 메뉴는 파일에 적힌 `menu` 와 통합형의 `nav` 를 넣은 `tree` 를 함께 낸다. 상품·주문 메뉴는 통합형 파일에만 있어 `menu` 만으로는 빠진다.
+- 하지 않은 것: 컨트롤러가 코드에서 바로 읽는 설정(web 의 로그인·가입 폼 등)과 API 가 쓰는 설정(`api_method_config` 의 `resource`)은 `_list` 에 나오지 않는다.
 
 ---
 

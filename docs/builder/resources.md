@@ -143,6 +143,21 @@ php index.php module/cli resource_check admin
 | route 에 컨트롤러 파일(`controllers/{flag}/{Class}.php`)이 없음 | 파일 | warning — 계획된 엔티티를 설정에 먼저 적어 둘 수 있다(사용자 결정) |
 | 엔티티 설정의 `field` 가 모델 테이블에 없음 | 통합형 `model`, 없으면 API 컨트롤러의 `validateModel('Model_…')` 모델과 외래 키 테이블의 컬럼(DB) | warning — 조인·화면 전용 칸이 있으므로. 확인 칸(`matches[…]`)·필터 `like`·`date` 는 보지 않음. DB 가 없으면 건너뜀 |
 
+```bash
+php index.php module/cli resource_check admin json > check.json
+```
+
+같은 결과를 JSON 으로 낸다. 차례와 종료 코드의 뜻은 글 출력과 같다.
+
+```jsonc
+{"format": 1, "platform": "admin", "errors": 0, "warnings": 10,
+ "issues": [{"level": "warning", "config": "form_boards_config", "path": "[4].field", "message": "'read_access' is not a column of Model_Board"}]}
+```
+
+- 허용 목록(6-1)에 없는 이름에는 `"unlisted": true` 가 더 있다.
+- 표준 출력에는 JSON 만 나온다. PHP 경고와 안내는 표준 오류로 나온다. 검사하지 못하면 표준 출력이 비고 종료 코드가 0 이 아니다. error 가 있을 때도 1 이므로 JSON 이 읽히는지로 가른다. DB 에 연결할 수 없으면 명령이 시작하기 전에 멈추고, 그 오류 글은 표준 출력에 나온다.
+- 메시지에 든 `.env`(환경 변수)의 값은 `***` 로, 이 컴퓨터의 경로는 저장소에서 본 경로로 바꾼다. 8자보다 짧은 값은 이름에 `PASS`·`SECRET`·`TOKEN`·`KEY` 가 있을 때만(4자부터) 바꾼다. 글 출력은 바꾸지 않는다.
+
 - 검사는 로더가 값을 고치기 **전**의 설정을 본다. 화면·API 는 `BuilderCommonTrait::loadConfigs()` 끝에서 `Resource_loader::normalizeConfigs()` 가 고친 값을 쓴다(예전 mode → 새 mode, id 없는 widget → 위치 id). **PHP 설정 파일은 고쳐 쓰지 않는다.**
 - **개발 환경 화면 경고**: `ENVIRONMENT=development` 이면 화면마다 그 화면이 읽는 route·엔티티 설정을 검사해 내용 위에 알림으로 보여 준다(`MY_Builder_WEB::checkScreenConfig()`, 뷰 `layout/config_issues.php`, 20개까지). 운영·시험 환경에서는 검사하지 않는다. 화면은 고친 뒤의 값을 보므로 예전 mode 경고는 이 명령에서만 나온다.
 - 검사기는 `libraries/Resource_checker.php`(CI 에 기대지 않음 — 단위 시험 `ResourceCheckerTest`가 설정 배열만 넣어 부름). 쓰이지 않는 빌더 키(문서의 "미구현")도 schema 에 **알려진 키**로 적혀 있다 — 지우지 않는 확장 지점이다. 새 키를 코드에 더하면 schema 에도 더한다(아니면 이 명령이 "unknown key").
@@ -302,11 +317,30 @@ php index.php module/cli resource_export web _site > web-site.json
 
 셋째는 사이트 공통 모양이다: `{"format": 1, "platform": "web", "base_hash": "a95d…", "site": {"theme": {…}, "nav": {…}}}`. `theme` 은 `web_theme_config`(components.md 7-14), `nav` 는 `web_nav_config`(7-16)다. 계산하는 값이 든 설정은 빼고 표준 오류에 자리와 함께 알린다. 둘 다 그러면 멈춘다. `base_hash` 는 나간 값의 `Page_draft::hashValue()`.
 
+```bash
+php index.php module/cli resource_export admin _list > admin-list.json
+php index.php module/cli resource_export admin _menu > admin-menu.json
+```
+
+넷째는 플랫폼의 리소스·화면·설정의 **이름**, 다섯째는 메뉴다. 읽기만 하는 자료라 `base_hash` 가 없고 `resource_apply` 는 받지 않는다.
+
+```jsonc
+{"format": 1, "platform": "admin", "resources": [
+  {"class": "companies", "source": "split", "configs": [],
+   "screens": [{"method": "list", "category": "list", "configs": ["list_company_config", "form_company_config"], "resources": []}]}, …]}
+
+{"format": 1, "platform": "admin", "config": "admin_nav_menu", "menu": […], "tree": […]}
+```
+
+- `source` 는 `split`·`merged`. 리소스의 `configs` 는 자기 이름의 설정, 화면의 `configs` 는 화면이 찾는 차례대로 찾은 설정이다(빌더 기본값 포함). 화면의 `resources` 는 블록이 가리키는 다른 리소스이고, 그 설정은 그 리소스의 항목에서 본다. 컨트롤러가 코드에서 바로 읽는 설정은 나오지 않는다.
+- `menu` 는 파일에 적힌 값 그대로다. `tree` 는 거기에 통합형의 `nav`(4장)를 넣은, 화면이 읽는 트리다. 운영 화면에서 바꾼 메뉴(DB)는 들어 있지 않다.
+- web 의 `_menu` 는 `web_nav_config`(위 메뉴·바닥글)이고 `tree` 가 없다. 고쳐서 적용할 때는 `_site` 를 쓴다.
+
 **나가는 값**
 - 파일에 적힌 값 그대로다. 기본값 채우기, 예전 mode 바꾸기, 블록의 위치 id, 덮어쓰기 층(8장)이 들어가기 전이다.
 - 분할형과 통합형의 JSON 은 글자까지 같다. 맨 위 키(`route`·`nav`·`form` …)와 `methods` 의 순서만 정해져 있고 그 안은 파일에 적힌 순서다.
 - 메뉴 트리(`{flag}_nav_menu`)는 리소스의 값이 아니므로 나가지 않는다. `nav`·`model` 은 통합형 파일에 적었을 때만 있다.
-- `resourceConfig`·`formConfig` 로 가리키는 다른 이름의 설정(`companies` 의 `form_company_config`)도 나가지 않는다. 형식 변환 명령과 같다.
+- `resourceConfig`·`formConfig` 로 가리키는 다른 이름의 설정(`companies` 의 `form_company_config`)도 나가지 않는다. 형식 변환 명령과 같다. 그 이름과 쓰는 화면, 블록이 가리키는 다른 리소스를 표준 오류에 알린다: `linked: company (list_company_config, form_company_config) - used by list, not in this JSON`. 그 값은 알린 이름으로 내보낸다(`resource_export admin company`). 빌더 기본값에만 있는 설정은 내보낼 수 없다.
 - 빌더 기본값 파일(`builder/`)에만 있는 설정과, `route` 에 없는 메서드의 분할형 설정은 빼고 표준 오류에 `not exported: …` 로 알린다.
 
 **내보내지 않는 값**: 글자·숫자·`true`·`false`·`null`·배열로만 적힌 값이 아니면 멈춘다. 상수·함수·변수·연산(`'a'.'b'` 도)·닫힘 함수가 여기 든다. `.env` 값이 JSON 에 굳거나 새는 것을 막는다. 오류에는 값 없이 위치만 나온다.
