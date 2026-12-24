@@ -292,7 +292,8 @@ class ResourceCheckerTest extends TestCase
         $check = function (array $widgets, bool $hasScreens = true): string {
             $route = $this->base()['route_config'];
             $route['items']['methods']['board'] = ['category' => 'blank', 'widgets' => $widgets];
-            if($hasScreens) $route['system'] = ['methods' => ['menuList' => ['category' => 'form', 'type' => 'menu', 'subtype' => 'menu_list'], 'menuAuth' => ['category' => 'list', 'type' => 'table', 'subtype' => 'datatable']]];
+            if($hasScreens) $route['system'] = ['methods' => ['menuList' => ['category' => 'form', 'type' => 'menu', 'subtype' => 'menu_list'], 'menuAuth' => ['category' => 'list', 'type' => 'table', 'subtype' => 'datatable'],
+                'sysCfg' => ['category' => 'form', 'type' => 'base', 'subtype' => 'side'], 'sysCode' => ['category' => 'list', 'type' => 'table', 'subtype' => 'datatable']]];
             return implode("\n", $this->lines($this->check(['route_config' => $route]), 'error'));
         };
         $menu = ['id' => 'm1', 'component' => 'block.menu-list'];
@@ -306,6 +307,19 @@ class ResourceCheckerTest extends TestCase
         $list = ['component' => 'block.list', 'settings' => ['resource' => 'items']];
         $this->assertStringContainsString("is taken by the form block of block.menu-list 'm1'", $check([$menu, $list + ['id' => 'm1-form']]));
         $this->assertStringContainsString("is taken by the filter block of block.menu-auth 'a1'", $check([$auth, $list + ['id' => 'a1-filter']]));
+
+        // 시스템 설정·코드 (빌더-170)
+        foreach (['system-config' => ['form', 'big'], 'system-code' => ['list', 'side', 'big']] as $name => $children) {
+            $block = ['id' => 's1', 'component' => "block.{$name}"];
+            $this->assertSame('', $check([$block + ['settings' => ['title' => 'System']]]), $name);
+            $this->assertStringContainsString("class 'system' has no route_config entry", $check([$block], false), $name);
+            foreach (['resource' => 'items', 'method' => 'list', 'api' => 'items', 'buttons' => false] as $key => $value) {
+                $this->assertStringContainsString("settings.{$key}: unknown key", $check([$block + ['settings' => [$key => $value]]]), $name);
+            }
+            foreach ($children as $role) {
+                $this->assertStringContainsString("is taken by the {$role} block of block.{$name} 's1'", $check([$block, $list + ['id' => "s1-{$role}"]]));
+            }
+        }
 
         $trigger = function (array $settings) use ($check): string {
             return $check([['id' => 'b1', 'component' => 'block.modal-trigger', 'settings' => $settings + ['label' => 'Open']]]);

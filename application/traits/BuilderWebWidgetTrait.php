@@ -16,6 +16,8 @@ trait BuilderWebWidgetTrait
      * route 설정에 widgets 를 적지 않은 화면의 고정 id.
      *   list(표) list-table · log(로그 목록) list-log · filter(검색 폼) list-filter · side(목록 옆 폼) list-form · modal(목록 모달 상세) list-view
      *   menu(메뉴 관리) menu-list, 그 옆 폼은 form 과 같은 menu-list-form
+     *   config(시스템 설정) sys-cfg, 그 옆 폼은 form 과 같은 sys-cfg-form, bigConfig(카테고리 폼) big-cfg-form
+     *   code(시스템 코드) sys-code, 그 목록·옆 폼은 list·side 와 같고 bigCode(대분류 폼) big-cd-form
      *   form(폼 화면) {메서드}-form — add-form·edit-form·sys-cfg-form · view(상세 화면) view-detail · comments(상세의 댓글) view-detail-comments
      * widgets 블록을 준비하는 동안에는 그 블록의 id 다 (blockWidgetId)
      */
@@ -30,6 +32,10 @@ trait BuilderWebWidgetTrait
             case 'side' : return 'list-form';
             case 'modal' : return 'list-view';
             case 'menu' : return 'menu-list';
+            case 'config' : return 'sys-cfg';
+            case 'bigConfig' : return 'big-cfg-form';
+            case 'code' : return 'sys-code';
+            case 'bigCode' : return 'big-cd-form';
             case 'view' : return 'view-detail';
             case 'comments' : return 'view-detail-comments';
             case 'form' :
@@ -40,7 +46,10 @@ trait BuilderWebWidgetTrait
         throw new InvalidArgumentException("unknown widget role: {$role}");
     }
 
-    /** 목록 블록에 딸린 옆 폼·모달 상세는 {id}-side·{id}-modal, 로그 블록의 검색 폼은 {id}-filter, 메뉴 관리의 옆 폼은 {id}-form, 상세의 댓글은 {id}-comments, 나머지는 블록 id 그대로 */
+    /**
+     * 목록 블록에 딸린 옆 폼·모달 상세는 {id}-side·{id}-modal, 로그 블록의 검색 폼은 {id}-filter, 메뉴 관리의 옆 폼은 {id}-form, 상세의 댓글은 {id}-comments,
+     * 시스템 설정의 두 폼은 {id}-form·{id}-big, 시스템 코드의 목록과 두 폼은 {id}-list·{id}-side·{id}-big, 나머지는 블록 id 그대로
+     */
     protected function blockWidgetId(string $role): string
     {
         $id = $this->currentBlock['id'];
@@ -48,6 +57,8 @@ trait BuilderWebWidgetTrait
         if($this->currentBlock['kind'] === 'log' && $role === 'filter') return "{$id}-filter";
         if($this->currentBlock['kind'] === 'menu_list' && $role === 'form') return "{$id}-form";
         if($this->currentBlock['kind'] === 'view' && $role === 'comments') return "{$id}-comments";
+        if($this->currentBlock['kind'] === 'system_config' && $role !== 'config') return $id.($role === 'bigConfig' ? '-big' : "-{$role}");
+        if($this->currentBlock['kind'] === 'system_code' && $role !== 'code') return $id.($role === 'bigCode' ? '-big' : "-{$role}");
         return $id;
     }
 

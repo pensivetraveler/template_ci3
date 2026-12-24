@@ -465,6 +465,8 @@ $config['route_config'] = [
                 'subtype' => 'side',
                 'resourceConfig' => 'sys_cfg',
                 'mode' => 'update',
+                // 안에 옆 폼(오프캔버스)이 있어 모달·오프캔버스 틀에는 담지 않는다 (sysCode 도 같다)
+                'layout' => ['allowed' => ['page', 'fragment']],
             ],
             'sysCode' => [
                 'category' => 'list',
@@ -490,6 +492,7 @@ $config['route_config'] = [
                     'formExist' => true,
                     'formConfig' => 'sys_code'
                 ],
+                'layout' => ['allowed' => ['page', 'fragment']],
             ],
             'menuList' => [
                 'category' => 'form',

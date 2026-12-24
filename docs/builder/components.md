@@ -181,6 +181,8 @@ BuilderFieldTypes.register('field.rating', {
 | 상세 화면 | `view-detail` | `block.view` · `BuilderView` | `VIEW_*`, `READ_API_URI` |
 | 상세의 댓글(`isComments`) | `view-detail-comments` | `block.comments` · `BuilderComments` | `COMMENT_*`, `owner`(상세 `view-detail`) — 7-7 |
 | 메뉴 관리 | `menu-list` (옆 폼은 `menu-list-form`) | `block.menu-list` · `BuilderMenuList` | `form`(옆 폼 widget id) |
+| 시스템 설정 | `sys-cfg` (폼은 `sys-cfg-form`·`big-cfg-form`) | `block.system-config` · `BuilderSystemConfig` | `form`·`big`(폼 widget id), `DISABLED_OPTIONS` — 7-8 |
+| 시스템 코드 | `sys-code` (목록·폼은 `list-table`·`list-form`·`big-cd-form`) | `block.system-code` · `BuilderSystemCode` | `list`·`big`(widget id) — 7-8 |
 
 메뉴 권한 화면의 표는 `list-table` 그대로이고 component 만 `block.menu-auth` 다(7-6).
 
@@ -231,7 +233,7 @@ $(function () {                                      // 마운트 뒤에 돈다.
 | 항목 키 | 뜻 |
 |---|---|
 | `id` | 화면 안에서 하나뿐인 이름. 새로 적을 때는 영소문자·숫자 7자. 없으면 로더가 위치 id(`list-1`)를 붙이고 검사기가 경고한다 — 순서를 바꾸면 id 도 바뀌므로 적어 두는 것이 좋다 |
-| `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view`·`block.modal-trigger`(7-3)·`block.log-list`(7-5)·`block.menu-list`·`block.menu-auth`(7-6)·`block.comments`(7-7) |
+| `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view`·`block.modal-trigger`(7-3)·`block.log-list`(7-5)·`block.menu-list`·`block.menu-auth`(7-6)·`block.comments`(7-7)·`block.system-config`·`block.system-code`(7-8) |
 | `colspan` | 1~12, 기본 12 (`col-md-*`) |
 | `settings` | 컴포넌트의 props. 아래 공통 + `components/block.{이름}.php` |
 
@@ -378,6 +380,26 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 - 댓글 내용·작성자는 사용자가 쓴 글자라 이스케이프해 넣는다. 글 본문은 틀이 `article` 이고 form 설정의 `subtype` 이 `quill` 인 칸(저장 때 서버가 정화)만 HTML 로 넣고(`VIEW_HTML`), 나머지는 글자다.
 - 요소는 `data-comment="…"` 로 찾는다. 옛 id(`#formComment`·`#comment-container`·`#comment-list` 등)와 전역 함수(`getCommentList()`·`setCommentList()` 등)는 없다 → `BuilderWidgets.get('view-detail-comments').reload()`.
 
+### 7-8. 시스템 설정·시스템 코드 (`block.system-config`, `block.system-code`)
+
+```php
+['id' => 'n5t8r2k', 'component' => 'block.system-config'],
+['id' => 'v1x7b4m', 'component' => 'block.system-code', 'settings' => ['title' => 'lang:SysCode']],
+```
+
+| 컴포넌트 | 원래 화면 | 딸린 블록 | settings |
+|---|---|---|---|
+| `block.system-config` | `system/sysCfg` | 환경값 폼 `{id}-form`, 카테고리 폼 `{id}-big` | `title` |
+| `block.system-code` | `system/sysCode` | 코드 목록 `{id}-list`와 그 옆 폼 `{id}-side`, 대분류 폼 `{id}-big` | `title` |
+
+- 화면 고정·권한·fragment 규칙은 7-6 과 같다: 정의의 `screen` 이 리소스를 정하고, `canSeeScreen()` 으로 원래 화면의 메뉴를 본다. 두 메뉴는 `isSuper` 라 시스템 관리자만이고, 메뉴 권한 행이 DB 에 있어도 블록·fragment 로는 나가지 않는다. 안에 옆 폼이 있어 `layout.allowed` 는 `page`·`fragment` 뿐이고 `pick` 은 400 이다. 딸린 블록은 따로 부를 수 없다(404).
+- `isSuper` 를 푼 프로젝트에서 메뉴가 보이는 다른 등급에는 지금 화면처럼 환경값·카테고리와 대분류의 등록·수정·삭제 버튼이 없다. 코드 목록의 등록·행 버튼은 그 메뉴의 권한을 따른다.
+- **가려 보이는 환경값**(`cfg_type` 이 `password`)은 원래 화면과 같이 `type="password"` 칸의 값으로 HTML 에 한 번 나간다 — 눈에만 가려지고 소스에는 보인다. `common.WIDGETS` 에는 환경값을 넣지 않는다. 이 화면을 볼 수 있는 사람은 값을 알 수 있다고 보고 메뉴를 열어 준다.
+- **DOM**: 시스템 설정의 버튼은 `[data-config-action="add|edit|delete|addBig|editBig|deleteBig"]` 다. 목록의 버튼 클래스(`edit-record` 등)를 쓰면 같은 화면에 놓인 목록이 자기 행 버튼으로 받으므로 쓰지 않는다. 시스템 코드의 대분류 버튼은 route 설정 `buttons` 의 `classes`(`edit-big-cd`·`delete-big-cd`)로 찾는다. 탭 id 는 `{id}-tab-…`, 환경값 칸 id 는 `{id}-{키}`, 값 선택 상자는 `{폼 id}-cfg_val-select`(옛 `navs-justified-…`·`cfgValSelect` 는 없다).
+- 고른 대분류는 블록의 `API_PARAMS.big_cd` 이고 목록·폼이 같은 값을 읽는다(`owner` 를 따라감). 다른 화면에서는 `common.API_PARAMS` 를 바꾸지 않는다.
+- 탭과 환경값은 서버가 그리므로 저장·삭제 뒤에는 지금처럼 화면 전체를 다시 연다. 시스템 설정은 보던 탭을 블록마다 기억한다(`sessionStorage` 의 `{id}-tab`).
+- 화면을 준비하는 코드는 `BuilderWebSystemBlockTrait` 하나이고 원래 화면과 블록이 함께 쓴다.
+
 ## 8. 지금 상태
 
 1단계(빌더-122)에서 옮긴 것:
@@ -438,3 +460,4 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 - 로그 화면(빌더-169, 7-5): 두 화면의 뷰(`views/builder/logs/`)와 화면별 스크립트(`logs_*_onload.js`)를 `block.log-list` 하나로. 화면 HTML 은 요소 id 가 `data-log` 로 바뀐 것 말고 같다. 시험: `LogBlockTest`(권한·fragment·읽는 파일), `ResourceCheckerTest`, `tests/js/log-list.test.js`(이스케이프·정리).
 - (빌더-168) 메뉴 관리·메뉴 권한(7-6). 화면 HTML 은 메뉴 관리의 id·`data-*` 와 메뉴 권한의 component 이름만 바뀌었다. `system_menu_list_onload.js`(하위 메뉴가 있는 메뉴의 주소 칸 잠금)는 `BuilderMenuList` 로 옮기고 지웠다. 다시 조회할 때마다 끌기(Sortable)를 하나씩 더 걸던 것이 한 번만 걸린다. 시험: `MenuBlockTest`(권한 거부·다른 화면·fragment), `ResourceCheckerTest::testScreenBlocks`, `tests/js/menu-list.test.js`·`menu-auth.test.js`.
 - 글 상세와 댓글(빌더-172, 7-7): `app-page-comment.js` → `block.comments`(`BuilderComments`), `app-page-article.js` 의 조회수 기록 → `block.view` 의 `readApi`, `articles_view_onload.js` 의 본문 표시 → `VIEW_HTML`. `Articles::view()` 는 할 일이 없어져 지웠고, 그래서 글 상세도 fragment 로 띄울 수 있다. 화면 HTML 은 댓글 요소의 id 가 widget id·`data-comment` 로 바뀐 것 말고 같다. 시험: `CommentBlockTest`(권한·fragment·다른 리소스), `WidgetIdTest`, `ResourceCheckerTest`, `tests/js/comments.test.js`(이스케이프·정리).
+- (빌더-170) 시스템 설정·시스템 코드(7-8). 화면 HTML 은 블록 요소의 `data-widget`·클래스, 탭·환경값 칸의 id, 시스템 설정 버튼의 `data-config-action` 만 바뀌었다. `common.CFG_DISABLED_OPTIONS` 는 블록 설정 `DISABLED_OPTIONS` 로 옮겼다. 시험: `SystemBlockTest`(권한 거부·가려 보이는 값·다른 화면·fragment), `ResourceCheckerTest::testScreenBlocks`, `tests/js/system-blocks.test.js`.

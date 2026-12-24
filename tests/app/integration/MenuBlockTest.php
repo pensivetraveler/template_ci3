@@ -233,8 +233,6 @@ class MenuBlockTest extends ApiTestCase
             $this->assertNotEmpty(preg_grep('/app-page-menu-auth\.js$/', $data['assets']));
         }
         $this->assertDenied(400, $client, 'system/fragment/menuAuth?layout=modal&mode=pick');
-        // 직접 만든 다른 화면은 그대로 막혀 있다
-        $this->assertDenied(404, $client, 'system/fragment/sysCfg');
     }
 
     public function testFragmentsAreDenied(): void

@@ -1108,9 +1108,11 @@ body .builder-menu-list.card .menu-container .submenu-container .menu-item {
 }
 
 /*********************************************
-    body[data-class="system"]
+    body[data-class="system"], block.system-config, block.system-code
  *********************************************/
-body[data-class="system"] .form-input_text-base:read-only {
+body[data-class="system"] .form-input_text-base:read-only,
+.builder-system-config .form-input_text-base:read-only,
+.builder-system-code .form-input_text-base:read-only {
     background-color: #eee;
     margin-right: 3px;
 }

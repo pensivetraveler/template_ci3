@@ -21,6 +21,7 @@ trait BuilderWebBlockTrait
         'block.list' => 'list', 'block.filter' => 'filter', 'block.form' => 'form', 'block.tabs' => 'form', 'block.view' => 'view',
         'block.modal-trigger' => 'trigger', 'block.log-list' => 'log', 'block.menu-list' => 'menu_list', 'block.menu-auth' => 'list',
         'block.comments' => 'comments',
+        'block.system-config' => 'system_config', 'block.system-code' => 'system_code',
     ];
 
     /** settings 에서 메서드 설정 properties 로 넘기는 키 */
@@ -407,6 +408,12 @@ trait BuilderWebBlockTrait
             case 'menu_list' :
                 $this->addMenuListWidget($this->methodConfig);
                 break;
+            case 'system_config' :
+                $this->addSystemConfigWidget($this->methodConfig);
+                break;
+            case 'system_code' :
+                $this->addSystemCodeWidget($this->methodConfig);
+                break;
             case 'log' :
                 $this->addLogWidget($this->methodConfig);
                 $this->addFilterWidget();
@@ -469,7 +476,7 @@ trait BuilderWebBlockTrait
         return array_merge($context, [
             'API_URI' => $this->apiUri.(($block['settings']['api'] ?? '') ?: $block['class']),
             'API_URI_ADD' => '',
-            'API_PARAMS' => $block['screen']['params'] ?? [],
+            'API_PARAMS' => $block['kind'] === 'system_code' ? $this->getSystemCodeParams() : ($block['screen']['params'] ?? []),
             'CURRENT_URI' => $this->href,
             'KEY' => $block['key'],
         ]);
@@ -524,6 +531,12 @@ trait BuilderWebBlockTrait
                 break;
             case 'menu_list' :
                 $data = $this->prepareMenuListData($data);
+                break;
+            case 'system_config' :
+                $data = $this->prepareSystemConfigData($data);
+                break;
+            case 'system_code' :
+                $data = $this->prepareSystemCodeData($data);
                 break;
             case 'filter' :
                 $data['filterWidgetId'] = $block['id'];
