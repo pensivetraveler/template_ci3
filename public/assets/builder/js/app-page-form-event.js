@@ -1,7 +1,8 @@
 /** 폼 요소에 직접 거는 이벤트. 화면은 준비될 때 한 번, 나중에 끼운 블록은 그 요소로 부른다 (BuilderFragment.mount) */
 function bindFormEvents(root = document) {
     // 등록·수정 폼(옆 폼·전용 화면의 둘째 폼 포함): 바꾼 칸을 표시해 저장 때 보낸다 (checkInputSubmittable)
-    root.querySelectorAll('form.add-new-record[data-widget]').forEach(function (form) {
+    const selector = 'form.add-new-record[data-widget]';
+    [...(root.matches?.(selector) ? [root] : []), ...root.querySelectorAll(selector)].forEach(function (form) {
         form.querySelectorAll('input, textarea, select').forEach(function (node) {
             if (node.type === 'hidden') return;
 
@@ -14,18 +15,20 @@ function bindFormEvents(root = document) {
     });
 
     $(root).find('.select2, .select2-repeater').on('select2:select', function (e) {
-        document.querySelector(`#${e.target.id}`).setAttribute('data-input-changed', true);
+        e.target.setAttribute('data-input-changed', true);
     });
 
     $(root).find('.select2, .select2-repeater').on('select2:unselect', function (e) {
-        document.querySelector(`#${e.target.id}`).setAttribute('data-input-changed', false);
+        e.target.setAttribute('data-input-changed', false);
     });
 
     // data-btn-type event
     $(root).find('[data-btn-type="dup_check"]').on('input', function(e) {
         const btnType = this.dataset.btnType;
-        const btn = document.querySelector(`[data-rel-field="${this.name}"].btn-${dashed(btnType)}`);
-        const hidden = this.closest('form').querySelector(`[name="${this.name}_unique"]`);
+        // 같은 이름의 칸이 있는 폼이 한 화면에 둘일 수 있다
+        const form = this.closest('form');
+        const btn = form.querySelector(`[data-rel-field="${this.name}"].btn-${dashed(btnType)}`);
+        const hidden = form.querySelector(`[name="${this.name}_unique"]`);
         if(hidden) hidden.value = '';
         if(this.hasAttribute('data-original-value')) {
             if(btn && this.getAttribute('data-original-value')) {

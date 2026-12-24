@@ -149,11 +149,15 @@ const BuilderModal = {
         if(index < 0) return;
         this.stack.splice(index, 1);
         entry.instance.dispose();
+        const saving = BuilderWidgets.get(entry.main)?.saving;
         BuilderFragment.remove(entry.element);
         if(!this.stack.length) document.removeEventListener('show.bs.modal', this.raise);
         this.restore();
         if(entry.opener?.isConnected) entry.opener.focus();
-        entry.resolve(entry.mode === 'pick' ? entry.picked : { changed: entry.changed });
+        const resolve = () => entry.resolve(entry.mode === 'pick' ? entry.picked : { changed: entry.changed });
+        // 저장 중에 닫았으면 끝난 뒤에 알린다 (여는 쪽이 목록을 새로 그린다)
+        if(saving) saving.done(() => { entry.changed = true; }).always(resolve);
+        else resolve();
     },
 
     /** 부트스트랩은 모달 하나를 전제로 닫을 때 본문 스크롤 잠금과 포커스 가두기를 푼다 → 아래에 남은 창의 것을 되돌린다 */

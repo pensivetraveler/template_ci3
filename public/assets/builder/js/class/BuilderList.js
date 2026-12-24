@@ -32,15 +32,16 @@ class BuilderList {
 
 	/**
 	 * 셀·행 버튼이 이 목록의 것인지. 이벤트를 document 에 걸므로 목록이 둘 이상이면 가려야 한다.
-	 * 반응형 상세 모달은 body 에 그려져 data-list-widget 으로 표시해 둔다
+	 * 반응형 상세 모달은 body 에 그려져 data-list-widget 으로 표시해 둔다.
+	 * 목록이 하나면 블록 밖의 버튼(전용 뷰)과 딸린 블록 안의 버튼도 받는다. 상관없는 블록(글 본문 등) 안의 같은 클래스는 받지 않는다
 	 */
 	owns(node) {
 		const lists = [...BuilderWidgets.instances.values()].filter((instance) => instance instanceof BuilderList);
-		if(lists.length < 2) return true;
 		const element = node.closest('[data-list-widget], [data-widget]');
-		if(element === null) return false;
+		if(element === null) return lists.length < 2;
 		const id = element.dataset.listWidget ?? element.dataset.widget;
-		return id === this.id || id === this.config.view;
+		if(id === this.id || id === this.config.view) return true;
+		return lists.length < 2 && [this.config.form, this.config.filter, this.config.owner].includes(id);
 	}
 
 	/** document 에 거는 이벤트. 이 목록의 요소일 때만 handler 를 부른다 */
@@ -484,6 +485,8 @@ class BuilderList {
 		// 다른 모달을 쓸 때도 그 안의 수정·삭제 버튼은 이 목록의 것
 		modalEl.dataset.listWidget = this.id;
 		const view = modalId ? new BuilderView(modalEl, modalId, BuilderWidgets.config(this.config.view)) : BuilderWidgets.mountElement(modalEl);
+		// 다른 모달은 블록이 아니라서 자기 화면 값이 없다
+		if(modalId) view.context = this.context;
 		if(dataId === null || typeof dataId !== 'object') dataId = {[this.context.IDENTIFIER[0]]: dataId};
 
 		const actions = Array.isArray(this.config.LIST_ACTIONS) ? this.config.LIST_ACTIONS : [];

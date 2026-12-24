@@ -44,16 +44,21 @@ class BuilderView {
 
 	/** 데이터를 불러와 채운다. 채운 데이터를 돌려준다 (없으면 null) */
 	load(dataId) {
-		const data = getData(dataId, {
-			_mode : 'view',
-		}, this.context);
-		if(!data) return null;
+		try {
+			const data = getData(dataId, {
+				_mode : 'view',
+			}, this.context);
+			if(!data) return null;
 
-		this.record = data;
-		this.render(data);
-		this.notifyForm(data);
-		document.body.setAttribute('data-onload', true);
-		return data;
+			this.record = data;
+			this.render(data);
+			this.notifyForm(data);
+			document.body.setAttribute('data-onload', true);
+			return data;
+		} finally {
+			// 나중에 끼운 상세(fragment·모달)의 막은 화면 준비 때(app-page-onload.js) 지워지지 않는다
+			this.element.querySelector('.view-loader')?.classList.add('d-none');
+		}
 	}
 
 	render(data) {
@@ -71,7 +76,7 @@ class BuilderView {
 			// 게시글 본문처럼 저장 때 서버가 정화한 HTML (sanitize_rich_html)
 			else if(this.config.VIEW_HTML?.includes(column.field)) element.innerHTML = value || '';
 			else if(column.field === 'thumbnail') renderViewThumbnail(element, value);
-			else renderViewValue(element, column, value);
+			else renderViewValue(element, column, value, this.context);
 		});
 
 		// VIEW_COLUMNS 에 없지만 화면에 같은 id 요소가 있는 값(전용 뷰의 제목 등)도 채운다
@@ -80,7 +85,7 @@ class BuilderView {
 			const element = this.find(key);
 			if(element === null) return;
 			if(typeof plugins[key] === 'function') plugins[key](element, data[key], data, {field: key}, this);
-			else renderViewValue(element, {field: key}, data[key]);
+			else renderViewValue(element, {field: key}, data[key], this.context);
 		});
 	}
 

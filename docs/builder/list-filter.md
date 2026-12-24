@@ -144,7 +144,7 @@ DataTable 컬럼 정의의 `width`, `searchable`, `visible`, `className` 등을 
 | `button` | `button.btn.btn-sm.btn-info…` | `text` 또는 `getLocale(field)` | `data === undefined`이거나, onclick이 popup/redirect/download인데 data가 비면 `'-'` |
 | `icon` | `span` | `<i class="{icon}"></i>` | 값은 `data-value` 속성에만 |
 | `img` | `span` | `<img class="img-thumbnail…" src="{data[0].file_link}">`, `data-bs-content`에도 동일 HTML | data가 `[{file_link…}]` 배열이어야 함(API `fileList` 변환 결과) |
-| `checkbox` | `label` | `subtype=boolean`일 때만 `<input type=checkbox value=1>`(`data === 1`이면 checked). change 시 `afterCheckboxColumnChange(idData, field, 0/1)` | **주의** — 다른 subtype이면 `undefined` 출력 |
+| `checkbox` | `label` | `subtype=boolean`일 때만 `<input type=checkbox value=1>`(`data === 1`이면 checked). change 시 `afterCheckboxColumnChange(idData, field, 0/1, list)` | **주의** — 다른 subtype이면 `undefined` 출력 |
 | 그 외 | `span` | `'-'` | |
 
 공통 처리(`renderColumn()`, `renderColumnHTML()`):
@@ -218,13 +218,12 @@ function renderMenuAuthCheckbox(data, type, full, meta, column, params) {
 ### 3-2. `onchange` (select 셀 전용)
 
 - `type => 'select'` 컬럼에서만 동작하며 값은 **함수명 문자열**이다: `'onchange' => 'myChangeHandler'`. dict(`{kind, attrs, params}`)를 넣으면 `[object Object](…)`가 되어 동작하지 않는다.
-- 호출 시그니처: `fn(idData, field, value)` — `idData`는 IDENTIFIER 객체. select에 `data-onchange`(함수명)·`data-identifiers`·`data-field`를 붙이고 위임 이벤트가 부른다(inline `onchange` 없음).
-- 기본 `afterSelectColumnChange()`: `PATCH {API_URI}/{id}`(복수 식별자면 query string)에 `{[field]: value}` 전송 후 성공 알림.
-- `type=checkbox, subtype=boolean`의 기본 핸들러 `afterCheckboxColumnChange(idData, field, 0|1)`도 같은 방식으로 PATCH한다.
+- 호출 시그니처: `fn(idData, field, value, list)` — `idData`는 IDENTIFIER 객체, `list`는 그 목록의 `BuilderList`. select에 `data-onchange`(함수명)·`data-identifiers`·`data-field`를 붙이고 위임 이벤트가 부른다(inline `onchange` 없음).
+- 기본 `afterSelectColumnChange()`: `PATCH {API_URI}/{id}`(복수 식별자면 query string)에 `{[field]: value}` 전송 후 성공 알림, 알림을 닫으면 목록을 다시 불러온다. `list` 없이 3인자로 부르면 화면의 `common.API_URI`로 보내고 화면의 표를 다시 불러온다.
+- `type=checkbox, subtype=boolean`의 기본 핸들러 `afterCheckboxColumnChange(idData, field, 0|1, list)`도 같은 방식으로 PATCH한다.
 
 > **주의**
 > - 화면별 커스텀 렌더러가 `renderColumnHTML(data, full, column, wrap, inner)`에 `inner`를 HTML 문자열로 넘기면 그대로 HTML로 들어간다(호환용). 서버 값은 DOM 노드(`document.createTextNode` 등)로 만들어 넘긴다. 체크박스는 `createListCheckbox(full, column, checked, disabled, funcName)`를 쓴다.
-> - `afterSelectColumnChange()`는 성공 후 테이블 reload가 콜백이 아닌 즉시 실행된다.
 
 ---
 
@@ -469,7 +468,7 @@ method config 기본값은 `method_list_base_config` + `method_list_table_datata
    - `readyFrmInputs()`의 `'filter'` 모드: `[data-default-value], [data-set-default-first]` 값을 모아 `applyFrmValues(form, data, fields, true)` 호출 — filter 모드에서는 `triggerEvent = true`(create 모드는 false).
 3. `.btn-search` 클릭: `start_date > end_date`면 경고 후 중단 → `window`에 `filterSearchClicked` 이벤트 → 목록 다시 조회.
 4. `.btn-reset` 클릭: reset → ready('filter') → refresh → `filterResetClicked` 이벤트 → reload.
-5. `form_attributes.change_after` → 값 변경 시 `window[callback](node, params)` (`initSelect2()`, `initSelectpicker()`). 예: `onChangeTriggerAPIParams()`는 `common.API_PARAMS[params.target] = node.value`로 다음 요청의 top-level 파라미터(서버에서 `where`)를 바꾼다.
+5. `form_attributes.change_after` → 값 변경 시 `window[callback](node, params)` (`initSelect2()`, `initSelectpicker()`). 예: `onChangeTriggerAPIParams()`는 이 폼과 이 폼을 `filter`로 쓰는 목록의 `API_PARAMS[params.target]`(보통 화면의 `common.API_PARAMS`, `widgets` 화면은 블록마다 다름)에 `node.value`를 넣어 다음 요청의 top-level 파라미터(서버에서 `where`)를 바꾼다.
 
 ### 5-6. 직렬화(`getFilterData()`)와 서버 적용
 

@@ -62,8 +62,22 @@ const BuilderWidgets = {
         return this.instances.get(id) ?? null;
     },
 
+    /** root 안의 블록 요소. 틀 없는 fragment 처럼 root 자신이 블록이면 함께 */
+    elements(root) {
+        return [...(root.matches?.('[data-widget]') ? [root] : []), ...root.querySelectorAll('[data-widget]')];
+    },
+
+    /** 블록 하나가 실패해도 나머지는 만든다. 실패한 블록의 id 를 돌려준다 */
     mount(root = document) {
-        root.querySelectorAll('[data-widget]').forEach((element) => this.mountElement(element));
+        return this.elements(root).filter((element) => {
+            try {
+                this.mountElement(element);
+                return false;
+            } catch (error) {
+                console.error(`${element.dataset.widget} :`, error);
+                return true;
+            }
+        }).map((element) => element.dataset.widget);
     },
 
     /** 이미 만든 id 면 그 인스턴스를 돌려준다 (목록이 자기 옆 폼을 먼저 만드는 경우) */
@@ -79,7 +93,13 @@ const BuilderWidgets = {
         const instance = create(element, id, config);
         // init 안에서 부르는 화면별 훅이 BuilderWidgets.get(id) 를 쓸 수 있게 먼저 넣는다
         this.instances.set(id, instance);
-        instance.init();
+        try {
+            instance.init();
+        } catch (error) {
+            // 만들다 만 인스턴스와 문서에 건 이벤트를 남기지 않는다
+            this.discard(id, instance);
+            throw error;
+        }
         return instance;
     },
 
@@ -95,14 +115,18 @@ const BuilderWidgets = {
         this.instances.forEach((instance, id) => {
             if(!instance.element && !instance.form) return;
             if(!root.contains(instance.element ?? instance.form)) return;
-            try {
-                instance.destroy?.();
-            } catch (error) {
-                console.error(`${id} :`, error);
-            }
-            this.instances.delete(id);
-            this.contexts.delete(id);
+            this.discard(id, instance);
         });
+    },
+
+    discard(id, instance) {
+        try {
+            instance.destroy?.();
+        } catch (error) {
+            console.error(`${id} :`, error);
+        }
+        this.instances.delete(id);
+        this.contexts.delete(id);
     },
 };
 

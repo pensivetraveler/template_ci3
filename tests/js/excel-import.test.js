@@ -202,6 +202,50 @@ test('칸은 Enter·Tab 으로 확정하고 Esc·바깥 누르기로 되돌린�
     assert.deepStrictEqual([counts(instance), isDisabled(instance, 'submit')], [['0', '0'], true]);
 });
 
+test('바깥을 눌러 값을 되돌리면 오류 표시도 함께 되돌린다', async () => {
+    const { open, fire, requests } = load({ a: config() });
+    const instance = open('a', [['이름'], [''], ['가']]);
+    const [empty, filled] = [cell(instance, 0, 1), cell(instance, 1, 1)];
+    const flags = () => [empty, filled].map((td) => td.classList.contains('edit-required'));
+    // 브라우저는 바깥을 누르면 change 를 먼저, click 을 나중에 낸다
+    const typeAndLeave = (td, value) => {
+        fire('click', td);
+        td.querySelector('input').value = value;
+        fire('change', td.querySelector('input'));
+        fire('click', instance.part('row-count'));
+    };
+    typeAndLeave(empty, '나');
+    assert.deepStrictEqual([empty.textContent, flags(), counts(instance)[1], isDisabled(instance, 'submit')], ['', [true, false], '1', true]);
+    typeAndLeave(filled, '');
+    assert.deepStrictEqual([filled.textContent, flags(), counts(instance)[1]], ['가', [true, false], '1']);
+
+    // 저장 응답을 기다리는 동안 고치던 칸
+    const again = open('a', [['이름'], ['가']]);
+    fire('click', again.part('submit'));
+    fire('click', cell(again, 0, 1));
+    requests[0].reject({ status: 422, responseJSON: { errors: [{ param: 'name', value: 2, msg: '틀림' }] } });
+    await tick();
+    fire('click', again.part('row-count'));
+    assert.strictEqual(counts(again)[1], '1');
+});
+
+test('헤더에 없는 필드의 오류는 그 행의 칸을 고치면 지워진다', async () => {
+    const { open, fire, requests } = load({ a: config() });
+    const instance = open('a', [['이름'], ['가']]);
+    fire('click', instance.part('submit'));
+    requests[0].reject({ status: 422, responseJSON: { errors: [{ param: 'company_id', value: 2, msg: '틀림' }] } });
+    await tick();
+    const [row] = instance.body.children;
+    assert.deepStrictEqual([row.classList.contains('edit-required'), isDisabled(instance, 'submit')], [true, true]);
+
+    const name = cell(instance, 0, 1);
+    fire('click', name);
+    name.querySelector('input').value = '나';
+    fire('change', name.querySelector('input'));
+    fire('keyup', name, { key: 'Enter' });
+    assert.deepStrictEqual([row.classList.contains('edit-required'), counts(instance)[1], isDisabled(instance, 'submit')], [false, '0', false]);
+});
+
 test('50행씩 모두 검증한 뒤 저장하고, 실패한 뒤에는 저장된 행을 다시 보내지 않는다', async () => {
     const { open, fire, requests, alerts, reload } = load({ a: config() });
     const instance = open('a', [['이름'], ...Array.from({ length: 60 }, (_, index) => [`n${index}`])]);

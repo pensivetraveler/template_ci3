@@ -215,7 +215,8 @@ $(function () {                                      // 마운트 뒤에 돈다.
 - 생애주기 이벤트는 **widget 요소의 `CustomEvent`** 다([form.md](form.md) 11장). 폼 요소에서 인스턴스를 꺼낼 때는 `BuilderForm.of(form)`.
 - 필드 이름 훅은 마지막 인자로 인스턴스를 받는다: `applyFrmValuesCustom{Field}(form, value, instance)`, `applyFrmValues{Group}(…, instance)`, `renderColumn{Field}(data, type, full, meta, column, list)`, `appPlugins.view[필드](element, value, data, column, view)`.
 - 클래스에는 상태와 생애주기만 둔다. 상태 없는 함수(`initSelect2`·`preparePlugins`·`escapeHtml` 등)는 함수로 남긴다.
-- 새 블록은 `BuilderWidgets.register('block.{이름}', (element, id, config) => new …)` 로 등록한다. 만든 뒤 `init()` 이 불린다.
+- 새 블록은 `BuilderWidgets.register('block.{이름}', (element, id, config) => new …)` 로 등록한다. 만든 뒤 `init()` 이 불린다. `init()` 에서 예외가 나면 콘솔에 남기고 그 블록만 치운다(`destroy()` 뒤 `BuilderWidgets.get(id)` 는 `null`) — 나머지 블록은 그대로 만든다.
+- **행 버튼**(`.view-record`·`.edit-record`·`.delete-record` 등)은 문서에서 받는다. 목록이 하나인 화면에서는 블록 밖(전용 뷰)과 그 목록에 딸린 블록(옆 폼·검색 폼·모달 상세) 안의 버튼도 받고, 상관없는 블록 안의 것은 받지 않는다. 목록이 둘 이상이면 자기 표와 모달 상세 안만 받는다.
 
 ### 7-1. 한 화면에 여러 블록 (`widgets`)
 
@@ -282,7 +283,7 @@ GET /{플랫폼}/{class}/fragment/{method}[/{widget id}]?layout=&mode=&key=&m=
 - 틀 뷰는 `layout/frame_modal.php`·`frame_offcanvas.php` 이고 목록의 옆 폼·모달 상세도 같은 것을 쓴다. 틀 안의 폼·상세에는 화면을 옮기는 버튼(목록·삭제 등)을 그리지 않는다.
 - 블록의 `CONTEXT` 에는 화면 값이 모두 들어 있어 여는 화면의 `common` 을 읽지 않는다.
 
-브라우저 쪽은 `class/BuilderFragment.js` 다. `load(source, {layout, mode, key, number})` → `insert(부모, 응답)` → `mount(요소)` → `remove(요소)`. HTML 은 `<template>` 으로 넣고 `<script>` 를 지운다. 자원은 이 사이트의 `public/assets/` 아래 `.js`·`.css` 만, 아직 없는 것만 싣는다. **화면별 스크립트**(`public/assets/{플랫폼}/js/{class}_*.js` 의 `renderColumn{Field}` 등)는 응답에 없으므로 여는 화면의 컨트롤러가 `addJS` 로 싣는다. 반대로 여는 화면의 전역 훅은 띄운 블록에도 걸린다.
+브라우저 쪽은 `class/BuilderFragment.js` 다. `load(source, {layout, mode, key, number})` → `insert(부모, 응답)` → `mount(요소)` → `remove(요소)`. `mount()` 는 만들지 못한 블록이 있으면 나머지를 연 뒤 예외를 낸다. HTML 은 `<template>` 으로 넣고 `<script>` 를 지운다. 자원은 이 사이트의 `public/assets/` 아래 `.js`·`.css` 만, 아직 없는 것만 싣는다. **화면별 스크립트**(`public/assets/{플랫폼}/js/{class}_*.js` 의 `renderColumn{Field}` 등)는 응답에 없으므로 여는 화면의 컨트롤러가 `addJS` 로 싣는다. 반대로 여는 화면의 전역 훅은 띄운 블록에도 걸린다.
 
 ### 7-3. 모달로 띄우기 (`BuilderModal`, `block.modal-trigger`)
 
@@ -294,6 +295,7 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 
 - `source` 는 `{class}/{method}` 또는 `{class}/{method}/{widget id}`. 모달 안에 놓을 것을 새로 정의하지 않고 이미 있는 화면의 블록을 가리킨다. 그 밖의 옵션: `params.filter`(목록 조회에 늘 붙는 조건), `key`, `layout: 'offcanvas'`.
 - **쌓기**: 틀 안 목록의 등록·수정·상세는 모달을 하나 더 쌓고(응답의 `STACK`), 저장하면 닫히면서 아래 목록을 새로 그린다. 깊이 한도는 `platform_config.modalMaxDepth`(기본 3). 아래 것을 닫으면 위의 것도 닫힌다.
+- **저장 중에 닫으면** 창은 바로 닫히고, `open()` 의 결과는 저장 응답이 온 뒤에 나온다(성공이면 `changed: true`). 닫힌 폼의 응답은 알림도 화면 이동도 하지 않는다.
 - **정리**: 닫으면 `BuilderWidgets.unmount()` 가 인스턴스의 `destroy()` 를 부르고 설정·요소를 지운다. 요소 밖에 이벤트나 요소를 두는 블록 클래스를 새로 만들면 `destroy()` 도 만든다.
 - 겹치는 순서는 문서 순서다(모달·알림창의 z-index 가 같다). 띄운 창에 z-index 를 따로 주면 알림창이 뒤로 숨는다.
 - `params.filter` 는 **권한 경계가 아니다**. 볼 수 있는 행은 API 가 정하고, 모르는 필드는 API 가 뺀다.
@@ -542,6 +544,7 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 4단계(빌더-154) — 화면 스크립트 클래스화와 widget id(7장):
 
 - `class/BuilderWidgets.js`·`BuilderForm.js`·`BuilderList.js`·`BuilderView.js`. 전역 `fv`·`record`·`editors`·`offCanvasEl`·`isFirstDraw` 와 `common.FORM_DATA`·`LIST_*`·`FILTER_COLUMNS`·`VIEW_*`·`FORM_LIFECYCLE` 을 없앴다. 메뉴 관리·시스템 코드·시스템 설정 스크립트도 같은 인스턴스를 쓴다(블록 등록은 7단계).
+- 없어진 전역 함수: `openViewModal(id, modalId)` → `BuilderList` 의 `openView(id, modalId)`, `applyViewData(id)` → `BuilderView` 의 `load(id)`, `setButtonsDisplay()` → `BuilderView` 의 `bindPage()`(버튼 이벤트까지 건다), `bindListCellEvents()` → `BuilderList` 의 `bindCellEvents()`(둘 다 인스턴스가 스스로 부른다). 화면별 js 에서 부르던 것은 `BuilderWidgets.get('list-table')`·`get('view-detail')` 로 꺼내 쓴다.
 - 고친 옛 문제: 옆 폼 드롭존이 닫아도 고른 파일을 남기던 것, `getFormData()` 가 다른 폼의 드롭존까지 읽던 것(`tests/js/field-dropzone.test.js`).
 - 폼이 보낸 mode 와 서버의 등록·수정 판단이 다르면 422([form.md](form.md) 9-2).
 - 시험: `WidgetIdTest`(화면별 widget·겹치는 id·옛 id), `WidgetVarsTest`(id 형식), `RequestConditionTest::testFormModeMustMatchServerDecision`. 칸 고정 파일은 id 와 id 를 가리키는 속성만 바뀌었다.

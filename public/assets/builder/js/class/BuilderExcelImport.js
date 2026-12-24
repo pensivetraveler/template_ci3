@@ -15,6 +15,7 @@ class BuilderExcelImport {
 		this.reader = null;
 		this.request = null;
 		this.isSubmitting = false;
+		this.editingErrors = [];
 		this.isDestroyed = false;
 		// 문서에 거는 이벤트를 블록마다 따로 지울 수 있게 id 를 붙인다
 		this.events = `.builderExcelImport.${id}`;
@@ -203,6 +204,9 @@ class BuilderExcelImport {
 		const current = this.editingCell;
 		if(current) this.resetCell(current);
 
+		// 되돌릴 때 함께 되돌릴 오류 표시. 바깥을 누르면 change 가 먼저 와서 고친 값 기준으로 바꿔 놓는다
+		this.editingErrors = [td, td.closest('tr')].filter((node) => node.classList.contains('edit-required'));
+
 		const input = td.querySelector('input');
 		td.querySelector('span').style.display = 'none';
 		input.disabled = false;
@@ -223,6 +227,8 @@ class BuilderExcelImport {
 	resetCell(td) {
 		td.querySelector('input').value = td.querySelector('span').textContent;
 		this.closeCell(td);
+		[td, td.closest('tr')].forEach((node) => node.classList.toggle('edit-required', this.editingErrors.includes(node)));
+		this.refresh();
 	}
 
 	commitCell(td) {
@@ -239,11 +245,12 @@ class BuilderExcelImport {
 		if(event.key === 'Tab' && td.nextElementSibling?.classList.contains('tabledit-view-mode')) this.editCell(td.nextElementSibling);
 	}
 
-	/** 고친 칸의 서버 오류 표시는 지우고 필수만 다시 본다 */
+	/** 고친 칸과 그 행(헤더에 없는 필드의 오류)의 서버 오류 표시는 지우고 필수만 다시 본다 */
 	onCellChange(input) {
 		const td = input.closest('td');
 		input.value = input.value.trim();
 		td.classList.toggle('edit-required', !!this.headers[td.cellIndex - 1]?.required && !input.value.length);
+		td.closest('tr').classList.toggle('edit-required', false);
 		this.refresh();
 	}
 
@@ -332,7 +339,10 @@ class BuilderExcelImport {
 			const tr = this.body.querySelector(`tr[data-row="${CSS.escape(String(error.value ?? ''))}"]`);
 			if(!tr) return;
 			const index = this.headers.findIndex((item) => item.field === error.param);
-			(index === -1 ? tr : tr.children[index + 1]).classList.add('edit-required');
+			const node = index === -1 ? tr : tr.children[index + 1];
+			node.classList.add('edit-required');
+			// 응답을 기다리는 동안 고치던 칸을 되돌려도 남는다
+			this.editingErrors.push(node);
 		});
 		this.refresh();
 

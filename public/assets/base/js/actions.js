@@ -6,7 +6,7 @@ window.pageActions = {
     'fold-parent': (el) => foldDaumPostcode(el.parentElement),
     'find-address': (el) => findAddress(document.getElementById(el.dataset.target)),
     'check-duplicate': (el) => checkDuplicate(el),
-    'download-file': (el) => downloadFile(Number(el.dataset.downloadId)),
+    'download-file': (el) => downloadFile(Number(el.dataset.downloadId), typeof BuilderWidgets === 'undefined' ? undefined : BuilderWidgets.contextOf(el)),
     'delete-file': (el) => deleteFile(el, el.dataset.fileType),
     'logout': () => logout(),
     'check-domain-valid': (el) => checkDomainValid(el),

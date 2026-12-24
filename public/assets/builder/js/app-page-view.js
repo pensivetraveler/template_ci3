@@ -55,9 +55,8 @@ function formatViewValue(column, value) {
 	return values.map((item) => getViewOptionLabel(options, String(item).trim())).join(`${seperator} `);
 }
 
-function renderViewValue(element, column, value) {
+function renderViewValue(element, column, value, context = BuilderWidgets.contextOf(element)) {
 	if(isViewFileList(value)) {
-		const context = BuilderWidgets.contextOf(element);
 		element.replaceChildren(...(isArray(value) ? value : [value]).map((item) => createViewFileLink(item, context)));
 		element.classList.remove('d-none');
 		return;

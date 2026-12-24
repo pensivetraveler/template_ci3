@@ -59,6 +59,8 @@ class CommonLogList {
         this.pageNo = Number(this.options.pageNo ?? 0);
         this.limit = Number(this.options.limit ?? 10);
         this.pollingTimer = null;
+        /** 아직 오지 않은 조회 요청 */
+        this.request = null;
 
         this.namespace = `.commonLogList_${Date.now()}_${Math.random().toString(36).slice(2)}`;
 
@@ -170,18 +172,26 @@ class CommonLogList {
         };
     }
 
+    /** 앞의 조회가 아직이면 멈춘다 — 늦게 온 응답이 새 조건의 화면을 덮지 않게 */
     fetch() {
+        const previous = this.request;
+        this.request = null;
+        previous?.abort();
+
         this.showSpinner();
 
         if (typeof this.options.onBeforeFetch === 'function') {
             this.options.onBeforeFetch(this);
         }
 
-        return executeAjax({
+        const request = executeAjax({
             url: this.options.apiUri,
             data: this.getRequestData(),
             headers: this.options.apiHeaders,
             success: (response) => {
+                if (this.request !== request) return;
+                this.request = null;
+
                 const data = response?.data ?? [];
                 const total = Number(response.recordsFiltered ?? data.length);
 
@@ -195,11 +205,16 @@ class CommonLogList {
                 this.hideSpinner();
             },
             error: (xhr) => {
+                if (this.request !== request) return;
+                this.request = null;
+
                 if (typeof this.options.onError === 'function') {
                     this.options.onError(xhr, this);
                 }
             },
         });
+        this.request = request;
+        return request;
     }
 
     setList(data) {
@@ -430,7 +445,8 @@ class CommonLogList {
         this.fetch();
 
         this.pollingTimer = setInterval(() => {
-            this.fetch();
+            // 응답이 갱신 간격보다 느리면 기다린다 (매번 멈추면 영영 그리지 못한다)
+            if (!this.request) this.fetch();
         }, this.options.pollingInterval);
     }
 

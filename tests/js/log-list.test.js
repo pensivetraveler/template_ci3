@@ -107,6 +107,32 @@ test('지우면 이벤트·자동 갱신·요청이 남지 않는다', () => {
     assert.strictEqual(requests.length, 2);
 });
 
+test('다시 조회하면 앞의 요청을 멈추고, 늦게 온 응답은 새 화면을 덮지 않는다', () => {
+    const context = load({ a: config() });
+    const { requests, timers, elements } = context;
+    const list = context.BuilderWidgets.mountElement(elements.a);
+    const errors = [];
+    list.options.onError = (xhr) => errors.push(xhr);
+    const shown = () => elements.a.html['[data-log="list"]'].match(/<\/b>(.*?)<p/)[1];
+
+    list.pageNo = 1;
+    list.fetch();
+    assert.deepStrictEqual(requests.map(({ aborted }) => aborted), [true, false]);
+    requests[0].error({ status: 0 });
+    requests[1].success({ data: [{ message: '새것' }] });
+    requests[0].success({ data: [{ message: '옛것' }] });
+    assert.deepStrictEqual([shown(), errors.length], ['새것', 0]);
+
+    // 응답이 갱신 간격보다 느려도 멈추지 않고 기다린다
+    list.startPolling();
+    const [timer] = timers;
+    timer.handler();
+    assert.deepStrictEqual([requests.length, requests[2].aborted], [3, false]);
+    requests[2].error({ status: 500 });
+    timer.handler();
+    assert.deepStrictEqual([requests.length, errors.length], [4, 1]);
+});
+
 test('new CommonLogList({...}) 를 직접 부르는 화면은 전과 같다', () => {
     const context = load({ old: {} });
     const list = new context.CommonLogList({

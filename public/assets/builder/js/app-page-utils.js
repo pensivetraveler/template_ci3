@@ -924,5 +924,10 @@ function onChangeTriggerSelect(node, params)
 }
 
 function onChangeTriggerAPIParams(node, params) {
-    BuilderWidgets.contextOf(node).API_PARAMS[params.target] = node.value;
+    // widgets 화면에서 다른 리소스를 보는 검색 폼과 목록은 조회 조건을 따로 갖는다 → 이 폼을 쓰는 목록의 것도 바꾼다
+    const filterId = node.closest('[data-widget]')?.dataset.widget;
+    const lists = Object.keys(common.WIDGETS ?? {}).filter((id) => filterId && BuilderWidgets.config(id).filter === filterId);
+    [BuilderWidgets.contextOf(node), ...lists.map((id) => BuilderWidgets.context(id))].forEach((context) => {
+        context.API_PARAMS[params.target] = node.value;
+    });
 }

@@ -122,8 +122,10 @@ const BuilderFragment = {
     /** 넣은 요소의 블록을 만들고 연다. 표의 폭을 재므로 요소가 보이는 상태에서 부른다 */
     mount(root) {
         bindFormEvents(root);
-        BuilderWidgets.mount(root);
-        root.querySelectorAll('[data-widget]').forEach((element) => BuilderWidgets.open(element.dataset.widget));
+        const failed = BuilderWidgets.mount(root);
+        BuilderWidgets.elements(root).forEach((element) => BuilderWidgets.open(element.dataset.widget));
+        // 여는 쪽이 알리고 닫는다 (BuilderModal.show)
+        if(failed.length) throw new Error(`BuilderFragment : failed to mount ${failed.join(', ')}`);
     },
 
     remove(root) {

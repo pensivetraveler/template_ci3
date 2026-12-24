@@ -37,6 +37,9 @@ class BuilderForm {
         this.dynamicFields = new Set();
         /** 저장 뒤 화면을 옮기는 대신 부를 함수 (BuilderModal) */
         this.onSaved = null;
+        /** 마지막 저장 요청. 저장 중에 닫은 모달이 결과를 기다린다 (BuilderModal.finish) */
+        this.saving = null;
+        this.isDestroyed = false;
         this.lifecycle = {
             onLoadedLayout : false,
             preparePlugins : false,
@@ -54,6 +57,8 @@ class BuilderForm {
 
     /** 요소 밖에 남는 것(body 에 붙은 달력·창 이벤트)을 지운다 (BuilderWidgets.unmount) */
     destroy() {
+        this.isDestroyed = true;
+        BuilderForm.instances.delete(this.form);
         this.onSaved = null;
         this.offcanvas?.dispose();
         this.fv?.destroy();
@@ -220,15 +225,18 @@ class BuilderForm {
         });
     }
 
-    /** 저장 요청. query 가 참이면 식별자를 주소 뒤 쿼리로 보낸다 (submitAjax) */
+    /** 저장 요청. query 가 참이면 식별자를 주소 뒤 쿼리로 보낸다 (submitAjax). 폼을 지운 뒤 온 응답은 알리지도 화면을 옮기지도 않는다 */
     save({ success, error = (jqXHR) => this.showServerErrors(jqXHR), query = false }) {
-        submitAjax(this.form, {
-            success: success,
+        // 보내는 중에 다시 부르면 요청이 없다
+        this.saving = submitAjax(this.form, {
+            success: (...args) => {
+                if(!this.isDestroyed) success(...args);
+            },
             error: (jqXHR) => {
                 console.warn(jqXHR.responseJSON);
-                error(jqXHR);
+                if(!this.isDestroyed) error(jqXHR);
             },
-        }, query);
+        }, query) ?? this.saving;
     }
 
     /** 저장 실패: 422 는 칸마다 서버 문구를 표시하고, 나머지는 알림으로 보여 준다 */

@@ -664,9 +664,10 @@ function getListActions(btns, full, identifiers = []) {
 	return btnHtml;
 }
 
-function afterSelectColumnChange(idData, field, value, list) {
+/** list 를 넘기지 않으면(3인자로 부르는 화면별 js) 화면의 API 로 보내고 화면의 목록을 다시 불러온다 */
+function afterSelectColumnChange(idData, field, value, list = null) {
     executeAjax({
-		url: getUrlWithIdentifiers(list.context.API_URI, idData),
+		url: getUrlWithIdentifiers((list?.context ?? common).API_URI, idData),
 		method: 'patch',
 		data: { [field]: value },
 		success: function (response) {
@@ -674,7 +675,7 @@ function afterSelectColumnChange(idData, field, value, list) {
 				type: 'success',
 				title: 'Complete',
 				text: 'Your Data Is Updated',
-				callback: () => list.reload(),
+				callback: () => list ? list.reload() : $('.datatables-records').DataTable().ajax.reload(null, false),
 			});
 		},
 		error: function (jqXHR, textStatus, errorThrown) {
@@ -748,9 +749,9 @@ function openPopupModal(url, title = '') {
 	bootstrap.Modal.getOrCreateInstance(modalEl).show();
 }
 
-function afterCheckboxColumnChange(idData, field, value, list) {
+function afterCheckboxColumnChange(idData, field, value, list = null) {
     executeAjax({
-		url: getUrlWithIdentifiers(list.context.API_URI, idData),
+		url: getUrlWithIdentifiers((list?.context ?? common).API_URI, idData),
 		method: 'patch',
 		data: { [field]: value },
 		success: function (response) {
@@ -758,7 +759,7 @@ function afterCheckboxColumnChange(idData, field, value, list) {
 				type: 'success',
 				title: 'Complete',
 				text: 'Your Data Is Updated',
-				callback: () => list.reload(),
+				callback: () => list ? list.reload() : $('.datatables-records').DataTable().ajax.reload(null, false),
 			});
 		},
 		error: function (jqXHR, textStatus, errorThrown) {

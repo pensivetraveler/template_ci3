@@ -33,15 +33,13 @@ class BuilderLogList extends CommonLogList {
         this.element = element;
         this.id = id;
         this.config = config;
-        this.request = null;
         this.isDestroyed = false;
     }
 
     fetch() {
         // 지운 뒤 늦게 온 검색 버튼·타이머
         if(this.isDestroyed) return null;
-        this.request = super.fetch();
-        return this.request;
+        return super.fetch();
     }
 
     /** 자동 갱신·이벤트를 멈추고, 아직 오지 않은 응답이 지운 요소를 그리지 않게 한다 (BuilderWidgets.unmount) */

@@ -8,7 +8,7 @@ array_walk_recursive($viewData, function ($value, $key) use (&$viewFields) {
 $thumbnail = isset($viewFields['thumbnail']);
 $uploads = isset($viewFields['uploads']);
 ?>
-<div class="col-12 mb-lg-0 mb-6">
+<div class="col-12 mb-lg-0 mb-6 builder-view-article">
 	<div class="card">
 		<?php
 		echo form_open('', [

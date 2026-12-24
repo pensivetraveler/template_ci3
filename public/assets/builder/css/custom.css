@@ -798,7 +798,8 @@ html[data-style="dark"] .form-type-side .input-group .form-floating > div:has(.s
 }
 
 /*********************************************
-    [data-method="view"]
+    [data-method="view"], 글 상세 틀(view_article.php)
+    글 상세는 다른 화면에도 놓이므로(widgets·fragment) 틀의 클래스로도 건다. id 는 {widget id}-{필드}
  *********************************************/
 [data-method="view"][data-onload="false"] .view-data {
     background-color: #cbcbcb;
@@ -807,30 +808,36 @@ html[data-style="dark"] .form-type-side .input-group .form-floating > div:has(.s
 [data-method="view"][data-onload="false"] #view-detail-subject {
     height: 1.75rem;
 }
-[data-method="view"] #view-detail-thumbnail {
+[data-method="view"] #view-detail-thumbnail,
+.builder-view-article [id$="-thumbnail"] {
     background-color: #eee;
     background-repeat: no-repeat;
     background-position: center;
     background-size: contain;
 }
-[data-method="view"] .no-thumbnail-text {
+[data-method="view"] .no-thumbnail-text,
+.builder-view-article .no-thumbnail-text {
     display: none;
     position: absolute;
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
 }
-[data-method="view"] #view-detail-thumbnail.none~.no-thumbnail-text {
+[data-method="view"] #view-detail-thumbnail.none~.no-thumbnail-text,
+.builder-view-article [id$="-thumbnail"].none~.no-thumbnail-text {
     display: block;
 }
-[data-method="view"] #view-detail-content {
+[data-method="view"] #view-detail-content,
+.builder-view-article .view-data[id$="-content"] {
     min-height: 400px;
 }
-[data-method="view"] #view-detail-created_id {
+[data-method="view"] #view-detail-created_id,
+.builder-view-article .view-data[id$="-created_id"] {
     min-width: 6rem;
     height: 1.375rem;
 }
-[data-method="view"] #view-detail-view_count {
+[data-method="view"] #view-detail-view_count,
+.builder-view-article .view-data[id$="-view_count"] {
     min-width: 1.75rem;
 }
 

@@ -73,6 +73,44 @@ test('목록이 둘이면 자기 표·모달 안의 버튼에만 반응하고, �
     assert.strictEqual(a.owns(nodeIn(null)), true);
 });
 
+test('목록이 하나여도 상관없는 블록(글 본문 등) 안의 같은 클래스에는 반응하지 않는다', () => {
+    const context = load({ a: listConfig({ view: 'a-modal', form: 'a-side', filter: 'f', owner: 'code' }) });
+    const [a] = makeLists(context, 'a');
+    assert.deepStrictEqual([{ widget: 'a' }, { widget: 'a-modal' }, { widget: 'a-side' }, { widget: 'f' }, { widget: 'code' }, { listWidget: 'a' }, null]
+        .filter((dataset) => !a.owns(nodeIn(dataset))), []);
+    assert.strictEqual(a.owns(nodeIn({ widget: 'view-detail' })), false);
+});
+
+test('검색 폼에서 바꾼 조회 조건은 그 폼을 쓰는 목록에만 닿는다', () => {
+    const context = load({
+        a: listConfig({ filter: 'f', CONTEXT: foreign('articles') }), b: listConfig({ CONTEXT: foreign('companies') }), f: { CONTEXT: foreign('articles') },
+    });
+    const { BuilderWidgets, common } = context;
+    const change = (dataset, value) => context.onChangeTriggerAPIParams({ value, ...nodeIn(dataset) }, { target: 'partner_id' });
+    change({ widget: 'f' }, '3');
+    assert.deepStrictEqual(['f', 'a', 'b'].map((id) => BuilderWidgets.context(id).API_PARAMS.partner_id), ['3', '3', undefined]);
+    assert.strictEqual(common.API_PARAMS.partner_id, undefined);
+    // 블록 밖의 칸
+    change(null, '4');
+    assert.deepStrictEqual([common.API_PARAMS.partner_id, BuilderWidgets.context('b').API_PARAMS.partner_id], ['4', undefined]);
+});
+
+test('셀을 바꾸면 그 목록의 API 로, list 없이 부르면 화면의 API 로 보낸다', () => {
+    const context = load({ a: listConfig({ CONTEXT: foreign('articles') }) });
+    const [a] = makeLists(context, 'a');
+    const calls = [];
+    a.reload = () => calls.push('list');
+    context.executeAjax = (option) => { calls.push(option.url); option.success({}); };
+    context.showAlert = (option) => option.callback();
+    context.$ = (selector) => ({ DataTable: () => ({ ajax: { reload: (...args) => calls.push([selector, ...args]) } }) });
+    for(const name of ['afterSelectColumnChange', 'afterCheckboxColumnChange']) {
+        calls.length = 0;
+        context[name]({ articles_id: 3 }, 'open_yn', 'Y', a);
+        context[name]({ screen_id: 5 }, 'open_yn', 'Y');
+        assert.deepStrictEqual(calls, ['/api/articles/3', 'list', '/api/screen/5', ['.datatables-records', null, false]]);
+    }
+});
+
 test('셀의 상세 주소는 그 목록의 리소스 것이다', () => {
     const context = load({ a: listConfig({ CONTEXT: foreign('articles') }), b: listConfig({ CONTEXT: foreign('companies') }) });
     const [a, b] = makeLists(context, 'a', 'b');
