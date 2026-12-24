@@ -55,6 +55,29 @@ class FieldRuleTest extends ApiTestCase
         $this->assertTrue(password_verify('Abcd12345', self::passwordHash($userId)));
     }
 
+    /** 첫 시스템 관리자도 빈칸 비밀번호로는 만들지 않는다. 만들어지면 로그인할 수 없고 설치 화면도 닫힌다 */
+    public function testSetupRejectsBlankPassword(): void
+    {
+        if(!self::devMode()) $this->markTestSkipped('설치 API 는 개발 환경에서만 연다');
+
+        $ids = array_map('intval', array_column(TestDb::conn()->query("SELECT user_id FROM tbl_user WHERE user_cd = 'USR000'")->fetch_all(MYSQLI_ASSOC), 'user_id'));
+        if($ids) TestDb::exec("UPDATE tbl_user SET user_cd = 'USR0T0' WHERE user_id IN (".implode(',', $ids).')');
+        $id = self::uniqueId('setup');
+        $data = ['id' => $id, 'name' => '설치', 'email' => $id.'@example.test', 'tel' => '01000000000'];
+        try {
+            foreach ([[], ['password' => ''], ['password' => '    ']] as $password) {
+                $response = (new ApiClient())->request('POST', '/api/setup/addSystemUser', $data + $password);
+                $this->assertSame(400, $response->status, $response->body);
+                $this->assertSame('0', (string)TestDb::value("SELECT COUNT(*) FROM tbl_user WHERE id = '$id'"));
+            }
+            $response = (new ApiClient())->request('POST', '/api/setup/addSystemUser', $data + ['password' => 'Abcd12345']);
+            $this->assertSame(201, $response->status, $response->body);
+        } finally {
+            TestDb::exec("DELETE FROM tbl_user WHERE user_cd = 'USR000'");
+            if($ids) TestDb::exec("UPDATE tbl_user SET user_cd = 'USR000' WHERE user_id IN (".implode(',', $ids).')');
+        }
+    }
+
     public function testMinMaxAreCheckedOnServer(): void
     {
         TestDb::exec("INSERT INTO tbl_category (parent_id, depth, category_name, category_nick, category_srt, use_yn) VALUES (987654, 1, '시험', '시험', 1, 'Y')");
