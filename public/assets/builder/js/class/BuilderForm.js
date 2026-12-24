@@ -225,7 +225,7 @@ class BuilderForm {
         });
     }
 
-    /** 저장 요청. query 가 참이면 식별자를 주소 뒤 쿼리로 보낸다 (submitAjax). 폼을 지운 뒤 온 응답은 알리지도 화면을 옮기지도 않는다 */
+    /** 저장 요청. query 가 참이면 식별자를 주소 뒤 쿼리로 보낸다 (submitAjax). 폼을 지운 뒤 온 응답은 실패만 알린다 (화면을 옮기지 않는다) */
     save({ success, error = (jqXHR) => this.showServerErrors(jqXHR), query = false }) {
         // 보내는 중에 다시 부르면 요청이 없다
         this.saving = submitAjax(this.form, {
@@ -234,7 +234,9 @@ class BuilderForm {
             },
             error: (jqXHR) => {
                 console.warn(jqXHR.responseJSON);
-                if(!this.isDestroyed) error(jqXHR);
+                // 칸이 이미 없으므로 422 도 알림으로. 말없이 두면 저장된 줄 안다
+                if(this.isDestroyed) showAlert({ type: 'warning', text: getAjaxErrorMessage(jqXHR) });
+                else error(jqXHR);
             },
         }, query) ?? this.saving;
     }

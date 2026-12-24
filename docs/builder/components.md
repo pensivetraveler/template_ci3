@@ -295,7 +295,7 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 
 - `source` 는 `{class}/{method}` 또는 `{class}/{method}/{widget id}`. 모달 안에 놓을 것을 새로 정의하지 않고 이미 있는 화면의 블록을 가리킨다. 그 밖의 옵션: `params.filter`(목록 조회에 늘 붙는 조건), `key`, `layout: 'offcanvas'`.
 - **쌓기**: 틀 안 목록의 등록·수정·상세는 모달을 하나 더 쌓고(응답의 `STACK`), 저장하면 닫히면서 아래 목록을 새로 그린다. 깊이 한도는 `platform_config.modalMaxDepth`(기본 3). 아래 것을 닫으면 위의 것도 닫힌다.
-- **저장 중에 닫으면** 창은 바로 닫히고, `open()` 의 결과는 저장 응답이 온 뒤에 나온다(성공이면 `changed: true`). 닫힌 폼의 응답은 알림도 화면 이동도 하지 않는다.
+- **저장 중에 닫으면** 창은 바로 닫히고, `open()` 의 결과는 저장 응답이 온 뒤에 나온다(성공이면 `changed: true`). 닫힌 폼의 응답은 화면을 옮기지 않고, 저장에 실패했을 때만 알림창을 띄운다.
 - **정리**: 닫으면 `BuilderWidgets.unmount()` 가 인스턴스의 `destroy()` 를 부르고 설정·요소를 지운다. 요소 밖에 이벤트나 요소를 두는 블록 클래스를 새로 만들면 `destroy()` 도 만든다.
 - 겹치는 순서는 문서 순서다(모달·알림창의 z-index 가 같다). 띄운 창에 z-index 를 따로 주면 알림창이 뒤로 숨는다.
 - `params.filter` 는 **권한 경계가 아니다**. 볼 수 있는 행은 API 가 정하고, 모르는 필드는 API 가 뺀다.
