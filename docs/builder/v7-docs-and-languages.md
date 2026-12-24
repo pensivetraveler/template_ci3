@@ -268,8 +268,16 @@ php index.php module/cli contract_export > builder-contract.json
 ```jsonc
 {"contract": 1, "hash": "…",
  "schemas": {…10}, "components": {"builder": {…34}, "web": {…3}},
- "names": {"tokens": {…}, "sections": {…}, "block_kinds": […], "rules": […], "option_functions": ["get_lang_options"]}}
+ "names": {"platforms": ["admin", "web"], "tokens": {…}, "sections": {…}, "block_kinds": […], "regexp": {…},
+           "rules": […], "option_functions": ["get_lang_options"], "model_methods": […], "controller_methods": […], …},
+ "project": {"rules": [], "option_functions": [], "model_methods": [], "controller_methods": []}}
 ```
+
+**결과(D1, 빌더-271)**: `libraries/Builder_contract.php`. 약 160KB 다.
+- `names` 는 코드의 상수를 그대로 낸다. 위에 적은 것 말고 검사기의 블록 규칙이 쓰는 이름(`access_platforms`·`entity_schemas`·`breakpoints`·`site_blocks`·`data_fields`·`denied_data_fields`)도 있다.
+- `hash` 는 `hash` 를 뺀 나머지 전체의 값이다. 계산은 `base_hash` 와 같다([resources.md](resources.md) 10장). JS 로 다시 계산해 같은 값인 것을 보았다.
+- 정의 파일·상수·`custom_callables.php`·`regexp_config.php` 만 읽는다. `.env`·DB·시각을 보지 않으므로 같은 커밋이면 같은 바이트다.
+- **프로젝트가 더한 이름도 넣는다.** 빼면 PHP 검사기가 받는 그 프로젝트의 설정을 다른 언어의 검사기가 거부한다. `custom_callables.php` 의 이름은 `project` 에 따로 두고, 검사기는 `names` 와 합쳐서 본다. `regexp_config.php` 는 템플릿과 프로젝트가 한 배열에 적으므로 `names.regexp` 하나다. 둘 다 이름과 정규식뿐이고 비밀 값을 적는 파일이 아니다.
 
 - PHP 파일이 원본이고 이 JSON 은 만든 것이다. 저장소에 커밋하지 않는다. 다른 언어 구현이 템플릿 커밋과 함께 받아 간다.
 - 다른 언어 구현은 이 파일을 **읽어서** 검사한다. 정의를 그 언어로 옮겨 적지 않는다.
@@ -288,7 +296,7 @@ php index.php module/cli contract_export > builder-contract.json
 
 ### 3-4. 같은 결과인지 보는 공통 시험
 
-방법은 이미 있는 것을 넓힌다. `tests/app/fixtures/page_draft/examples.json` 에 좋은 것 3, 나쁜 것 34, 해시 3개가 있고 PHP 시험이 읽는다 [확인]. JSON 자료를 언어마다 자기 시험 도구로 읽는 방식은 [JSON Schema 의 공통 시험](https://github.com/json-schema-org/JSON-Schema-Test-Suite)과 같다.
+방법은 이미 있는 것을 넓힌다. v6 의 초안 예제(좋은 것 3, 나쁜 것 34, 해시 3)를 `tests/contract/draft.json` 으로 옮기고 나머지 셋을 더했다. JSON 자료를 언어마다 자기 시험 도구로 읽는 방식은 [JSON Schema 의 공통 시험](https://github.com/json-schema-org/JSON-Schema-Test-Suite)과 같다.
 
 ```jsonc
 // tests/contract/check.json
@@ -308,13 +316,28 @@ php index.php module/cli contract_export > builder-contract.json
 - 규칙마다 좋은 예와 나쁜 예가 하나 이상 있어야 한다. **나쁜 예가 없는 규칙은 계약이 아니다.**
 - HTML 은 견주지 않는다. 뷰는 언어별 구현이다(0-1). `sanitize_rich_html` 만은 보안 규칙이므로 화면을 그리는 언어가 생기면 입력 → 출력 자료를 더한다.
 
+**자료를 읽는 방법**(D2, 빌더-271). 모두 `tests/contract/` 의 JSON 이고 PHP 없이 읽는다.
+
+| 파일 | 항목 | 읽는 방법 |
+|---|---|---|
+| `check.json` | 235 (규칙 103) | `contract_export` 의 `components.builder` + `components[platform]` 에 항목의 `components` 를 더해 검사기를 만들고 `config` 를 본다. `resource` 가 있는 항목은 리소스 하나(`class`)를 본다. `expect` 가 비면 좋은 예다 |
+| `draft.json` | 좋은 것 3, 나쁜 것 34, 해시 5 | `good` 은 문제가 없고, `bad` 는 `errors` 의 자리를 꼭 알린다(더 있어도 된다). `hash` 는 화면의 `base_hash` |
+| `access.json` | 16 | `route` 의 `method` 화면이 방문자마다 열리는지. `anonymous` 는 비로그인, 나머지는 등급 코드 |
+| `rules.json` | 51 (규칙 16) | 칸 `a` 에 `rules` 를 건다. `data` 의 다른 키는 규칙이 없는 같은 폼의 칸이다. `value` 는 규칙이 바꾼 뒤의 값 |
+
+- `rule` 은 규칙의 이름이다. 한 규칙에 예가 여럿이면 이름이 같다. 이름의 뜻은 D7 에서 적는다.
+- `check.json` 의 `models` 는 있는 모델, `server_functions` 는 서버의 언어가 규칙 이름으로 부를 수 있는 함수다. 목록에 없는 규칙 이름이 이 함수나 `callback_…` 이면 warning, 아니면 error 다([resources.md](resources.md) 6-1).
+- `rules.json` 에 없는 규칙은 허용 목록에 있어도 계약이 아니다. 템플릿이 쓰지만 뺀 것은 `not_covered` 에 까닭과 함께 있다. `min`·`max` 는 서버가 범위를 검사하지 않는 버그가 있어 지금 동작을 계약으로 굳히지 않으려고 뺐다.
+- 뷰 파일이 있는지는 보지 않는다. 뷰는 언어별 구현이다.
+- PHP 실행기: `unit/ContractTest`(check·access), `unit/PageDraftTest`(draft), `integration/ContractCliTest`(rules, 실제 `Form_validation`). 검사기의 `addIssue` 를 부르는 줄과 함께 쓰는 함수의 문구 가운데 자료가 한 번도 지나지 않은 것이 있으면 실패한다. **검사기에 규칙을 더하면 자료에도 더해야 통과한다.**
+
 **언어 차이로 틀리기 쉬운 곳** [확인: 숫자 키는 [resources.md](resources.md) 10장, 나머지는 node·python 으로 봄]
 
 | 곳 | 규칙 |
 |---|---|
-| 숫자 키를 가진 객체 | JS 는 작은 수부터 늘어놓는다. 차례가 뜻인 선택지는 목록으로 적는다 |
+| 숫자 키를 가진 객체 | JS 는 작은 수부터 늘어놓는다. 차례가 뜻인 선택지는 목록으로 적는다. 해시의 키는 글자로 정렬한다(`10` 이 `9` 앞). 키가 0, 1, … 차례인 객체는 목록으로 본다 |
 | 빈 배열 | `[]` 와 `{}` 를 같게 본다 |
-| `1.0` | JS 는 `1` 로 쓴다. 계약에는 정수만 쓴다(schema 에 소수 타입이 없다) |
+| `1.0` | JS 는 `1` 로 쓴다. 계약에는 정수만 쓴다(schema 에 소수 타입이 없다). 자료에는 `1.5` 가 error 인 예만 있다. `1.0` 은 언어마다 결과가 달라 적지 않는다 |
 | 정규식 | 3-1 의 `pattern` 은 ASCII 와 단순한 식만. 끝은 문자열의 진짜 끝 |
 
 ### 3-5. 첫 언어의 후보
@@ -359,8 +382,8 @@ PMS 안의 설계는 하지 않는다. 템플릿이 주고받는 것만 적는�
 | # | 내용 | 먼저 | 크기 | 끝난 기준 | 감사 |
 |---|---|---|---|---|---|
 | **결정·v6 태그 없이 시작** | | | | | |
-| D1 | `contract_export`: 정의·schema·이름 목록을 JSON 하나로 | – | S | 다시 읽은 값이 원본과 같음. 같은 커밋이면 같은 바이트 | – |
-| D2 | 공통 시험 자료와 PHP 실행기. 있는 초안 예제도 여기로 | – | M | 참조 검사 8개와 블록 규칙마다 좋은 예·나쁜 예. 규칙 하나를 끄면 시험이 실패 | – |
+| D1 (끝, 빌더-271) | `contract_export`: 정의·schema·이름 목록을 JSON 하나로 | – | S | 다시 읽은 값이 원본과 같음. 같은 커밋이면 같은 바이트 | – |
+| D2 (끝, 빌더-271) | 공통 시험 자료와 PHP 실행기. 있는 초안 예제도 여기로 | – | M | 참조 검사 8개와 블록 규칙마다 좋은 예·나쁜 예. 규칙 하나를 끄면 시험이 실패 | – |
 | D3 (끝, 빌더-264) | 이름 허용 목록: 선택지의 PHP 함수(`custom`·`method`)와 검사 규칙. 파생 프로젝트가 더하는 자리 포함 | – | M | 1-5 의 세 JSON 이 error. 실행할 때는 막지 않음(바깥 값이 닿는 길이 없다, [resources.md](resources.md) 6-1). 템플릿 설정은 error 0 | **예** |
 | D4 | 내보내기의 빈틈: 이어진 설정 알림, 리소스 목록·관리자 메뉴 트리의 JSON, `resource_check` 의 JSON 출력 | – | M | `companies` 를 내보내면 `company` 를 알림. 메뉴 트리를 다시 읽은 값이 같음 | – |
 | D5 | 문서 양식 셋(`docs/spec/` 견본)과 게시판 보기, [new-project.md](../new-project.md) 에 순서 | – | S | 양식만 보고 새 엔티티 하나의 문서를 채울 수 있음 | – |
