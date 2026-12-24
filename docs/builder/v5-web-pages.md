@@ -266,4 +266,4 @@ Bootstrap 버튼처럼 색이 CSS 변수로 나오지 않는 부분이 이 테�
 | 5 | 화면 제목이 늘 앱 이름만 나온다. 레이아웃은 `$data['title']` 을 보는데 값은 `$title` 로 온다 | `views/builder/includes/head.php:3` | 관리자 로그인 화면에서 확인 |
 | 6 | 관리자 레이아웃 끝에 디버그용 숨은 `div` 가 남아 있다 | `views/builder/includes/tail.php:70-82` | 코드 |
 
-1·2 는 v3 에도 같은 함수가 있고 web 컨트롤러에 막는 코드가 없다(코드로만 확인, v3 를 띄워 보지는 않음). 운영 중인 파생 프로젝트에 해당할 수 있으므로 v5 를 기다리지 말고 따로 고치는 것을 권한다.
+1·2 는 v3 `4fa20d2` 에서 고쳐 v4 에 합쳤다(2026-12-24). 실제 파일이 로그인 없이 받아지는 것을 시험으로 확인했고, 관리자 로그인 화면의 주소(`/admin/auth/downloader/{번호}`)도 같았다. 지금은 `MY_Controller::_remap` 이 `controllers/` 에 적은 함수와 `index` 만 열고, 관리자 화면의 받기는 로그인이 있어야 한다. W2 의 `_remap` 은 그 위에 route `methods` 허용 목록을 더한다.
