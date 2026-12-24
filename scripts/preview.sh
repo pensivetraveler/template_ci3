@@ -5,6 +5,7 @@
 #  - up 을 다시 하면 복사부터 새로 한다(전에 입력한 것은 사라짐). down 은 컨테이너와 복사본을 지운다
 #  - 주소는 127.0.0.1 로 연다: localhost 로 열면 8080 과 쿠키를 같이 써서 서로 로그아웃된다
 #  - 메일은 보내지 않는다(MAIL_HOST 비움)
+#  - 비밀번호 없이 보기: http://127.0.0.1:8090/preview-login 을 열면 시스템 관리자로 로그인된다. 이 컨테이너에만 있는 주소다(preview-login.php)
 set -eu
 cd "$(dirname "$0")/.."
 WEB=template-ci3-web-1; DB=template-ci3-db-1; NAME=template-ci3-preview; DBNAME=template_preview; PORT=8090
@@ -41,17 +42,18 @@ dbroot 'set -e; export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"
 mkdir -p public/uploads
 UPLOADS=(); [ -d "$MAIN/public/uploads" ] && UPLOADS=(-v "$MAIN/public/uploads:/src/uploads:ro")
 docker run -d --name "$NAME" --network "$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$WEB")" -p "127.0.0.1:$PORT:80" \
-    -v "$PWD:/var/www/html" -v "$MAIN/vendor:/vendor:ro" -v "$MAIN/docker/.env.docker:/src/env:ro" ${UPLOADS[@]+"${UPLOADS[@]}"} \
+    -v "$PWD:/var/www/html" -v "$MAIN/vendor:/vendor:ro" -v "$MAIN/docker/.env.docker:/src/env:ro" -v "$PWD/scripts/preview-login.php:/src/preview-login.php:ro" ${UPLOADS[@]+"${UPLOADS[@]}"} \
     -v /var/www/html/public/uploads -v /var/www/html/application/cache \
     "$(docker inspect -f '{{.Config.Image}}' "$WEB")" sh -c '
         sed "s/^DB_DATABASE=.*/DB_DATABASE='"$DBNAME"'/; s/^MAIL_HOST=.*/MAIL_HOST=/" /src/env > /.env.development
+        printf "Alias /preview-login /src/preview-login.php\n<Files preview-login.php>\nRequire all granted\n</Files>\n" > /etc/apache2/conf-enabled/preview-login.conf
         [ -d /src/uploads ] && cp -R /src/uploads/. /var/www/html/public/uploads/
         chown -R www-data:www-data /var/www/html/public/uploads /var/www/html/application/cache
         exec apache2-foreground' >/dev/null
 
 for _ in $(seq 20); do
     code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/admin/auth" || true)
-    [ "$code" = 200 ] && { echo "떴습니다: http://127.0.0.1:$PORT/admin  ($(git rev-parse --abbrev-ref HEAD) $(git rev-parse --short HEAD)). 끝나면: scripts/preview.sh down"; exit 0; }
+    [ "$code" = 200 ] && { echo "떴습니다: http://127.0.0.1:$PORT/preview-login (비밀번호 없이 관리자로) 또는 /admin  ($(git rev-parse --abbrev-ref HEAD) $(git rev-parse --short HEAD)). 끝나면: scripts/preview.sh down"; exit 0; }
     sleep 1
 done
 echo "화면이 열리지 않습니다(응답 $code). docker logs $NAME 을 보세요"; exit 1
