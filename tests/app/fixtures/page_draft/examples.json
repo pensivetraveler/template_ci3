@@ -1,0 +1,1252 @@
+{
+  "about": "Page draft examples for docs/builder/v6-visual-builder.md 3-4, 3-5. good: saved without errors. bad: errors are the paths that must be reported (others may be). hash: base_hash of the screen.",
+  "good": [
+    {
+      "name": "empty screen",
+      "screen": {
+        "seo": {},
+        "sections": [],
+        "widgets": []
+      }
+    },
+    {
+      "name": "every static block",
+      "screen": {
+        "seo": {
+          "title": "소개",
+          "description": "한 문장",
+          "image": "/public/assets/web/img/a.png",
+          "noindex": true
+        },
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "소개",
+              "level": "h1",
+              "align": "center",
+              "html": "<p>본문 <strong>굵게</strong></p>"
+            }
+          },
+          {
+            "id": "b5k1t9w",
+            "component": "block.image",
+            "section": "story",
+            "colspan": {
+              "base": 12,
+              "lg": 6
+            },
+            "settings": {
+              "src": "/a.png",
+              "alt": ""
+            }
+          },
+          {
+            "id": "c5k1t9w",
+            "component": "block.button",
+            "section": "story",
+            "colspan": 6,
+            "hide": [
+              "base"
+            ],
+            "settings": {
+              "text": "문의",
+              "url": "mailto:contact@example.com",
+              "style": "outline-primary"
+            }
+          },
+          {
+            "id": "d5k1t9w",
+            "component": "block.repeat",
+            "settings": {
+              "columns": 2,
+              "items": [
+                {
+                  "title": "하나",
+                  "text": "첫 줄\n둘째 줄"
+                },
+                {
+                  "title": "둘",
+                  "image": "/b.png",
+                  "alt": "둘",
+                  "url": "https://example.com",
+                  "new_tab": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "position id from an older file",
+      "screen": {
+        "seo": {},
+        "sections": [],
+        "widgets": [
+          {
+            "id": "text-1",
+            "component": "block.text",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "bad": [
+    {
+      "name": "access",
+      "errors": [
+        "access"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ],
+        "access": "public"
+      }
+    },
+    {
+      "name": "category",
+      "errors": [
+        "category"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ],
+        "category": "blank"
+      }
+    },
+    {
+      "name": "public",
+      "errors": [
+        "public"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ],
+        "public": {
+          "fields": [
+            "id"
+          ]
+        }
+      }
+    },
+    {
+      "name": "route",
+      "errors": [
+        "route"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ],
+        "route": {}
+      }
+    },
+    {
+      "name": "versions is written by the server",
+      "errors": [
+        "versions"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ],
+        "versions": {}
+      }
+    },
+    {
+      "name": "missing keys",
+      "errors": [
+        "sections",
+        "widgets"
+      ],
+      "screen": {
+        "seo": {}
+      }
+    },
+    {
+      "name": "wrong types",
+      "errors": [
+        "seo",
+        "sections",
+        "widgets"
+      ],
+      "screen": {
+        "seo": "a",
+        "sections": 1,
+        "widgets": null
+      }
+    },
+    {
+      "name": "widgets is an object",
+      "errors": [
+        "widgets"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": {
+          "a": {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "unknown seo key",
+      "errors": [
+        "seo.robots"
+      ],
+      "screen": {
+        "seo": {
+          "robots": "all"
+        },
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "share image address",
+      "errors": [
+        "seo.image"
+      ],
+      "screen": {
+        "seo": {
+          "image": "javascript:alert(1)"
+        },
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "seo.bind without a record",
+      "errors": [
+        "seo.bind"
+      ],
+      "screen": {
+        "seo": {
+          "bind": {
+            "title": "subject"
+          }
+        },
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown section key",
+      "errors": [
+        "sections[0].style"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "style": "color:red"
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "section color code",
+      "errors": [
+        "sections[0].background"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "background": "#ff0000"
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "section id twice",
+      "errors": [
+        "sections[1].id"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro"
+          },
+          {
+            "id": "intro"
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty section id",
+      "errors": [
+        "sections[1].id"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro"
+          },
+          {
+            "id": ""
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown section",
+      "errors": [
+        "widgets[0].section"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "nowhere",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "widget is not an object",
+      "errors": [
+        "widgets[0]"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          "block.text"
+        ]
+      }
+    },
+    {
+      "name": "unknown widget key",
+      "errors": [
+        "widgets[0].access"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            },
+            "access": "public"
+          }
+        ]
+      }
+    },
+    {
+      "name": "widget id shape",
+      "errors": [
+        "widgets[0].id"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "A\"><script>",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "widget id twice",
+      "errors": [
+        "widgets[1].id"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          },
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "b"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "component missing",
+      "errors": [
+        "widgets[0].component"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w"
+          }
+        ]
+      }
+    },
+    {
+      "name": "component empty",
+      "errors": [
+        "widgets[0].component"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "component unknown",
+      "errors": [
+        "widgets[0].component"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.html",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "component path",
+      "errors": [
+        "widgets[0].component"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.../../x",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "component of the admin platform",
+      "errors": [
+        "widgets[0].component"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.menu-auth",
+            "settings": {}
+          }
+        ]
+      }
+    },
+    {
+      "name": "colspan out of range",
+      "errors": [
+        "widgets[0].colspan"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "a"
+            },
+            "colspan": 13
+          }
+        ]
+      }
+    },
+    {
+      "name": "setting unknown",
+      "errors": [
+        "widgets[0].settings.onclick"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "settings": {
+              "onclick": "alert(1)"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "setting type",
+      "errors": [
+        "widgets[0].settings.title"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "settings": {
+              "title": [
+                "a"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "setting enum",
+      "errors": [
+        "widgets[0].settings.level"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "settings": {
+              "level": "script"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "javascript link",
+      "errors": [
+        "widgets[0].settings.url"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.button",
+            "settings": {
+              "text": "a",
+              "url": "javascript:alert(1)"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "image without alt",
+      "errors": [
+        "widgets[0].settings.alt"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.image",
+            "settings": {
+              "src": "/a.png"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "data image",
+      "errors": [
+        "widgets[0].settings.src"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.image",
+            "settings": {
+              "src": "data:image/svg+xml;base64,AAAA",
+              "alt": ""
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "card without title",
+      "errors": [
+        "widgets[0].settings.items[1].title"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.repeat",
+            "settings": {
+              "items": [
+                {
+                  "title": "a"
+                },
+                {
+                  "text": "b"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "resource that is not public",
+      "errors": [
+        "widgets[0].settings.resource"
+      ],
+      "screen": {
+        "seo": {},
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow",
+            "background": "primary-soft"
+          },
+          {
+            "id": "story",
+            "hide": [
+              "md",
+              "lg"
+            ]
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.repeat",
+            "settings": {
+              "resource": "users",
+              "bind": {
+                "title": "id"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "hash": [
+    {
+      "name": "plain",
+      "screen": {
+        "seo": {
+          "title": "소개/About",
+          "description": " "
+        },
+        "sections": [
+          {
+            "id": "intro",
+            "width": "narrow"
+          }
+        ],
+        "widgets": [
+          {
+            "id": "a5k1t9w",
+            "component": "block.text",
+            "section": "intro",
+            "settings": {
+              "title": "가",
+              "level": "h1"
+            }
+          }
+        ]
+      },
+      "hash": "60202ebfd4975c047eab821c9f6c30850f4ebc659da53ff35e7b9d109ebc199a"
+    },
+    {
+      "name": "same values, other key order",
+      "screen": {
+        "widgets": [
+          {
+            "settings": {
+              "level": "h1",
+              "title": "가"
+            },
+            "section": "intro",
+            "component": "block.text",
+            "id": "a5k1t9w"
+          }
+        ],
+        "sections": [
+          {
+            "width": "narrow",
+            "id": "intro"
+          }
+        ],
+        "seo": {
+          "description": " ",
+          "title": "소개/About"
+        }
+      },
+      "hash": "60202ebfd4975c047eab821c9f6c30850f4ebc659da53ff35e7b9d109ebc199a"
+    },
+    {
+      "name": "missing keys are empty lists and a missing id is the position id",
+      "screen": {
+        "widgets": [
+          {
+            "component": "block.text"
+          }
+        ]
+      },
+      "hash": "eec318cb6b4a93946e275eb72979c15234269b0f8099ea4c0abcd89d55492cb8"
+    }
+  ]
+}

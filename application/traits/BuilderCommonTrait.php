@@ -79,6 +79,17 @@ trait BuilderCommonTrait
         return null;
     }
 
+    /**
+     * 시각 빌더로 이 화면을 고칠 수 있는지. 초안 API·미리보기·게시가 모두 이 함수로 본다 (docs/builder/v6-visual-builder.md 4장).
+     * 개발자 단계(PAGE_EDITOR=file)는 사용자 페이지를 시스템 관리자만. 화면마다 다른 권한은 고객사 단계(V9)에서 $class·$method 로 본다.
+     * 설정을 읽기 전에도 부른다
+     */
+    protected function canEditPage(string $platform, string $class, string $method): bool
+    {
+        if(page_editor_mode() !== 'file' || $platform !== 'web' || $class === '' || $method === '') return false;
+        return $this->session->userdata('user_cd') === 'USR000' && $this->isSessionTokenCurrent();
+    }
+
     protected function fillRouteConfigProperties($className, $config = [], $base = []): array
     {
         if(empty($base)) {

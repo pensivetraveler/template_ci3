@@ -19,6 +19,7 @@ $env = array_merge($env, [
     'EXCEL_ENGINE' => '',
     'WEB_AUTH_API' => 'false',
     'SIGNUP_USER_CD' => '',
+    'PAGE_EDITOR' => '',
     'MAIL_HOST' => '',
     'MAIL_BCC' => '',
 ]);

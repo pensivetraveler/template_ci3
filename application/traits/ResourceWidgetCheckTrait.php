@@ -20,6 +20,7 @@ trait ResourceWidgetCheckTrait
         foreach ($sections as $index => $section) {
             $id = is_array($section) ? ($section['id'] ?? null) : null;
             if(is_string($id) && in_array($id, $ids, true)) $this->addIssue('error', $this->join($path, "sections[{$index}].id"), "section id '{$id}' is used twice on this screen");
+            if($id === '') $this->addIssue('error', $this->join($path, "sections[{$index}].id"), 'must not be empty');
             $ids[] = $id;
         }
         foreach ($widgets as $index => $widget) {
@@ -69,7 +70,9 @@ trait ResourceWidgetCheckTrait
             if(!isset($widgets[$index]['id'])) {
                 $this->addIssue('warning', $itemPath, "widget has no id - the loader uses the position id {$widget['id']} (write a 7-character id: a-z, 0-9)");
             }
+            if(($widget['component'] ?? null) === '') $this->addIssue('error', "{$itemPath}.component", 'must not be empty');
             if(!is_string($widget['id'])) continue;
+            if($widget['id'] === '') $this->addIssue('error', "{$itemPath}.id", 'must not be empty');
             if(isset($components[$widget['id']])) $this->addIssue('error', "{$itemPath}.id", "widget id '{$widget['id']}' is used twice on this screen");
             $components[$widget['id']] = $widget['component'] ?? '';
 
@@ -326,7 +329,8 @@ trait ResourceWidgetCheckTrait
             // 목록에 딸린 옆 폼·상세
             if($component === null && preg_match('/^(.+)-(side|modal)$/D', $id, $name)) {
                 $owner = $byId[$name[1]] ?? [];
-                if(in_array($name[2], ['block.list' => ['side', 'modal'], 'block.calendar' => ['modal']][$owner['component'] ?? ''] ?? [], true)) {
+                $ownerName = is_string($owner['component'] ?? null) ? $owner['component'] : '';
+                if(in_array($name[2], ['block.list' => ['side', 'modal'], 'block.calendar' => ['modal']][$ownerName] ?? [], true)) {
                     $child = [$name[2], is_array($owner['settings'] ?? null) ? $owner['settings'] : []];
                     $component = $name[2] === 'side' ? 'block.form' : 'block.view';
                 }
@@ -345,6 +349,7 @@ trait ResourceWidgetCheckTrait
             $component = $preset[$m[3] ?? array_key_first($preset) ?? ''] ?? null;
             if($category === 'list' && in_array($m[3] ?? '', ['list-form', 'list-view'], true)) $child = [$m[3] === 'list-form' ? 'side' : 'modal', ['method' => $method]];
         }
+        if(!is_string($component)) $component = null;
         if($child !== null && !$this->hasListChild($child[0], $child[1], $route, $method)) $component = null;
 
         if($component === null) {

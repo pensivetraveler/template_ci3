@@ -149,7 +149,7 @@ SortableJS 에는 키보드 조작이 없다(README 에 언급이 없고, 요청
 | 늘 `noindex`·`no-store`, canonical 없음 | 검색·캐시에 남지 않게 |
 | 그릴 때 정의의 `platforms`·주소·HTML 검사가 다시 돈다 | 지금 있는 마지막 검사다. 초안이라고 건너뛰지 않는다 |
 
-### 3-4. 저장 자리와 표 (제안만, `schema.sql` 은 바꾸지 않음)
+### 3-4. 저장 자리와 표 (`tbl_page_draft` 는 V1 에서 만듦, `tbl_page_publish` 는 V9)
 
 ```sql
 -- 편집 중인 것. 화면 하나에 하나 (개발자·고객사 단계가 함께 쓴다)
@@ -277,7 +277,7 @@ CREATE TABLE `tbl_page_publish` (
 | 초안 API | web 화면은 `/api/pageDrafts`, 관리자 화면(v8)은 `/admin/api/pageDrafts`. 컨트롤러는 하나 |
 | 미리보기 | `/{화면}?draft={번호}`, `/{class}/fragment/{method}/{id}?draft={번호}` |
 
-`/api/*` 는 지금 `public` 이나 `member` 로만 열린다. `member` 로 열고 컨트롤러가 편집 권한을 한 번 더 본다(`canEditPage()`). 미리보기·API·게시가 모두 이 함수 하나를 쓴다.
+`/api/*` 는 보통 `public` 이나 `member` 로 열지만, `member` 는 비로그인에 401 을 준다. 편집 권한이 없으면 모두 같은 404 여야 하므로 초안 API 는 `auth none` 으로 두고 컨트롤러가 가장 먼저 `canEditPage()` 를 본다(V1). 미리보기·API·게시가 모두 이 함수 하나를 쓴다.
 
 ---
 
@@ -312,7 +312,7 @@ CREATE TABLE `tbl_page_publish` (
 | W24 | `resource_export` (v5 문서 3장 + 3-5 의 화면 JSON) | 끝남(W4, W8) | M | 내보내고 다시 읽은 값이 같음 | – |
 | W25 | `resource_apply` (v5 문서 3장 + 3-5 의 조건 2~5) | W24 | L | 주석·다른 키 보존, 해시가 다르면 멈춤, 계산하는 파일 거부 | **예** |
 | **첫 편집기** | | | | | |
-| V1 | `tbl_page_draft`(migration), 초안 API(열기·저장·버리기), `canEditPage()`, `PAGE_EDITOR` | – | M | 회원·관리자·비로그인 거부, 나쁜 초안 422, 버전이 다르면 409, `access` 를 넣어도 무시 | **예** |
+| V1 | `tbl_page_draft`(migration), 초안 API(열기·저장·버리기), `canEditPage()`, `PAGE_EDITOR` | – | M | 회원·관리자·비로그인 거부, 나쁜 초안 422, 버전이 다르면 409, `access` 를 넣으면 422 (끝남, 9장) | **예** |
 | V2 | 초안으로 그리기: 화면·fragment 의 `?draft=`, 편집용 표시 | V1 | M | 3-3 의 표 전부. `draft` 없는 요청은 표를 읽지 않음 | **예** |
 | V3 | **편집 화면 첫 판**: 트리(버튼·키보드로 옮기기·넣기·지우기), 미리보기, 기본 입력(글·선택·스위치·숫자), 저절로 저장, 되돌리기, 기기 폭, JSON 받기 | V2 | L | 정적 블록 네 개로 `/about` 을 키보드만으로 고침. 실제 브라우저 | – |
 | **쓸 만하게** | | | | | |
@@ -365,3 +365,75 @@ CREATE TABLE `tbl_page_publish` (
 - 파일을 S3 에 두는 프로젝트에서 이미지 주소가 어떤 모양으로 저장돼야 하는지(V5 에서 본다).
 - 블록이 많은 화면(50개 이상)에서 iframe 을 다시 읽는 시간.
 - SortableJS 의 기능·라이선스는 2026-12-24 에 Context7(`/sortablejs/sortable`)과 [공식 README](https://github.com/SortableJS/Sortable/blob/master/README.md) 로 봤다. iframe 사이의 끌기는 공식 문서에 없다.
+
+---
+
+## 9. 구현 기록
+
+### V1 초안 저장·초안 API·편집 권한 (빌더-213)
+
+**한 것**
+
+| 자리 | 내용 |
+|---|---|
+| `tbl_page_draft` | 3-4 의 모양. `docs/schema/schema.sql`, `docs/migrations/2026-12-24-page-draft.sql` |
+| `page_editor_mode()` (`common_helper.php`) | `.env` 의 `PAGE_EDITOR` 가 `file` 이고 운영이 아니면 `'file'`, 나머지는 모두 `''`. `publish` 는 V9 까지 닫힘 |
+| `canEditPage($platform, $class, $method)` (`BuilderCommonTrait`) | 화면과 API 가 함께 쓴다. `file` 에서는 `web` 만, 지금 토큰인 세션의 `USR000` 만 |
+| `libraries/Page_draft.php` | 초안의 거절·정리·검사·해시·JSON. DB 와 권한은 모른다 |
+| `controllers/api/PageDrafts.php`, `Model_Page_Draft` | 아래 API |
+| `tests/app/fixtures/page_draft/examples.json` | 좋은 JSON·나쁜 JSON(알려야 할 칸)·해시 예제. v7 의 다른 언어 구현도 쓴다 |
+
+**API** `/api/pageDrafts?class=about&method=index`. 화면은 번호가 아니라 이름으로 가리킨다. 첫 저장 전에는 번호가 없고, 권한을 볼 때 화면을 먼저 알아야 하기 때문이다.
+
+| 요청 | 하는 일 |
+|---|---|
+| GET | 초안. 없으면 파일 값(`draft_id: null`, `row_version: 0`). 아무것도 저장하지 않는다 |
+| PUT, JSON `{draft_id, row_version, base_hash, screen: {seo, sections, widgets}}` | 저장. 연 값에서 `screen` 만 바꿔 그대로 돌려준다. 응답은 정화하고 id 를 준 `screen` 과 새 `row_version`, `warnings` |
+| DELETE `&draft_id=&row_version=` | 버리기. 파일에서 사라진 화면의 초안도 버릴 수 있다 |
+
+- 응답의 `data[0]`: `platform`·`class`·`method`·`draft_id`·`row_version`·`base_hash`·`file_hash`·`saved_dt`·`screen`·`warnings`.
+- 틀린 칸은 `errors[].param`(`widgets[0].settings.url`), 까닭은 `errors[].type` 으로 나눈다.
+
+| 상태 | `type` | 언제 |
+|---|---|---|
+| 404 | `API_NOT_EXIST` | 편집 권한 없음(비로그인·끊긴 세션 포함), 편집기 닫힘, 없는 화면, 컨트롤러가 없는 화면, `web` 이 아닌 플랫폼, 버릴 초안이 없음 |
+| 403 | `origin` | 편집자의 쓰기인데 Origin 과 Referer 가 모두 없음. 다른 사이트면 공통 검사의 403 |
+| 422 | `invalid` | 모양·모르는 키·검사기 error |
+| 422 | `no_widgets` | `widgets` 를 적지 않은 화면(목록·폼·컨트롤러가 그리는 화면). 있는 화면이라 404 로 숨기지 않는다. `'widgets' => []` 는 열린다 |
+| 409 | `conflict` | 다른 사람이 먼저 저장했거나 버림. 동시에 처음 저장한 경우도 같다 |
+| 409 | `file_changed` | 연 뒤 첫 저장 전에 파일이 바뀜. 다시 열어야 한다 |
+| 413 | `too_large` | 요청 본문이나 저장할 JSON 이 256KB 를 넘음 |
+
+**정한 것**
+
+- **세 키 밖의 키는 무시하지 않고 422.** 처음 제안은 "무시"였다. 조용히 버리면 `access` 를 보낸 쪽이 바뀐 줄 안다. 파일 설정의 모르는 키도 검사기가 error 로 본다.
+- **세 키는 모두 있어야 한다.** 빠진 `widgets` 를 빈 목록으로 읽으면 블록이 모두 지워진다.
+- **저장과 버리기는 `draft_id` 와 `row_version` 을 함께 본다.** 버리고 새로 만든 초안의 `row_version` 은 다시 1 이라, 버전만 보면 옛 화면이 새 초안을 덮는다.
+- **`base_hash` 는 서버가 파일에서 계산한 값만 저장한다.** 요청의 값은 첫 저장 때 견주는 데만 쓰고 그 뒤에는 읽지 않는다.
+- **해시**: `Page_draft::hash(메서드 설정)`. 세 키만, 없는 키는 `[]`, 없는 블록 id 는 위치 id, 객체의 키는 바이트 순서로 정렬, 공백 없는 JSON 의 SHA-256. 로더가 정리하기 전의 파일 값으로 계산해도 같다.
+- **막는 문제는 초안 안의 것뿐이다.** 화면의 다른 키·다른 화면·토큰·메뉴의 문제는 돌려주지 않는다. 다른 화면의 모달 버튼이 가리키던 블록을 초안에서 지운 경우도 여기서는 알리지 않는다. 적용할 때 `resource_check` 가 잡는다.
+- 구역도 100개까지. 256KB 안에 구역을 수만 개 넣는 요청을 막는다.
+- 이미 위치 id(`text-1`)로 열린 블록은 그 id 를 그대로 저장한다. 7자 id 는 id 없이 온 블록에만 준다(첫 글자는 영문자).
+- 검사기가 빈 글자 `component`·`id`·구역 `id` 를 놓치던 것과, 블록의 `component` 가 글자가 아닐 때 PHP 오류가 나던 것을 고쳤다.
+
+**V2 가 볼 것**
+
+- 권한은 `canEditPage()`, 거부는 `show_404()`. 초안은 `draft_id` 로 읽고 `class`·`method` 가 연 화면과 같은지 본다. `method` 는 `index` 주소가 아니라 `methods` 의 이름이다.
+- `Page_draft::decode($row->doc)` 는 세 키만 돌려준다. 그대로 메서드 설정에 `array_merge` 하면 다른 키는 파일 값으로 남는다.
+- `widgets` 가 빈 초안도 저장된다. 지금 `hasWidgets()` 가 거짓이면 화면이 없는 것으로 보므로, 초안에서는 빈 화면을 그려야 한다.
+- 저장한 뒤 정의나 다른 설정이 바뀌어 지금은 틀린 초안이 있을 수 있다. 그릴 때의 검사를 건너뛰지 않는다.
+
+**V3 가 볼 것**
+
+- 요청은 `Content-Type: application/json`, `X-Requested-With: XMLHttpRequest`. 토큰 헤더는 필요 없다. 브라우저의 `fetch` 는 PUT·DELETE 에 Origin 을 붙인다.
+- 저장한 뒤에는 응답의 `screen`(id·정화한 HTML)과 `row_version`·`draft_id` 로 바꾼다. 응답 전에 다음 저장을 보내면 자기 자신과 409 가 난다. 저장은 한 번에 하나씩 보낸다.
+- `file_hash` 가 `base_hash` 와 다르면 편집을 시작한 뒤 파일이 바뀐 것이다. 저장은 되지만 파일에 적용할 때 멈춘다(3-5).
+- 빈 `seo`·`settings` 는 `{}` 로 온다. 그 안쪽의 빈 객체(`params` 등)는 `[]` 로 올 수 있으므로 이름 있는 값을 넣기 전에 객체로 바꾼다.
+
+**W25 가 볼 것**
+
+- 지금 파일의 해시는 `Page_draft::hash($data['route']['methods'][$method])` 로 계산해 `base_hash` 와 견준다. 따로 만들지 않는다.
+- 화면 JSON 의 `screen` 은 `refuse()` → `clean()` → `check()` 를 그대로 지나게 한다. `sanitize_rich_html()` 이 필요하므로 `builder/builder_api` helper 를 올린다.
+- `[]` 와 없는 키의 해시가 같다. 파일에 없던 `seo`·`sections` 가 빈 값으로 오면 적지 않아도 된다.
+
+**V9 가 볼 것**: `canEditPage()` 에 `publish` 와 화면별 권한을 더한다. 덮어쓰기 공급자가 켜지면 API 가 읽는 설정에 덮은 값이 섞이므로 `base_hash` 는 덮기 전 값으로 계산해야 한다.

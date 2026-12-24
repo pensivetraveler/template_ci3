@@ -407,6 +407,18 @@ if ( ! function_exists('web_auth_enabled'))
     }
 }
 
+if ( ! function_exists('page_editor_mode'))
+{
+    /**
+     * 시각 빌더를 여는 단계 (.env PAGE_EDITOR, docs/builder/v6-visual-builder.md 3-5): 'file' 개발자 단계, '' 닫힘.
+     * 'publish'(고객사 단계)는 V9 에서 받는다. 모르는 값은 닫힘이고, 운영에서는 'file' 도 닫힌다
+     */
+    function page_editor_mode(): string
+    {
+        return ENVIRONMENT !== 'production' && getenv('PAGE_EDITOR') === 'file' ? 'file' : '';
+    }
+}
+
 if ( ! function_exists('find_id_enabled'))
 {
     function find_id_enabled(): bool
