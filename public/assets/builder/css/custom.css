@@ -949,9 +949,9 @@ html[data-style="dark"] .form-type-side .input-group .form-floating > div:has(.s
 }
 
 /*********************************************
-    body[data-class="system"][data-method="menuList"]
+    메뉴 관리 블록 (block.menu-list)
  *********************************************/
-body[data-class="system"][data-method="menuList"] .menu-container .menu-item {
+body .builder-menu-list.card .menu-container .menu-item {
     margin: 8px 0;
     padding: 12px;
     background: #fff;
@@ -961,37 +961,37 @@ body[data-class="system"][data-method="menuList"] .menu-container .menu-item {
     transition: all 0.2s ease;
 }
 
-body[data-class="system"][data-method="menuList"] #menuContainer.menu-container .menu-item .menu-header,
-body[data-class="system"][data-method="menuList"] #menuContainer.menu-container .menu-item .menu-actions {
+body .builder-menu-list.card [data-menu-tree="edit"].menu-container .menu-item .menu-header,
+body .builder-menu-list.card [data-menu-tree="edit"].menu-container .menu-item .menu-actions {
     opacity: .75;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container .menu-item:hover {
+body .builder-menu-list.card .menu-container .menu-item:hover {
     background: #f8f9fa;
     box-shadow: 0 2px 5px rgba(0,0,0,0.08);
 }
 
-body[data-class="system"][data-method="menuList"] #menuContainer.menu-container .menu-item:hover .menu-header,
-body[data-class="system"][data-method="menuList"] #menuContainer.menu-container .menu-item:hover .menu-actions {
+body .builder-menu-list.card [data-menu-tree="edit"].menu-container .menu-item:hover .menu-header,
+body .builder-menu-list.card [data-menu-tree="edit"].menu-container .menu-item:hover .menu-actions {
     opacity: 1;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container .menu-item[data-is-use="0"] {
+body .builder-menu-list.card .menu-container .menu-item[data-is-use="0"] {
     background: #cbcbcb !important;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container .submenu-container {
+body .builder-menu-list.card .menu-container .submenu-container {
     margin: 12px 0 0 24px;
     padding: 8px 0 8px 16px;
     border-left: 2px solid #e0e0e0;
     position: relative;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container .submenu-container:not(:has(>.menu-item)) {
+body .builder-menu-list.card .menu-container .submenu-container:not(:has(>.menu-item)) {
     display: none;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container .submenu-container::before {
+body .builder-menu-list.card .menu-container .submenu-container::before {
     content: '';
     position: absolute;
     left: -2px;
@@ -1002,7 +1002,7 @@ body[data-class="system"][data-method="menuList"] .menu-container .submenu-conta
     background-size: 2px 16px;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container .menu-header {
+body .builder-menu-list.card .menu-container .menu-header {
     display: flex;
     padding: 4px 0;
     flex-direction: column;
@@ -1011,7 +1011,7 @@ body[data-class="system"][data-method="menuList"] .menu-container .menu-header {
     gap: 1rem;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container[data-sortable="1"] .menu-title {
+body .builder-menu-list.card .menu-container[data-sortable="1"] .menu-title {
     font-weight: 500;
     font-size: 1rem;
     color: #2c3e50;
@@ -1022,86 +1022,86 @@ body[data-class="system"][data-method="menuList"] .menu-container[data-sortable=
     flex-grow: 1;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container .menu-actions {
+body .builder-menu-list.card .menu-container .menu-actions {
     display: flex;
     gap: 8px;
     transition: opacity 0.2s ease;
     cursor: initial;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container .menu-actions .btn {
+body .builder-menu-list.card .menu-container .menu-actions .btn {
     padding: 4px 8px;
     font-size: 0.875rem;
     cursor: pointer;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container .badge {
+body .builder-menu-list.card .menu-container .badge {
     font-weight: normal;
     padding: 4px 8px;
     font-size: 0.75rem;
     line-height: 20px;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container .ghost {
+body .builder-menu-list.card .menu-container .ghost {
     opacity: 0.5;
     background: #e3f2fd;
     border: 1px dashed #2196f3;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container .chosen {
+body .builder-menu-list.card .menu-container .chosen {
     background: #e3f2fd;
     border-color: #2196f3;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container .drag {
+body .builder-menu-list.card .menu-container .drag {
     background: #bbdefb;
     border-color: #1976d2;
     box-shadow: 0 4px 8px rgba(0,0,0,0.1);
 }
 
 /* 깊이별 스타일 차별화 */
-body[data-class="system"][data-method="menuList"] .menu-container .menu-item[data-depth="1"] {
+body .builder-menu-list.card .menu-container .menu-item[data-depth="1"] {
     background: #eee;
     border-left: 4px solid #2196f3;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container .menu-item:hover[data-depth="1"] {
+body .builder-menu-list.card .menu-container .menu-item:hover[data-depth="1"] {
     background: #f8f9fa;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container .menu-item[data-depth="2"] {
+body .builder-menu-list.card .menu-container .menu-item[data-depth="2"] {
     background: #fff;
     border-left: 4px solid #4caf50;
 }
 
-body[data-class="system"][data-method="menuList"] .menu-container .menu-item[data-depth="3"] {
+body .builder-menu-list.card .menu-container .menu-item[data-depth="3"] {
     background: #fff;
     border-left: 4px solid #ff9800;
 }
 
 /* 아이콘 스타일 */
-body[data-class="system"][data-method="menuList"] .menu-container .icon-base {
+body .builder-menu-list.card .menu-container .icon-base {
     font-size: 1.1rem;
     color: #666;
 }
 
 /* 드래그 중인 아이템의 하위메뉴 표시 */
-body[data-class="system"][data-method="menuList"] .menu-container .menu-item.dragging .submenu-container {
+body .builder-menu-list.card .menu-container .menu-item.dragging .submenu-container {
     border-left-color: #2196f3;
 }
 
 /* 메뉴 아이템 간격 조정 */
-body[data-class="system"][data-method="menuList"] .menu-container .menu-item + .menu-item {
+body .builder-menu-list.card .menu-container .menu-item + .menu-item {
     margin-top: 12px;
 }
 
 /* 하위메뉴 컨테이너 내부 아이템 간격 */
-body[data-class="system"][data-method="menuList"] .menu-container .submenu-container .menu-item {
+body .builder-menu-list.card .menu-container .submenu-container .menu-item {
     margin: 8px 0;
 }
 
 @media (min-width: 992px) {
-    body[data-class="system"][data-method="menuList"] .menu-container .menu-header {
+    body .builder-menu-list.card .menu-container .menu-header {
         align-items: center;
         flex-direction: row;
     }

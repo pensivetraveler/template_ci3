@@ -130,6 +130,14 @@ trait BuilderWebFragmentTrait
     {
         if($this->hasWidgets()) return array_values(array_filter($this->methodConfig['widgets'], 'is_array'));
 
+        // 전용 관리 화면(정의의 screen)은 그 블록 하나
+        foreach (get_builder_components() as $name => $definition) {
+            $screen = $definition['screen'] ?? null;
+            if($screen !== null && $screen['method'] === $this->blockScreenMethod() && $this->resourceLoader->routeKey($screen['resource']) === $this->resourceLoader->routeKey($this->router->class)) {
+                return [['id' => $screen['id'], 'component' => $name, 'settings' => []]];
+            }
+        }
+
         $type = $this->methodConfig['type'] ?? '';
         switch ($this->methodConfig['category']) {
             case 'list' :
@@ -177,7 +185,8 @@ trait BuilderWebFragmentTrait
                 if($isMain) return null;
                 continue;
             }
-            if($request['mode'] !== '' && $block['kind'] === 'list') $block = $this->setFragmentListMode($block, $request['mode'], $id);
+            // 전용 관리 화면의 블록은 동작이 하나다
+            if($request['mode'] !== '' && $block['kind'] === 'list' && empty($block['screen'])) $block = $this->setFragmentListMode($block, $request['mode'], $id);
             // 틀 안에서는 화면을 옮기는 버튼을 두지 않는다. 저장·닫기는 BuilderModal 이 맡는다
             if($request['layout'] !== 'fragment' && in_array($block['kind'], ['form', 'view'], true)) {
                 $config = &$block['state']['methodConfig'];
@@ -338,14 +347,13 @@ trait BuilderWebFragmentTrait
         ], true);
     }
 
-    /** 내보낼 블록 id (그린 블록과 목록에 딸린 옆 폼·모달 상세, 로그 목록의 검색 폼) */
+    /** 내보낼 블록 id (그린 블록과 거기 딸린 옆 폼·모달 상세 등) */
     protected function getFragmentWidgetIds(): array
     {
         $ids = [];
         foreach ($this->blocks as $id => $block) {
             $ids[$id] = true;
-            if($block['kind'] === 'list') $ids["{$id}-side"] = $ids["{$id}-modal"] = true;
-            if($block['kind'] === 'log') $ids["{$id}-filter"] = true;
+            foreach ($this->getBlockDefinition($block['component'])['children'] ?? [] as $role) $ids["{$id}-{$role}"] = true;
         }
         return $ids;
     }

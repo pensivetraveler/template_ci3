@@ -286,6 +286,35 @@ class ResourceCheckerTest extends TestCase
         $this->assertStringContainsString('needs a list method of type log', implode("\n", $this->lines($this->checkWidgets([['id' => 'x', 'component' => 'block.log-list', 'settings' => ['resource' => 'items']]]), 'error')));
     }
 
+    /** 전용 관리 화면의 블록: 리소스를 적지 않고, 그 화면이 route_config 에 있어야 하고, 딸린 블록의 id 를 피한다 (빌더-168) */
+    public function testScreenBlocks(): void
+    {
+        $check = function (array $widgets, bool $hasScreens = true): string {
+            $route = $this->base()['route_config'];
+            $route['items']['methods']['board'] = ['category' => 'blank', 'widgets' => $widgets];
+            if($hasScreens) $route['system'] = ['methods' => ['menuList' => ['category' => 'form', 'type' => 'menu', 'subtype' => 'menu_list'], 'menuAuth' => ['category' => 'list', 'type' => 'table', 'subtype' => 'datatable']]];
+            return implode("\n", $this->lines($this->check(['route_config' => $route]), 'error'));
+        };
+        $menu = ['id' => 'm1', 'component' => 'block.menu-list'];
+        $auth = ['id' => 'a1', 'component' => 'block.menu-auth', 'settings' => ['title' => 'Auth', 'buttons' => ['resetDB' => false]]];
+        $this->assertSame('', $check([$menu, $auth]));
+
+        $this->assertStringContainsString("widgets[0].component", $check([$menu], false));
+        $this->assertStringContainsString("class 'system' has no route_config entry", $check([$auth], false));
+        $this->assertStringContainsString('settings.resource: unknown key', $check([$menu + ['settings' => ['resource' => 'items']]]));
+        $this->assertStringContainsString('settings.method: unknown key', $check([array_merge($auth, ['settings' => ['method' => 'list']])]));
+        $list = ['component' => 'block.list', 'settings' => ['resource' => 'items']];
+        $this->assertStringContainsString("is taken by the form block of block.menu-list 'm1'", $check([$menu, $list + ['id' => 'm1-form']]));
+        $this->assertStringContainsString("is taken by the filter block of block.menu-auth 'a1'", $check([$auth, $list + ['id' => 'a1-filter']]));
+
+        $trigger = function (array $settings) use ($check): string {
+            return $check([['id' => 'b1', 'component' => 'block.modal-trigger', 'settings' => $settings + ['label' => 'Open']]]);
+        };
+        $this->assertSame('', $trigger(['source' => 'system/menuAuth']));
+        $this->assertStringContainsString('pick needs a block.list', $trigger(['source' => 'system/menuAuth', 'mode' => 'pick']));
+        $this->assertStringContainsString('has no such block', $trigger(['source' => 'system/menuList/menu-list-form']));
+    }
+
     /** 레코드 고르기 칸의 picker 는 그 칸에서만 받고, 있는 목록을 가리킨다 */
     public function testRecordPicker(): void
     {

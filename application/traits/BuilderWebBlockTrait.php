@@ -19,7 +19,7 @@ trait BuilderWebBlockTrait
     /** 컴포넌트 → 블록 종류. 종류가 메서드 설정의 category 와 준비 함수를 정한다 */
     protected array $blockKinds = [
         'block.list' => 'list', 'block.filter' => 'filter', 'block.form' => 'form', 'block.tabs' => 'form', 'block.view' => 'view',
-        'block.modal-trigger' => 'trigger', 'block.log-list' => 'log',
+        'block.modal-trigger' => 'trigger', 'block.log-list' => 'log', 'block.menu-list' => 'menu_list', 'block.menu-auth' => 'list',
     ];
 
     /** settings 에서 메서드 설정 properties 로 넘기는 키 */
@@ -48,9 +48,9 @@ trait BuilderWebBlockTrait
 
         $ids = array_column($widgets, 'component', 'id');
         foreach ($widgets as $widget) {
-            // 목록의 옆 폼·모달 상세, 로그 목록의 검색 폼이 쓰는 이름 (blockWidgetId)
-            if(preg_match('/^(.+)-(side|modal|filter)$/', (string)($widget['id'] ?? ''), $m) && ($ids[$m[1]] ?? '') === ($m[2] === 'filter' ? 'block.log-list' : 'block.list')) {
-                $this->skipBlock("widget id '{$widget['id']}' is taken by list '{$m[1]}'");
+            // 다른 블록에 딸린 옆 폼·모달 상세 등이 쓰는 이름 (blockWidgetId)
+            if(preg_match('/^(.+)-([a-z]+)$/', (string)($widget['id'] ?? ''), $m) && in_array($m[2], $this->getBlockDefinition($ids[$m[1]] ?? '')['children'] ?? [], true)) {
+                $this->skipBlock("widget id '{$widget['id']}' is taken by '{$m[1]}'");
                 continue;
             }
             $block = $this->resolveBlock($this->inheritListResource($widget, $widgets));
@@ -96,12 +96,18 @@ trait BuilderWebBlockTrait
         if($kind === '') return $this->skipBlock("widget '{$id}' has no renderable component");
         if($kind === 'trigger') return $this->resolveTrigger($widget, $settings);
 
+        // 전용 관리 화면의 블록은 화면이 정해져 있다. 설정이 리소스·메서드를 바꿀 수 없다
+        $definition = $this->getBlockDefinition($component);
+        $screen = $definition['screen'] ?? null;
+        if($screen !== null) $settings = array_merge(array_intersect_key($settings, $definition['props']), ['resource' => $screen['resource'], 'method' => $screen['method'], 'api' => $screen['api'], 'key' => '']);
+
         $screenClass = $this->resourceLoader->routeKey($this->router->class);
         $resource = $settings['resource'] ?? '';
         if($resource === '' && $this->methodConfig['category'] === 'blank') return $this->skipBlock("widget '{$id}' needs settings.resource on a blank screen");
         $class = is_string($resource) && $resource !== '' ? $this->resourceLoader->routeKey($resource) : $screenClass;
         if($class === '') return $this->skipBlock("widget '{$id}' resource has no route_config entry");
-        $own = $class === $screenClass;
+        // 같은 class 의 다른 화면(system/sysCode 등)에 놓아도 자기 화면의 메뉴로 권한을 본다
+        $own = $class === $screenClass && $screen === null;
 
         $route = $own ? $this->routeConfig : $this->getBlockRoute($class);
         if($route === null) return $this->skipBlock("widget '{$id}' resource '{$class}' has no methods");
@@ -111,7 +117,8 @@ trait BuilderWebBlockTrait
         $hasRecord = $key !== '' || ($own && $this->isRecordScreen());
         if($kind === 'view' && !$hasRecord) return $this->skipBlock("widget '{$id}' (block.view) needs settings.key on this screen");
 
-        $target = $this->findBlockMethod($kind, $component, $settings, $route, $own, $hasRecord ? 'update' : 'create');
+        if($screen !== null) $target = isset($route['methods'][$screen['method']]) ? [$screen['method'], $this->fillMethodConfigProperties($route['methods'][$screen['method']])] : null;
+        else $target = $this->findBlockMethod($kind, $component, $settings, $route, $own, $hasRecord ? 'update' : 'create');
         if($target === null) return $this->skipBlock("widget '{$id}' finds no '{$kind}' method in '{$class}'");
         [$method, $config] = $target;
 
@@ -119,7 +126,8 @@ trait BuilderWebBlockTrait
         $ownAuth = $own && ($kind !== 'log' || $method === $this->blockScreenMethod());
         if($kind === 'log' && !$ownAuth && !$this->hasLogMenu($class, $method, $route['properties']['baseMethod'])) return null;
         $auth = $ownAuth ? $this->pageAuth : $this->getResourceAuth($class, $method, $route['properties']['baseMethod']);
-        if($auth === null || !$this->isBlockAllowed($kind, $ownAuth, $hasRecord, $auth)) return null;
+        if($auth === null) return null;
+        if(!($screen === null ? $this->isBlockAllowed($kind, $ownAuth, $hasRecord, $auth) : $this->canSeeScreen($class, $method, $route['properties']['baseMethod']))) return null;
 
         return [
             'id' => $id,
@@ -127,6 +135,7 @@ trait BuilderWebBlockTrait
             'kind' => $kind,
             'colspan' => min(12, max(1, (int)($widget['colspan'] ?? 12))),
             'settings' => $settings,
+            'screen' => $screen,
             'own' => $own,
             'key' => $key,
             'mode' => $hasRecord ? 'update' : 'create',
@@ -147,6 +156,12 @@ trait BuilderWebBlockTrait
             ],
             'identifier' => [],
         ];
+    }
+
+    /** 컴포넌트 정의 (components/{이름}.php). 없으면 빈 배열 */
+    protected function getBlockDefinition($component): array
+    {
+        return is_string($component) ? (get_builder_components()[$component] ?? []) : [];
     }
 
     protected function skipBlock(string $reason): ?array
@@ -228,6 +243,12 @@ trait BuilderWebBlockTrait
     protected function applyBlockSettings(array $config, array $settings, string $component): array
     {
         $config['widgets'] = [];
+        if($component === 'block.menu-auth') {
+            // 화면이 배열로 정한 버튼은 fill_config_properties() 의 false 로 꺼지지 않아 먼저 끈다
+            foreach ($config['buttons'] as $name => $button) {
+                if(($settings['buttons'] ?? null) === false || ($settings['buttons'][$name] ?? null) === false) $config['buttons'][$name] = false;
+            }
+        }
         $config = fill_config_properties(array_intersect_key($settings, array_flip(['actions', 'buttons', 'exports'])), $config);
         foreach ($this->blockPropertyKeys as $name) {
             if(array_key_exists($name, $settings)) $config['properties'][$name] = $settings[$name];
@@ -238,6 +259,10 @@ trait BuilderWebBlockTrait
         switch ($component) {
             case 'block.list' :
                 $config['subtype'] = $config['properties']['plugin'] = 'datatable';
+                break;
+            case 'block.menu-auth' :
+                // 메뉴 전체를 한 번에 보여 준다
+                $config['properties']['paging'] = false;
                 break;
             case 'block.filter' :
                 if(!empty($settings['config'])) $config['properties']['filterConfig'] = $settings['config'];
@@ -298,6 +323,15 @@ trait BuilderWebBlockTrait
         return $this->isSystemAdmin || count($this->findPageMenus($this->fullMenuList, $method, $baseMethod, $class)) > 0;
     }
 
+    /**
+     * 전용 관리 화면의 블록(정의의 screen): 그 화면과 같이 메뉴가 보이면 된다(메뉴가 가리키는 화면은 표시만 확인, setupPlatformPage).
+     * 가리키는 메뉴가 없으면 시스템 관리자만. isSuper 메뉴는 getResourceAuth() 가 먼저 거른다
+     */
+    protected function canSeeScreen(string $class, string $method, string $baseMethod): bool
+    {
+        return $this->isSystemAdmin || count($this->findPageMenus($this->menuList, $method, $baseMethod, $class)) > 0;
+    }
+
     /** 목록·로그·검색 폼·상세 read, 폼 create|update. 자기 리소스는 화면과 같은 기준(목록은 화면을 연 것으로 충분, 상세는 read|update) */
     protected function isBlockAllowed(string $kind, bool $own, bool $hasRecord, string $auth): bool
     {
@@ -356,6 +390,10 @@ trait BuilderWebBlockTrait
                 if(!empty($this->methodConfig['properties']['limit'])) {
                     $this->addWidgetVars($block['id'], ['LIST_LIMIT' => (int)$this->methodConfig['properties']['limit']]);
                 }
+                if($block['component'] === 'block.menu-auth') $this->addMenuAuthWidget();
+                break;
+            case 'menu_list' :
+                $this->addMenuListWidget($this->methodConfig);
                 break;
             case 'log' :
                 $this->addLogWidget($this->methodConfig);
@@ -415,7 +453,7 @@ trait BuilderWebBlockTrait
         return array_merge($context, [
             'API_URI' => $this->apiUri.(($block['settings']['api'] ?? '') ?: $block['class']),
             'API_URI_ADD' => '',
-            'API_PARAMS' => [],
+            'API_PARAMS' => $block['screen']['params'] ?? [],
             'CURRENT_URI' => $this->href,
             'KEY' => $block['key'],
         ]);
@@ -466,6 +504,10 @@ trait BuilderWebBlockTrait
             case 'list' :
             case 'log' :
                 $data = $this->prepareListData($data);
+                if($block['component'] === 'block.menu-auth') $this->addMenuAuthScripts();
+                break;
+            case 'menu_list' :
+                $data = $this->prepareMenuListData($data);
                 break;
             case 'filter' :
                 $data['filterWidgetId'] = $block['id'];

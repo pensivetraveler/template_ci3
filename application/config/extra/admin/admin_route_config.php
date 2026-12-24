@@ -494,6 +494,8 @@ $config['route_config'] = [
                 'type' => 'menu',
                 'subtype' => 'menu_list',
                 'resourceConfig' => 'menu_list',
+                // 안에 옆 폼(오프캔버스)이 있어 모달·오프캔버스 틀에는 담지 않는다
+                'layout' => ['allowed' => ['page', 'fragment']],
             ],
             'menuAuth' => [
                 'category' => 'list',

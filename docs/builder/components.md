@@ -58,6 +58,8 @@ v4 컴포넌트화([componentization-review.md](componentization-review.md) 방�
 | `render` | | 그리는 길(4-1). `{path: 'input'}` = 일반 경로(`get_form_input_by_type()`), `view` 를 더하면 입력 자리만 뷰 조각으로. `{path: 'view', view, form_types}` = 라벨까지 칸 전체를 뷰 조각으로 |
 | `js` | | 화면 JS 등록표(`BuilderFieldTypes`) 항목 이름(5장). 없으면 `null` — 값 넣기는 `app-page-form.js` 의 switch |
 | `controls` | | 속성 패널 묶음·표시 조건(시각 빌더 단계). 지금은 쓰지 않음 |
+| `children` | | 블록에 딸린 블록의 역할. `{id}-{역할}` 이 그 id 가 되므로 다른 블록에 쓰지 못한다(`block.list` 의 `side`·`modal`) |
+| `screen` | | 리소스를 고르지 않는 전용 관리 화면의 블록(7-6): `{id, resource, method, api, params}` — 그 화면의 고정 id·클래스·메서드·API 와 처음 조회 조건 |
 | `definitions` | | 여러 prop 이 같이 쓰는 값 모양(`field._base` 의 `mode`·`function_name`·`html_attributes` 등). 이름은 컴포넌트·설정 schema 파일 전체에서 하나 — `ref` 가 어느 파일의 것이든 가리킨다 |
 | `generated` | | 설정에 쓰지 않는 자동 생성 키(`id`·`name`·`view`·`options`) |
 
@@ -177,6 +179,9 @@ BuilderFieldTypes.register('field.rating', {
 | 목록 모달 상세 | `list-view` | `block.view` · `BuilderView` | `VIEW_*` |
 | 폼 화면 | `{메서드}-form` — `add-form`·`edit-form`·`sys-cfg-form`·`menu-list-form`·`login-form` | `block.form` · `BuilderForm` | `FORM_*` |
 | 상세 화면 | `view-detail` | `block.view` · `BuilderView` | `VIEW_*` |
+| 메뉴 관리 | `menu-list` (옆 폼은 `menu-list-form`) | `block.menu-list` · `BuilderMenuList` | `form`(옆 폼 widget id) |
+
+메뉴 권한 화면의 표는 `list-table` 그대로이고 component 만 `block.menu-auth` 다(7-6).
 
 고정 id 는 `BuilderWebWidgetTrait::presetWidgetId()` 가 정한다. 시스템 코드·시스템 설정 화면의 둘째 폼은 `big-cd-form`·`big-cfg-form` 이다.
 
@@ -225,7 +230,7 @@ $(function () {                                      // 마운트 뒤에 돈다.
 | 항목 키 | 뜻 |
 |---|---|
 | `id` | 화면 안에서 하나뿐인 이름. 새로 적을 때는 영소문자·숫자 7자. 없으면 로더가 위치 id(`list-1`)를 붙이고 검사기가 경고한다 — 순서를 바꾸면 id 도 바뀌므로 적어 두는 것이 좋다 |
-| `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view`·`block.modal-trigger`(7-3)·`block.log-list`(7-5) |
+| `component` | `block.list`·`block.filter`·`block.form`·`block.tabs`·`block.view`·`block.modal-trigger`(7-3)·`block.log-list`(7-5)·`block.menu-list`·`block.menu-auth`(7-6) |
 | `colspan` | 1~12, 기본 12 (`col-md-*`) |
 | `settings` | 컴포넌트의 props. 아래 공통 + `components/block.{이름}.php` |
 
@@ -331,6 +336,26 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 - 새 로그 화면: API 컨트롤러에 `{method}_get`, route 에 `type: log` 메서드, `filter_{class}_{method}_config`, 메뉴. 화면 컨트롤러 함수는 제목·`API_URI` 를 정하고 `$this->list()` 를 부른다. fragment 로 내주려면 `$fragmentMethods` 에 적는다(7-2).
 - `new CommonLogList({...})` 를 직접 부르는 화면은 그대로 된다. `BuilderLogList` 는 그것을 이어받아 블록 설정과 요소(`data-log="…"`)를 잇는다. 옛 화면의 요소 id(`#log-list`·`#btn-play` 등)와 `window.errorLogList` 는 없다 → `BuilderWidgets.get('list-log')`.
 
+### 7-6. 전용 관리 화면의 블록 (`block.menu-list`, `block.menu-auth`)
+
+```php
+['id' => 'h3v9c1s', 'component' => 'block.menu-list'],
+['id' => 'd6p2w8n', 'component' => 'block.menu-auth', 'settings' => ['title' => 'lang:Menu Auth', 'buttons' => ['resetDB' => false]]],
+```
+
+| 컴포넌트 | 원래 화면 | 딸린 블록 | settings |
+|---|---|---|---|
+| `block.menu-list` | `system/menuList` | 옆 폼 `{id}-form` | `title` |
+| `block.menu-auth` | `system/menuAuth` | 등급 검색 폼 `{id}-filter` | `title`, `buttons`(화면의 `fillDefault`·`resetDB` 를 `false` 로 끔) |
+
+- **화면이 정해져 있다**: 정의의 `screen` 이 리소스·메서드·API 를 정하고, 설정에 `resource`·`method`·`api` 를 적어도 쓰지 않는다(검사기는 모르는 키로 error). 그 화면이 `route_config` 에 없어도 error 다.
+- **권한은 원래 화면을 여는 것과 같다**(`canSeeScreen()`): 메뉴 관리는 시스템 관리자(`isSuper` 메뉴)만, 메뉴 권한은 그 메뉴가 보이는 사람만. 7-1 의 `read` 기준이 아니다 — 이 메뉴의 기본 권한에는 `read` 자리가 없다. 가리키는 메뉴가 없으면 시스템 관리자만이고, 같은 `system` 클래스의 다른 화면에 놓아도 그 화면의 권한을 빌리지 않는다. 막히면 HTML·설정·스크립트가 모두 없다.
+- **fragment**: `system/menuList`·`system/menuAuth` 로 부른다(`System::$fragmentMethods`). 메뉴 관리는 안에 옆 폼(오프캔버스)이 있어 `layout.allowed` 가 `page`·`fragment` 뿐이다. 메뉴 권한은 `mode` 를 보지 않고, 식별자가 둘이라 `pick` 은 400 이다.
+- **메뉴 관리 화면의 DOM**: 버튼은 `[data-menu-action]`, 트리는 `[data-menu-tree="edit|config|cached|db"]` 로 블록 안에서만 찾는다. 옛 id(`menuContainer`·`saveMenuBtn` 등)는 없다. 스타일은 `body[data-class][data-method]` 대신 `.builder-menu-list` 에 건다.
+- 메뉴를 바꾸는 버튼(순서 저장·초기화·캐싱 등)은 옆 메뉴도 바뀌므로 지금처럼 화면 전체를 다시 연다.
+- 권한 목록의 버튼 함수(`fillDefaultAuth`·`resetMenuAuthDB`)는 누른 목록을 인자로 받는다. 파트너 권한 화면(`block.list`)도 같은 함수를 쓴다.
+- 화면을 준비하는 코드는 `BuilderWebMenuBlockTrait` 하나이고 원래 화면과 블록이 함께 쓴다.
+
 ## 8. 지금 상태
 
 1단계(빌더-122)에서 옮긴 것:
@@ -389,3 +414,4 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 7단계 — 전용 관리 화면:
 
 - 로그 화면(빌더-169, 7-5): 두 화면의 뷰(`views/builder/logs/`)와 화면별 스크립트(`logs_*_onload.js`)를 `block.log-list` 하나로. 화면 HTML 은 요소 id 가 `data-log` 로 바뀐 것 말고 같다. 시험: `LogBlockTest`(권한·fragment·읽는 파일), `ResourceCheckerTest`, `tests/js/log-list.test.js`(이스케이프·정리).
+- (빌더-168) 메뉴 관리·메뉴 권한(7-6). 화면 HTML 은 메뉴 관리의 id·`data-*` 와 메뉴 권한의 component 이름만 바뀌었다. `system_menu_list_onload.js`(하위 메뉴가 있는 메뉴의 주소 칸 잠금)는 `BuilderMenuList` 로 옮기고 지웠다. 다시 조회할 때마다 끌기(Sortable)를 하나씩 더 걸던 것이 한 번만 걸린다. 시험: `MenuBlockTest`(권한 거부·다른 화면·fragment), `ResourceCheckerTest::testScreenBlocks`, `tests/js/menu-list.test.js`·`menu-auth.test.js`.

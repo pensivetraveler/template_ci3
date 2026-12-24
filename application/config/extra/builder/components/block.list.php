@@ -25,6 +25,8 @@ return [
         'viewConfig' => ['type' => 'mixed', 'accepts' => ['bool', 'string'], 'string_ref' => 'config_name', 'config_ref' => ['view', 'form'], 'description' => 'Modal view.'],
         'checkOwner' => ['type' => 'bool'],
     ],
+    // 목록에 딸려 {id}-side·{id}-modal 이 되는 블록
+    'children' => ['side', 'modal'],
     'render' => ['path' => 'block', 'view' => 'block_list'],
     'js' => 'block.list',
     'save' => [],

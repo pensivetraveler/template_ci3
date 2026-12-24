@@ -9,6 +9,7 @@ return [
     'description' => 'Log entries of a log screen (list method of type log) with its search form, paging and auto refresh.',
     'category' => 'data',
     'version' => 1,
+    'children' => ['filter'],
     'definitions' => [
         // 항목 템플릿의 {필드} 자리가 된다
         'log_field' => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_]+$', 'structure' => true],

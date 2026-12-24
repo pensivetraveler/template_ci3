@@ -11,6 +11,7 @@ require_once APPPATH . 'traits/BuilderWebPlatformTrait.php';
 require_once APPPATH . 'traits/BuilderWebWidgetTrait.php';
 require_once APPPATH . 'traits/BuilderWebBlockTrait.php';
 require_once APPPATH . 'traits/BuilderWebFragmentTrait.php';
+require_once APPPATH . 'traits/BuilderWebMenuBlockTrait.php';
 
 class MY_Builder_WEB extends MY_Controller_WEB
 {
@@ -24,6 +25,7 @@ class MY_Builder_WEB extends MY_Controller_WEB
     use BuilderWebWidgetTrait;
     use BuilderWebBlockTrait;
     use BuilderWebFragmentTrait;
+    use BuilderWebMenuBlockTrait;
 
     public string $flag = '';
     public string $apiFlag = '';

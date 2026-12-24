@@ -30,8 +30,9 @@ trait ResourceWidgetCheckTrait
         foreach ($filled as $index => $widget) {
             if(!is_array($widget) || !is_string($widget['id'])) continue;
             $itemPath = "{$path}[{$index}]";
-            if(preg_match('/^(.+)-(side|modal|filter)$/', $widget['id'], $m) && ($components[$m[1]] ?? '') === ($m[2] === 'filter' ? 'block.log-list' : 'block.list')) {
-                $this->addIssue('error', "{$itemPath}.id", "widget id '{$widget['id']}' is taken by the {$m[2]} block of list '{$m[1]}'");
+            $owner = preg_match('/^(.+)-([a-z]+)$/', $widget['id'], $m) ? ($components[$m[1]] ?? '') : '';
+            if(is_string($owner) && in_array($m[2] ?? '', $this->components[$owner]['children'] ?? [], true)) {
+                $this->addIssue('error', "{$itemPath}.id", "widget id '{$widget['id']}' is taken by the {$m[2]} block of ".(in_array($owner, ['block.list', 'block.log-list'], true) ? 'list' : $owner)." '{$m[1]}'");
             }
             $this->checkWidgetSettings($widget, $components, $filterUsers, $itemPath);
         }
@@ -50,6 +51,12 @@ trait ResourceWidgetCheckTrait
         $this->checkValue($settings, ['type' => 'object', 'extends' => $component], "{$path}.settings");
         if($component === 'block.modal-trigger') {
             $this->checkTrigger($settings, $components, "{$path}.settings");
+            return;
+        }
+        $screen = $this->components[$component]['screen'] ?? null;
+        if($screen !== null) {
+            // 리소스를 고르지 않는 블록: 가리키는 화면이 이 플랫폼에 있어야 한다
+            $this->checkSource("{$screen['resource']}/{$screen['method']}", false, "{$path}.component");
             return;
         }
         $this->checkWidgetResource($component, $settings, isset($filterUsers[$widget['id']]), "{$path}.settings");
@@ -110,12 +117,18 @@ trait ResourceWidgetCheckTrait
         $category = $config['category'] ?? '';
         if($category === 'list' && ($config['type'] ?? '') === 'log') $category = 'log';
         $widgets = array_filter($config['widgets'] ?? [], 'is_array');
+        $screens = array_filter(array_column($this->components, 'screen', 'name'), function ($screen) use ($m, $method) {
+            return strcasecmp($screen['resource'], $m[1]) === 0 && $screen['method'] === $method;
+        });
         if($widgets) {
             $ids = array_column(Resource_loader::fillWidgetIds(array_values($widgets)), 'component', 'id');
             $id = $m[3] ?? array_key_first($ids);
             $component = $ids[$id] ?? null;
             // 목록에 딸린 옆 폼·상세
             if($component === null && preg_match('/^(.+)-(side|modal)$/', $id, $child) && ($ids[$child[1]] ?? '') === 'block.list') $component = $child[2] === 'side' ? 'block.form' : 'block.view';
+        }elseif($screens) {
+            // 전용 관리 화면은 그 블록 하나
+            $component = in_array($m[3] ?? '', ['', reset($screens)['id']], true) ? key($screens) : null;
         }else{
             $preset = [
                 'list' => ['list-table' => 'block.list', 'list-filter' => 'block.filter', 'list-form' => 'block.form', 'list-view' => 'block.view'],

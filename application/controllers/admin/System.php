@@ -5,6 +5,9 @@ require_once __DIR__ . '/Common.php';
 
 class System extends Common
 {
+    // 아래 두 함수는 화면 준비만 하고, 같은 일을 블록(block.menu-list·block.menu-auth)도 한다. 권한은 블록이 이 화면의 메뉴로 다시 본다
+    protected array $fragmentMethods = ['menuList', 'menuAuth'];
+
     public function __construct()
     {
         parent::__construct();
@@ -99,16 +102,8 @@ class System extends Common
 
         $data['backLink'] = WEB_HISTORY_BACK;
         $data['subPage'] = 'builder/system/'.snakeize($this->router->method);
-        $data = $this->prepareFormData($data);
-
-        $data['menuConfList'] = $this->getMenuList();
-        $data['menuCachedList'] = $this->cache->file->get('menu_done')===false?[]:$this->cache->file->get('menu_done');
-        $data['isMenuCached'] = !empty($data['menuCachedList']);
-        $data['btnDisabled'] = $data['isMenuCached']?'':'disabled';
-
-        $this->addJS['tail'][] = [
-            base_url('public/assets/builder/js/app-page-menu-list.js'),
-        ];
+        $data = $this->prepareMenuListData($data);
+        $this->addMenuListVars();
 
         $this->addJsVars([
             'API_URI' => $this->apiUri.'menuList',
@@ -127,7 +122,7 @@ class System extends Common
                 'grade_cd' => 'USR001'
             ],
         ]);
-        $this->addWidgetVars($this->presetWidgetId('list'), ['LIST_PAGING' => false]);
+        $this->addWidgetVars($this->presetWidgetId('list'), ['component' => 'block.menu-auth', 'LIST_PAGING' => false]);
 
         $data['backLink'] = WEB_HISTORY_BACK;
         $data = $this->prepareListData($data);
