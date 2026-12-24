@@ -278,7 +278,7 @@ class PageDraftViewTest extends ApiTestCase
             self::widget('stat111', 'stat', ['resource' => 'drafty']),
             $trigger('toadmin', 'drafty/admin'), $trigger('tomembr', 'drafty/member'), $trigger('toopen1', 'drafty/index'),
             self::widget('rows111', 'repeat', $repeat),
-            self::widget('secret1', 'repeat', ['resource' => 'articles'] + $repeat),
+            self::widget('secret1', 'repeat', ['resource' => 'companies'] + $repeat),
             self::widget('record1', 'record', ['resource' => 'drafty', 'bind' => ['title' => 'subject']]),
             self::widget('menu111', 'site-menu', ['links' => [['text' => '관리자만', 'url' => '/drafty/admin'], ['text' => '회원만', 'url' => '/drafty/member'], ['text' => '누구나', 'url' => '/drafty']]]),
         ];

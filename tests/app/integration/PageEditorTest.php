@@ -76,7 +76,7 @@ class PageEditorTest extends ApiTestCase
     {
         self::needsOpenEditor();
         $admin = $this->systemAdmin();
-        foreach (['?class=nowhere&method=index', '?class=about', '?method=index', '?class[]=about&method=index', '?class=about&method=nothing', '?class=board&method=index', '?class=../about&method=index', '/index/1', '/view', '/fragment/index', '/loadConfigs'] as $path) {
+        foreach (['?class=nowhere&method=index', '?class=about', '?method=index', '?class[]=about&method=index', '?class=about&method=nothing', '?class=board&method=file', '?class=../about&method=index', '/index/1', '/view', '/fragment/index', '/loadConfigs'] as $path) {
             $this->assertMissing($admin, '/admin/pageEditor'.$path, self::ENV, $path);
         }
     }

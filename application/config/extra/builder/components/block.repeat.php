@@ -52,11 +52,11 @@ return [
     'controls' => [
         'groups' => [
             'content' => ['items'],
-            'data' => ['resource', 'bind', 'link', 'limit', 'paging'],
+            'data' => ['resource', 'bind', 'link', 'filter', 'limit', 'paging'],
             'style' => ['columns', 'card', 'ratio'],
             'advanced' => ['level'],
         ],
-        'show_if' => ['bind' => 'resource', 'link' => 'resource', 'limit' => 'resource', 'paging' => 'resource'],
+        'show_if' => ['bind' => 'resource', 'link' => 'resource', 'filter' => 'resource', 'limit' => 'resource', 'paging' => 'resource'],
         'sample' => ['columns' => 3, 'items' => [
             ['title' => 'Item title', 'text' => 'Describe the item.'],
             ['title' => 'Item title', 'text' => 'Describe the item.'],
