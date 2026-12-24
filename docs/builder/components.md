@@ -767,7 +767,7 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 | 주소 | 보이는 것 |
 |---|---|
 | `/board/{게시판}` | 게시판 이름, 글 목록(쪽·제목 검색) |
-| `/board/article/{글}` | 글, 첨부 목록, 목록 링크 |
+| `/board/article/{글}` | 글, 첨부 목록, 목록 링크, 댓글(`?comments=2` 쪽, `?comment={번호}` 그 댓글이 있는 쪽) |
 | `/board/file/{글}/{파일}` | 첨부 받기 |
 | `/board/write/{게시판}` | 글쓰기 (회원) |
 | `/board/modify/{글}` | 자기 글 수정 (회원). 삭제는 글 화면의 버튼 |
@@ -776,6 +776,7 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 |---|---|
 | `read_access` | `none` 닫힘(기본) · `public` 누구나 · `member` 로그인한 회원 |
 | `write_access` | `none` 닫힘(기본) · `member` 로그인한 회원. 읽기가 닫힌 게시판에는 쓸 수 없다 |
+| `comment_access` | `none` 보이지 않음(기본) · `read` 보이기만 · `member` 로그인한 회원이 쓴다. `write_access` 와 따로다 |
 
 - **열기 전에 볼 것**: 글의 공유여부(`open_yn`)는 기본이 `Y` 다. 게시판을 열면 이미 쓴 글도 공유여부가 `Y` 면 첨부까지 모두 보인다.
 - 없는 글, 닫힌 글, 지운 글, 닫힌 게시판, 비로그인으로 연 회원 게시판은 모두 같은 404 다. 회원 게시판이 있다는 것도 알리지 않으므로 로그인 화면으로 보내지 않는다. 회원 게시판만 두는 프로젝트는 `resources/board.php` 의 세 화면(`index`·`article`·`file`)을 모두 `access: 'member'` 로 바꾸면 로그인 화면으로 간다.
@@ -796,9 +797,20 @@ fragment 로 받으면 목록은 쪽·검색 없이 첫 줄들만, 상세는 `?k
 - **편집기**는 `public/assets/builder/vendor/libs/quill/quill.js`(라이브러리)만 읽는다. 테마 css 는 읽지 않고 `theme.css` 의 `.web-post-*` 가 그린다. Tab 은 다음 칸으로 간다.
 - 로그인 화면이 필요하므로 `.env WEB_AUTH_API` 를 켠다. 글쓰기를 쓰지 않는 프로젝트는 `write_access` 를 `none`(기본)으로 두면 된다.
 
-**업그레이드**: 코드를 올리기 **전에** `docs/migrations/2026-12-24-board-access.sql` 을 실행한다. 칸이 없는 DB 에서는 관리자 게시판 화면과 게시글 저장이 실패한다. `resource_check web` 이 `run docs/migrations` 로 알린다. 게시판 화면이 필요 없는 프로젝트는 `resources/board.php`·`boards.php`·`articles.php` 와 `controllers/web/Board.php`·`controllers/api/MemberArticles.php` 를 지운다.
+**댓글** — 읽기는 글 화면이 서버에서 그리고(`views/web/board/comments.php`), 쓰기는 `POST /api/memberComments/{add/{글}|edit/{댓글}|remove/{댓글}}`. 둘 다 `libraries/Member_comment.php` 로 판정한다.
 
-시험은 `BoardPageTest`·`BoardWriteTest`·`MemberArticleRuleTest`, `tests/js/member-board.test.js`.
+- 글이 보이고 `comment_access` 가 `none` 이 아닐 때만 보인다. 쓰기·수정·삭제는 `member` 일 때만. 글쓰기를 닫은 게시판(공지)도 댓글은 받을 수 있다. 없는 것·남의 것·닫힌 것은 같은 404, 비로그인은 같은 401 이다.
+- **열기 전에 볼 것**: `read`·`member` 로 바꾸면 관리자 화면에서 이미 쓴 댓글도 모두 보인다.
+- 받는 것은 `content`(1,000자, 글자만)와 쓸 때의 `parent_id` 뿐이다. 나머지는 보내도 쓰지 않는다. 응답은 `comment_id` 하나다. HTML 은 글자 그대로 보이고 주소는 링크로 바꾸지 않는다.
+- 답글은 한 단계다. 부모는 같은 글의 지워지지 않은 댓글이어야 한다. 답글이 있는 댓글을 지우면 "지운 댓글입니다."만 남고 이름·내용은 나가지 않는다.
+- 쓴 차례로 댓글과 답글을 합쳐 50줄씩 나눈다. 답글로 시작하는 쪽에는 그 댓글을 한 번 더 보인다. 저장하면 그 댓글이 있는 쪽을 연다.
+- 도배: 회원별 300초에 쓰기 20, 수정·삭제 30. 60초 안에 같은 자리에 같은 내용을 다시 보내면 앞의 번호를 준다.
+- 댓글은 `web/Board` 의 글 화면에만 붙는다. `block.record` 를 쓰는 다른 화면에는 나오지 않는다. 회원의 댓글은 `tbl_message` 알림을 만들지 않는다.
+- 관리자가 답글이 있는 댓글을 지우면 관리자 화면에서는 답글도 함께 사라지지만, 사용자 페이지에는 답글이 남는다. 답글까지 없애려면 답글을 먼저 지운다.
+
+**업그레이드**: 코드를 올리기 **전에** `docs/migrations/2026-12-24-board-access.sql`, `2026-12-25-board-comment-access.sql` 을 차례로 실행한다. `comment_access` 가 없으면 글 화면과 관리자 게시판 화면이 실패한다. 이 칸은 `resource_check admin` 만 warning(`is not a column of Model_Board`)으로 알린다. 읽기·쓰기 칸이 없는 DB 에서는 관리자 게시판 화면과 게시글 저장이 실패한다. `resource_check web` 이 `run docs/migrations` 로 알린다. 게시판 화면이 필요 없는 프로젝트는 `resources/board.php`·`boards.php`·`articles.php` 와 `controllers/web/Board.php`·`controllers/api/MemberArticles.php`·`MemberComments.php` 를 지운다.
+
+시험은 `BoardPageTest`·`BoardWriteTest`·`BoardCommentTest`·`MemberArticleRuleTest`·`MemberCommentRuleTest`, `tests/js/member-board.test.js`·`member-comments.test.js`.
 
 ## 8. 지금 상태
 

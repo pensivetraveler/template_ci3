@@ -1,5 +1,5 @@
 /*
- * 게시판의 글쓰기·수정 폼과 삭제 버튼(views/web/board). 빌더 스크립트·jQuery 없이 돈다. 편집기는 quill.
+ * 게시판의 글쓰기·수정 폼과 삭제 버튼, 댓글(views/web/board). 빌더 스크립트·jQuery 없이 돈다. 편집기는 quill.
  * 무엇을 쓸 수 있는지는 서버가 정한다. 여기의 검사는 보내기 전에 알려 주는 것뿐이다
  */
 (function () {
@@ -144,8 +144,155 @@
 		});
 	}
 
+	/* 댓글: 목록은 서버가 그린다. 저장한 뒤에는 그 댓글이 있는 쪽을 다시 연다 */
+
+	const STATUS_KEY = 'web-comment-status';
+
+	/** 다음 화면에서 알릴 문구를 남기고 옮긴다. 지금 화면과 # 뒤만 다른 주소는 옮겨도 다시 읽지 않는다 */
+	function openComments(address, message) {
+		try {
+			window.sessionStorage.setItem(STATUS_KEY, message);
+		} catch {
+			// 저장소를 막은 브라우저에서는 알림만 없다
+		}
+		const { location, history } = window;
+		const url = new URL(address, location.href);
+		if (url.pathname + url.search !== location.pathname + location.search) {
+			location.assign(url.href);
+			return;
+		}
+		history.replaceState(null, '', url.href);
+		history.scrollRestoration = 'manual';
+		location.reload();
+	}
+
+	/** 저장·삭제한 뒤 다시 연 화면: 결과를 알리고 그 댓글(지웠으면 제목)로 간다 */
+	function showCommentStatus(section) {
+		let message = null;
+		try {
+			message = window.sessionStorage.getItem(STATUS_KEY);
+			window.sessionStorage.removeItem(STATUS_KEY);
+		} catch {
+			return;
+		}
+		if (!message) return;
+		const target = document.getElementById(window.location.hash.slice(1));
+		if (target !== null && section.contains(target)) target.focus();
+		// 처음부터 들어 있던 글자는 낭독기가 읽지 않는다
+		window.setTimeout(() => { section.querySelector('[data-comment-status]').textContent = message; }, 100);
+	}
+
+	function setupComments(section) {
+		const labels = section.dataset;
+		const template = section.querySelector('[data-comment-template]');
+		let formCount = 0;
+
+		/** 쓰기·답글·수정 폼. onCancel 이 없으면 취소 버튼도 없다 */
+		function createForm({ url, label, content = '', parentId = '', onCancel = null }) {
+			const form = template.content.firstElementChild.cloneNode(true);
+			const input = form.querySelector('textarea');
+			const invalid = form.querySelector('[data-comment-invalid]');
+			const alertBox = form.querySelector('[data-comment-error]');
+			const button = form.querySelector('[type=submit]');
+			const cancel = form.querySelector('[data-comment-cancel]');
+			formCount += 1;
+			form.querySelector('[data-comment-label]').textContent = label;
+			invalid.id = 'comment-invalid-' + formCount;
+			input.setAttribute('aria-describedby', invalid.id);
+			input.value = content;
+			if (onCancel === null) cancel.remove();
+			else cancel.addEventListener('click', onCancel);
+
+			function setInvalid(message) {
+				invalid.textContent = message;
+				invalid.classList.toggle('d-block', message !== '');
+				input.classList.toggle('is-invalid', message !== '');
+				if (message === '') {
+					input.removeAttribute('aria-invalid');
+					return;
+				}
+				input.setAttribute('aria-invalid', 'true');
+				input.focus();
+			}
+
+			form.addEventListener('submit', async (event) => {
+				event.preventDefault();
+				if (button.disabled) return;
+				showAlert(alertBox, '');
+				setInvalid('');
+				if (input.value.trim() === '') {
+					setInvalid(labels.required);
+					return;
+				}
+
+				button.disabled = true;
+				try {
+					const body = new FormData();
+					body.set('content', input.value);
+					if (parentId !== '') body.set('parent_id', parentId);
+					const result = await send(url, body, section);
+					const id = Number([].concat(result.data)[0].comment_id);
+					openComments(labels.view + '?comment=' + id + '#comment-' + id, labels.saved);
+				} catch (error) {
+					const invalidContent = (error.fields || []).find(({ param }) => param === 'content');
+					if (invalidContent) setInvalid(invalidContent.msg);
+					else showAlert(alertBox, getMessage(error, section));
+					button.disabled = false;
+				}
+			});
+			return { form, input };
+		}
+
+		/** 버튼을 누르면 댓글 아래에 폼을 연다. 연 폼을 닫을 때까지 그 댓글의 버튼은 숨긴다 */
+		function openForm(buttons, opener, options, hidden = null) {
+			const { form, input } = createForm({
+				...options,
+				onCancel() {
+					form.remove();
+					buttons.hidden = false;
+					if (hidden !== null) hidden.hidden = false;
+					opener.focus();
+				},
+			});
+			buttons.hidden = true;
+			if (hidden !== null) hidden.hidden = true;
+			buttons.parentElement.after(form);
+			input.focus();
+		}
+
+		async function removeComment(id, buttons, button) {
+			if (button.disabled || !window.confirm(labels.confirm)) return;
+			const alertBox = buttons.parentElement.querySelector('[data-comment-error]');
+			button.disabled = true;
+			showAlert(alertBox, '');
+			try {
+				await send(labels.remove + id, undefined, section);
+				openComments(labels.view + (Number(labels.page) > 1 ? '?comments=' + labels.page : '') + '#comments-title', labels.removed);
+			} catch (error) {
+				showAlert(alertBox, getMessage(error, section));
+				button.disabled = false;
+			}
+		}
+
+		for (const buttons of section.querySelectorAll('[data-comment-buttons]')) {
+			const id = buttons.dataset.commentButtons;
+			const text = buttons.parentElement.querySelector('[data-comment-text]');
+			const reply = buttons.querySelector('[data-comment-reply]');
+			const edit = buttons.querySelector('[data-comment-edit]');
+			const remove = buttons.querySelector('[data-comment-remove]');
+			if (reply !== null) reply.addEventListener('click', () => openForm(buttons, reply, { url: labels.add, label: reply.dataset.commentReply, parentId: id }));
+			if (edit !== null) edit.addEventListener('click', () => openForm(buttons, edit, { url: labels.edit + id, label: labels.editLabel, content: text.textContent }, text));
+			if (remove !== null) remove.addEventListener('click', () => removeComment(id, buttons, remove));
+			buttons.hidden = false;
+		}
+		section.append(createForm({ url: labels.add, label: labels.writeLabel }).form);
+		showCommentStatus(section);
+	}
+
 	const form = document.querySelector('form[data-post-form]');
 	if (form !== null) setupForm(form);
 	const removeButton = document.querySelector('[data-post-remove]');
 	if (removeButton !== null) setupRemove(removeButton);
+	const comments = document.querySelector('[data-comments]');
+	if (comments !== null) setupComments(comments);
 })();

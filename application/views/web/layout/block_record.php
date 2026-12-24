@@ -1,7 +1,7 @@
 <?php
 /**
  * 공개 레코드 하나(block.record). $record {title, text, image, alt, html, files, back}: 글자는 이스케이프 전, 주소는 검사 전이고 html 만 정화한 것이다.
- * 화면 컨트롤러가 더할 수 있는 것(web/Board): author(글쓴이로 보일 이름), actions(제목 아래 버튼의 HTML)
+ * 화면 컨트롤러가 더할 수 있는 것(web/Board): author(글쓴이로 보일 이름), actions(제목 아래 버튼의 HTML), comments(맨 아래 댓글의 HTML)
  */
 $level = get_block_option('block.record', 'level', $settings);
 $image = get_block_url($record['image'], 'image');
@@ -36,4 +36,5 @@ $filesLevel = 'h'.((int)substr($level, 1) + 1);
 <?php if($record['back'] !== ''): ?>
 	<p class="builder-back"><a href="<?=html_escape(base_url($record['back']))?>"><?=html_escape(lang('Back to list'))?></a></p>
 <?php endif; ?>
+<?=$record['comments'] ?? ''?>
 </div>

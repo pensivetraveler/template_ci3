@@ -54,6 +54,10 @@ $lang['board'] = [
     'access_none' => 'Closed',
     'access_public' => 'Anyone',
     'access_member' => 'Logged-in Members',
+    'comment_access' => 'Comments on the Site',
+    'comment_none' => 'Hidden',
+    'comment_read' => 'Shown, closed to new ones',
+    'comment_member' => 'Logged-in members can write',
 ];
 
 $lang['article'] = [

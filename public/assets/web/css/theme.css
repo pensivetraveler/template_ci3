@@ -191,3 +191,19 @@ body > main { flex: 1 0 auto; }
 .web-post-editor .ql-editor { min-height: 16rem; max-height: 60vh; overflow-y: auto; padding: 1rem; outline: none; white-space: pre-wrap; tab-size: 4; }
 .web-post-editor .ql-editor p { margin-bottom: 0.5rem; }
 .web-post-editor .ql-clipboard { position: absolute; top: 50%; left: -100000px; height: 1px; overflow-y: hidden; }
+
+/* 글 아래의 댓글 (views/web/board/comments.php) */
+.web-comments { clear: both; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--b-color-border); }
+.web-comments ol { margin: 0; padding: 0; list-style: none; }
+.web-comments ol ol { margin-left: 0.5rem; padding-left: 1rem; border-left: 2px solid var(--b-color-border); }
+.web-comment { padding: 1rem 0; scroll-margin-top: 1rem; }
+.web-comment + .web-comment-form { margin-bottom: 1rem; }
+.web-comments > .web-comment-form { margin-top: 1.5rem; }
+.web-comments [role=status]:empty { margin: 0; }
+.web-comments :is(.web-comment, h2):focus { outline: none; }
+.web-comments .web-comment:focus { background: var(--b-color-primary-soft); box-shadow: 0 0 0 0.5rem var(--b-color-primary-soft); }
+.web-comment-meta { display: flex; flex-wrap: wrap; column-gap: 0.75rem; margin-bottom: 0.25rem; }
+.web-comment-meta time { font-size: 0.875rem; }
+.web-comments .web-comment-text { margin: 0; overflow: visible; color: inherit; font: inherit; white-space: pre-wrap; }
+.web-comment-buttons { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0.25rem 0 0 -0.75rem; }
+.web-comments nav { margin-bottom: 1.5rem; }

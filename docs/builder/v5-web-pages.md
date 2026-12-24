@@ -354,6 +354,13 @@ return [
       - 잠금은 `Member_article::lock($userId, $articleId)` 를 요청의 첫 조회로 부른다. 제한은 `memberArticles` 처럼 `limit_always`.
       - 글을 지워도 댓글 행은 남는다. 댓글 화면은 글을 거쳐서만 그린다.
       - 댓글은 글자로만 받으면 정화가 필요 없다. 보이는 글자가 있는지는 `hasVisibleText()`.
+  - W16 (2026-12-25, 빌더-235): 글 화면의 댓글과 답글, `/api/memberComments/*`. 쓰는 법과 규칙은 [components.md](components.md) 7-19, 시험은 `BoardCommentTest`. DB 는 `tbl_board.comment_access` 하나를 더했다.
+    - 정한 것
+      - 댓글은 `write_access` 와 다른 칸으로 연다. 공지는 글을 닫고 댓글만 받을 수 있다. 기본 `none` 은 **보이지도** 않는다. 관리자끼리 쓴 댓글이 업그레이드만으로 공개되지 않게.
+      - 답글은 관리자 화면처럼 한 단계. 쪽은 댓글과 답글을 합쳐 나눈다. 댓글만 세면 답글이 수천 개인 댓글 하나로 화면이 느려진다.
+      - 저장한 뒤 화면을 다시 연다. 목록을 그리는 곳이 서버 하나다.
+      - 잠그는 차례는 회원 → 댓글(공유) → 글 → 게시판(`Member_comment::lockComment`). 답글 쓰기는 글 다음에 부모 댓글을 공유로 잠근다.
+    - W17 이 볼 것: 상품 화면을 `block.record` 로 그려도 댓글은 붙지 않는다. 상품평이 필요하면 이 표를 같이 쓰지 말고(`article_id` 만 있다) 따로 정한다. 쪽 번호 줄은 `views/builder/layout/page_links.php` 를 쓴다.
 - **나란히 할 수 있는 것**: W2 뒤에 W3·W4·W8. W9 와 W11 뒤에는 게시판(W14~16)과 쇼핑(W17~21). 두 쪽 다 `schema.sql` 을 고치므로 표 추가는 한 번에 하나씩 합친다.
 - **쇼핑·결제 나누기(8장 10 의 답)**: 주문까지(W20)는 결제사 없이 끝낼 수 있게 자른다. 결제사가 정해지지 않아도 W1~W21 과 W24·W25 를 진행할 수 있다.
 - `scripts/worktree-setup.sh:13` 이 대상 브랜치를 v3·v4 만 받는다. v5 브랜치를 만들 때 한 줄 고친다.

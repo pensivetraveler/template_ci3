@@ -10,8 +10,8 @@ class Model_Board extends Model_Common
 	public array   $primaryKeyList = ['board_id'];
 	public array   $uniqueKeyList = [];
 	public array   $notNullList = ['board_id','board_name','board_cd'];
-	public array   $nullList = ['attach_max','read_access','write_access'];
-	public array   $strList = ['board_name','board_cd','read_access','write_access'];
+	public array   $nullList = ['attach_max','read_access','write_access','comment_access'];
+	public array   $strList = ['board_name','board_cd','read_access','write_access','comment_access'];
 	public array   $intList = ['board_id','attach_max'];
 	public array   $fileList = [];
 

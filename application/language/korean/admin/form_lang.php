@@ -54,6 +54,10 @@ $lang['board'] = [
     'access_none' => '닫힘',
     'access_public' => '누구나',
     'access_member' => '로그인한 회원',
+    'comment_access' => '사용자 페이지 댓글',
+    'comment_none' => '보이지 않음',
+    'comment_read' => '보이기만',
+    'comment_member' => '로그인한 회원이 쓰기',
 ];
 
 $lang['article'] = [
