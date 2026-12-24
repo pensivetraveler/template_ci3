@@ -563,7 +563,8 @@ $config['tabs_frames_config'] = [
 > - 칸 이름이 `gender` 이면 저장할 때 값을 대문자로 바꾼다(`BuilderApiCrudTrait`, 칸 이름만 본다). 선택지와 DB 값을 처음부터 대문자(`M`/`F`)로 둔다. 소문자로 저장된 값이 있으면 관리자가 한 번 수정할 때 바뀌어 라디오 선택이 풀린다.
 > - `checkUniqueExist()` 는 `_mode=add` 이거나 수정 대상 식별자가 없으면 등록으로 본다. 수정일 때 `editable=true` 가 아닌 고유키는 중복검사를 생략한다.
 > - `required_mod`·`password_matches`·`required_if_empty_data` 의 등록·수정 구분은 빌더 API 에서 식별자 유무로 서버가 정한다(`validationMode`). 요청의 `_mode` 는 빌더 API 밖(인증 화면 등)에서만 쓴다.
-> - CI3 는 빈 값에 `required/isset/matches` 외 규칙을 실행하지 않는다. 서버의 `required_mod`, `required_if_value`, `required_if_empty_data`, `password_matches` 는 빈 값에서 동작하지 않으므로 필수 검사는 클라이언트와 `validateManually()`(notNullList)에 의존한다.
+> - CI3 는 빈 값에 `required/isset/matches` 외 규칙을 실행하지 않는다. `MY_Form_validation::$emptyAwareRules`(`required_mod`, `required_if_value`, `required_if_empty_data`, `password_matches`, `concat`)는 빈 값에도 실행한다. 빈 값인지는 앞 규칙이 바꾼 값으로 보므로 `trim|required_mod[add]` 에 빈칸만 보내면 실패한다.
+> - 수정에서 `password` 칸이 비었거나 빈칸뿐이면 비밀번호를 바꾸지 않는다(`setData()`).
 
 ### 9-3. 커스텀 규칙 (`application/libraries/MY_Form_validation.php`)
 

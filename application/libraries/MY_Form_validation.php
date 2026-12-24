@@ -90,7 +90,10 @@ class MY_Form_validation extends CI_Form_validation
     protected function _execute($row, $rules, $postdata = NULL, $cycles = 0)
     {
         $result = parent::_execute($row, $rules, $postdata, $cycles);
-        $this->executeEmptyAwareRules($row, $rules, $postdata);
+        // 앞 규칙(trim 등)이 바꾼 값으로 본다 — 받은 값으로 보면 빈칸만 보낸 필수 칸이 통과하고 '' 로 저장됐다 (빌더-276)
+        $value = $this->_field_data[$row['field']]['postdata'];
+        if(is_array($value)) $value = $row['is_array'] && !is_array($postdata) ? ($value[$cycles] ?? $postdata) : $postdata;
+        $this->executeEmptyAwareRules($row, $rules, $value);
         foreach ($rules as $rule) {
             if(!method_exists($this, $rule) && !in_array($rule, $this->_excepted_rules) ) {
                 log_message('debug', "Try Custom Method: {$rule} ");
