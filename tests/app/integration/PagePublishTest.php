@@ -222,6 +222,19 @@ class PagePublishTest extends ApiTestCase
         $this->assertSame($file, file_get_contents(APPPATH.'config/extra/web/resources/pubdemo.php'));
     }
 
+    /** 답을 잃은 저장을 알아보는 번호는 초안에만 있고 게시한 값에는 들어가지 않는다 */
+    public function testSaveIdStaysInTheDraft(): void
+    {
+        $editor = $this->editor();
+        $id = 'abc123def456';
+        $draft = $this->ok(self::call($editor, 'PUT', 'pageDrafts', ['save_id' => $id] + self::body($this->open($editor), ['title' => '번호'])));
+        $this->assertSame([$id, $id], [$draft['save_id'], $this->open($editor)['save_id']]);
+        $published = $this->ok(self::call($editor, 'POST', 'pagePublishes', self::publishBody($draft)), 201);
+        $this->assertNull($published['save_id']);
+        $this->assertStringNotContainsString($id, TestDb::value('SELECT doc FROM tbl_page_publish ORDER BY publish_id DESC LIMIT 1'));
+        $this->assertShows('번호');
+    }
+
     /** 편집기를 닫거나 개발자 단계로 바꾸면 파일 값이 나온다. 행은 남는다 */
     public function testPublishedValuesAreShownOnlyInThePublishStage(): void
     {

@@ -75,6 +75,9 @@ class PagePublishRuleTest extends TestCase
         $this->assertSame(['t000001.title' => 'changed'], self::driftTypes($again, $file));
         [$kept] = self::resolve($again, 't000001', 'title', 'keep', $file);
         $this->assertSame(['value' => '끝', 'base' => '개발자'], self::pick(self::screen([0 => ['title' => '끝']], self::merge($kept, $file)), $kept, $file)[0]['t000001']['title']);
+        // 개발자가 고객사 값과 같게 고쳤으면 알린 것이 없다. 그 뒤에 고쳐도 새로 알리지 않는다
+        $same = self::screen([0 => ['title' => '고객']]);
+        $this->assertSame(['value' => '또', 'base' => '고객'], self::pick(self::screen([0 => ['title' => '또']]), $overrides, $same)[0]['t000001']['title']);
         // 나오지 않던 값이면 보고 고친 것이 지금 파일 값이다
         $wrong = ['t000001' => ['level' => ['value' => 'h9', 'base' => 'h3']]];
         $this->assertSame(['value' => 'h2', 'base' => 'h1'], self::pick(self::screen([0 => ['level' => 'h2']]), $wrong)[0]['t000001']['level']);

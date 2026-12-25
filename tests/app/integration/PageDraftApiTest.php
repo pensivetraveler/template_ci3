@@ -82,6 +82,7 @@ class PageDraftApiTest extends ApiTestCase
     /** 답을 잃은 저장을 알아보는 번호. 다음 사람의 저장에는 남지 않는다 */
     public function testSaveIdComesBack(): void
     {
+        $this->needsOpenEditor();
         $admin = $this->systemAdmin();
         $this->assertNull($this->open($admin)['save_id']);
         $response = self::call($admin, 'PUT', self::ABOUT, ['save_id' => 'abc123def456'] + self::body($this->open($admin)));

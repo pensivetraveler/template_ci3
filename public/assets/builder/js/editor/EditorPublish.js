@@ -34,7 +34,7 @@ class EditorPublishDraft extends EditorDraft {
      */
     async publish(send, method, values) {
         await this.saveAll();
-        if(method === 'POST' && this.problem) return 'stopped';
+        if(method === 'POST' && (this.problem || this.needsSave)) return 'stopped';
         return this.runAlone(async () => {
             const before = EditorDraft.copy(this.screen);
             const { draft_id, row_version, base_hash, published_id } = this.info;
@@ -71,7 +71,8 @@ class EditorPublishDraft extends EditorDraft {
      */
     async choose(choice) {
         await this.saveAll();
-        if(this.problem) return 'stopped';
+        // 게시하는 중이면 저장하지 못한 글이 남는다
+        if(this.problem || this.needsSave) return 'stopped';
         const type = this.info.drift.find((item) => item.id === choice.id && item.name === choice.name)?.type;
         const finish = (before) => {
             if(EditorDraft.isSame(before, this.screen)) return;
@@ -84,14 +85,9 @@ class EditorPublishDraft extends EditorDraft {
             const { draft_id, row_version, base_hash, published_id } = this.info;
             const sent = EditorDraft.copy(this.screen);
             const save_id = this.makeSaveId(sent);
-            let response;
-            try {
-                response = await this.request('PUT', { draft_id, row_version, base_hash, save_id, published_id, choice });
-            } catch (error) {
-                // 저장됐는지 모른다. 다음 저장이 알아본다
-                this.unanswered.push({ id: save_id, screen: sent, finish });
-                throw error;
-            }
+            const response = await this.request('PUT', { draft_id, row_version, base_hash, save_id, published_id, choice }).catch(() => ({ status: 0 }));
+            // 저장됐는지 모른다. 다음 저장이 알아본다
+            if(response.status === 0 || response.status >= 500 || (response.status === 200 && !response.data)) this.unanswered.push({ id: save_id, screen: sent, finish });
             if(response.status !== 200 || !response.data) return this.readRefusal(response);
             const before = this.screen;
             this.accept(response.data, sent);
@@ -306,6 +302,14 @@ function makePublishActions({ draft, info, text, fill, get, ask, request, showNo
             if(isBusy) return;
             isBusy = true;
             const index = draft.info.drift.findIndex((item) => item.id === id && item.name === name);
+            // 답을 잃었던 것을 그사이 알아봤다. 이미 끝난 것이다
+            if(index < 0) {
+                isBusy = false;
+                render();
+                status.textContent = '';
+                (list.children[0] ?? get('dialog-buttons')).querySelector('button').focus();
+                return;
+            }
             const reason = await draft.choose({ id, name, action });
             isBusy = false;
             // 까닭은 위의 알림이 보여 준다

@@ -147,11 +147,11 @@ test('저장하는 동안 친 글까지 저장하고 게시하고, 저장하지 
     assert.equal(sent.length, 3);
 });
 
-test('고른 것의 답을 잃어도 다음 저장이 자기 것으로 알아본다', async () => {
+for(const [kind, answer] of [['끊김', () => { throw new Error('lost'); }], ['502', () => ({ status: 502, errors: [] })]]) test(`고른 것의 답을 잃어도 다음 저장이 자기 것으로 알아본다: ${kind}`, async () => {
     const { draft } = await open({ screen: MINE, drift: DRIFT });
     const { request } = draft;
     let id;
-    draft.request = async (method, body) => { id = body.save_id; throw new Error('lost'); };
+    draft.request = async (method, body) => { id = body.save_id; return answer(); };
     assert.equal(await draft.choose({ id: 'a', name: 'title', action: 'discard' }), 'failed');
     const data = { draft_id: 3, row_version: 1, save_id: id, base_hash: 'h', file_hash: 'h', published_id: 5, screen: SCREEN, drift: [] };
     draft.request = async (method, body) => (method === 'GET' ? { status: 200, data, errors: [] } : body.draft_id === null ? { status: 409, errors: [{ type: 'conflict' }] } : request(method, body));
@@ -159,6 +159,18 @@ test('고른 것의 답을 잃어도 다음 저장이 자기 것으로 알아본
     assert.deepEqual([draft.problem, draft.info.draft_id, draft.widget('a').settings.title], [null, 3, '글']);
     draft.undo();
     assert.equal(draft.widget('a').settings.title, '내 글', '고르기 전으로 되돌릴 수 있다');
+});
+
+test('게시하는 동안에는 원본을 고르지 않는다. 그사이 친 글이 남는다', async () => {
+    const { draft, sent } = await open({ screen: MINE, drift: DRIFT });
+    let answer;
+    const publishing = draft.publish(() => new Promise((resolve) => { answer = resolve; }), 'POST', {});
+    await new Promise((resolve) => { setImmediate(resolve); });
+    draft.setSetting('a', 'title', '치던 글');
+    assert.equal(await draft.choose({ id: 'a', name: 'title', action: 'discard' }), 'stopped');
+    assert.deepEqual([sent.length, draft.widget('a').settings.title], [0, '치던 글']);
+    answer({ status: 500, errors: [] });
+    assert.equal(await publishing, 'failed');
 });
 
 test('다른 사람이 먼저 게시했으면 멈추고 새로 읽을 때까지 저장하지 않는다', async () => {

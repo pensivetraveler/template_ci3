@@ -354,7 +354,7 @@ class Resource_checker
         $this->checkValue($value, $prop, $path);
         $issues = array_map(function (array $issue): array { return ['path' => $issue['path'], 'message' => $issue['message']]; }, $this->issues);
         // 설정 검사의 규칙이 아니므로 addIssue 를 쓰지 않는다
-        if(is_string($value) && trim($value) === '' && !empty($prop['required']) && empty($prop['allow_blank'])) $issues[] = ['path' => $path, 'message' => 'required key is missing'];
+        if(is_string($value) && preg_match('/^[\s\p{Z}]*$/u', $value) && !empty($prop['required']) && empty($prop['allow_blank'])) $issues[] = ['path' => $path, 'message' => 'required key is missing'];
         return $issues;
     }
 

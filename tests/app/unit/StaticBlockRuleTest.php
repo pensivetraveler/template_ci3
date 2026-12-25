@@ -91,7 +91,7 @@ class StaticBlockRuleTest extends TestCase
         }
         foreach ([[$item + ['onclick' => 'x']], [$item, 'x'], ['a' => $item], [1 => $item], 'x', null, [['title' => ['x']]], [['text' => '제목 없음']]] as $items) $this->assertSame(['items'], array_keys($checker->checkWidgetOverride('block.repeat', ['items' => $items])), json_encode($items));
         $this->assertSame(['url' => 'required key is missing'], $checker->checkWidgetOverride('block.button', ['url' => '']));
-        foreach (['', '  '] as $blank) $this->assertSame(['text' => 'required key is missing'], $checker->checkWidgetOverride('block.button', ['text' => $blank]), '글자가 없는 버튼은 그려지지 않는다');
+        foreach (['', '  ', "\u{3000}\u{A0}"] as $blank) $this->assertSame(['text' => 'required key is missing'], $checker->checkWidgetOverride('block.button', ['text' => $blank]), '글자가 없는 버튼은 그려지지 않는다');
         $this->assertSame([], $checker->checkWidgetOverride('block.image', ['alt' => '']), '꾸밈 이미지');
         $this->assertSame(['src' => 'required key is missing'], $checker->checkWidgetOverride('block.image', ['src' => '']));
         // 목록 안의 어느 칸인지도 알린다
