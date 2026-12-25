@@ -360,11 +360,9 @@ class Resource_loader
                 foreach (($route['methods'] ?? []) as $method => $methodConfig) {
                     if(empty($methodConfig['widgets']) || !is_array($methodConfig['widgets'])) continue;
                     $widgets = array_values($methodConfig['widgets']);
-                    $filled = self::fillWidgetIds($widgets);
-                    foreach ($widgets as $index => $widget) {
-                        if(is_array($widget) && !isset($widget['id'])) $this->positionIds["{$class}/{$method}"][] = $filled[$index]['id'];
-                    }
-                    $routes[$class]['methods'][$method]['widgets'] = $filled;
+                    $ids = self::findPositionIds($widgets);
+                    if(count($ids)) $this->positionIds["{$class}/{$method}"] = $ids;
+                    $routes[$class]['methods'][$method]['widgets'] = self::fillWidgetIds($widgets);
                 }
             }
             $config->set_item('route_config', $routes);
@@ -414,6 +412,15 @@ class Resource_loader
             $used[] = $widgets[$index]['id'] = $id;
         }
         return $widgets;
+    }
+
+    /** 파일에 적힌 widgets 가운데 id 가 없는 것에 fillWidgetIds() 가 붙일 id 들. 붙인 뒤에는 알 수 없다 */
+    public static function findPositionIds(array $widgets): array
+    {
+        $filled = self::fillWidgetIds($widgets);
+        $ids = [];
+        foreach ($widgets as $index => $widget) if(is_array($widget) && !isset($widget['id'])) $ids[] = $filled[$index]['id'];
+        return $ids;
     }
 
     /**
@@ -474,21 +481,23 @@ class Resource_loader
     }
 
     /**
-     * 블록 하나에 덮는다: [블록, 버린 것 [키 => 까닭]]. 틀린 값은 그 키만 버리고, 덮은 값끼리 맞지 않게 되면 이 블록의 것을 모두 버린다.
+     * 블록 하나에 덮는다: [블록, 버린 것 [키 => 까닭], 칸끼리 맞지 않은 것 [칸 => 까닭]].
+     * 틀린 값은 그 키만 버리고, 덮은 값끼리 맞지 않게 되거나 lock 을 적은 블록이면 이 블록의 것을 모두 버린다.
      * 시각 빌더의 게시(Page_publish)도 이것으로 합친다
      */
     public static function overrideWidget(array $widget, array $settings, Resource_checker $checker): array
     {
+        if(!empty($widget['lock'])) return [$widget, array_fill_keys(array_keys($settings), 'this block is locked'), []];
         $rejected = $checker->checkWidgetOverride($widget['component'] ?? '', $settings);
         $settings = array_diff_key($settings, $rejected);
-        if(!count($settings)) return [$widget, $rejected];
+        if(!count($settings)) return [$widget, $rejected, []];
 
         $merged = $widget;
         $merged['settings'] = array_merge(is_array($widget['settings'] ?? null) ? $widget['settings'] : [], $settings);
         // 파일에 원래 있던 문제는 덮은 값의 탓이 아니다
         $problems = array_diff($checker->findBlockProblems($merged), $checker->findBlockProblems($widget));
-        if(count($problems)) return [$widget, $rejected + array_fill_keys(array_keys($settings), implode(', ', $problems))];
-        return [$merged, $rejected];
+        if(count($problems)) return [$widget, $rejected + array_fill_keys(array_keys($settings), implode(', ', $problems)), $problems];
+        return [$merged, $rejected, []];
     }
 
     protected function findWidgetIndex($widgets, string $id): ?int

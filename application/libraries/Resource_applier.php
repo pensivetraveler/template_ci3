@@ -706,7 +706,7 @@ class Resource_applier
         return self::printable($name);
     }
 
-    /** 한 줄로 줄여 보이는 값 */
+    /** 값을 한 줄로, 100자까지 */
     public static function short($value): string
     {
         $text = self::printable((string)json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR));

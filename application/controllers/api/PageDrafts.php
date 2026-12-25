@@ -13,7 +13,8 @@ require_once APPPATH.'traits/PageEditorApiTrait.php';
  *  - PUT    저장. JSON {draft_id, row_version, base_hash, screen: {seo, sections, widgets}}
  *  - DELETE 버리기. &draft_id=&row_version=
  * 고객사 단계(PAGE_EDITOR=publish)에서는 블록의 overridable 인 값만 받고, 답의 screen 은 언제나 지금 파일 위에 고친 값을 덮은 것이다(Page_publish).
- * 첫 저장에는 연 화면의 게시 번호 published_id 도 보낸다
+ * 첫 저장에는 연 화면의 게시 번호 published_id 도 보낸다. 답의 drift 는 파일이 바뀌어 사람이 고를 값들이고(Page_publish::findDrift),
+ * screen 대신 choice {id, name, action: keep|discard} 를 보내면 그 값 하나에 고른 것을 초안에 저장한다. 값과 base 는 받지 않는다
  * 편집 권한과 요청이 온 곳은 PageEditorApiTrait 가 본다.
  * 빌더의 나머지 엔드포인트(복제·내보내기 등)는 열지 않는다. 사이트 공통 모양의 초안(SiteDrafts)과 게시(PagePublishes)가 이 클래스를 이어 쓴다
  */
@@ -56,9 +57,8 @@ class PageDrafts extends Common
      */
     protected function getScreenConfig(array $key): array
     {
-        $config = ($this->config->item('route_config') ?: [])[$key['class']]['methods'][$key['method']] ?? null;
-        $controllers = array_map(function ($file) { return strtolower(basename($file, '.php')); }, glob(APPPATH.'controllers/'.self::PLATFORM.'/[!.]*.php') ?: []);
-        if(!is_array($config) || !in_array(strtolower($key['class']), $controllers, true) || !$this->canEditScreen($config)) show_404();
+        $config = $this->findScreenConfig();
+        if($config === null) show_404();
         if(!is_array($config['widgets'] ?? null)) $this->refuse([['path' => 'widgets', 'message' => 'this screen has no widgets - it cannot be edited']], 'no_widgets');
         return $config;
     }
@@ -124,10 +124,14 @@ class PageDrafts extends Common
             $previous = $this->readDraftOverrides($row);
         }
 
-        $errors = Page_draft::refuse($body['screen']);
-        if(count($errors)) $this->refuse($errors);
         $checker = new Resource_checker(null, null, self::PLATFORM);
-        [$overrides, $errors] = Page_publish::fromScreen($file, Page_draft::clean($body['screen']), $previous, $checker, $this->resourceLoader->positionIds["{$key['class']}/{$key['method']}"] ?? []);
+        if($body['choice'] !== null) {
+            [$overrides, $errors] = Page_publish::resolve($file, $previous, $body['choice'], $checker, $this->getPositionIds($key));
+        }else{
+            $errors = Page_draft::refuse($body['screen']);
+            if(count($errors)) $this->refuse($errors);
+            [$overrides, $errors] = Page_publish::fromScreen($file, Page_draft::clean($body['screen']), $previous, $checker, $this->getPositionIds($key));
+        }
         if(count($errors)) $this->refuse($errors);
 
         $screen = Page_publish::merge($file, $overrides, $checker);
@@ -141,6 +145,12 @@ class PageDrafts extends Common
         $isSaved = $isFirst ? $this->Model->insertDraft($key, $doc, $hash, $userId) : $this->Model->updateDraft($key, $body['draft_id'], $body['row_version'], $doc, $userId, $hash);
         if(!$isSaved) $this->refuseConflict();
         $this->sendDraft($key, $config, $this->Model->findScreen(...array_values($key)), DATA_EDITED);
+    }
+
+    /** 파일에 id 가 없어 순서로 붙인 id */
+    private function getPositionIds(array $key): array
+    {
+        return $this->resourceLoader->positionIds["{$key['class']}/{$key['method']}"] ?? [];
     }
 
     /** 파일에 원래 있던 문제가 아니라 고친 값에서 나온 오류. 개발자의 설정 문제로 고객사의 저장이 막히지 않게 한다 */
@@ -251,13 +261,22 @@ class PageDrafts extends Common
     /** 저장 요청의 본문 */
     private function readBody(): array
     {
-        $body = $this->readJson(array_merge(['draft_id', 'row_version', 'base_hash', 'screen'], $this->isPublishStage() ? ['published_id'] : []));
+        $body = $this->readJson(array_merge(['draft_id', 'row_version', 'base_hash', 'screen'], $this->isPublishStage() ? ['published_id', 'choice'] : []));
         $errors = $this->findDraftErrors($body);
         if(($body['draft_id'] === null || $this->isPublishStage()) && !is_string($body['base_hash'])) $errors[] = ['path' => 'base_hash', 'message' => 'must be the base_hash of the opened screen'];
         if($this->isPublishStage() && $body['draft_id'] === null && !is_int($body['published_id'])) $errors[] = ['path' => 'published_id', 'message' => 'must be the published_id of the opened screen'];
-        if(!is_array($body['screen'])) $errors[] = ['path' => 'screen', 'message' => 'must be an object'];
+        if(($body['choice'] ?? null) !== null) {
+            if($body['screen'] !== null) $errors[] = ['path' => 'screen', 'message' => 'send either screen or choice'];
+            if(!$this->isChoice($body['choice'])) $errors[] = ['path' => 'choice', 'message' => 'must be {id, name, action: keep or discard}'];
+        }elseif(!is_array($body['screen'])) $errors[] = ['path' => 'screen', 'message' => 'must be an object'];
         if(count($errors)) $this->refuse($errors);
         return $body;
+    }
+
+    /** 어느 값을 어떻게 할지만 받는다. 값이나 base 가 섞이면 거절한다 */
+    private function isChoice($choice): bool
+    {
+        return is_array($choice) && count($choice) === 3 && is_string($choice['id'] ?? null) && is_string($choice['name'] ?? null) && in_array($choice['action'] ?? null, ['keep', 'discard'], true);
     }
 
     /** 요청의 JSON 본문. 모르는 키는 거절하고 빠진 키는 null 로 채운다 */
@@ -306,13 +325,16 @@ class PageDrafts extends Common
 
     /**
      * 고객사 단계의 답. 화면은 지금 파일에서 다시 만들므로 base_hash 는 언제나 지금 파일의 것이다.
-     * 개발자 단계의 초안이 남아 있으면 is_other_stage 이고, 버려야 고칠 수 있다
+     * 개발자 단계의 초안이 남아 있으면 is_other_stage 이고, 버려야 고칠 수 있다. closed 는 고칠 수 없는 블록과 까닭이다
      */
     private function sendOverrides(array $key, array $config, ?object $row, int $code): void
     {
         $latest = $this->Model_Page_Publish->findLatest($key);
         $draft = $row ? Page_publish::decodeDraft($row->doc) : null;
-        $screen = Page_publish::merge($this->readFile($config), $draft ?? $this->readPublished($latest), new Resource_checker(null, null, self::PLATFORM));
+        $file = $this->readFile($config);
+        $overrides = $draft ?? $this->readPublished($latest);
+        $checker = new Resource_checker(null, null, self::PLATFORM);
+        $screen = Page_publish::merge($file, $overrides, $checker);
         $hash = $this->getFileHash($config);
         $this->response(['code' => $code, 'data' => $key + [
             'draft_id' => $row ? (int)$row->draft_id : null,
@@ -324,7 +346,9 @@ class PageDrafts extends Common
             'saved_dt' => $row ? ($row->updated_dt ?? $row->created_dt) : null,
             'published_id' => $latest ? (int)$latest->publish_id : 0,
             'published_dt' => $latest->created_dt ?? null,
+            'closed' => (object)Page_publish::findClosed($file, $this->getPositionIds($key)),
             'screen' => Page_draft::keepObjects($screen),
+            'drift' => Page_publish::findDrift($file, $overrides, $checker, $this->getPositionIds($key)),
             'warnings' => [],
         ]]);
     }

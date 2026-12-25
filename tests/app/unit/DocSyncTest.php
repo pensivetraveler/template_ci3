@@ -4,7 +4,7 @@ use PHPUnit\Framework\TestCase;
 require_once APPPATH.'libraries/Doc_sync.php';
 
 /**
- * 문서의 표시 자리 찾기, 표 한 칸의 글자, 한 번에 바꾸기 (빌더-265, docs/builder/resources.md 14장)
+ * 문서의 표시 자리 찾기, 표 한 칸의 글자, 한 번에 바꾸기 (빌더-265, docs/builder/resources.md 15장)
  */
 class DocSyncTest extends TestCase
 {

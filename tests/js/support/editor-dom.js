@@ -142,7 +142,7 @@ class Quill {
 function load(...names) {
     const DOMParser = class { parseFromString(html) { return { body: parseHtml(html) }; } };
     const code = names.map((name) => fs.readFileSync(path.join(__dirname, `../../../public/assets/builder/js/editor/${name}.js`), 'utf8')).join('\n');
-    return vm.runInNewContext(`${code}; ({ ${names.filter((name) => !['EditorSite', 'EditorPublish'].includes(name)).join(', ')}, ...common.EDITOR_PARTS })`, { common: {}, document, Option, DOMParser, Quill, setTimeout, clearTimeout, console, URL, AbortController });
+    return vm.runInNewContext(`${code}; ({ ${names.filter((name) => !['EditorSite', 'EditorPublish'].includes(name)).join(', ')}, ...common.EDITOR_PARTS })`, { common: {}, matchMedia: () => ({ matches: document.isNarrow === true }), document, Option, DOMParser, Quill, setTimeout, clearTimeout, console, URL, AbortController });
 }
 
 /** vm 안에서 만든 값은 원형이 달라 deepStrictEqual 이 다르다고 본다 */

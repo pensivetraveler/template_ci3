@@ -138,6 +138,7 @@ scripts/test.sh all
 - 쓰기 권한: `application/cache/`, `application/logs/`, `application/uploads/`, `public/temps/`
 - nginx 면 `application/` 차단을 서버 설정으로 한다(Apache 는 `.htaccess` 가 막음)
 - 운영은 `CI_ENV=production` 을 서버 설정으로 준다(저장소의 `.htaccess` 는 development)
+- `PAGE_EDITOR=publish` 인 서버는 배포할 때마다 `php index.php module/cli page_overrides web` 으로 고객사가 고친 값의 원본이 바뀌었는지 본다. 종료 코드 0 없음, 2 있음(고객사에 알림), 그 밖은 확인 못 함([builder/resources.md](builder/resources.md) 14장)
 
 nginx 예시(Apache 의 `.htaccess` 가 하던 차단과 index.php 로 넘기기). 경로·PHP-FPM 주소는 서버에 맞춘다.
 

@@ -4,7 +4,7 @@ require_once __DIR__.'/../support/PageCli.php';
 require_once __DIR__.'/../support/DemoResource.php';
 
 /**
- * module/cli resource_create (빌더-291, docs/builder/resources.md 15장): 새 리소스의 JSON 으로 통합형 파일과 컨트롤러를 만든다.
+ * module/cli resource_create (빌더-291, docs/builder/resources.md 16장): 새 리소스의 JSON 으로 통합형 파일과 컨트롤러를 만든다.
  * 있는 이름은 거부하고, JSON 이 무엇을 적어도 시스템 관리자만 열고, 실패하면 아무 파일도 남지 않는다
  */
 class ResourceCreateCliTest extends ApiTestCase
@@ -39,7 +39,7 @@ class ResourceCreateCliTest extends ApiTestCase
     private static function create(string $flag, string $class, array $resource, string $mode = 'apply', array $doc = [], string $env = 'development'): array
     {
         $doc += ['format' => 1, 'platform' => $flag, 'class' => $class, 'resource' => $resource];
-        return self::cli(trim("resource_create {$flag} {$class} {$mode}"), $env, json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
+        return self::cli(trim("resource_create {$flag} {$class} {$mode}"), $env, [], json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
     }
 
     private function assertRefused(string $message, array $result, string $name = ''): void
@@ -148,7 +148,7 @@ class ResourceCreateCliTest extends ApiTestCase
     public function testDocumentExample(): void
     {
         preg_match('/^## 15\..*?```json\n(.*?)```/ms', file_get_contents(FCPATH.'docs/builder/resources.md'), $example);
-        [$code, $output] = self::cli('resource_create admin contracts', 'development', $example[1]);
+        [$code, $output] = self::cli('resource_create admin contracts', 'development', [], $example[1]);
         $this->assertSame(0, $code, $output);
         $this->assertStringContainsString('application/models/Model_Contract.php', $output);
     }
@@ -306,7 +306,7 @@ class ResourceCreateCliTest extends ApiTestCase
         ] as $message => $doc) {
             $this->assertRefused($message, self::create('admin', 'demoNew', $admin, 'apply', $doc));
         }
-        $this->assertRefused('cannot read the JSON', self::cli('resource_create admin demoNew apply', 'development', '<?php'));
+        $this->assertRefused('cannot read the JSON', self::cli('resource_create admin demoNew apply', 'development', [], '<?php'));
         $this->assertRefused('usage:', self::cli('resource_create admin'));
         $this->assertRefused('usage:', self::cli('resource_create admin demoNew write'));
         foreach (['api', 'module', 'app'] as $flag) $this->assertRefused($flag, self::create($flag, 'demoNew', $admin));
@@ -314,7 +314,7 @@ class ResourceCreateCliTest extends ApiTestCase
         $this->assertRefused('in production', self::create('admin', 'demoNew', $admin, 'apply', [], 'production'));
         // 바꾸는 명령은 base_hash 없는 JSON 을 받지 않는다
         $doc = ['format' => 1, 'platform' => 'admin', 'class' => 'products', 'resource' => $admin];
-        $this->assertRefused('base_hash: required key is missing', self::cli('resource_apply admin products apply', 'development', json_encode($doc)));
+        $this->assertRefused('base_hash: required key is missing', self::cli('resource_apply admin products apply', 'development', [], json_encode($doc)));
     }
 
     /** 허용 목록에 없는 이름과 코드 */

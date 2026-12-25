@@ -4,7 +4,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 require_once __DIR__.'/Page_creator.php';
 
 /**
- * JSON 으로 받은 새 리소스의 통합형 설정 파일과 컨트롤러 뼈대 (빌더-291, docs/builder/resources.md 15장). module/cli resource_create 가 쓴다.
+ * JSON 으로 받은 새 리소스의 통합형 설정 파일과 컨트롤러 뼈대 (빌더-291, docs/builder/resources.md 16장). module/cli resource_create 가 쓴다.
  * 이름(Page_creator)과 접근을 보고, 값의 검사는 Resource_applier::planNew(), 쓰기는 write() 다. 못 만들면 RuntimeException.
  * JSON 의 글자는 컨트롤러에 들어가지 않는다. 표·모델·API 는 만들지 않는다.
  */

@@ -184,6 +184,7 @@ return [
                     'description' => 'Bootstrap columns. int: md and up, one row below. Object: per width, a missing one follows the narrower one. Default 12.',
                 ],
                 'hide' => ['type' => 'list', 'items' => 'breakpoint', 'description' => 'Widths at which the block is not shown. Looks only: the HTML is still sent, so it is not a permission.'],
+                'lock' => ['type' => 'bool', 'description' => 'true: the customer stage of the page editor (PAGE_EDITOR=publish) cannot change this block, and values published before are not drawn.'],
                 'settings' => ['type' => 'object'],
             ],
         ],

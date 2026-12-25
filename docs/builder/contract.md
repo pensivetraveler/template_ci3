@@ -85,7 +85,7 @@ PHP 코드를 읽지 않고 같은 결과를 내는 데 필요한 것만 적는�
 | `source_ref` | `클래스/메서드[/블록 id]` 라는 표시. 검사는 `source_ref` 규칙 |
 | `mode_param` | `rules` 의 `required_mod[…]` 가 받는 definition. 검사는 `rule_mode` |
 | `structure` | 경로·함수·뷰 이름이 되는 값. 검사 결과는 같다. 덮어쓰기 층이 바꾸지 못한다 |
-| `overridable` | 덮어쓰기 층이 바꿀 수 있는 값([resources.md](resources.md) 8장). 설정 검사는 보지 않는다 |
+| `overridable` | 덮어쓰기 층이 바꿀 수 있는 값([resources.md](resources.md) 8장). 블록의 `lock` 이 참이면 그 블록은 덮지 않는다. 설정 검사는 둘 다 모양만 본다 |
 | `default` | 적지 않았을 때의 값. 검사하지 않는다 |
 | `description` | 영문 설명. 검사하지 않는다 |
 

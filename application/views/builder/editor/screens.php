@@ -22,6 +22,9 @@
 				<a class="fw-medium" href="<?=html_escape($screen['href'])?>"><?=html_escape($screen['title'])?></a>
 				<span class="text-body-secondary ms-2"><?=html_escape($screen['path'])?></span>
 			</div>
+			<?php if($screen['drift'] > 0): ?>
+			<span class="badge bg-label-danger"><?=html_escape(str_replace('{n}', $screen['drift'], $text['has_drift']))?></span>
+			<?php endif; ?>
 			<?php if($screen['published'] !== null): ?>
 			<span class="badge bg-label-success"><?=html_escape(str_replace('{time}', substr($screen['published'], 0, 16), $text['has_published']))?></span>
 			<?php endif; ?>

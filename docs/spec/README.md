@@ -39,4 +39,4 @@ php index.php module/cli doc_sync docs/spec/boards.md apply    # 채운다
 | `builder:fields {플랫폼}/{클래스}` | 칸의 이름·종류·필수·규칙·선택지, 나오는 곳 |
 | `builder:public {클래스}` | 사용자 페이지에 여는 칸과 조건 |
 
-표를 읽는 법과 할 수 없는 것은 [resources.md](../builder/resources.md) 14장.
+표를 읽는 법과 할 수 없는 것은 [resources.md](../builder/resources.md) 15장.

@@ -7,13 +7,13 @@ require_once APPPATH.'traits/PageEditorApiTrait.php';
 
 /**
  * 시각 빌더의 이미지 올리기·고르기 (빌더-224, docs/builder/v6-visual-builder.md 9장 V5). 고치는 화면을 ?class=&method= 로 함께 보낸다
- *  - GET  편집기에서 올린 이미지, 새것부터. &before= 앞 응답의 next
+ *  - GET  편집기에서 올린 이미지, 새것부터. &before= 앞 응답의 next. 고객사 단계의 관리자에게는 자기가 올린 것만
  *  - POST 이미지 하나(multipart, 칸 이름 image). 이름은 서버가 정하고 덮어쓰지 않는다
  * 지우기는 없다(다른 화면이 쓰는지 알 수 없다). 편집 권한과 요청이 온 곳은 PageEditorApiTrait 가 본다.
  */
 class PageImages extends Common
 {
-    use PageEditorApiTrait { canEditRequest as private canEditScreenRequest; }
+    use PageEditorApiTrait;
 
     private const PLATFORM = 'web';
     private const LOCATION = 'image';
@@ -21,15 +21,9 @@ class PageImages extends Common
 
     protected array $permissionFlags = [];
 
-    /** 고객사 단계는 아직 이미지를 바꾸지 않는다(V10 에서 연다). 쓰지 않는 올리기를 운영에 열어 두지 않는다 */
-    protected function canEditRequest(): bool
-    {
-        return page_editor_mode() !== 'publish' && $this->canEditScreenRequest();
-    }
-
     public function _remap($object_called, $arguments = [])
     {
-        if($object_called !== 'index' || count($arguments) || !in_array(strtolower($this->input->method()), ['get', 'post'], true)) show_404();
+        if($object_called !== 'index' || count($arguments) || !in_array(strtolower($this->input->method()), ['get', 'post'], true) || $this->findScreenConfig() === null) show_404();
         parent::_remap($object_called, $arguments);
     }
 
@@ -39,7 +33,9 @@ class PageImages extends Common
         if(!is_string($before) || !preg_match('/^[0-9]{1,18}$/D', $before)) $this->refuse([['path' => 'before', 'message' => 'must be the next of the previous page']]);
 
         $this->load->library('storage');
-        $rows = $this->Model_File->findImagesIn(Page_image::DIR, (int)$before, self::PAGE_SIZE + 1);
+        // 이미지가 어느 화면의 것인지는 적혀 있지 않다. 이 사람이 열 수 없는 화면의 것이 섞이지 않게 한다
+        $userId = $this->session->userdata('user_cd') === 'USR000' ? null : (int)$this->session->userdata('user_id');
+        $rows = $this->Model_File->findImagesIn(Page_image::DIR, (int)$before, self::PAGE_SIZE + 1, $userId);
         $hasMore = count($rows) > self::PAGE_SIZE;
         $rows = array_slice($rows, 0, self::PAGE_SIZE);
         $this->response(['code' => DATA_RETRIEVED, 'data' => [

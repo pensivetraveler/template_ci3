@@ -56,10 +56,12 @@ class Model_File extends Model_Common
 	}
 
 	/**
-	 * 한 업로드 폴더의 이미지, 새것부터 $limit 개. $before(file_id)보다 앞에 올린 것만(0 이면 처음부터). file_link 는 저장소 키 그대로다
+	 * 한 업로드 폴더의 이미지, 새것부터 $limit 개. $before(file_id)보다 앞에 올린 것만(0 이면 처음부터). file_link 는 저장소 키 그대로다.
+	 * $userId 를 주면 그 사람이 올린 것만
 	 */
-	public function findImagesIn(string $dir, int $before, int $limit): array
+	public function findImagesIn(string $dir, int $before, int $limit, ?int $userId = null): array
 	{
+		if ($userId !== null) $this->db->where('created_id', $userId);
 		if ($before > 0) $this->db->where('file_id <', $before);
 		$rows = $this->db->select('file_id, file_link, client_name, image_width, image_height')
 			->where('is_image', 1)->like('file_link', $dir, 'after')

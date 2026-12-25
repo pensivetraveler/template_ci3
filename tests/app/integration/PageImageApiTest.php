@@ -128,7 +128,7 @@ class PageImageApiTest extends ApiTestCase
     public function testClosedByDefaultAndInProduction(): void
     {
         $admin = $this->systemAdmin();
-        $values = self::devMode() ? ['', 'publish', 'true'] : ['', 'publish', 'true', 'file'];
+        $values = self::devMode() ? ['', 'true'] : ['', 'true', 'file'];
         foreach ($values as $value) {
             $env = ['PAGE_EDITOR' => $value];
             $this->assertSame(404, self::post($admin, [['image', 'a.png', self::png(), 'image/png']], null, self::ABOUT, $env)->status, $value);

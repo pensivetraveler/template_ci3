@@ -5,7 +5,7 @@ require_once __DIR__.'/../support/DemoResource.php';
 require_once __DIR__.'/../support/PageCli.php';
 
 /**
- * module/cli doc_sync (빌더-265, docs/builder/resources.md 14장): 문서의 표시 자리만 설정에서 만든 표로 바꾼다
+ * module/cli doc_sync (빌더-265, docs/builder/resources.md 15장): 문서의 표시 자리만 설정에서 만든 표로 바꾼다
  */
 class DocSyncCliTest extends TestCase
 {

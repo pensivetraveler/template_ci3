@@ -122,7 +122,7 @@ PHP;
         $id = self::draft(self::screen([
             'seo' => ['title' => '새 제목', 'image' => 'https://dev.example.com'.$d],
             'widgets' => [
-                ['id' => 'aaaaaaa', 'component' => 'block.text', 'settings' => ['title' => '하나', 'html' => '<p>글 <img src="'.$c.'" alt="a src=&quot;"/> <img src="https://other.example.com/x.png" alt=""/></p>']],
+                ['id' => 'aaaaaaa', 'component' => 'block.text', 'lock' => true, 'settings' => ['title' => '하나', 'html' => '<p>글 <img src="'.$c.'" alt="a src=&quot;"/> <img src="https://other.example.com/x.png" alt=""/></p>']],
                 ['id' => 'bbbbbbb', 'component' => 'block.image', 'settings' => ['src' => $a, 'alt' => '그림', 'link' => $a]],
                 ['id' => 'ccccccc', 'component' => 'block.repeat', 'settings' => ['items' => [['title' => '첫째', 'image' => $b, 'alt' => ''], ['title' => '둘째', 'image' => $a, 'alt' => ''], ['title' => '셋째', 'image' => '/public/assets/web/img/sample.svg', 'alt' => '']]]],
             ],
@@ -142,6 +142,7 @@ PHP;
         $this->assertStringContainsString("'access' => ['USR000'], // 닫아 둔다", file_get_contents(APPPATH.self::FILE));
         $file = self::file();
         $this->assertSame(['title' => '새 제목', 'image' => self::pageAddress('d')], $file['seo']);
+        $this->assertSame([true], array_column($file['widgets'], 'lock'), '잠근 블록은 적용한 뒤에도 잠겨 있다');
         [$text, $image, $cards] = array_column($file['widgets'], 'settings');
         $this->assertStringContainsString('<img src="'.self::pageAddress('c', 'gif').'"', $text['html']);
         $this->assertStringContainsString('<img src="https://other.example.com/x.png"', $text['html']);

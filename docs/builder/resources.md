@@ -17,8 +17,9 @@
 11. [JSON 을 설정 파일에 적용하기](#11-json-을-설정-파일에-적용하기)
 12. [편집기의 초안을 적용하기](#12-편집기의-초안을-적용하기)
 13. [새 사용자 페이지 만들기](#13-새-사용자-페이지-만들기)
-14. [개발 문서의 표 채우기](#14-개발-문서의-표-채우기)
-15. [JSON 으로 새 리소스 만들기](#15-json-으로-새-리소스-만들기)
+14. [배포한 뒤 고객사 값 확인하기](#14-배포한-뒤-고객사-값-확인하기)
+15. [개발 문서의 표 채우기](#15-개발-문서의-표-채우기)
+16. [JSON 으로 새 리소스 만들기](#16-json-으로-새-리소스-만들기)
 
 ---
 
@@ -305,8 +306,9 @@ v6 의 "개발자 화면은 파일(git), 고객사가 고친 것은 DB 에 따�
 - **자리**: `BuilderCommonTrait::loadConfigs()` 끝의 `Resource_loader::applyOverrides()`. 플랫폼 전체를 요청마다 덮는 프로젝트의 자리이고, 게시한 값과는 따로다. 컨트롤러의 `resourceOverrideProvider()` 가 `Resource_override_provider`(메서드 하나)를 돌려주면 켜진다. 기본은 `null`.
 - **모양**: `overrides($flag)` 는 `[클래스 => [메서드 => [widget id => [settings 키 => 값]]]]`. 요청마다 한 번 부른다. 예: `['dashboard' => ['view' => ['r4m8t2q' => ['title' => '새 글', 'limit' => 10]]]]`.
 - **찾기**: 메서드 설정에 `widgets` 를 적은 화면만 된다. 메서드는 `index` 가 아니라 `methods` 의 이름으로 적는다. 위치 id(`list-1`)는 순서가 바뀌면 다른 블록을 가리키므로, 덮을 블록에는 파일에 `id` 를 적어 둔다.
-- **바꿀 수 있는 키**: 컴포넌트 props 에 `overridable` 로 적힌 것만 — `title`·`label`·`layout`(모달 버튼)·`limit`·`paging`·`isRowNumber`·`display`·`interval`, 정적 블록의 글과 모양(`html`·`text`·`alt`·`level`·`align`·`style`·`card`·`columns`·`ratio`). 구조 값과 다른 설정을 가리키는 값(`resource`·`api`·`method`·`config` 등)은 `overridable` 을 적어도 막힌다. 위젯 추가·삭제·순서와 `colspan` 은 다루지 않는다.
-- **검사**: 값은 props schema 를 통과해야 한다. 막힌 키·틀린 값은 **그 키만** 버리고, 값 하나씩은 맞아도 합쳤을 때 블록이 틀리게 되면(링크가 있는 이미지의 빈 설명) 그 블록에 덮을 것을 모두 버린다. 없는 화면·widget id 는 통째로 무시한다. 모두 error 로그(`Resource override skipped - …`)를 남기고 파일 값으로 그린다.
+- **바꿀 수 있는 키**: 컴포넌트 props 에 `overridable` 로 적힌 것만 — `title`·`label`·`layout`(모달 버튼)·`limit`·`paging`·`isRowNumber`·`display`·`interval`, 정적 블록의 글과 모양(`html`·`text`·`alt`·`level`·`align`·`style`·`card`·`columns`·`ratio`), 이미지와 링크(`src`·`width`·`height`·`url`·`link`·`new_tab`), 직접 적은 카드(`items`, 목록 전체가 값 하나). 구조 값과 다른 설정을 가리키는 값(`resource`·`api`·`method`·`config` 등)은 `overridable` 을 적어도 막힌다. 이름이 `ref` 로 끝나는 검사 가운데 `url_ref`(주소의 모양)만 예외다. 목록은 항목의 모든 칸이 단순 값일 때만 열린다. 위젯 추가·삭제·순서와 `colspan` 은 다루지 않는다.
+- **잠금**: 블록에 `lock: true` 를 적으면 그 블록에는 아무것도 덮지 않는다. 덮을 값은 지우지 않으므로 `lock` 을 빼면 다시 덮인다.
+- **검사**: 값은 props schema 를 통과해야 한다. 꼭 있어야 하는 주소(버튼 `url`, 이미지 `src`)는 파일과 달리 빈 글자도 틀린 값이다(블록이 사라진다). 막힌 키·틀린 값은 **그 키만** 버리고, 값 하나씩은 맞아도 합쳤을 때 블록이 틀리게 되면(링크가 있는 이미지의 빈 설명) 그 블록에 덮을 것을 모두 버린다. 없는 화면·widget id 는 통째로 무시한다. 모두 error 로그(`Resource override skipped - …`)를 남기고 파일 값으로 그린다.
 - `resource_check`·`resource_dump`·`resource_export`·형식 변환 명령은 파일 값만 본다.
 - 파일 원본과 부딪히면 덮은 값이 이긴다. 되돌리기는 옛 게시를 새 행으로 더한다([v6-visual-builder.md](v6-visual-builder.md) 3-4·3-6).
 
@@ -514,7 +516,32 @@ php index.php module/cli page_create web services '회사 서비스'
 - 강제로 죽어 하나만 남으면 그 주소는 404 이고, 다시 부르면 이미 있다며 거부한다. 남은 파일을 지우고 다시 부른다.
 - 화면을 지운 뒤 같은 이름으로 다시 만들면 예전 초안이 열릴 수 있다. 편집기에서 "초안 버리기"를 누른다.
 
-## 14. 개발 문서의 표 채우기
+## 14. 배포한 뒤 고객사 값 확인하기
+
+```bash
+php index.php module/cli page_overrides web
+```
+
+고객사 단계(`PAGE_EDITOR=publish`)에서 게시한 값 가운데 이번 배포로 원본이 바뀐 것을 화면·블록·칸·까닭으로 보인다. 판정은 편집기의 알림과 같다([v6-visual-builder.md](v6-visual-builder.md) 3-6·9장 V11). 읽기만 하고 운영에서도 돈다. 컨테이너에서는 `docker exec` 로, 운영은 웹과 같은 `CI_ENV`·`.env` 로 부른다.
+
+**언제**: 코드와 migration 을 올린 바로 뒤, 배포마다. 웹 서버의 새 코드와 같은 폴더에서 부른다. 올리기 전에 알고 싶으면 운영 DB 를 복사한 검수 서버에서 새 코드로 부른다.
+
+| 종료 코드 | 뜻 | 배포하는 사람이 할 일 |
+|---|---|---|
+| 0 | 확인할 것이 없음 | – |
+| 2 | 있음. 방문자 화면은 그대로 열리므로 배포를 되돌릴 일은 아니다 | 고객사 담당자에게 "페이지 편집"을 열어 고르라고 알린다. `[position]` 은 다음 배포 전에 파일에 `id` 를 다시 적는다. `[closed]`·`[invalid]`·`[gone]` 이 뜻한 것이 아니면 파일이나 정의를 고친다 |
+| 그 밖(1 등) | 확인하지 못함: 표가 없음, DB 에 연결하지 못함, 분할형과 겹쳐 읽지 않은 설정이 있음, 틀린 인자 | 없는 것으로 보지 않는다. 고치고 다시 부른다 |
+
+```bash
+php index.php module/cli page_overrides web || code=$?
+case "${code:-0}" in 0) ;; 2) echo '고객사가 고를 값이 있습니다' ;; *) echo '게시한 값을 확인하지 못했습니다'; exit 1 ;; esac
+```
+
+- 고객사가 고르고 **게시**해야 0 이 된다.
+- 설정에서 없어진 화면의 게시 값은 편집기로 열 수 없어 `note` 로만 알리고 세지 않는다. 화면 이름을 바꾼 배포라면 고객사 값이 따라가지 않았다는 뜻이다.
+- `[unreadable]` 은 게시한 행을 읽을 수 없는 것이다. 방문자에게는 파일 값이 나온다. 편집기의 이력에서 앞의 것이나 처음 디자인으로 되돌린다.
+
+## 15. 개발 문서의 표 채우기
 
 ```bash
 php index.php module/cli doc_sync docs/spec/boards.md          # 달라지는 줄만 보인다. 다르면 종료 코드 1
@@ -537,7 +564,7 @@ php index.php module/cli doc_sync docs/spec/boards.md apply    # 채운다
 - 규칙은 필수와 길이만 우리말로 바꾸고 나머지는 설정의 이름 그대로 둔다. 이름은 늘 한국어 언어 파일로 바꾼다.
 - 쓸 수 있는 문서는 이 저장소의 `docs/` 아래 `.md` 뿐이고(`..`·심볼릭 링크 거부), 개발 환경의 명령줄에서만 된다.
 
-## 15. JSON 으로 새 리소스 만들기
+## 16. JSON 으로 새 리소스 만들기
 
 ```bash
 php index.php module/cli resource_create admin contracts < contracts.json         # 만들 내용만 보인다

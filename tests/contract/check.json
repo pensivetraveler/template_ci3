@@ -30,6 +30,8 @@
     {"rule":"type","name":"null","platform":"admin","config":{"form_demo_config":[{"field":"a","label":null}]},"expect":[["error","form_demo_config","[0].label"]]},
     {"rule":"type","name":"a number with a fraction is not an int","platform":"admin","config":{"form_demo_config":[{"field":"a","tab_index":1.5}]},"expect":[["error","form_demo_config","[0].tab_index"]]},
     {"rule":"type","name":"route_config is not an object","platform":"admin","config":{"route_config":"demo"},"expect":[["error","route_config",""]]},
+    {"rule":"type","name":"a locked block","platform":"web","config":{"route_config":{"demo":{"methods":{"board":{"category":"blank","access":"public","widgets":[{"id":"x1","component":"block.text","lock":true,"settings":{"title":"a"}}]}}}}},"expect":[]},
+    {"rule":"type","name":"lock is not a word","platform":"web","config":{"route_config":{"demo":{"methods":{"board":{"category":"blank","access":"public","widgets":[{"id":"x1","component":"block.text","lock":"yes","settings":{"title":"a"}}]}}}}},"expect":[["error","route_config","demo.methods.board.widgets[0].lock"]]},
     {"rule":"empty_value","name":"an empty object","platform":"admin","config":{"form_demo_config":[{"field":"a","attributes":{},"form_attributes":{"view_mod":{}}}]},"expect":[]},
     {"rule":"empty_value","name":"an empty list means the same","platform":"admin","config":{"form_demo_config":[{"field":"a","attributes":[],"form_attributes":{"view_mod":[]}}]},"expect":[]},
     {"rule":"empty_value","name":"an empty string is not an empty object","platform":"admin","config":{"form_demo_config":[{"field":"a","attributes":""}]},"expect":[["error","form_demo_config","[0].attributes"]]},

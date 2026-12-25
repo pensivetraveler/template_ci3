@@ -14,6 +14,7 @@ return [
     'props' => [
         'items' => [
             'type' => 'list',
+            'overridable' => true,
             'description' => 'Required without resource.',
             'items' => [
                 'type' => 'object',

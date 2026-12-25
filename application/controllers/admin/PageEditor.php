@@ -4,6 +4,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 require_once __DIR__.'/Common.php';
 require_once APPPATH.'libraries/Resource_checker.php';
 require_once APPPATH.'libraries/Page_image.php';
+require_once APPPATH.'libraries/Page_publish.php';
 require_once APPPATH.'traits/PageEditorChoiceTrait.php';
 require_once APPPATH.'traits/PageEditorSiteTrait.php';
 
@@ -100,16 +101,25 @@ class PageEditor extends Common
         $this->load->model('Model_Page_Draft');
         $isPublish = page_editor_mode() === 'publish';
         if($isPublish) $this->load->model('Model_Page_Publish');
+        $checker = $isPublish ? new Resource_checker(null, null, self::PLATFORM) : null;
         $list = [];
         foreach ($this->screens as $screen => $config) {
             [$class, $method] = explode('/', $screen);
             $row = $this->Model_Page_Draft->findScreen(self::PLATFORM, $class, $method);
+            $latest = $isPublish ? $this->Model_Page_Publish->findLatest(['platform' => self::PLATFORM, 'class' => $class, 'method' => $method]) : null;
             $list[] = ['title' => $this->getScreenTitle($screen), 'path' => $this->getScreenPath($screen), 'href' => $this->href.'?'.http_build_query(['class' => $class, 'method' => $method]), 'saved' => $row ? ($row->updated_dt ?? $row->created_dt) : null,
-                'published' => $isPublish ? $this->Model_Page_Publish->findLatest(['platform' => self::PLATFORM, 'class' => $class, 'method' => $method])->created_dt ?? null : null];
+                'published' => $latest->created_dt ?? null, 'drift' => $isPublish ? $this->countDrift($config, $row, $latest, $checker) : 0];
         }
         $row = $this->Model_Page_Draft->findScreen(...array_values(Site_draft::PLACE));
         $site = ['href' => $this->href.'?'.http_build_query(['class' => Site_draft::NAME]), 'saved' => $row ? ($row->updated_dt ?? $row->created_dt) : null];
         $this->viewApp(['subPage' => 'builder/editor/screens', 'screens' => $list, 'site' => $this->canEditSite() && count($this->findPreviewScreens()) ? $site : null, 'text' => $this->getText()]);
+    }
+
+    /** 파일이 바뀌어 고를 값의 수. 편집 화면을 열면 보일 것(초안, 없으면 게시한 것)에서 센다 */
+    private function countDrift(array $config, ?object $draft, ?object $latest, Resource_checker $checker): int
+    {
+        $overrides = ($draft ? Page_publish::decodeDraft($draft->doc) : null) ?? ($latest ? Page_publish::decode($latest->doc) : null) ?? [];
+        return count(Page_publish::findDrift(Page_draft::fromMethod($config), $overrides, $checker, Resource_loader::findPositionIds(array_values($config['widgets']))));
     }
 
     /** 틀에 쓰는 문구. 고객사 단계에서 다른 것은 묶음 publish 가 덮는다 (JS 도 같다) */
@@ -157,8 +167,8 @@ class PageEditor extends Common
             'image' => ['max_bytes' => Page_image::maxBytes($upload), 'extensions' => Page_image::extensions($upload)],
             'site' => rtrim(base_url(), '/'),
         ] + $info + [
-            // 고객사 단계는 아직 링크와 자료를 바꾸지 않는다 (V10). 쓰지 않는 주소와 자료의 이름은 보내지 않는다
-            'choices' => page_editor_mode() === 'publish' ? ['pages' => [], 'resources' => (object)[]] : ['pages' => $this->getLinkPages(), 'resources' => (object)$this->getPublicResources()],
+            // 고객사 단계는 카드로 보일 자료를 바꾸지 않는다. 쓰지 않는 자료와 칸의 이름은 보내지 않는다
+            'choices' => ['pages' => $this->getLinkPages(), 'resources' => (object)(page_editor_mode() === 'publish' ? [] : $this->getPublicResources())],
         ]]);
         $this->addCSS[] = base_url('public/assets/builder/css/editor.css');
         $this->addJS['tail'][] = base_url('public/assets/builder/vendor/libs/quill/quill.js');

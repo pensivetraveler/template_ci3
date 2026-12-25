@@ -320,7 +320,7 @@ php index.php module/cli contract_export > builder-contract.json
 
 | 파일 | 항목 | 읽는 방법 |
 |---|---|---|
-| `check.json` | 270 (규칙 115) | `contract_export` 의 `components.builder` + `components[platform]` 에 항목의 `components` 를 더해 검사기를 만들고 `config` 를 본다. `resource` 가 있는 항목은 리소스 하나(`class`)를 본다. `expect` 가 비면 좋은 예다 |
+| `check.json` | 272 (규칙 115) | `contract_export` 의 `components.builder` + `components[platform]` 에 항목의 `components` 를 더해 검사기를 만들고 `config` 를 본다. `resource` 가 있는 항목은 리소스 하나(`class`)를 본다. `expect` 가 비면 좋은 예다 |
 | `draft.json` | 좋은 것 3, 나쁜 것 34, 해시 5 | `good` 은 문제가 없고, `bad` 는 `errors` 의 자리를 꼭 알린다(더 있어도 된다). `hash` 는 화면의 `base_hash` |
 | `access.json` | 16 | `route` 의 `method` 화면이 방문자마다 열리는지. `anonymous` 는 비로그인, 나머지는 등급 코드 |
 | `rules.json` | 62 (규칙 18) | 칸 `a` 에 `rules` 를 건다. `data` 의 다른 키는 규칙이 없는 같은 폼의 칸이다. `value` 는 규칙이 바꾼 뒤의 값 |
@@ -361,13 +361,13 @@ PMS 안의 설계는 하지 않는다. 템플릿이 주고받는 것만 적는�
 | 주고받는 것 | 방향 | 지금 | 모자란 것 |
 |---|---|---|---|
 | 리소스 전체 JSON | 양쪽 | `resource_export`·`resource_apply` [확인]. 이어진 설정은 표준 오류의 `linked:` 와 `_list` 로 안다 | – |
-| 새 리소스 | PMS → | `resource_create` ([resources.md](resources.md) 15장). `base_hash` 없는 JSON | 표·모델·API 는 사람이 만든다 |
+| 새 리소스 | PMS → | `resource_create` ([resources.md](resources.md) 16장). `base_hash` 없는 JSON | 표·모델·API 는 사람이 만든다 |
 | 화면 JSON, 초안 | 양쪽 | `resource_apply`, `page_apply`, 편집기의 JSON 받기 | 관리자 화면의 초안(v6 7장) |
 | 토큰·위 메뉴·바닥글 | 양쪽 | `_site` | – |
 | 리소스 목록, 메뉴 | → PMS | `resource_export {플랫폼} _list`·`_menu` ([resources.md](resources.md) 10장) | 메뉴를 JSON 으로 적용하는 길은 없다 |
 | 정의와 계약 | → PMS | `contract_export` 와 [contract.md](contract.md) | – |
 | 검사 결과 | → PMS | `resource_check {플랫폼} json` ([resources.md](resources.md) 6장) | – |
-| 문서 | 양쪽 | `docs/spec/` 의 양식, `doc_sync` ([resources.md](resources.md) 14장) | – |
+| 문서 | 양쪽 | `docs/spec/` 의 양식, `doc_sync` ([resources.md](resources.md) 15장) | – |
 
 - 연결 방법은 v6 의 결정대로다: **편집기는 새 창, 자료는 JSON.** 헤더를 넓히지 않고, 운영 서버에서 파일을 쓰지 않는다.
 - PMS 는 템플릿 서버의 API 를 부르지 않는다. 초안 API 는 로그인한 편집자의 브라우저만 쓰는 것이다(세션·Origin 검사). 저장소를 가진 쪽(개발자나 에이전트)이 CLI 를 돌린다. 원격으로 부르는 길은 v8 에서 필요가 확인된 뒤 따로 설계하고 감사한다.
@@ -406,7 +406,7 @@ PMS 안의 설계는 하지 않는다. 템플릿이 주고받는 것만 적는�
 ### 5-1. D5·D6 의 결과 (빌더-265, 2026-12-25)
 
 - **D5**: [docs/spec/](../spec/README.md) 에 `prd.md`·`ia.md`·`_entity.md`, 게시판으로 채운 `boards.md`. 순서는 [new-project.md](../new-project.md) 7장.
-- **D6**: `doc_sync`([resources.md](resources.md) 14장), `libraries/Doc_sync.php` 하나. 자리 종류는 정한 넷 그대로다. `boards.md` 가 설정과 어긋나면 `DocSyncCliTest` 가 실패한다.
+- **D6**: `doc_sync`([resources.md](resources.md) 15장), `libraries/Doc_sync.php` 하나. 자리 종류는 정한 넷 그대로다. `boards.md` 가 설정과 어긋나면 `DocSyncCliTest` 가 실패한다.
 - 2-5 의 보기와 다른 것: 화면 표에 제목과 여는 사람을, 칸 표에 이름을 더했다. "폼"·"목록" 두 칸은 "나오는 곳" 하나로 합쳐 상세·검색까지 적는다. 선택지는 값과 이름을 함께 적는다.
 - 관리자의 여는 사람은 순수한 함수가 없어, 화면의 메뉴 함수(`setupPlatformMenuAuth`·`setupPlatformMenuWithoutAuth`)에 권한 행이 없을 때와 다 있을 때를 넣어 정한다.
 - 하지 않은 것: `widgets` 화면의 블록 안에 있는 칸, 모든 문서를 한 번에 보는 명령(문서마다 부른다).
@@ -420,7 +420,7 @@ PMS 안의 설계는 하지 않는다. 템플릿이 주고받는 것만 적는�
 
 ### 5-3. D8 의 결과 (빌더-291, 2026-12-25)
 
-- `resource_create`([resources.md](resources.md) 15장), `libraries/Resource_creator.php` 하나. 이름은 `Page_creator`, 값의 검사와 쓰기는 `Resource_applier` 의 것을 쓴다. 검사 규칙은 더하지 않았다.
+- `resource_create`([resources.md](resources.md) 16장), `libraries/Resource_creator.php` 하나. 이름은 `Page_creator`, 값의 검사와 쓰기는 `Resource_applier` 의 것을 쓴다. 검사 규칙은 더하지 않았다.
 - **`base_hash` 가 없는 JSON 만 받는다.** `resource_apply` 는 반대로 꼭 있어야 한다. 한쪽 제안을 다른 명령에 넣으면 거부된다.
 - **접근은 JSON 을 따르지 않는다.** web 은 `access`, 관리자는 메뉴의 `isSuper` 로 닫고 바꾼 것을 알린다. 그래서 다시 내보낸 값은 접근만 다를 수 있다.
 - **D12 가 볼 것**: 새 화면을 여는 다른 길이 남았는지(`closeAccess`), 새 이름이 있던 화면·메뉴·설정을 바꾸는지(`findUse`·`findSettingProblem`), `findPlace` 가 컨트롤러를 쓰게 하는 폴더.

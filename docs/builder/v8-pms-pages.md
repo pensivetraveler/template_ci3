@@ -3,7 +3,7 @@
 - 쓴 날: 2026-12-25 (빌더-294). 기준: 템플릿 `v7` 의 `b2db31d`, PMS 저장소의 `c5019d8`.
 - 이 문서는 설계다. 코드는 바꾸지 않았다.
 - 표시: **[확인]** 코드를 읽었거나 돌려 봄, **[추정]** 아직 확인하지 못함, **[제안]** 이 문서가 내는 의견.
-- 앞 문서: [componentization-review.md](componentization-review.md)(로드맵), [v6-visual-builder.md](v6-visual-builder.md) 7장, [v7-docs-and-languages.md](v7-docs-and-languages.md) 4장, [resources.md](resources.md) 10~15장.
+- 앞 문서: [componentization-review.md](componentization-review.md)(로드맵), [v6-visual-builder.md](v6-visual-builder.md) 7장, [v7-docs-and-languages.md](v7-docs-and-languages.md) 4장, [resources.md](resources.md) 10~16장.
 
 ## 0. 요약
 

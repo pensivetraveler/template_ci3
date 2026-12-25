@@ -8,7 +8,7 @@ require_once APPPATH.'libraries/Resource_checker.php';
 require_once APPPATH.'libraries/Public_reader.php';
 
 /**
- * 개발 문서(docs/ 의 .md)의 표시 자리를 설정에서 만든 표로 채운다 (빌더-265, docs/builder/resources.md 14장). module/cli doc_sync 가 쓴다.
+ * 개발 문서(docs/ 의 .md)의 표시 자리를 설정에서 만든 표로 채운다 (빌더-265, docs/builder/resources.md 15장). module/cli doc_sync 가 쓴다.
  *
  *   <!-- builder:fields admin/boards -->
  *   (여기만 바뀐다. 자리 밖은 바이트까지 그대로)

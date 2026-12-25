@@ -9,7 +9,8 @@ require_once __DIR__.'/Page_draft.php';
  *   overrides = [widget id => [settings 키 => ['value' => 고객사가 적은 값, 'base' => 고칠 때의 파일 값. 파일에 없던 키는 null]]]
  *
  * - 바꿀 수 있는 것은 파일에 있는 블록의 overridable 인 값뿐이다. seo·구역·블록의 차례와 수·access 같은 것은 fromScreen 이 거절한다
- * - 파일에서 없어진 블록과 지금 정의에 맞지 않는 값은 그리지 않지만 지우지도 않는다. 원본이 바뀐 것을 고르는 일은 V11 이 한다
+ * - 파일에서 없어진 블록과 지금 정의에 맞지 않는 값은 그리지 않지만 저절로 지우지도 않는다. findDrift 가 알리고 사람이 고른 것을 resolve 가 옮긴다
+ * - lock 을 적은 블록도 같다: 덮지 않고, 앞서 게시한 값은 남겨 두었다가 lock 을 빼면 다시 그린다
  * - 이 객체는 화면 하나의 값을 덮어쓰기 층(Resource_loader::applyOverrides)에 주는 공급자다. DB 와 권한은 여기서 보지 않는다
  */
 class Page_publish implements Resource_override_provider
@@ -61,6 +62,11 @@ class Page_publish implements Resource_override_provider
             $clean = self::settingsOf($cleaned['widgets'][$index]);
             $shown = self::settingsOf($now['widgets'][$index]);
             $new = self::settingsOf($sent);
+            // 전에 게시한 값은 그리지 않을 뿐 남긴다
+            if(!empty($widget['lock'])) {
+                if(!Page_draft::isSame($old, $new) && !Page_draft::isSame($clean, $new)) $errors[] = ['path' => $path, 'message' => 'this block is locked'];
+                continue;
+            }
             $props = $checker->getBlockProps($widget['component'] ?? '');
             $changed = [];
             foreach (array_keys($old + $shown + $new) as $name) {
@@ -93,8 +99,15 @@ class Page_publish implements Resource_override_provider
             if(!count($changed)) continue;
 
             // 덮을 때 버려질 값을 받으면 저장됐다고 답하고 화면에는 나오지 않는다. 앞에서부터 있던 값의 문제로는 막지 않는다
-            [, $rejected] = Resource_loader::overrideWidget($widget, self::valuesOf($overrides[$id]), $checker);
-            foreach (array_intersect_key($rejected, $changed) as $name => $message) $errors[] = ['path' => "{$path}.settings.{$name}", 'message' => $message];
+            [, $rejected, $problems] = Resource_loader::overrideWidget($widget, self::valuesOf($overrides[$id]), $checker);
+            $rejected = array_intersect_key($rejected, $changed);
+            foreach (array_keys($rejected) as $name) {
+                $issues = $checker->findValueIssues($overrides[$id][$name]['value'], $props[$name], "{$path}.settings.{$name}");
+                if(count($issues)) unset($rejected[$name]);
+                $errors = array_merge($errors, $issues);
+            }
+            // 남은 것은 값 하나하나는 맞지만 칸끼리 맞지 않은 것이다. 고칠 칸은 바꾼 칸이 아닐 수 있다(링크를 넣으면 이미지의 설명)
+            if(count($rejected)) foreach ($problems as $name => $message) $errors[] = ['path' => "{$path}.settings.{$name}", 'message' => $message];
         }
         return [array_filter($overrides), $errors];
     }
@@ -109,11 +122,80 @@ class Page_publish implements Resource_override_provider
         return $file;
     }
 
-    /** 비운 칸: 정의의 기본값, 글이면 빈 글자. 파일에 적힌 값을 빼는 것은 층이 하지 못하므로 값으로 적는다. 비울 수 없으면 null */
+    /**
+     * 게시한(또는 초안의) 값 가운데 파일이 바뀌어 사람이 볼 것 (빌더-301, 문서 3-6 의 표). 편집기·화면 목록·module/cli page_overrides 가 함께 쓴다.
+     * 값마다 하나씩, 까닭이 여럿이면 앞의 것:
+     *   gone     블록이 파일에서 없어졌다. 나오지 않는다
+     *   closed   블록에 lock 을 적었거나, 칸이 없어졌거나 고객사가 바꿀 수 없는 칸이 됐다. 파일 값이 나온다
+     *   position 파일에서 id 를 지워 순서로 붙은 id 가 됐다. 고객사 값이 나오지만 블록을 옮기면 다른 블록에 덮인다
+     *   invalid  지금 정의에 맞지 않는다. 파일 값이 나온다
+     *   changed  같은 값을 개발자도 고쳤다(지금 파일 값 ≠ base). 고객사 값이 나온다. 개발자가 고객사 값과 같게 고친 것은 고를 것이 없어 뺀다
+     * @param array $file 지금 파일의 화면 (Page_draft::fromMethod). 화면이 없어졌으면 widgets 가 []
+     * @return array [['id' => 블록, 'name' => 칸, 'type' => , 'value' => 고객사 값, 'base' => 고칠 때의 파일 값, 'file' => 지금 파일 값. 없으면 null, 'message' => invalid 의 까닭], …]
+     */
+    public static function findDrift(array $file, array $overrides, Resource_checker $checker, array $positionIds): array
+    {
+        $widgets = array_column($file['widgets'], null, 'id');
+        $cleaned = array_column(Page_draft::clean($file)['widgets'], null, 'id');
+        $list = [];
+        foreach ($overrides as $id => $entries) {
+            $widget = $widgets[$id] ?? null;
+            $settings = self::settingsOf($widget ?? []);
+            $props = $checker->getBlockProps($widget['component'] ?? '');
+            $rejected = $widget === null ? [] : Resource_loader::overrideWidget($widget, self::valuesOf($entries), $checker)[1];
+            foreach ($entries as $name => $entry) {
+                $now = $settings[$name] ?? null;
+                $base = $entry['base'] ?? null;
+                if($widget === null) $type = 'gone';
+                elseif(!empty($widget['lock']) || !$checker->isOverridable($props[$name] ?? [])) $type = 'closed';
+                elseif(in_array((string)$id, $positionIds, true)) $type = 'position';
+                elseif(isset($rejected[$name])) $type = 'invalid';
+                elseif(!Page_draft::isSame([$now], [$base]) && !in_array($entry['value'], [$now, self::settingsOf($cleaned[$id])[$name] ?? null], true)) $type = 'changed';
+                else continue;
+                $list[] = ['id' => (string)$id, 'name' => (string)$name, 'type' => $type, 'value' => $entry['value'], 'base' => $base, 'file' => $now, 'message' => $type === 'invalid' ? $rejected[$name] : ''];
+            }
+        }
+        return $list;
+    }
+
+    /**
+     * 어긋난 값 하나에 사람이 고른 것을 옮긴다: [overrides, 거절할 것]. keep 은 지금 파일 값을 새 base 로 적어 같은 알림을 끝내고, discard 는 그 값을 버린다.
+     * 새 base 는 여기서 파일을 보고 정한다. 어긋나지 않은 값은 받지 않는다 - 보통의 고치기는 fromScreen 이다
+     * @param array $choice ['id' => , 'name' => , 'action' => keep|discard]
+     */
+    public static function resolve(array $file, array $overrides, array $choice, Resource_checker $checker, array $positionIds): array
+    {
+        ['id' => $id, 'name' => $name, 'action' => $action] = $choice;
+        foreach (self::findDrift($file, $overrides, $checker, $positionIds) as $item) {
+            if([$item['id'], $item['name']] !== [$id, $name]) continue;
+            if($action === 'discard') unset($overrides[$id][$name]);
+            elseif($item['type'] === 'changed') $overrides[$id][$name]['base'] = $item['file'];
+            else return [$overrides, [['path' => 'choice.action', 'message' => 'this value cannot be kept - only discarded']]];
+            return [array_filter($overrides), []];
+        }
+        return [$overrides, [['path' => 'choice', 'message' => 'there is nothing to choose for this value']]];
+    }
+
+    /** 고칠 수 없는 블록과 까닭 [id => lock | no_id]. 고칠 칸이 없는 블록은 정의로 안다 */
+    public static function findClosed(array $file, array $positionIds): array
+    {
+        $closed = [];
+        foreach ($file['widgets'] as $widget) {
+            if(!empty($widget['lock'])) $closed[$widget['id']] = 'lock';
+            elseif(in_array($widget['id'], $positionIds, true)) $closed[$widget['id']] = 'no_id';
+        }
+        return $closed;
+    }
+
+    /**
+     * 비운 칸: 정의의 기본값, 글이면 빈 글자, 목록이면 항목 없음. 파일에 적힌 값을 빼는 것은 층이 하지 못하므로 값으로 적는다.
+     * 비울 수 없으면 null (꼭 있어야 하는 칸, 기본값이 없는 수)
+     */
     private static function emptyValue(array $prop)
     {
         if(!empty($prop['required'])) return null;
         if(array_key_exists('default', $prop)) return $prop['default'];
+        if(($prop['type'] ?? '') === 'list') return [];
         return in_array($prop['type'] ?? '', ['string', 'lang'], true) && !isset($prop['enum']) ? '' : null;
     }
 
