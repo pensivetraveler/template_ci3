@@ -166,6 +166,23 @@ class ResourceCreateCliTest extends ApiTestCase
             $this->assertStringNotContainsString('계약 <b>', $page->body, $method);
         }
 
+        // 볼 수 없는 기준 화면의 메뉴 이름 대신, 이 화면을 열게 한 메뉴의 이름
+        self::$demoClasses[] = 'demoNew';
+        self::addDemoMenu('demoNew');
+        self::addDemoMenu('demoNew', 'excel');
+        // 화면은 메뉴의 이름을 파일 캐시에서 읽는다 (addDemoMenu)
+        $cache = unserialize(file_get_contents(APPPATH.'cache/menu_done'));
+        foreach ($cache['data'] as &$menu) if($menu['class'] === 'demoNew') $menu['title'] = $menu['method'] === 'index' ? '숨은 메뉴' : '보이는 메뉴';
+        unset($menu);
+        file_put_contents(APPPATH.'cache/menu_done', serialize($cache));
+        self::grant('USR002', 'demoNew', '111111', 'excel');
+        TestDb::exec("DELETE FROM tbl_menu_auth WHERE grade_cd = 'USR002' AND menu_id = ".self::menuId('demoNew'));
+        [$id] = self::makeUser('USR002');
+        $page = self::get($this->login($id), '/admin/demoNew/add');
+        $this->assertSame(200, $page->status, substr($page->body, 0, 300));
+        $this->assertStringContainsString('보이는 메뉴 등록</h5>', $page->body);
+        $this->assertStringNotContainsString('숨은 메뉴', $page->body);
+
         // 메뉴가 없는 리소스는 클래스 이름, 제목을 적은 컨트롤러는 그 제목
         unset($resource['nav']);
         $this->assertSame(0, self::create('admin', 'demoOther', $resource)[0]);
@@ -192,7 +209,7 @@ class ResourceCreateCliTest extends ApiTestCase
         $doc = json_decode(self::cli('resource_export admin demoNew')[1], true, 512, JSON_THROW_ON_ERROR);
         $file = APPPATH.'config/extra/admin/resources/demoNew.php';
         $before = file_get_contents($file);
-        foreach (['open' => 1, 'parent_id' => 0, 'password' => 1] as $field => $expected) {
+        foreach (['open' => 1, 'parent_id' => 1, 'subject' => 0, 'password' => 1] as $field => $expected) {
             $doc['resource']['route']['methods']['board']['widgets'][0]['settings']['where'] = [$field => 'Y'];
             [$code, $output] = self::cli('resource_apply admin demoNew', 'development', [], json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
             $this->assertSame($expected, $code, $field.$output);
@@ -264,6 +281,8 @@ class ResourceCreateCliTest extends ApiTestCase
         $resource['route']['methods']['list']['properties']['checkOwner'] = true;
         $resource['route']['methods']['send'] = ['category' => 'action', 'mode' => 'delete', 'properties' => ['perform' => 'getClassList']];
         $resource['route']['methods']['view'] = ['category' => 'view', 'type' => 'page', 'mode' => 'read'];
+        // 화면 이름이 layout 이어도 배치로 보지 않는다
+        $resource['route']['methods']['layout'] = ['category' => 'blank', 'actions' => ['view' => false]];
         // 등록 화면을 읽기 권한으로 여는 것
         $resource['route']['methods']['write'] = ['category' => 'form', 'type' => 'base', 'mode' => 'read'];
         [$code, $output] = self::create('admin', 'demoNew', $resource, '');
@@ -271,7 +290,7 @@ class ResourceCreateCliTest extends ApiTestCase
         preg_match_all('/^  !! ACCESS : (\S+?):/m', $output, $lines);
         $names = $lines[1];
         sort($names);
-        $this->assertSame(['model', 'nav.isSuper', 'nav.isSuper', 'route.methods.list.actions', 'route.methods.list.properties.checkOwner', 'route.methods.send.mode', 'route.methods.send.properties.perform', 'route.methods.write.mode', 'route.properties.allows'], $names, $output);
+        $this->assertSame(['model', 'nav.isSuper', 'nav.isSuper', 'route.methods.layout', 'route.methods.list.actions', 'route.methods.list.properties.checkOwner', 'route.methods.send.mode', 'route.methods.send.properties.perform', 'route.methods.write.mode', 'route.properties.allows'], $names, $output);
         $this->assertStringContainsString('change : route.methods.add: added', $output, '뺀 값은 change 줄에 있다');
     }
 

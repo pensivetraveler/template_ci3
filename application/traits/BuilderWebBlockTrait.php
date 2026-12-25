@@ -369,6 +369,8 @@ trait BuilderWebBlockTrait
         foreach ($this->blockPropertyKeys as $name) {
             if(array_key_exists($name, $settings)) $config['properties'][$name] = $settings[$name];
         }
+        // 화면이 옆 폼을 끄며 남긴 이름(dropBlockSideForm)보다 블록이 적은 폼 설정이 먼저다
+        if(array_key_exists('formConfig', $settings)) unset($config['properties']['listFormConfig']);
         if(!empty($settings['config'])) $config['resourceConfig'] = $settings['config'];
         if(!empty($settings['subtype'])) $config['subtype'] = $settings['subtype'];
 
@@ -643,6 +645,8 @@ trait BuilderWebBlockTrait
         if(!is_auth_avaliable('create', $this->pageAuth) && !is_auth_avaliable('update', $this->pageAuth)) $config['properties']['formExist'] = false;
         if($config['properties']['formExist']) return;
 
+        // 폼은 없어도 list 설정이 없는 목록은 폼 설정에서 열을 읽는다. 등급에 따라 열이 달라지지 않게 남긴다 (getListColumns)
+        $config['properties']['listFormConfig'] ??= $config['properties']['formConfig'];
         $config['properties']['formConfig'] = '';
         if(!in_array('add', $this->routeConfig['properties']['allows'], true)) $config['buttons']['add'] = false;
         if(!in_array('edit', $this->routeConfig['properties']['allows'], true)) $config['actions']['edit'] = false;

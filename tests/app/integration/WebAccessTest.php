@@ -80,6 +80,25 @@ class WebAccessTest extends ApiTestCase
             'list' => $fields, 'form' => $secret, 'view' => $secret,
         ], '    public function downloader($key = 0) { echo "own-downloader"; }', 'web');
 
+        // list 설정이 없어 다른 이름의 폼 설정에서 열을 읽는 목록
+        $sideForm = ['category' => 'form', 'type' => 'base', 'access' => ['USR000']];
+        self::makeDemo('webcols', [
+            'route' => [
+                'category' => 'page', 'type' => 'page', 'subtype' => 'base', 'properties' => ['baseMethod' => 'list'],
+                'methods' => [
+                    'list' => $list + ['access' => 'member', 'properties' => ['formExist' => true, 'formConfig' => 'webmore']],
+                    'board' => $screen + ['access' => 'member', 'widgets' => [['id' => 'few', 'component' => 'block.list', 'settings' => ['resource' => 'webcols', 'fields' => ['more']]]]],
+                    'add' => $sideForm + ['mode' => 'create'],
+                    'edit' => $sideForm + ['mode' => 'update'],
+                ],
+            ],
+            'form' => [$fields[0], $fields[1] + ['list' => true]],
+        ], '', 'web');
+        self::makeDemo('webmore', [
+            'route' => ['category' => 'page', 'type' => 'page', 'subtype' => 'base', 'methods' => ['index' => $screen]],
+            'form' => [$fields[0], ['field' => 'more', 'label' => 'more-label', 'list' => true], ['field' => 'rest', 'label' => 'rest-label', 'list' => true]],
+        ], '', 'web');
+
         // 옮길 곳이 자기 자신인 화면
         self::makeDemo('weblegacy', [
             'route' => [
@@ -189,6 +208,21 @@ class WebAccessTest extends ApiTestCase
                 $response = $client->request('GET', "/webside/$path");
                 $this->assertSame(200, $response->status, $path.substr($response->body, -300));
                 $this->assertSame($isOpen, strpos(str_replace('\\/', '/', $response->body), $source) !== false, $path);
+            }
+        }
+    }
+
+    /** 등록·수정 화면을 열 수 없어 옆 폼이 빠져도 목록의 열은 같다 */
+    public function testListColumnsDoNotDependOnTheSideForm(): void
+    {
+        [$member] = self::makeUser('USR010');
+        foreach ([$this->login($member), $this->systemAdmin()] as $client) {
+            foreach (['list' => ['more', 'rest'], 'board' => ['more']] as $path => $expected) {
+                $response = $client->request('GET', "/webcols/$path");
+                $this->assertSame(200, $response->status, $path.substr($response->body, -300));
+                preg_match_all('/"LIST_COLUMNS":(\[.*?\}\])/s', $response->body, $found);
+                preg_match_all('/"field":"(name|more|rest)"/', (string)end($found[1]), $names);
+                $this->assertSame($expected, array_values(array_unique($names[1])), $path);
             }
         }
     }

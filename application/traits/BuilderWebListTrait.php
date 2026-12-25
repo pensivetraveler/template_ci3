@@ -183,7 +183,7 @@ trait BuilderWebListTrait
                 'list', $this->methodConfig['resourceConfig'] ?? null
             ), [], false);
         }
-        $formConfig = $this->resourceLoader->entityConfig($this->setConfigList('form', $this->methodConfig['properties']['formConfig'] ?? null), [], false) ?: [];
+        $formConfig = $this->resourceLoader->entityConfig($this->setConfigList('form', $this->methodConfig['properties']['listFormConfig'] ?? $this->methodConfig['properties']['formConfig'] ?? null), [], false) ?: [];
         // list 설정이 없으면 form 설정의 list => true 항목으로 (API 와 같은 규칙, getListConfigFromForm)
         if(empty($config) && !isset($name)) $config = $this->getListConfigFromForm($formConfig);
         if(empty($config)) show_error(__METHOD__." : List Config is Empty For ".$this->router->location);

@@ -3,6 +3,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 require_once APPPATH.'libraries/Public_reader.php';
 
+/** 숫자 칸의 DB 타입 */
+const WIDGET_NUMBER_TYPES = ['tinyint', 'smallint', 'mediumint', 'int', 'bigint', 'decimal', 'float', 'double'];
+
 /** 데이터 API(widgetData)를 쓰는 블록과 그 settings 중 칸 이름을 적는 키 */
 const WIDGET_DATA_FIELDS = [
     'block.calendar' => ['start', 'end', 'title_field', 'color'],
@@ -295,4 +298,21 @@ function get_page_numbers(int $page, int $pages): array
         $numbers[] = $number;
     }
     return $numbers;
+}
+
+/**
+ * 조건(settings.where)의 값이 칸의 DB 타입과 맞는지 [위치 => 이유]. DB 는 숫자 칸을 '' 나 'abc' 와 견주면 0 으로 읽어 값이 0 인 행을 센다
+ * @param array $columns $this->db->field_data() 의 값
+ */
+function get_widget_where_type_errors(array $where, array $columns): array
+{
+    $types = array_column($columns, 'type', 'name');
+    $errors = [];
+    foreach ($where as $field => $value) {
+        if(!in_array(strtolower($types[$field] ?? ''), WIDGET_NUMBER_TYPES, true)) continue;
+        foreach ((array)$value as $item) {
+            if(!preg_match('/^-?\d+(?:\.\d+)?$/D', (string)$item)) $errors["where.{$field}"] = "'{$field}' is a number column - write numbers only";
+        }
+    }
+    return $errors;
 }

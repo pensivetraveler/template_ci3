@@ -359,7 +359,7 @@ class Resource_applier
     /** 새 리소스에서 여는 사람과 상관없는 값: 배치(layout), 주소의 모양(noIndex), 적지 않아도 같은 mode(MY_Builder_WEB::getPageAuthMode). 다른 mode 는 화면이 보는 권한을 바꾸므로 알린다 */
     private static function isPlainForNew(string $name, array $methods): bool
     {
-        if(preg_match('~^route\.(?:.+\.)?(?:layout|noIndex)$~D', $name)) return true;
+        if(preg_match('~^route\.(?:methods\.\w+\.)?(?:properties\.)?(?:layout|noIndex)$~D', $name) && !preg_match('~^route\.methods\.\w+$~D', $name)) return true;
         if(!preg_match('~^route\.methods\.(\w+)\.mode$~D', $name, $match)) return false;
         $config = $methods[$match[1]] ?? [];
         $category = $config['category'] ?? '';

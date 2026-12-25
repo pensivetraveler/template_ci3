@@ -122,7 +122,7 @@ scripts/test.sh all          # 시험 DB 를 새로 만들어 단위·통합 시
 
 ## 템플릿 변경 받기 (core 동기화)
 
-v4.0 에서 v5 로 올릴 때는 [upgrade-v5.md](upgrade-v5.md) 의 순서를 따른다(DB 변경과 켜는 법). v5.0 에서 v6 는 [upgrade-v6.md](upgrade-v6.md). v6.0 에서 v7 은 코드만 합치면 된다. DB·`.env`·설정에서 바꿀 것이 없다.
+v4.0 에서 v5 로 올릴 때는 [upgrade-v5.md](upgrade-v5.md) 의 순서를 따른다(DB 변경과 켜는 법). v5.0 에서 v6 는 [upgrade-v6.md](upgrade-v6.md). v6.0 에서 v7, v7.0 에서 v8 은 코드만 합치면 된다. DB·`.env`·설정에서 바꿀 것이 없다. v8 의 `resource_check` 는 `public.where` 의 숫자 칸에 숫자가 아닌 값을 적은 것도 error 로 알린다.
 
 ```bash
 git fetch upstream

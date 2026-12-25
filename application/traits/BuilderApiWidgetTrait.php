@@ -28,7 +28,7 @@ trait BuilderApiWidgetTrait
 
     /** 날짜 칸·숫자 칸으로 쓸 수 있는 DB 타입 */
     protected array $widgetDateTypes = ['date', 'datetime', 'timestamp'];
-    protected array $widgetNumberTypes = ['tinyint', 'smallint', 'mediumint', 'int', 'bigint', 'decimal', 'float', 'double'];
+    protected array $widgetNumberTypes = WIDGET_NUMBER_TYPES;
 
     public function widgetData_get()
     {
@@ -114,7 +114,8 @@ trait BuilderApiWidgetTrait
     protected function denyWidgetData(string $message, string $param, string $source = ''): void
     {
         if($source !== '') log_message('error', "widgetData '{$source}' : {$param} - {$message}");
-        $this->responseError(['location' => __METHOD__, 'param' => $param, 'msg' => $message], [], RestController::HTTP_BAD_REQUEST);
+        // param 을 배열로 주면 msg 는 errors 에만 남고 카드에는 기본 안내가 나온다 (responseError)
+        $this->responseError(['location' => __METHOD__, 'param' => ['setting' => $param], 'msg' => $message], [], RestController::HTTP_BAD_REQUEST);
     }
 
     /** 목록과 같은 행 조건 */
@@ -140,6 +141,9 @@ trait BuilderApiWidgetTrait
     {
         $where = $settings['where'] ?? [];
         foreach (array_keys($where) as $field) $this->checkWidgetColumn("where.{$field}", (string)$field);
+        if(count($where)) foreach (get_widget_where_type_errors($where, $this->db->field_data($this->Model->table)) as $param => $message) {
+            $this->denyWidgetData($message, $param, (string)$this->input->get('source'));
+        }
         return $where;
     }
 

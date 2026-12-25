@@ -280,7 +280,8 @@ class Cli extends Common
                 $this->load->database();
                 $this->db->db_debug = false;
                 $this->load->model($model);
-                $columns = array_intersect($this->{$model}->getRequestColumnList(), $this->db->list_fields($this->{$model}->table) ?: []);
+                $types = $this->db->field_data($this->{$model}->table) ?: [];
+                $columns = array_intersect($this->{$model}->getRequestColumnList(), array_column($types, 'name'));
                 if(!$columns) throw new RuntimeException('no table or no database');
             } catch (Throwable $e) {
                 $issues[] = ['level' => 'warning', 'config' => 'route_config', 'path' => $path, 'message' => 'column check skipped: '.$e->getMessage()];
@@ -289,6 +290,7 @@ class Cli extends Common
             foreach (array_keys($settings['where']) as $field) {
                 if(!in_array((string)$field, $columns, true)) $issues[] = ['level' => 'error', 'config' => 'route_config', 'path' => "{$path}.{$field}", 'message' => "'{$field}' is not a column of {$model}"];
             }
+            foreach (get_widget_where_type_errors($settings['where'], $types) as $name => $message) $issues[] = ['level' => 'error', 'config' => 'route_config', 'path' => "{$class}.methods.{$method}.widgets[{$index}].settings.{$name}", 'message' => $message];
         }
         return $issues;
     }
@@ -331,6 +333,7 @@ class Cli extends Common
                 foreach (array_merge($section['fields'], array_keys($section['where'] ?? [])) as $field) {
                     if(!count($errors) && !in_array($field, $columns, true)) $errors[$field] = "'{$field}' is not in the table of {$section['model']}";
                 }
+                if(!count($errors)) $errors = get_widget_where_type_errors($section['where'] ?? [], $this->db->field_data($this->{$section['model']}->table) ?: []);
                 if(isset($section['has'])) {
                     $child = $this->config->item('public_'.builder_config_name($section['has']['resource']).'_config');
                     if(!is_array($child) || count(Public_reader::getSectionErrors($child))) $errors['has.resource'] = "'{$section['has']['resource']}' is not public";

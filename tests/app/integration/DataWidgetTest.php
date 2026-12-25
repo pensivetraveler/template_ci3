@@ -62,6 +62,8 @@ class DataWidgetTest extends ApiTestCase
                 $widget('l-all', 'list', ['resource' => self::ITEM]),
                 $widget('l-two', 'list', ['resource' => self::ITEM, 'fields' => ['open_yn', 'subject']]),
                 $widget('l-one', 'list', ['resource' => self::ITEM, 'fields' => ['open_yn'], 'isRowNumber' => false]),
+                // 옆 폼을 끈 목록도 열은 적은 폼 설정에서 읽는다
+                $widget('l-form', 'list', ['resource' => self::ITEM, 'formConfig' => self::MADE, 'formExist' => false, 'fields' => ['view_count']]),
                 // 설정이 틀린 것
                 $widget('bad-sum', 'chart', $chart + ['group' => 'open_yn', 'aggregate' => 'sum', 'field' => 'subject']),
                 $widget('bad-col', 'chart', $chart + ['group' => 'nothing']),
@@ -77,6 +79,8 @@ class DataWidgetTest extends ApiTestCase
                 $widget('bad-where-mail', 'stat', ['resource' => self::ITEM, 'where' => ['email' => 'a@b.c']]),
                 $widget('bad-where-sql', 'stat', ['resource' => self::ITEM, 'where' => ['open_yn =' => 'Y']]),
                 $widget('bad-where-none', 'stat', ['resource' => self::ITEM, 'where' => ['open_yn' => []]]),
+                $widget('bad-where-num', 'stat', ['resource' => self::ITEM, 'where' => ['view_count' => [10, '']]]),
+                $widget('bad-where-word', 'chart', $chart + ['group' => 'open_yn', 'where' => ['view_count' => 'abc']]),
                 $widget('made', 'chart', ['resource' => self::MADE] + $chart + ['group' => 'open_yn']),
             ]]],
         ]]);
@@ -88,7 +92,7 @@ class DataWidgetTest extends ApiTestCase
                 ],
                 // API 의 권한 검사는 nav 설정의 메뉴를 본다
                 'nav' => ['title' => 'Demo', 'icon' => 'ri-code-box-line', 'class' => $class],
-                'form' => $form,
+                'form' => $class === self::MADE ? array_merge($form, [['field' => 'view_count', 'label' => 'Views', 'form' => true, 'list' => true]]) : $form,
             ]);
             self::writeDemo('controllers/api/'.ucfirst($class).'.php', '<?php
 require_once __DIR__."/Common.php";
@@ -250,8 +254,10 @@ class '.ucfirst($class).' extends Common
         $lines = array_values(preg_grep('/^error .*settings\.where/', $output));
         $this->assertSame(1, $code);
         // 없는 칸이면서 감추는 칸(email)은 둘 다 알린다
-        $this->assertCount(5, $lines, implode("\n", $lines));
+        $this->assertCount(7, $lines, implode("\n", $lines));
         $this->assertStringContainsString("settings.where.nothing: 'nothing' is not a column of Model_Article", implode("\n", $lines));
+        $this->assertCount(2, preg_grep("/settings\.where\.view_count: 'view_count' is a number column/", $lines), implode("\n", $lines));
+        $this->assertSame([], preg_grep('/settings\.fields/', $output), '검사기와 화면이 같은 폼 설정에서 열을 읽는다');
         $this->assertStringContainsString("settings.where.email: 'email' looks like personal or secret data", implode("\n", $lines));
     }
 
@@ -315,10 +321,13 @@ class '.ucfirst($class).' extends Common
         $client = $this->client();
         foreach (['bad-sum' => 'type varchar', 'bad-col' => 'is not a column', 'bad-pin' => 'cannot be shown', 'bad-date' => 'type varchar', 'bad-api' => 'cannot be shown',
             'bad-stat-sum' => 'type varchar', 'bad-stat-pin' => 'cannot be shown', 'bad-stat-date' => 'type varchar', 'bad-stat-unit' => 'required with unit',
-            'bad-where-col' => 'is not a column', 'bad-where-pin' => 'cannot be shown', 'bad-where-mail' => 'cannot be a condition', 'bad-where-sql' => 'must be {column', 'bad-where-none' => 'must be {column'] as $widget => $message) {
+            'bad-where-col' => 'is not a column', 'bad-where-pin' => 'cannot be shown', 'bad-where-mail' => 'cannot be a condition', 'bad-where-sql' => 'must be {column', 'bad-where-none' => 'must be {column',
+            'bad-where-num' => 'is a number column', 'bad-where-word' => 'is a number column'] as $widget => $message) {
             $response = $this->get($client, $widget, $widget === 'bad-date' ? self::FEBRUARY : []);
             $this->assertSame(400, $response->status, $widget);
             $this->assertStringContainsString($message, $response->body, $widget);
+            // 카드에는 답의 msg 가 보인다. 칸 이름과 DB 타입이 적힌 개발자용 글은 errors 에만
+            $this->assertStringNotContainsString($message, (string)$response->json['msg'], $widget);
         }
         $response = $this->get($client, 'made', [], self::MADE);
         $this->assertSame(400, $response->status);
@@ -378,6 +387,7 @@ class '.ucfirst($class).' extends Common
             return array_map(function (array $column): string { return in_array($column['type'], ['row_num', 'actions'], true) ? $column['type'] : $column['field']; }, $widgets[$id]['LIST_COLUMNS']);
         };
         $this->assertSame([['row_num', 'subject', 'open_yn', 'actions'], ['row_num', 'open_yn', 'subject', 'actions'], ['open_yn', 'actions']], [$columns('l-all'), $columns('l-two'), $columns('l-one')]);
+        $this->assertSame(['row_num', 'view_count', 'actions'], $columns('l-form'));
         // 표의 머리글 수는 LIST_COLUMNS + 반응형 열 하나 (다르면 목록이 그려지지 않는다)
         foreach (['l-all' => 5, 'l-two' => 5, 'l-one' => 3] as $id => $count) {
             preg_match('/data-widget="'.$id.'".*?<\/table>/s', $body, $table);

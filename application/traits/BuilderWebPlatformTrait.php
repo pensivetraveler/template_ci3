@@ -24,9 +24,11 @@ trait BuilderWebPlatformTrait
         if($this->fragment === null) $this->setJSVariables();
     }
 
-    /** 이 화면을 가리키는 메뉴의 title. 뷰가 왼쪽 메뉴처럼 __('nav.'…) 로 읽는다. 그 메뉴가 없으면 기준 화면의 메뉴, 저장된 메뉴에 아직 없으면 설정의 메뉴, 그것도 없으면 클래스 이름 */
+    /** 이 화면을 가리키는 메뉴의 title. 시스템 관리자가 아니면 화면을 열게 한 메뉴(currentMenu)다 — 볼 수 없는 메뉴의 이름을 보이지 않는다. 뷰가 왼쪽 메뉴처럼 __('nav.'…) 로 읽는다. 그 메뉴가 없으면 기준 화면의 메뉴, 저장된 메뉴에 아직 없으면 설정의 메뉴, 그것도 없으면 클래스 이름 */
     protected function getMenuTitle(): string
     {
+        if($this->isLoggedIn && !$this->isSystemAdmin && ($this->currentMenu['title'] ?? '') !== '') return $this->currentMenu['title'];
+
         $class = $this->router->class;
         $baseMethod = $this->routeConfig['properties']['baseMethod'];
         $method = $this->router->method === 'index' ? $baseMethod : $this->router->method;

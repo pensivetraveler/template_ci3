@@ -354,6 +354,8 @@ class Common extends MY_Builder_WEB
         $properties = &$this->methodConfig['properties'];
         if(!is_auth_avaliable('create', $this->pageAuth) && !is_auth_avaliable('update', $this->pageAuth)) {
             $properties['formExist'] = false;
+            // 목록의 열은 계속 이 폼 설정에서 읽는다 (getListColumns)
+            $properties['listFormConfig'] ??= $properties['formConfig'];
             $properties['formConfig'] = '';
         }
         if(!$this->canOpen($this->router->class, 'view')) {
