@@ -29,7 +29,7 @@
 | 초안을 그리는 길 | 화면·fragment 는 파일 설정만 그린다. 파일에 없는 블록의 fragment 는 404 [확인] | V2 |
 | 편집용 표시 | 요소에 `data-widget` 은 있지만 그릴 것이 없는 블록(주소가 빈 이미지)은 HTML 이 없어 고를 자리도 없다 [확인: `block_image.php`] | V2 |
 | `controls` | 정의에 적은 파일이 없고 읽는 코드도 없다. 블록·prop 이름도 영문뿐이다 [확인] | V4 (끝남) |
-| `version` | 모두 1 이고 읽는 코드가 없다 [확인] | V9, 3-8 |
+| `version` | 모두 1 이다. 초안과 게시 값에 적지만 견주는 코드는 없다 [확인] | V11, 3-8 |
 | 덮어쓰기 층이 너무 좁다 | `isOverridable()` 이 이름이 `ref` 로 끝나는 키를 모두 막아 `url_ref` 인 **이미지 `src`·버튼 `url`** 을 못 바꾼다. 목록 타입인 **카드 `items`** 도 막힌다. 고객사가 "이미지만 바꾸기"도 지금은 안 된다 [확인: `Resource_checker.php:220-226`] | V10 |
 | 새 화면 | 설정과 컨트롤러 파일이 둘 다 있어야 열린다(v5 W2). 브라우저에서 만든 초안만으로는 주소가 없다 [확인] | V8 (끝남) |
 | 파일 다시 쓰기 | `Resource_converter::exportValue()` 는 배열 전체를 새로 쓴다. 파일의 주석·빈 줄·한 줄 배치가 사라진다. 요소 위치를 찾는 `findArrayElement()` 는 `$config['…'] = …;` 문장용이라 `return [...]` 에는 그대로 못 쓴다 [확인] | W25 |
@@ -218,7 +218,7 @@ CREATE TABLE `tbl_page_publish` (
 - 권한·데이터 출처(`access`·`public`·`resource`·`bind`)는 어느 단계에서도 고객사가 못 바꾼다.
 - `url_ref` 는 다른 설정을 가리키는 값이 아니라 주소의 모양 검사다. `isOverridable()` 이 이것만 예외로 받게 하고 `src`·`url`·`link`·`items` 에 `overridable` 을 적는다. `items` 는 목록을 통째로 한 값으로 본다.
 - **게시한 값의 모양**: `{widgets: {"a5k1t9w": {"title": {"value": "우리 회사", "base": "소개"}}}}`. `base` 는 고칠 때의 파일 값이다. 공급자(`Resource_override_provider`)가 `value` 만 꺼내 지금 층에 준다. 층의 모양은 바뀌지 않는다.
-- 덮어쓰기는 요청마다 읽히므로 그 화면 하나의 행만 읽는다. 지금 인터페이스는 플랫폼 전부를 달라고 하므로 연 화면의 이름을 넘기는 방법을 V9 에서 정한다. 다른 화면의 블록을 가리키는 경우(`block.modal-trigger` 등)를 함께 본다.
+- 덮어쓰기는 요청마다 읽히므로 그 화면 하나의 행만 읽는다. 화면을 안 뒤에 그 화면의 값만 가진 공급자를 층에 준다(9장 V9). 다른 화면의 블록을 가리키는 설정은 파일 값을 본다.
 
 **파일이 바뀌었을 때** (6장 1). 값 하나하나로 본다.
 
@@ -281,8 +281,9 @@ CREATE TABLE `tbl_page_publish` (
 
 | 자리 | 주소 |
 |---|---|
-| 틀 | `/admin/pageEditor` (`PAGE_EDITOR` 가 비면 404. `file` 이면 시스템 관리자만) |
+| 틀 | `/admin/pageEditor` (`PAGE_EDITOR` 가 비면 404. `file` 이면 시스템 관리자만, `publish` 면 메뉴 권한) |
 | 초안 API | web 화면은 `/api/pageDrafts`, 관리자 화면(v8)은 `/admin/api/pageDrafts`. 컨트롤러는 하나 |
+| 게시 API | `/api/pagePublishes` (`publish` 에서만, V9) |
 | 미리보기 | `/{화면}?draft={번호}`, `/{class}/fragment/{method}/{id}?draft={번호}` |
 
 `/api/*` 는 보통 `public` 이나 `member` 로 열지만, `member` 는 비로그인에 401 을 준다. 편집 권한이 없으면 모두 같은 404 여야 하므로 초안 API 는 `auth none` 으로 두고 컨트롤러가 가장 먼저 `canEditPage()` 를 본다(V1). 미리보기·API·게시가 모두 이 함수 하나를 쓴다.
@@ -330,7 +331,7 @@ CREATE TABLE `tbl_page_publish` (
 | V7 | 끌어 놓기(트리·블록 패널 → 트리·미리보기). 토큰·메뉴·바닥글 편집 화면 | V4 | L | 끌기와 키보드의 결과가 같음. 계산하는 `web_nav_config` 는 보기만 (끝남, 9장 V7a·V7b) | – |
 | V8 | `page_apply {초안}`(이미지 복사 포함), `page_create` | W25, V3 | M | 이름·경로 거부, 중간 실패 뒤 원래 파일, 운영에서 거부 (끝남, 9장) | **예** |
 | **고객사 (v5 태그 뒤)** | | | | | |
-| V9 | `tbl_page_publish`, 덮어쓰기 공급자, 게시·이력·되돌리기, 편집 메뉴 권한 | V6 | L | 게시 전에는 방문자 화면이 그대로. 게시 표가 비면 지금과 같은 HTML. 권한 없는 게시 거부 | **예** |
+| V9 | `tbl_page_publish`, 덮어쓰기 공급자, 게시·이력·되돌리기, 편집 메뉴 권한 | V6 | L | 게시 전에는 방문자 화면이 그대로. 게시 표가 비면 지금과 같은 HTML. 권한 없는 게시 거부 (끝남, 9장) | **예** |
 | V10 | `overridable` 넓히기(이미지·링크·카드 항목), `lock`, 고객사용 간단한 패널 | V9 | M | 막힌 키를 API 로 직접 보내도 거부 | **예** |
 | V11 | 파일이 바뀌었을 때의 알림과 고르기, `page_overrides` | V9 | M | 3-6 의 표 전부 | – |
 | V12 | 순서·숨기기 덮어쓰기 (6장 2 에서 B 를 고르면) | V11 | M | 파일에 블록이 늘고 줄 때의 순서 | – |
@@ -385,7 +386,7 @@ CREATE TABLE `tbl_page_publish` (
 | 자리 | 내용 |
 |---|---|
 | `tbl_page_draft` | 3-4 의 모양. `docs/schema/schema.sql`, `docs/migrations/2026-12-24-page-draft.sql` |
-| `page_editor_mode()` (`common_helper.php`) | `.env` 의 `PAGE_EDITOR` 가 `file` 이고 운영이 아니면 `'file'`, 나머지는 모두 `''`. `publish` 는 V9 까지 닫힘 |
+| `page_editor_mode()` (`common_helper.php`) | `.env` 의 `PAGE_EDITOR` 가 `file` 이고 운영이 아니면 `'file'`, 나머지는 모두 `''`. `publish` 는 V9 에서 열었다 |
 | `canEditPage($platform, $class, $method)` (`BuilderCommonTrait`) | 화면과 API 가 함께 쓴다. `file` 에서는 `web` 만, 지금 토큰인 세션의 `USR000` 만. 등급·삭제·탈퇴는 DB 에서 다시 본다 |
 | `libraries/Page_draft.php` | 초안의 거절·정리·검사·해시·JSON. DB 와 권한은 모른다 |
 | `controllers/api/PageDrafts.php`, `Model_Page_Draft` | 아래 API |
@@ -767,3 +768,67 @@ image: {
 - 게시한 값은 `/public/uploads/pageImages/` 의 주소를 그대로 써도 된다(그 서버에 있다). 다만 게시한 값을 개발 쪽 파일로 가져오면 다른 서버의 이미지라 `page_apply` 가 멈춘다.
 - 올린 이미지를 치우는 일을 만들면 초안과 게시한 값이 쓰는 것을 남겨야 한다. `page_apply` 도 원본을 읽는다.
 - 설정 파일이 바뀌면 게시한 값의 바탕도 바뀐다. "파일이 이미 같은 값인가"는 `Page_draft::isApplied()` 로 본다.
+
+### V9 고객사 단계: 게시·이력·되돌리기 (빌더-290)
+
+**켜는 차례**
+
+1. DB: `docs/migrations/2026-12-24-page-draft.sql`(아직이면), `2026-12-25-page-publish.sql`. 모두 다시 실행해도 된다.
+2. 코드를 올린다. 여기까지는 방문자 화면도 관리자 메뉴도 그대로다.
+3. 메뉴가 저장된 DB 면 `2026-12-25-page-editor-menu.sql` 을 실행하고 `application/cache/menu_done` 을 지운다.
+4. `.env` 에 `PAGE_EDITOR=publish`. 이때부터 시스템 관리자가 고치고 게시할 수 있다.
+5. 메뉴 권한에서 고객사 담당자의 등급에 "페이지 편집"의 노출을 켠다. 기본 권한이 수정(U)이라 **노출을 켜면 수정도 함께 켜진다.** "기본 권한으로 채우기"도 행이 없는 등급에 이 권한을 준다. 볼 수만 있는 권한은 없다. `CACHING_MENU=true` 여야 한다(아니면 시스템 관리자만).
+
+멈추기: 고치는 것만 막으려면 메뉴 권한을 끈다. `PAGE_EDITOR` 를 비우면 **게시한 값도 화면에서 사라지고** 파일 값이 나온다(행은 남아 다시 켜면 돌아온다). 게시한 뒤에는 `.env` 를 옮기거나 새로 만들 때 이 값을 빠뜨리지 않는다.
+
+**한 것**
+
+| 자리 | 내용 |
+|---|---|
+| `page_editor_mode()` | `publish` 를 모든 환경에서 받는다. `file` 은 그대로 운영에서 닫힌다 |
+| `canEditPage()` → `hasPageEditorAuth()` (`BuilderCommonTrait`), `Model_Menu_Auth::canUpdate()` | 관리자 화면에 들어갈 수 있는 등급 + 지금 토큰인 세션 + 메뉴 "페이지 편집"이 보이고 U 가 켜짐. 표를 바로 읽으므로 권한을 끄면 다음 요청부터 듣는다 |
+| `canEditScreen()` | `access` 에 등급을 적은 화면은 그 등급과 시스템 관리자만. 목록·API·미리보기가 함께 본다 |
+| `tbl_page_publish`, `Model_Page_Publish` | 3-4 의 모양. 더하는 함수만 있다 |
+| `libraries/Page_publish.php` | 화면 ↔ 덮어쓰기: 파일과 다른 값만 뽑기, 바꿀 수 없는 것 거절, 덮기, `doc` 읽고 쓰기 |
+| `Resource_loader::overrideWidget()` | 층이 블록 하나에 덮는 규칙. 그리기·저장·미리보기가 같은 것을 쓴다 |
+| `BuilderWebDraftTrait::applyPublished()` | 방문자 화면과 fragment. 블록이 있는 화면마다 쿼리 하나 |
+| `/api/pageDrafts` | 저장하는 값이 `{화면 세 키, versions, overrides}`. 응답에 `published_id`·`published_dt`·`is_other_stage` |
+| `/api/pagePublishes` (`PagePublishes`) | GET 이력(20개씩, `before`), POST 게시, PUT 되돌리기 |
+| 관리자 메뉴 "페이지 편집" | `publish` 에서만 설정(`admin_nav_config`)에 있다. `admin/Common::setupPlatformMenu()` 가 편집할 수 없는 사람에게서 뺀다 |
+| `js/editor/EditorPublish.js` | `EditorSite.js` 와 같은 방식으로 `Draft`·`Tree`·`Panel` 을 바꾸고 게시·이력을 더한다. 문구는 `editor_lang` 의 `publish` 묶음 |
+| `PagePublishRuleTest`·`PagePublishTest`, `tests/js/editor-publish.test.js` | 권한 시험은 두 환경에서 모두 돈다 |
+
+**API** (`published_id` 는 편집 화면이 아는 지금 게시의 번호, 없으면 0)
+
+| 요청 | 409 | 422 |
+|---|---|---|
+| `PUT /api/pageDrafts` `{draft_id, row_version, base_hash, published_id, screen}` | `conflict` 남이 초안을 고침, `file_changed` 배포로 파일이 바뀜, `published` 첫 저장 전에 남이 게시함, `other_stage` 개발자 단계의 초안이 있음 | 바꿀 수 없는 것이 다름, 틀린 값 |
+| `POST /api/pagePublishes` `{draft_id, row_version, base_hash, published_id, memo}` | 위와 같음 | 지금 정의로 다시 본 화면의 오류, `same` 지금 게시와 같음 |
+| `PUT /api/pagePublishes` `{publish_id 또는 null, published_id, memo}` | `published` | 이 화면의 번호가 아님, `same` |
+
+**정한 것**
+
+- **브라우저는 화면을 통째로 보내고 서버가 파일과 견준다.** 무엇을 바꿨는지를 브라우저의 말로 받지 않는다. `seo`·구역·블록의 수와 차례·`settings` 밖의 키가 파일과 다르면 조용히 버리지 않고 422 다.
+- **화면은 언제나 지금 파일에서 다시 만든다.** 그래서 `base_hash` 는 덮기 전 파일의 해시이고, 배포한 뒤 열면 초안이 새 파일 위에서 이어진다. 열어 둔 창만 409 로 새로 읽는다.
+- **`base` 는 그 칸을 처음 고칠 때의 파일 값**이다. 파일에 없던 칸이면 `null`. 파일 값으로 돌려 적으면 덮은 것이 없어진다.
+- **파일에서 사라진 블록의 값, 지금 정의에 맞지 않는 값은 그리지 않되 다음 게시에도 그대로 옮긴다.** V11 이 고를 수 있게 지우지 않는다.
+- **비운 칸**은 정의의 `default`, 글이면 `''` 로 적는다. 층은 키를 뺄 수 없다.
+- **순서로 붙은 id(`text-1`)인 블록은 고칠 수 없다**(422). 개발자가 블록을 옮기면 다른 블록에 덮인다. 파일에 `id` 를 적는다.
+- **게시하면 초안은 지운다.** 남기면 되돌린 뒤에 옛 초안에서 이어 고치게 된다. 되돌릴 때 고치던 초안은 남긴다.
+- **이미지 올리기(`/api/pageImages`)와 사이트 공통 모양은 고객사 단계에서 닫혀 있다.** 지금 `src`·`url`·`items` 는 `overridable` 이 아니어서 이미지와 링크 칸, 카드 항목은 V10 전까지 고칠 수 없다. 본문(`html`) 안의 링크는 된다.
+- 개발자 단계의 초안은 `overrides` 가 없어 이어 쓰지 않는다. 버려야 시작할 수 있다. 고객사 단계의 초안은 화면 세 키도 있어 개발자 단계에서 읽힌다.
+
+**열어 보기**: `PREVIEW_PORT=8093 scripts/preview.sh up --editor=publish` → `/preview-login` → `/admin/pageEditor`.
+
+**V10 이 볼 것**
+
+- `overridable` 을 넓히면 패널과 저장이 저절로 따른다(`Resource_checker::isOverridable()` 하나가 정한다). 링크·이미지를 열 때는 `PageEditor` 의 `choices` 와 `PageImages::canEditRequest()` 도 함께 연다. 견본 목록에는 다른 화면의 이름이 보인다.
+- `url` 처럼 비운 값의 뜻이 있는 칸은 `Page_publish::emptyValue()` 를 다시 본다. `items` 는 목록 전체가 값 하나로 덮인다.
+- `lock` 은 `Page_publish::fromScreen()` 의 거절과 `overrideWidget()` 의 그리기 두 곳에 있어야 한다.
+
+**V11 이 볼 것**
+
+- 어긋난 값은 `base` 와 지금 파일 값을 견주면 나온다. 이미 옮겨지고 있는 "그리지 않는 값"은 `Page_publish::decode()` 에는 있고 `merge()` 결과에는 없다. 버리는 길은 아직 없다(처음 디자인으로 되돌리기는 모두 버린다).
+- `versions` 는 적기만 하고 견주지 않는다.
+
+**V13(전체 감사)이 볼 것**: `hasPageEditorAuth()` 와 메뉴 표의 조건, `fromScreen()` 이 놓치는 차이, `applyPublished()` 가 실패할 때 파일 값으로 가는지, 게시 표를 지우거나 고치는 길이 없는지.
