@@ -28,7 +28,7 @@ class Model_Menu extends Model_Common
             ]
         ]);
         return array_map(function ($item) {
-            $item->title = lang('nav.'.$item->title);
+            $item->title = __('nav.'.$item->title);
             return $item;
         }, $list);
     }

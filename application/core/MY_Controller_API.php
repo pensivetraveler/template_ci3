@@ -506,6 +506,10 @@ class MY_Controller_API extends RestController
             return $item;
         }, $errors);
 
+        // 오류 하나를 글로 적어 보냈으면 그 글을 답의 글로도 쓴다. 화면은 422 가 아닌 답에서 msg 만 보인다.
+        // param 이 배열인 것은 개발자용 글(Method Not Allowed 등)이라 errors 에만 둔다
+        if(!is_list_type($error) && is_empty($response, 'code') && !is_array($error['param'] ?? null) && !isset($response['msg'])) $response['msg'] = $error['msg'] ?? null;
+
         if(!is_empty($response, 'code')) $http_code = null;
         $this->response([
             'code' => $response['code'] ?? null,

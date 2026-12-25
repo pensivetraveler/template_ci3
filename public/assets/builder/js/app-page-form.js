@@ -170,7 +170,7 @@ function preparePlugins(form) {
                     if(event.oldIndex === event.newIndex) return;
                     const wrap = event.from;
                     const field = BuilderForm.of(form).fields.find((item) => `${item.id}-list` === wrap.id);
-                    const type = field?.form_attributes?.list_delete || field?.field;
+                    const type = getListFileType(field);
                     const fileIds = [...wrap.querySelectorAll('[data-file-id]')].map((item) => item.getAttribute('data-file-id'));
                     const context = BuilderWidgets.contextOf(form);
                     if(!type || !fileIds.length || !context.KEY) return;
@@ -892,6 +892,12 @@ function setFormListItem(selector, data, field) {
     document.querySelector(selector).innerHTML = html;
 }
 
+/** 파일 목록의 삭제·순서 요청에 보낼 종류. list_delete 의 글자, true 이거나 없으면 칸 이름 */
+function getListFileType(field) {
+    const type = field?.form_attributes?.list_delete;
+    return typeof type === 'string' && type !== '' ? type : field?.field;
+}
+
 function setFormListItemFile(field, item, identifier = '', context = common) {
     const fullItem = escapeHtml(JSON.stringify(item));
     const articleId = item.article_id ?? '';
@@ -908,9 +914,9 @@ function setFormListItemFile(field, item, identifier = '', context = common) {
                         <i class="ri-file-download-line ri-16px align-middle"></i>
                     </button>
         `;
-        if(field.form_attributes.list_delete.length > 0){
+        if(field.form_attributes.list_delete){
             output += `
-                    <button class="btn btn-danger waves-effect p-1 ms-1" type="button" data-action="delete-file" data-file-type="${escapeHtml(field.form_attributes.list_delete)}">
+                    <button class="btn btn-danger waves-effect p-1 ms-1" type="button" data-action="delete-file" data-file-type="${escapeHtml(getListFileType(field))}">
                         <i class="ri-close-line ri-16px align-middle"></i>
                     </button>
             `;
@@ -939,7 +945,7 @@ function setFormListItemThumbnail(field, item, identifier = '', context = common
     const url = context.CURRENT_URI;
     const fullItem = escapeHtml(JSON.stringify(item));
     // 리피터 안에서는 줄을 지워 이미지를 뺀다 (deleteRepeater)
-    const button = field.group_attributes?.group_repeater ? '' : `<button class="btn btn-danger waves-effect p-1" type="button" data-action="delete-file" data-file-type="${escapeHtml(field.form_attributes.list_delete || field.field)}">
+    const button = field.group_attributes?.group_repeater ? '' : `<button class="btn btn-danger waves-effect p-1" type="button" data-action="delete-file" data-file-type="${escapeHtml(getListFileType(field))}">
                     <i class="ri-close-line ri-16px align-middle"></i>
                 </button>`;
     return `
