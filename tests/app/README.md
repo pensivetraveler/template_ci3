@@ -32,5 +32,6 @@ scripts/test.sh development --filter testCompanyCrud
 - `tests/app/unit/`: CI 없이 도는 함수.
 - `tests/app/integration/`: `ApiTestCase` 를 상속해 HTTP 로 확인한다. `makeUser()`, `login()`, `systemAdmin()`, `grant()` 를 쓴다.
 - 요청별 환경 변수는 `$client->request(..., $env)` 로 넘긴다 (`['SIGNUP_USER_CD' => 'USR003']`).
+- `tests/app/js/`: 화면 스크립트의 함수만 꺼내 Node 로 확인한다. `npm run test:js` 로 따로 돌린다(`scripts/test.sh` 에는 들어 있지 않다).
 - 브라우저 동작(JS)은 검사하지 못한다. 화면 버그는 따로 확인한다.
 - 마이그레이션으로 DB 를 바꾸면 `schema.sql` 도 같이 고쳐야 시험에 반영된다.

@@ -142,6 +142,8 @@
 | array `['line'=>..., 'replace'=>..., 'icon'=>..., 'icon_size'=>...]` | `line` 번역 후 `%` 가 있으면 `vsprintf(line, (array)replace)`. `icon` 이 있으면 앞에 아이콘(`icon_size` 크기) |
 | `form_attributes.sample_file` 있음 | 문구 뒤에 `(Sample)` 다운로드 링크 추가 |
 
+`form_text` 와 `label`, `help_block.text`, 언어 파일의 문구는 **HTML 그대로** 나간다(`<br>`, 링크를 쓸 수 있다). 개발자가 적는 글만 넣고, DB 값이나 회원이 쓴 글자를 컨트롤러에서 넣을 때(`replace` 포함)는 `html_escape()` 를 거친다.
+
 JS 는 `[max]` 속성이 있는 input/textarea 의 입력 길이를 `max` 로 자르고 형제 `.form-text` 에 경고를 덮어쓴다(`app-page-form-event.js` 의 `input, textarea` input 핸들러).
 
 ---
@@ -251,7 +253,10 @@ JS 가 직접 읽는 attributes:
 
 ### 5-2. `form_attributes` → `data-*`
 
-변환 규칙(`get_admin_form_attributes()`): 키의 `_` → `-` 후 `data-` 접두사, `false` → `0`, `true` → `1`, 배열 → JSON(쌍따옴표를 `'` 로 치환). hidden/readonly 항목은 `detect_changed` 가 `0` 으로 강제된다.
+변환 규칙(`get_admin_form_attributes()`): 키의 `_` → `-` 후 `data-` 접두사, `false` → `0`, `true` → `1`, 배열 → JSON. hidden/readonly 항목은 `detect_changed` 가 `0` 으로 강제된다.
+
+- 값의 따옴표는 그대로 화면에 전달된다(전에는 `"` 를 `'` 로 바꿨다). 배열 값은 JS 에서 `JSON.parse(node.dataset.xxx)` 로 읽는다. jQuery `.data()` 는 JSON 문자열을 객체로 바꿔 돌려주니 주의한다.
+- 속성 값은 `form_*` 헬퍼가 모두 이스케이프한다(`MY_form_helper.php` `_parse_form_attributes()`·`_attributes_to_string()`). 설정에 `"` 를 그냥 적으면 되고, 이미 `&quot;`·`&amp;` 로 적은 값은 두 번 바꾸지 않는다. `form_attributes` 의 배열 안 글자만은 적은 그대로(`&amp;` 도 글자로) 전달된다.
 
 `common.FORM_DATA` 의 `form_attributes` 는 **변환 전 원본 객체**라서 JS 는 `field.form_attributes.xxx` 와 `data-xxx` 두 경로로 읽는다.
 
@@ -278,12 +283,12 @@ JS 가 직접 읽는 attributes:
 | `max_file_uploads` / `onchange_upload` / `onchange_preview` | - | - | 읽는 코드 없음 | **미구현** |
 | `form_validation` | `data-form-validation` | `true` | `false` 면 FormValidation 필드에서 제외 (`reformatFormData()`) | 구현 |
 | `show_if_field` / `show_if_value` | `data-show-if-field` / `data-show-if-value` | - | 이 필드 값이 `show_if_value` 와 같을 때만 `show_if_field` 필드의 unit 표시(초기 숨김) (`preparePlugins()`, `applyFrmValuesByCategory()`, `app-page-form-event.js` `[data-show-if-field]` change 핸들러) | 구현 |
-| `change_after` | `data-change-after` | - | `{callback, params}`. **select2 에서만** change 시 `window[callback](node, params)` (`initSelect2()`). 제공 콜백: `onChangeTrigger`, `onChangeTriggerSelect`(옵션 재조회), `onChangeTriggerAPIParams` | 구현 |
+| `change_after` | `data-change-after` | - | `{callback, params}`. select2·selectpicker 의 값이 바뀔 때 `window[callback](node, params)` (`initSelect2()`, `initSelectpicker()`). 값은 `parseChangeAfter()` 가 읽으며, 직접 적은 예전 형식 `data-change-after="{'callback':'fn'}"` 도 읽는다. 제공 콜백: `onChangeTrigger`, `onChangeTriggerSelect`(옵션 재조회), `onChangeTriggerAPIParams` | 구현 |
 | `set_default_first` | `data-set-default-first` | - | 첫 옵션을 default 로. reset 대상에서 제외, 옵션 재구성 시 첫 값 선택 (`get_admin_form_attributes()`, `resetFrmInputs()`, `prepareSelectOptions()`) | 구현 |
 | `option_stack` | `data-option-stack` | `'horizon'` | 체크박스/라디오 배치. `vertical` 이면 세로, 그 외 가로 (`get_admin_form_choice()`). **주의** — `option_attributes` 의 기본값 `option_stack='vertical'` 은 쓰이지 않음 | 구현 |
 | `wrap_with_border` | `data-wrap-with-border` | `false` | 선택지 래퍼에 테두리 (`get_admin_form_choice()`) | 구현 |
 | `unit` | `data-unit` | - | `number/unit` 단위 텍스트 (`get_form_input_by_type()`, `get_side_form_input_adds()`) | 구현 |
-| `sample_file` | `data-sample-file` | - | form_text 뒤 샘플 다운로드 링크 (`get_admin_form_text()`) | 구현 |
+| `sample_file` | `data-sample-file` | - | form_text 뒤 샘플 다운로드 링크 (`get_sample_file_link()`). 상대 경로는 `site_url()`, 바깥 주소는 http(s) 만(그 외 스킴은 `#`) | 구현 |
 | `check_delete` | `data-check-delete` | - | API 고유값 중복검사 시 삭제 데이터 포함 여부 (`checkUniqueExist()`) | 구현 |
 | `form_field` | `data-form-field` | 자동 | `readyFrmInputs()` 의 default 키, `onChangeTrigger*` 대상 탐색 | 자동 |
 | `group_name` / `group_field` / `group_key` / `group_view` | `data-group-*` | 자동(그룹) | 리피터 id 재작성(`preparePlugins()`), `deleteRepeater()` 데이터 키, `findAddress()` 입력 탐색 | 자동 |

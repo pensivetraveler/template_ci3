@@ -259,12 +259,12 @@ function get_help_block_html($data = []) {
 
     $selector = $data['tag']??'span';
 
-    // attr
+    // attr: 값의 따옴표·점·# 이 선택자 문법으로 읽히지 않게 선택자에 넣지 않고 여는 태그에 바로 붙인다
+    $attr = '';
     if(!is_empty($data, 'attr')) {
-        $attr = '';
         foreach ($data['attr'] as $key => $val) {
             if($key === 'id' || $key === 'class') continue;
-            $attr .= '['.$key.'="'.$val.'"]';
+            $attr .= ' '.$key.($val ? '="'.html_escape($val, FALSE).'"' : '');
         }
 
         // id
@@ -277,10 +277,12 @@ function get_help_block_html($data = []) {
         ], explode(' ', $data['attr']['class']??'')));
         if($class) $class = '.'.$class;
 
-        $selector = $selector.$id.$class.$attr;
+        $selector = $selector.$id.$class;
     }
 
-    return convert_selector_to_html($selector, true, $data['text']);
+    // text 는 개발자가 적은 HTML 그대로 낸다
+    $html = convert_selector_to_html($selector, true, $data['text']);
+    return substr_replace($html, $attr, strpos($html, '>'), 0);
 }
 
 if ( ! function_exists('escstr'))

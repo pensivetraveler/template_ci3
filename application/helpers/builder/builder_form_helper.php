@@ -184,7 +184,7 @@ function get_admin_form_text($data, $add_class = array(), $attributes = array())
 
     if(isset($data['form_attributes'])){
         if(!is_empty($data['form_attributes'], 'sample_file')) {
-            $line .= '('.anchor($data['form_attributes']['sample_file'], 'Sample', ['download' => 'sample']).')';
+            $line .= '('.get_sample_file_link($data['form_attributes']['sample_file']).')';
         }
     }
 
@@ -197,6 +197,19 @@ function get_admin_form_text($data, $add_class = array(), $attributes = array())
     $default['class'] = implode(' ', $default['class']);
 
     return '<div '._parse_form_attributes($attributes, $default).'>'.$line.'</div>';
+}
+
+/**
+ * form_attributes.sample_file 다운로드 링크. 주소 규칙은 anchor() 와 같고(상대 경로는 site_url), 바깥 주소는 http(s) 만 연다
+ */
+function get_sample_file_link($file): string
+{
+    if(is_string($file) && preg_match('#^(\w+:)?//#', $file)) {
+        $url = preg_match('#^(https?:)?//#i', $file) ? $file : '#';
+    }else{
+        $url = site_url($file);
+    }
+    return '<a href="'.html_escape($url, FALSE).'" download="sample">Sample</a>';
 }
 
 function get_admin_form_list_item($item, $formType, $below = true, $disk = false, $label = false): string
@@ -308,9 +321,8 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
     foreach ($item['form_attributes'] as $key=>$val) {
         if($val === false) $val = 0;
         $key = 'data-'.str_replace('_', '-', $key);
-        if(is_array($val)) $val = json_encode($val, JSON_UNESCAPED_UNICODE);
-        $val = str_replace('"', '\'', $val);
-        $item['attributes'][$key] = $val;
+        // 배열은 JSON 그대로 (전에는 " 를 ' 로 바꿔, 값에 따옴표가 있으면 화면이 읽지 못했다. 화면은 예전 ' 형식도 읽는다: parseChangeAfter)
+        $item['attributes'][$key] = is_array($val) ? html_escape(json_encode($val, JSON_UNESCAPED_UNICODE)) : (string)$val;
     }
 
     // 옵션을 브라우저에서 채우는 방식(option_type api·script)과 옵션 콜백(onload·onchange·render) → data-option-* (app-page-form.js loadOptionSources)
