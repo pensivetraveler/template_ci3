@@ -3,7 +3,7 @@ use PHPUnit\Framework\TestCase;
 
 require_once APPPATH.'traits/BuilderApiCrudTrait.php';
 if (!class_exists('RestController')) {
-    class RestController { const HTTP_BAD_REQUEST = 400; }
+    class RestController { const HTTP_BAD_REQUEST = 400; const HTTP_UNPROCESSABLE_ENTITY = 422; }
 }
 
 /**
