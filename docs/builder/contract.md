@@ -147,7 +147,7 @@ PHP 코드를 읽지 않고 같은 결과를 내는 데 필요한 것만 적는�
 |---|---|---|---|
 | `same_config` | error | 같은 설정에 없는 칸 | |
 | `config_ref` | error | 없는 설정 | |
-| `method_ref` | error | 없는 메서드 | |
+| `method_ref` | error·warning | 없는 메서드. `properties.allows` 의 항목이면 warning | |
 | `route_ref` | error | 없는 클래스 | |
 | `route_method_ref` | error | 메뉴의 클래스에 없는 메서드 | 메뉴 항목의 `method` |
 | `token_ref` | error | 없는 토큰. 색 코드도 받지 않는다 | |
