@@ -1,6 +1,8 @@
 <?php
 defined('BASEPATH') OR exit('No direct script access allowed');
 
+require_once APPPATH.'libraries/Public_reader.php';
+
 /** 데이터 API(widgetData)를 쓰는 블록과 그 settings 중 칸 이름을 적는 키 */
 const WIDGET_DATA_FIELDS = [
     'block.calendar' => ['start', 'end', 'title_field', 'color'],
@@ -154,6 +156,13 @@ function get_widget_data_errors(string $component, array $settings): array
             $errors['colors'] = 'colours must be one of: '.implode(', ', WIDGET_CALENDAR_COLORS);
         }
         return $errors;
+    }
+
+    // 세는 행의 조건. 비밀 칸은 숫자가 있고 없음만으로도 값을 알 수 있다
+    $where = $settings['where'] ?? [];
+    $errors += Public_reader::getWhereErrors($where);
+    foreach (is_array($where) ? array_keys($where) : [] as $field) {
+        if(Public_reader::isClosedField((string)$field) || in_array(strtolower((string)$field), WIDGET_DATA_DENIED_FIELDS, true)) $errors["where.{$field}"] = "'{$field}' looks like personal or secret data and cannot be a condition";
     }
 
     $icon = $settings['icon'] ?? '';

@@ -346,12 +346,13 @@ password|email|passwd|token|secret|api_?key
 | `data_required` | error | 달력의 `start`·`title_field`, 차트의 `type`·`group` 이 없거나 비었다 | |
 | `data_denied_field` | error | `names.denied_data_fields` 의 칸. 대소문자를 가리지 않는다 | |
 | `data_api` | error | `api` 가 `^[A-Za-z][A-Za-z0-9_]*$` 가 아니다 | `api` |
+| `data_where` | error | 차트·통계 카드의 `where` 가 `public_where` 의 모양이 아니다, 칸이 `public_closed_field` 나 `names.denied_data_fields` 의 것이다. 달력에는 없는 키다 | `where.{칸}` |
 | `data_aggregate` | error | `sum`·`avg` 에 `field` 가 없다, `count`(기본값)에 `field` 가 있다, `donut` 에 `avg` | `field`, 끝은 `aggregate` |
 | `data_unit` | error | `line` 에 `unit` 이 없다, `donut` 에 있다, `block.stat` 의 `unit` 과 `date` 가운데 하나만 있다 | `unit`, `stat` 은 `date` |
 | `data_range` | error | `unit` 이 없으면 `limit` 1~30(`donut` 8), 있으면 `period` 1~92(`day`)·1~36(`month`). 다른 쪽 키는 쓸 수 없다 | `limit`, `period` |
-| `data_field` | warning | 리소스의 폼·목록·상세 설정에 없는 칸. `created_dt`·`updated_dt`·`created_id`·`updated_id`·`use_yn` 과 식별자는 있는 것으로 본다. 세 설정에 칸이 하나도 없으면 보지 않는다 | |
+| `data_field` | warning | 리소스의 폼·목록·상세 설정에 없는 칸. `where` 의 칸은 `where.{칸}` 에 알린다. `created_dt`·`updated_dt`·`created_id`·`updated_id`·`use_yn` 과 식별자는 있는 것으로 본다. 세 설정에 칸이 하나도 없으면 보지 않는다 | |
 
-앞의 세 규칙에 걸리면 뒤의 셋(`data_aggregate`·`data_unit`·`data_range`)은 보지 않는다.
+앞의 네 규칙에 걸리면 뒤의 셋(`data_aggregate`·`data_unit`·`data_range`)은 보지 않는다.
 
 ---
 

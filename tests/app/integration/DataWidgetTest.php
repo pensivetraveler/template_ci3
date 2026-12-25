@@ -49,6 +49,15 @@ class DataWidgetTest extends ApiTestCase
                 $widget('s-day', 'stat', ['resource' => self::ITEM, 'date' => 'created_dt', 'unit' => 'day', 'period' => 3]),
                 $widget('s-none', 'stat', ['resource' => self::ITEM, 'aggregate' => 'avg', 'field' => 'view_count', 'date' => 'updated_dt', 'unit' => 'month', 'period' => 1]),
                 $widget('s-zero', 'stat', ['resource' => self::ITEM, 'aggregate' => 'sum', 'field' => 'view_count', 'date' => 'updated_dt', 'unit' => 'month']),
+                // 조건: 목록이 뺀 행은 조건에 적어도 나오지 않는다
+                $widget('w-one', 'stat', ['resource' => self::ITEM, 'where' => ['open_yn' => 'N']]),
+                $widget('w-many', 'stat', ['resource' => self::ITEM, 'aggregate' => 'sum', 'field' => 'view_count', 'where' => ['parent_id' => [1, 9], 'open_yn' => ['N', 'Y']]]),
+                $widget('w-wide', 'stat', ['resource' => self::ITEM, 'where' => ['board_id' => [self::IN, self::OUT], 'del_yn' => ['Y', 'N'], 'subject' => ['숨김', '걸침', '삭제', '범위 밖']]]),
+                $widget('w-out', 'stat', ['resource' => self::ITEM, 'where' => ['board_id' => self::OUT]]),
+                $widget('w-zero', 'stat', ['resource' => self::ITEM, 'where' => ['subject' => 0]]),
+                $widget('w-quote', 'stat', ['resource' => self::ITEM, 'where' => ['subject' => "x') OR 1=1 -- "]]),
+                $widget('w-day', 'stat', ['resource' => self::ITEM, 'date' => 'created_dt', 'unit' => 'day', 'period' => 3, 'where' => ['open_yn' => 'N']]),
+                $widget('w-chart', 'chart', $chart + ['group' => 'parent_id', 'limit' => 1, 'where' => ['open_yn' => 'Y']]),
                 $widget('list', 'list', ['resource' => 'articles']),
                 // 설정이 틀린 것
                 $widget('bad-sum', 'chart', $chart + ['group' => 'open_yn', 'aggregate' => 'sum', 'field' => 'subject']),
@@ -60,6 +69,11 @@ class DataWidgetTest extends ApiTestCase
                 $widget('bad-stat-pin', 'stat', ['resource' => self::ITEM, 'aggregate' => 'sum', 'field' => 'link']),
                 $widget('bad-stat-date', 'stat', ['resource' => self::ITEM, 'date' => 'subject', 'unit' => 'day']),
                 $widget('bad-stat-unit', 'stat', ['resource' => self::ITEM, 'unit' => 'day']),
+                $widget('bad-where-col', 'stat', ['resource' => self::ITEM, 'where' => ['nothing' => 'x']]),
+                $widget('bad-where-pin', 'stat', ['resource' => self::ITEM, 'where' => ['link' => '1234']]),
+                $widget('bad-where-mail', 'stat', ['resource' => self::ITEM, 'where' => ['email' => 'a@b.c']]),
+                $widget('bad-where-sql', 'stat', ['resource' => self::ITEM, 'where' => ['open_yn =' => 'Y']]),
+                $widget('bad-where-none', 'stat', ['resource' => self::ITEM, 'where' => ['open_yn' => []]]),
                 $widget('made', 'chart', ['resource' => self::MADE] + $chart + ['group' => 'open_yn']),
             ]]],
         ]]);
@@ -210,6 +224,34 @@ class '.ucfirst($class).' extends Common
         $this->assertGreaterThan(8, $this->data($this->systemAdmin(), 's-count')['value'], '범위가 없는 시스템 관리자');
     }
 
+    /** 조건(settings.where)은 목록의 행을 거르기만 한다: 범위 밖·삭제·숨김 행을 적어도 들어오지 않는다 */
+    public function testWhereOnlyNarrows(): void
+    {
+        $client = $this->client();
+        $values = [];
+        foreach (['w-one', 'w-many', 'w-wide', 'w-out', 'w-zero', 'w-quote', 'w-day'] as $widget) $values[$widget] = $this->data($client, $widget)['value'];
+        $this->assertEquals(['w-one' => 1, 'w-many' => 30, 'w-wide' => 1, 'w-out' => 0, 'w-zero' => 0, 'w-quote' => 0, 'w-day' => 0], $values);
+        $this->assertSame(2, $this->data($this->systemAdmin(), 'w-out')['value'], '범위가 없는 시스템 관리자');
+
+        // 나머지(others)도 조건 안에서 센다: 공개 7건 = 부모 2 여섯 + 부모 1 하나
+        $data = $this->data($client, 'w-chart');
+        $this->assertSame([['2' => 6], 1], [$this->points($data), $data['others']]);
+        $this->assertStringNotContainsString('"where"', json_encode($this->open($client)[1]), '조건은 브라우저로 내려가지 않는다');
+        $this->assertSame(400, $this->get($client, 'w-one', ['where' => ['open_yn' => 'Y']])->status);
+    }
+
+    /** 조건의 칸이 표에 없으면 resource_check 가 error 로 알린다 */
+    public function testCheckFindsWrongWhere(): void
+    {
+        exec('cd '.escapeshellarg(FCPATH).' && DB_DATABASE='.escapeshellarg(TestDb::name()).' php index.php module/cli resource_check admin 2>&1', $output, $code);
+        $lines = array_values(preg_grep('/^error .*settings\.where/', $output));
+        $this->assertSame(1, $code);
+        // 없는 칸이면서 감추는 칸(email)은 둘 다 알린다
+        $this->assertCount(5, $lines, implode("\n", $lines));
+        $this->assertStringContainsString("settings.where.nothing: 'nothing' is not a column of Model_Article", implode("\n", $lines));
+        $this->assertStringContainsString("settings.where.email: 'email' looks like personal or secret data", implode("\n", $lines));
+    }
+
     /** 차트는 화면을 열 때마다 불리므로 사용자 로그를 남기지 않고, 레코드를 보이는 달력은 목록처럼 남긴다 */
     public function testOnlyCalendarWritesUserLog(): void
     {
@@ -269,7 +311,8 @@ class '.ucfirst($class).' extends Common
     {
         $client = $this->client();
         foreach (['bad-sum' => 'type varchar', 'bad-col' => 'is not a column', 'bad-pin' => 'cannot be shown', 'bad-date' => 'type varchar', 'bad-api' => 'cannot be shown',
-            'bad-stat-sum' => 'type varchar', 'bad-stat-pin' => 'cannot be shown', 'bad-stat-date' => 'type varchar', 'bad-stat-unit' => 'required with unit'] as $widget => $message) {
+            'bad-stat-sum' => 'type varchar', 'bad-stat-pin' => 'cannot be shown', 'bad-stat-date' => 'type varchar', 'bad-stat-unit' => 'required with unit',
+            'bad-where-col' => 'is not a column', 'bad-where-pin' => 'cannot be shown', 'bad-where-mail' => 'cannot be a condition', 'bad-where-sql' => 'must be {column', 'bad-where-none' => 'must be {column'] as $widget => $message) {
             $response = $this->get($client, $widget, $widget === 'bad-date' ? self::FEBRUARY : []);
             $this->assertSame(400, $response->status, $widget);
             $this->assertStringContainsString($message, $response->body, $widget);

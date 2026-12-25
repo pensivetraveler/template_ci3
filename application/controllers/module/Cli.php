@@ -154,7 +154,7 @@ class Cli extends Common
             if(!in_array(strtolower($class), $controllers, true)) $problem('warning', 'route_config', "{$class}: controllers/{$flag}/".ucfirst($class).".php not found (the page returns 404 until it exists)");
         }
 
-        $issues = array_merge($issues, $this->modelFieldIssues($loader), $this->publicFieldIssues());
+        $issues = array_merge($issues, $this->modelFieldIssues($loader), $this->publicFieldIssues(), $this->widgetWhereIssues($this->config->item('route_config') ?: []));
 
         $errors = array_filter($issues, function ($issue) { return $issue['level'] === 'error'; });
         if($output === 'json') {
@@ -259,6 +259,59 @@ class Cli extends Common
             }
         }
         return $issues;
+    }
+
+    /**
+     * 차트·통계 카드의 조건(settings.where)의 칸이 그 리소스 API 의 주 모델과 표에 있는지. 없으면 숫자 대신 오류가 나오므로 error
+     * @param array $routes [클래스 => route 설정] 가운데 볼 것
+     */
+    protected function widgetWhereIssues(array $routes): array
+    {
+        $issues = [];
+        foreach ($routes as $class => $route) foreach ($route['methods'] ?? [] as $method => $config) foreach (is_array($config['widgets'] ?? null) ? $config['widgets'] : [] as $index => $widget) {
+            $settings = $widget['settings'] ?? [];
+            // 모양이 틀린 것은 Resource_checker 가 알렸다
+            if(!in_array($widget['component'] ?? '', ['block.chart', 'block.stat'], true) || empty($settings['where']) || count(Public_reader::getWhereErrors($settings['where']))) continue;
+            $path = "{$class}.methods.{$method}.widgets[{$index}].settings.where";
+            $resource = ($settings['resource'] ?? '') ?: (string)$class;
+            $model = $this->findApiModel(($settings['api'] ?? '') ?: $resource);
+            try {
+                if($model === '') throw new RuntimeException("no API controller with a main model for '{$resource}'");
+                $this->load->database();
+                $this->db->db_debug = false;
+                $this->load->model($model);
+                $columns = array_intersect($this->{$model}->getRequestColumnList(), $this->db->list_fields($this->{$model}->table) ?: []);
+                if(!$columns) throw new RuntimeException('no table or no database');
+            } catch (Throwable $e) {
+                $issues[] = ['level' => 'warning', 'config' => 'route_config', 'path' => $path, 'message' => 'column check skipped: '.$e->getMessage()];
+                continue;
+            }
+            foreach (array_keys($settings['where']) as $field) {
+                if(!in_array((string)$field, $columns, true)) $issues[] = ['level' => 'error', 'config' => 'route_config', 'path' => "{$path}.{$field}", 'message' => "'{$field}' is not a column of {$model}"];
+            }
+        }
+        return $issues;
+    }
+
+    /** 받은 화면의 조건(widgetWhereIssues)에 잘못이 있으면 쓰기 전에 멈춘다. 확인하지 못한 것은 plan 의 warnings 에 더한다 */
+    private function stopOnWidgetWhere(array $routes, array &$plan): void
+    {
+        $errors = [];
+        foreach ($this->widgetWhereIssues($routes) as $issue) {
+            $line = Resource_applier::printable(Resource_checker::format($issue));
+            if($issue['level'] === 'error') $errors[] = $line;
+            else $plan['warnings'][] = $line;
+        }
+        if(count($errors)) throw new RuntimeException("a condition of a widget is wrong, nothing was written\n  ".implode("\n  ", $errors));
+    }
+
+    /** API 컨트롤러의 주 모델(이름 Model 로 읽는 것). 못 찾으면 '' */
+    private function findApiModel(string $class): string
+    {
+        foreach (glob(APPPATH.'controllers/api/[!.]*.php') ?: [] as $file) {
+            if(strtolower(basename($file, '.php')) === strtolower($class) && preg_match("/(?:validateModel|load->model)\(\s*['\"](Model_[A-Za-z0-9_]+)['\"]\s*,\s*['\"]Model['\"]/", file_get_contents($file), $m)) return $m[1];
+        }
+        return '';
     }
 
     /** 공개 데이터 설정의 칸이 모델과 표에 있는지. 없으면 화면이 그 리소스를 닫거나 조회가 실패하므로 error */
@@ -401,6 +454,7 @@ class Cli extends Common
             $name = $doc['class'] ?? Site_draft::NAME;
             if([$doc['platform'], $name] !== [$flag, $class]) throw new RuntimeException("the JSON is for {$doc['platform']} {$name}, not {$flag} {$class}");
             $plan = $applier->plan($doc);
+            if($class !== Site_draft::NAME) $this->stopOnWidgetWhere([$class => isset($doc['method']) ? ['methods' => [$doc['method'] => $doc['screen']]] : $doc['resource']['route'] ?? []], $plan);
 
             echo "resource_apply {$flag} {$class}".(isset($doc['method']) ? " {$doc['method']}" : '').PHP_EOL;
             $this->printPlan($plan);
@@ -617,6 +671,7 @@ class Cli extends Common
                 else $plan['warnings'][] = $line;
             }
             if(count($errors)) throw new RuntimeException("the new resource has errors, nothing was written\n  ".implode("\n  ", $errors));
+            $this->stopOnWidgetWhere([$class => $resource['route']], $plan);
             $plan['notes'] = array_merge($plan['notes'], (new Resource_catalog($this->resourceLoader, $this->config))->describeLinks($class, $resource['route']['methods']));
 
             echo "resource_create {$flag} {$class}".PHP_EOL;

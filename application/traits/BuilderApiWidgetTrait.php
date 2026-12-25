@@ -135,6 +135,14 @@ trait BuilderApiWidgetTrait
         if(!in_array(strtolower($type), $types, true)) $this->denyWidgetData("'{$field}' has type {$type}", $param, (string)$this->input->get('source'));
     }
 
+    /** 차트·통계 카드가 세는 행의 조건(settings.where). 칸은 그 리소스 표의 것만. 목록의 조건(getWidgetConditions)에 섞지 않고 그 행을 거르기만 한다(getAggregateList) */
+    protected function getWidgetWhere(array $settings): array
+    {
+        $where = $settings['where'] ?? [];
+        foreach (array_keys($where) as $field) $this->checkWidgetColumn("where.{$field}", (string)$field);
+        return $where;
+    }
+
     /** 목록 응답에서 빼는 칸·비밀번호 칸은 쓸 수 없다 */
     protected function checkWidgetField(string $param, string $field): void
     {
@@ -227,7 +235,7 @@ trait BuilderApiWidgetTrait
         $this->checkWidgetColumn('group', $settings['group'], $unit === '' ? [] : $this->widgetDateTypes);
         if($field !== '') $this->checkWidgetColumn('field', $field, $this->widgetNumberTypes);
 
-        $spec = ['aggregate' => $aggregate, 'field' => $field, 'group' => $settings['group'], 'unit' => $unit, 'limit' => 0];
+        $spec = ['aggregate' => $aggregate, 'field' => $field, 'group' => $settings['group'], 'unit' => $unit, 'limit' => 0, 'where' => $this->getWidgetWhere($settings)];
         $data = $this->getWidgetConditions();
         $number = function ($value) use ($aggregate) {
             return $this->toWidgetNumber($aggregate, $value);
@@ -284,7 +292,7 @@ trait BuilderApiWidgetTrait
             $dates = $this->getChartDates($unit, get_widget_period($settings));
             $data['period'] = ['start' => $settings['date'], 'end' => '', 'from' => $dates['from'], 'to' => $dates['to']];
         }
-        $rows = $this->Model->getAggregateList(['aggregate' => $aggregate, 'field' => $field, 'group' => '', 'unit' => '', 'limit' => 0], $data);
+        $rows = $this->Model->getAggregateList(['aggregate' => $aggregate, 'field' => $field, 'group' => '', 'unit' => '', 'limit' => 0, 'where' => $this->getWidgetWhere($settings)], $data);
         return ['value' => $this->toWidgetNumber($aggregate, $rows[0]->agg_result ?? ($aggregate === 'avg' ? null : 0))];
     }
 

@@ -176,6 +176,30 @@ class ResourceCreateCliTest extends ApiTestCase
         $this->assertStringNotContainsString("class='pe-2'>새 이름", $page);
     }
 
+    /** 통계 카드의 조건은 표에 있는 칸만. 만들 때도 적용할 때도 쓰기 전에 거부한다 */
+    public function testWidgetWhereNeedsARealColumn(): void
+    {
+        $with = function (array $where): array {
+            $resource = self::adminResource();
+            $resource['route']['methods']['board'] = ['category' => 'blank', 'widgets' => [['id' => 'a1', 'component' => 'block.stat', 'settings' => ['resource' => 'articles', 'where' => $where]]]];
+            return $resource;
+        };
+        $this->assertRefused("where.open: 'open' is not a column of Model_Article", self::create('admin', 'demoNew', $with(['open' => 'Y'])));
+        $this->assertRefused('cannot be a condition', self::create('admin', 'demoNew', $with(['password' => 'Y'])));
+        [$code, $output] = self::create('admin', 'demoNew', $with(['open_yn' => 'Y']));
+        $this->assertSame(0, $code, $output);
+
+        $doc = json_decode(self::cli('resource_export admin demoNew')[1], true, 512, JSON_THROW_ON_ERROR);
+        $file = APPPATH.'config/extra/admin/resources/demoNew.php';
+        $before = file_get_contents($file);
+        foreach (['open' => 1, 'parent_id' => 0, 'password' => 1] as $field => $expected) {
+            $doc['resource']['route']['methods']['board']['widgets'][0]['settings']['where'] = [$field => 'Y'];
+            [$code, $output] = self::cli('resource_apply admin demoNew', 'development', [], json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
+            $this->assertSame($expected, $code, $field.$output);
+        }
+        $this->assertSame($before, file_get_contents($file));
+    }
+
     /** 문서의 보기는 그대로 만들 수 있다 */
     public function testDocumentExample(): void
     {

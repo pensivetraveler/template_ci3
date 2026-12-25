@@ -145,12 +145,13 @@ class MY_Model extends CI_Model
 
     /**
      * getList() 와 같은 행(모델이 getList 에서 더하는 조인·기본 조건 포함)을 묶어 센다. 결과 [{agg_name, agg_result}, …]
-     * $spec: aggregate(count·sum·avg), field(sum·avg 의 칸), group(묶을 칸, '' 이면 전체 하나), unit('' ·day·month), limit(0 이면 모두).
+     * $spec: aggregate(count·sum·avg), field(sum·avg 의 칸), group(묶을 칸, '' 이면 전체 하나), unit('' ·day·month), limit(0 이면 모두),
+     *        where({칸: 값 하나나 목록}, 없어도 된다. 고른 행을 한 번 더 거른다).
      * 칸은 메인 표의 것이고 서버 설정에서 온 이름이어야 한다. 날짜 묶음은 날짜순, 아니면 값이 큰 순서
      */
     public function getAggregateList(array $spec, array $dto = []): array
     {
-        foreach ([$spec['field'], $spec['group']] as $name) {
+        foreach (array_merge([$spec['field'], $spec['group']], array_map('strval', array_keys($spec['where'] ?? []))) as $name) {
             if($name !== '' && !in_array($name, $this->getRequestColumnList(), true)) throw new InvalidArgumentException("getAggregateList : unknown column '{$name}'");
         }
 
@@ -176,9 +177,17 @@ class MY_Model extends CI_Model
         qb_reset_select($this->db);
         $this->db->select($spec['group'] === '' ? "'' AS agg_group" : "$table.{$spec['group']} AS agg_group", $spec['group'] !== '');
         if($spec['field'] !== '') $this->db->select("$table.{$spec['field']} AS agg_value");
+        // 조건은 목록이 고른 행의 바깥에서 건다. 안에 더하면 모델의 or 조건과 섞여 행이 늘 수 있다. 글자 칸 = 숫자 0 은 모든 글자와 맞으므로 값은 글자로 견준다
+        $conditions = [];
+        foreach ($spec['where'] ?? [] as $field => $value) {
+            $alias = 'agg_where_'.count($conditions);
+            $this->db->select("$table.{$field} AS {$alias}");
+            $conditions[] = "{$alias} IN (".implode(', ', array_map(function ($item) { return $this->db->escape((string)$item); }, (array)$value)).')';
+        }
         $rows = $this->db->get_compiled_select($table);
 
-        $sql = "SELECT {$name} AS agg_name, {$function} AS agg_result FROM ({$rows}) AS agg_rows GROUP BY agg_name";
+        $where = count($conditions) ? ' WHERE '.implode(' AND ', $conditions) : '';
+        $sql = "SELECT {$name} AS agg_name, {$function} AS agg_result FROM ({$rows}) AS agg_rows{$where} GROUP BY agg_name";
         $sql .= $spec['unit'] === '' ? ' ORDER BY agg_result DESC, agg_name ASC' : ' ORDER BY agg_name ASC';
         if($spec['limit'] > 0) $sql .= ' LIMIT '.(int)$spec['limit'];
         return $this->db->query($sql)->result();

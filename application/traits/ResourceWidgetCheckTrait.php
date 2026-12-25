@@ -281,8 +281,10 @@ trait ResourceWidgetCheckTrait
         }
         if(!$fields) return;
         $fields = array_merge($fields, ['created_dt', 'updated_dt', 'created_id', 'updated_id', 'use_yn'], (array)($route['properties']['identifier'] ?? []));
-        foreach (WIDGET_DATA_FIELDS[$component] as $name) {
-            $value = $settings[$name] ?? '';
+        $used = array_intersect_key($settings, array_flip(WIDGET_DATA_FIELDS[$component]));
+        // 달력에는 where 가 없다 (schema 가 알렸다)
+        if($component !== 'block.calendar' && is_array($settings['where'] ?? null)) foreach (array_keys($settings['where']) as $field) $used["where.{$field}"] = (string)$field;
+        foreach ($used as $name => $value) {
             if(is_string($value) && $value !== '' && !in_array($value, $fields, true)) {
                 $this->addIssue('warning', $this->join($path, $name), "field '{$value}' is not in the form, list or view config of '{$class}' - the data API refuses it unless it is a column of the resource");
             }

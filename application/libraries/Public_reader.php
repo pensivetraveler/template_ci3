@@ -405,6 +405,20 @@ class Public_reader
             || (bool)preg_match('/^mobile\d*$|(^|_)mobile_?(no|num|number)\d*$/', $name);
     }
 
+    /** 조건 {칸: 값 하나나 목록} 의 모양 [위치 => 이유]. 공개 데이터와 차트·통계 카드(get_widget_data_errors)가 함께 쓴다 */
+    public static function getWhereErrors($where): array
+    {
+        if(!is_array($where)) return ['where' => 'must be an array'];
+        $errors = [];
+        foreach ($where as $field => $value) {
+            $values = is_array($value) ? $value : [$value];
+            $isValid = preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', (string)$field) && count($values) > 0;
+            foreach ($values as $item) $isValid = $isValid && (is_string($item) || is_int($item));
+            if(!$isValid) $errors["where.{$field}"] = 'must be {column: string, int or a list of them}';
+        }
+        return $errors;
+    }
+
     /**
      * 섹션 자체의 잘못 [위치 => 이유]. 검사기(Resource_checker)와 조회가 같은 기준을 쓴다. CI 없이 돈다.
      * search·sort 는 fields 안의 칸만 받는다: 보이지 않는 칸을 검색하게 두면 결과가 있고 없음으로 값을 한 글자씩, 정렬하게 두면 순서로 크기를 알아낼 수 있다
@@ -449,14 +463,7 @@ class Public_reader
             elseif(self::isClosedField($field)) $errors["fields[{$index}]"] = "'{$field}' looks like personal or secret data and cannot be public";
         }
 
-        $where = $section['where'] ?? [];
-        if(!is_array($where)) $errors['where'] = 'must be an array';
-        else foreach ($where as $field => $value) {
-            $values = is_array($value) ? $value : [$value];
-            $isValid = $isName($field) && count($values) > 0;
-            foreach ($values as $item) $isValid = $isValid && (is_string($item) || is_int($item));
-            if(!$isValid) $errors["where.{$field}"] = 'must be {column: string, int or a list of them}';
-        }
+        $errors += self::getWhereErrors($section['where'] ?? []);
 
         foreach (is_array($section['search'] ?? []) ? $section['search'] ?? [] : [null] as $index => $field) {
             if(!in_array($field, $fields, true)) $errors["search[{$index}]"] = 'must be in fields - searching a hidden column reveals its value';

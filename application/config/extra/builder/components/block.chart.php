@@ -18,6 +18,11 @@ return [
         'group' => ['type' => 'field', 'ref' => 'data_column', 'required' => true, 'description' => 'Column of the main table to group by. With unit: a date or datetime column.'],
         'unit' => ['type' => 'string', 'enum' => ['', 'day', 'month'], 'default' => '', 'structure' => true, 'description' => 'Group a date column by day or month.'],
         'period' => ['type' => 'int', 'min' => 1, 'max' => 92, 'description' => 'With unit: last N days (30, up to 92) or months (12, up to 36), including the current one.'],
+        'where' => [
+            'type' => 'object', 'key_ref' => 'data_column',
+            'values' => ['type' => 'mixed', 'accepts' => ['string', 'int', 'list'], 'items' => ['type' => 'mixed', 'accepts' => ['string', 'int']]],
+            'description' => 'Fixed conditions, {column: value or a list of values}, on top of the rows the list shows. Same shape as where of the public section. Columns of the main table only.',
+        ],
         'limit' => ['type' => 'int', 'min' => 1, 'max' => 30, 'description' => 'Without unit: largest N groups (10, donut 7 and up to 8). count and sum add the rest as Others.'],
     ],
     'render' => ['path' => 'block', 'view' => 'block_chart'],

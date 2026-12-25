@@ -95,7 +95,7 @@ class ContractTest extends TestCase
                 if(strpos($line, '$this->addIssue(') !== false && !isset(ContractRecordingChecker::$lines[basename($path).':'.($index + 1)])) $missing[] = basename($path).':'.($index + 1);
             }
         }
-        foreach (['Public_reader::getSectionErrors', 'get_widget_data_errors', 'get_bind_errors', 'get_theme_issues', 'get_block_definition_error'] as $name) {
+        foreach (['Public_reader::getSectionErrors', 'Public_reader::getWhereErrors', 'get_widget_data_errors', 'get_bind_errors', 'get_theme_issues', 'get_block_definition_error'] as $name) {
             $function = strpos($name, '::') ? new ReflectionMethod($name) : new ReflectionFunction($name);
             $lines = array_slice(file($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1);
             foreach ($lines as $line) {
