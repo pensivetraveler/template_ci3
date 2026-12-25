@@ -79,7 +79,7 @@ test('setDynamicSelectOptions 는 스크립트 주소로 요청하지 않는다'
     const ctx = context();
     const urls = [];
     const request = { done: () => request, fail: () => request };
-    Object.assign(ctx, { document: { querySelector: () => ({ value: '1', dataset: { formField: 'a' } }) }, common: { API_URI: '/api' },
+    Object.assign(ctx, { document: { querySelector: () => ({ value: '1', dataset: { formField: 'a' } }) }, BuilderWidgets: { contextOf: () => ({ API_URI: '/api' }) },
         $: { ajax: (options) => { urls.push(options.url); return request; } } });
     load('base/js/actions.js', 'isSafeUrl', ctx);
     const run = load('builder/js/app-page-form.js', 'setDynamicSelectOptions', ctx);
