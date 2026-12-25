@@ -201,7 +201,10 @@ class ResourceCheckerTest extends TestCase
             $this->assertTrue(method_exists('MY_Form_validation', $name), $name);
             $issues = $this->check($this->form(['rules' => 'trim|'.$name]));
             $this->assertSame([true], array_column($issues, 'unlisted'), $name);
+            $this->assertSame(['warning'], array_column($issues, 'level'), $name);
         }
+        // PHP 의 메서드 이름은 대소문자를 가리지 않지만 규칙 이름은 가린다
+        $this->assertSame(['error'], array_column($this->check($this->form(['rules' => 'trim|Required'])), 'level'));
         // 새로 더한 규칙을 목록에 빠뜨리지 않게 견준다
         $other = ['addMethod', '__call', '__construct', 'build_error_msg', 'error_array', 'get_error_msg', 'error', 'error_string'];
         $own = array_filter((new ReflectionClass('MY_Form_validation'))->getMethods(ReflectionMethod::IS_PUBLIC), function ($method) { return $method->class === 'MY_Form_validation'; });

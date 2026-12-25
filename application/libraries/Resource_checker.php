@@ -736,7 +736,10 @@ class Resource_checker
     {
         if(in_array($name, $this->callables['rules'], true)) return;
         if(isset($this->config['regexp'][$name]) && !function_exists($name)) return;
-        $runs = strpos($name, 'callback_') === 0 || function_exists($name) || (class_exists('MY_Form_validation', false) && method_exists('MY_Form_validation', $name));
+        // 클래스가 이미 불려 있는지에 따라 답이 달라지지 않게 여기서 부른다. 대소문자가 다른 이름(Required)은 CI 가 빈 값에서 건너뛰어 맞는 규칙이 아니다
+        require_once BASEPATH.'libraries/Form_validation.php';
+        require_once APPPATH.'libraries/MY_Form_validation.php';
+        $runs = strpos($name, 'callback_') === 0 || function_exists($name) || in_array($name, get_class_methods('MY_Form_validation'), true);
         $this->addIssue($runs ? 'warning' : 'error', $path, "'{$name}' is not in the allowed rules - see config/extra/custom_callables.php", ['unlisted' => true]);
     }
 
