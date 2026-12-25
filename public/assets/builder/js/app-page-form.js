@@ -126,6 +126,9 @@ function preparePlugins(form) {
                     $(this).attr('data-row-index', row);
                     $(this).closest('[data-repeater-type]').attr('data-repeater-count', row)
 
+                    // 숨은 채로 select2 를 걸면 다중 선택의 검색 칸 너비가 0 이 되어 placeholder 가 보이지 않는다 (빌더-148)
+                    $(this).show();
+
                     window.dispatchEvent(
                         new CustomEvent('addRepeaterItem', {
                             bubbles : false,
@@ -143,7 +146,7 @@ function preparePlugins(form) {
                     const cbName = camelize(`after_${groupName}_repeater_show`);
                     if(typeof window[cbName] === 'function') window[cbName](this);
 
-                    $(this).slideDown();
+                    $(this).hide().slideDown();
                 },
                 hide: function (deleteElement) {
                     const repeater = this;
