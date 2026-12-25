@@ -173,6 +173,7 @@ class CommitFailureTest extends ApiTestCase
         };
         $this->setUserCfg(['LOG_KEEP_DAYS' => '30']);
         $client = $this->systemAdmin();
+        $before = @file_get_contents(APPPATH.'cache/menu_done');
         try {
             $this->assertSame(200, $client->request('GET', '/admin/api/menuList/caching')->status);
             $this->assertEquals(99, $cachedSrt());
@@ -192,7 +193,9 @@ class CommitFailureTest extends ApiTestCase
         } finally {
             $this->clearUserCfg();
             TestDb::exec("DELETE FROM tbl_menu WHERE menu_id = $menu");
-            @unlink(APPPATH.'cache/menu_done');
+            // 뒤의 시험이 이 파일에 항목을 더한다(DemoResource). 지우지 않고 되돌린다
+            if($before === false) @unlink(APPPATH.'cache/menu_done');
+            else file_put_contents(APPPATH.'cache/menu_done', $before);
             @unlink($purged);
         }
     }
