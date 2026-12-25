@@ -14,7 +14,7 @@
 					'_onloaded' => 0,
 			]); ?>
 			<input type="hidden" name="origData" value="">
-			<h5 class="mb-0"><?=lang('nav.'.$titleList[1])?> 엑셀 업로드</h5>
+			<h5 class="mb-0"><?=__('nav.'.$titleList[1])?> 엑셀 업로드</h5>
 			<span class="small d-block mt-1 text-gray">엑셀 업로드 관리 페이지입니다.</span>
 			<div class="row mt-4">
 				<div class="col-lg-6">

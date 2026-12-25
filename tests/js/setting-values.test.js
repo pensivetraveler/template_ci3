@@ -117,3 +117,10 @@ test('selectpicker 로 여러 번 바꿔도 change_after 대상을 찾는다 (�
     const expected = ['#form_side-class', { target: '#form_side-method', add_uri: 'x' }];
     assert.deepEqual(targets, [expected, expected]);
 });
+
+test('파일 삭제·순서의 종류는 list_delete 의 글자, true 면 칸 이름이다', () => {
+    const type = load('builder/js/app-page-form.js', 'getListFileType', context());
+    const field = (list_delete) => ({ field: 'photo', form_attributes: { list_delete } });
+    assert.equal(type(field('thumbnail')), 'thumbnail');
+    for (const value of [true, false, '', undefined]) assert.equal(type(field(value)), 'photo');
+});

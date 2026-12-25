@@ -193,7 +193,7 @@ function preparePlugins(form) {
                     if(event.oldIndex === event.newIndex) return;
                     const wrap = event.from;
                     const field = (common.FORM_DATA ?? []).find((item) => `${item.id}-list` === wrap.id);
-                    const type = field?.form_attributes?.list_delete || field?.field;
+                    const type = getListFileType(field);
                     const fileIds = [...wrap.querySelectorAll('[data-file-id]')].map((item) => item.getAttribute('data-file-id'));
                     if(!type || !fileIds.length || !common.KEY) return;
 
@@ -936,6 +936,12 @@ function setFormListItem(selector, data, field) {
     document.querySelector(selector).innerHTML = html;
 }
 
+/** 파일 목록의 삭제·순서 요청에 보낼 종류. list_delete 의 글자, true 이거나 없으면 칸 이름 */
+function getListFileType(field) {
+    const type = field?.form_attributes?.list_delete;
+    return typeof type === 'string' && type !== '' ? type : field?.field;
+}
+
 function setFormListItemFile(field, item, identifier = '') {
     const fullItem = escapeHtml(JSON.stringify(item));
     const articleId = item.article_id ?? '';
@@ -952,9 +958,9 @@ function setFormListItemFile(field, item, identifier = '') {
                         <i class="ri-file-download-line ri-16px align-middle"></i>
                     </button>
         `;
-        if(field.form_attributes.list_delete.length > 0){
+        if(field.form_attributes.list_delete){
             output += `
-                    <button class="btn btn-danger waves-effect p-1 ms-1" type="button" data-action="delete-file" data-file-type="${escapeHtml(field.form_attributes.list_delete)}">
+                    <button class="btn btn-danger waves-effect p-1 ms-1" type="button" data-action="delete-file" data-file-type="${escapeHtml(getListFileType(field))}">
                         <i class="ri-close-line ri-16px align-middle"></i>
                     </button>
             `;
@@ -991,7 +997,7 @@ function setFormListItemThumbnail(field, item, identifier = '') {
                         <span class="h6 mb-0 align-middle">${escapeHtml(item.orig_name)}</span>
                     </a>
                 </div>
-                <button class="btn btn-danger waves-effect p-1" type="button" data-action="delete-file" data-file-type="${escapeHtml(field.form_attributes.list_delete || field.field)}">
+                <button class="btn btn-danger waves-effect p-1" type="button" data-action="delete-file" data-file-type="${escapeHtml(getListFileType(field))}">
                     <i class="ri-close-line ri-16px align-middle"></i>
                 </button>
             </div>

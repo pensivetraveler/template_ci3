@@ -596,6 +596,7 @@ HTTP 상태와 응답 형태(`MY_Controller_API::response()` → `MY_Controller:
 - `$http_code`를 생략하면 `floor(code / 10)`이 HTTP 상태다(`code`도 없으면 500). 코드는 `config/extra/custom_status_constants.php`에 있다: `DATA_RETRIEVED 2001→200`, `DATA_CREATED 2010→201`, `DATA_EDITED 2005`, `DATA_DELETED 2006`, `BAD_REQUEST 4000→400`, `EMPTY_REQUIRED_DATA 4002→400`, `NO_PERMISSION 4031→403`, `DATA_NOT_EXIST 4041→404`, `DATA_ALREADY_EXIST 4090→409`, `INTERNAL_SERVER_ERROR 5000→500`.
 - 본문: `{status, code, msg, data: [], errors: []}`. `msg`를 생략하면 `status_code_lang.php`의 문구. `data`가 리스트가 아니면 배열로 감싼다. 4xx/5xx에서 `errors`를 안 주면 기본 오류 1건이 들어간다. `extra`의 키는 최상위로 펼쳐진다.
 - 필드 단위 오류는 `responseError($error, $response, $http_code)`를 쓴다. `$error`는 `['location','param','value','type','msg']` 한 건 또는 그 리스트. `$response['code']`가 있으면 HTTP 상태는 코드에서 계산되고, 없으면 `$http_code`(기본 500)를 쓴다.
+  - 한 건으로 보낸 `msg` 는 화면의 알림 글이 된다(`$response` 에 `code`·`msg` 를 주면 그것이 먼저다). `param` 이 배열이면 개발자용으로 보고 `errors` 에만 남는다.
 
 ```php
 $this->responseError(
