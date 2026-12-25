@@ -14,11 +14,11 @@ require_once APPPATH.'helpers/builder/builder_site_helper.php';
  * 설정 schema(config/extra/builder/schemas/*.php)로 본다:
  *   - 모르는 키, 타입, enum (예전 mode 값 add·edit 는 경고 — 로더가 create·update 로 바꿔 넣는다)
  *   - 구조 값(경로·함수·뷰·태그 이름이 되는 값)의 허용 목록·패턴 (componentization-review.md 6장)
- *   - 서버가 부르는 이름(검사 규칙, 선택지의 함수·모델 메서드, perform)이 허용 목록에 있는지 (CALLABLES, resources.md 6-1장)
+ *   - 서버와 화면이 부르는 이름(검사 규칙, 선택지의 함수·모델 메서드, perform, 화면 JS 함수)과 읽는 표·모델이 허용 목록에 있는지 (CALLABLES, resources.md 6-1장)
  *   - 없는 설정·필드 참조 (formConfig 가 가리키는 form 설정, show_if_field, 탭 이름, 메뉴의 route·method)
  *   - 블록 정의의 controls (편집기의 입력): 가리키는 prop 이 있는지, 견본 값이 맞는지
  *   - 화면 블록 widgets (ResourceWidgetCheckTrait): 겹치는 id, 블록 settings, 리소스·검색 폼 연결. id 가 없으면 경고 — 로더가 위치 id 를 붙인다. PHP 설정 파일은 고쳐 쓰지 않는다
- * 결과는 [['level' => error|warning, 'config' => 설정 키, 'path' => 위치, 'message' => …], …]. 허용 목록에 없는 이름에는 'unlisted' => true 가 더 있다.
+ * 결과는 [['level' => error|warning, 'config' => 설정 키, 'path' => 위치, 'message' => …], …]. 허용 목록에 없는 이름과 SQL 이 될 수 있는 값에는 'unlisted' => true 가 더 있다.
  *
  * CI 에 기대지 않는 클래스다(단위 시험이 설정 배열만 넣어 부른다). CLI 는 module/cli resource_check,
  * 개발 환경 화면 경고는 MY_Builder_WEB::viewApp() 이 부른다.
@@ -32,7 +32,7 @@ class Resource_checker
         'form' => 'form', 'list' => 'list', 'filter' => 'filter', 'view' => 'view', 'tabs' => 'tabs', 'excel' => 'excel', 'public' => 'public',
     ];
 
-    /** 설정 값으로 서버가 부르는 이름의 허용 목록. 프로젝트는 config/extra/custom_callables.php 에 더한다 (docs/builder/resources.md 6-1장) */
+    /** 설정 값으로 서버와 화면이 부르는 이름, 읽는 표·모델의 허용 목록. 프로젝트는 config/extra/custom_callables.php 에 더한다 (docs/builder/resources.md 6-1장) */
     public const CALLABLES = [
         'rules' => [
             // CI Form_validation. is_array 는 배열 값을 통째로 검사하게 한다
@@ -50,6 +50,34 @@ class Resource_checker
         'functions' => ['get_lang_options'],
         'model_methods' => ['getList', 'getBigCfgList', 'getBigCodeList', 'getParentList'],
         'controller_methods' => ['getClassList', 'logoutUser'],
+        // 선택지의 option_type db (견본 form_sample_config 의 표)
+        'tables' => ['program'],
+        // 관리자의 선택지(option_type model)와 레코드 고르기 칸. '모델::메서드' 는 그 메서드로만(sys_cfg 에는 설정 값이 있다), '모델::메서드@설정' 은 그 설정에서만 읽는다
+        'models' => ['Model_Board', 'Model_Category', 'Model_Company', 'Model_Partner', 'Model_Sys_Code', 'Model_User', 'Model_Sys_Cfg::getBigCfgList', 'Model_Menu::getParentList'],
+        // 같은 자리를 사용자 페이지에 적은 것. 방문자에게 나가고 public 의 조건(공개 여부)이 붙지 않는다. 모든 플랫폼이 읽는 builder 설정이 쓰는 것만 있다
+        'web_models' => ['Model_Sys_Code', 'Model_Sys_Cfg::getBigCfgList', 'Model_Menu::getParentList', 'Model_User::getList@filter_logs_user_access_config'],
+        // 공개 데이터의 model·access.model·files.model
+        'public_models' => ['Model_Article', 'Model_Article_Attachment', 'Model_Board', 'Model_Category', 'Model_Product'],
+        // 검사 규칙이 요청 값과 견주는 표.칸 (RULE_TARGETS)
+        'rule_columns' => ['user.id', 'user.email', 'category.category_icon'],
+        // onclick.kind 의 정해진 값. 그 밖의 kind 는 screen_functions 다. redirect 는 다른 자리에 적으면 아무 주소로나 옮기는 전역 함수라 목록을 나눈다
+        'onclick_kinds' => ['view', 'popup', 'redirect', 'download', 'bs'],
+        // 화면이 window[이름] 으로 부르는 함수. 목록을 인자로 받는 함수(resetMenuAuthDB 등)는 onload 에 적으면 오류로 멈춘다
+        'screen_functions' => [
+            'onChangeTrigger', 'onChangeTriggerSelect', 'onChangeTriggerAPIParams', 'afterSelectColumnChange', 'afterCheckboxColumnChange',
+            'renderMenuAuthCheckbox', 'fillDefaultAuth', 'resetMenuAuthDB', 'approveSignup',
+            'articleListRender', // 견본(form_sample_config)의 이름. 함수는 없다
+        ],
+    ];
+
+    /** DB 를 읽는 검사 규칙의 인자 모양. 첫 묶음이 표.칸이고, 이름은 이스케이프되지 않으므로 글자·숫자·_ 만 받는다 */
+    private const RULE_TARGETS = [
+        'is_unique' => '~^(\w+\.\w+)(?:\.\w+)?$~D',
+        'edit_unique' => '~^(\w+\.\w+)\.\w+$~D',
+        'check_conditions' => '~^(\w+\.\w+)\|[\w.]*\|[^|]*$~D',
+        'required_if_empty_data' => '~^(\w+\.\w+)\.\w+$~D',
+        'required_if_empty_file' => '~^[^|]*\|(\w+\.\w+)\.\w+$~D',
+        'max_files' => '~^[^|]*\|(\w+\.\w+)\.\w+$~D',
     ];
 
     /** @var array CALLABLES 에 프로젝트의 이름을 더한 것 */
@@ -365,7 +393,11 @@ class Resource_checker
             $this->addIssue('error', '', "public is not read on '{$this->flag}'");
             return;
         }
-        foreach (Public_reader::getSectionErrors($section) as $path => $message) $this->addIssue('error', $path, $message);
+        $errors = Public_reader::getSectionErrors($section);
+        foreach ($errors as $path => $message) $this->addIssue('error', $path, $message);
+        foreach (['model' => $section['model'], 'access.model' => $section['access']['model'] ?? null, 'files.model' => $section['files']['model'] ?? null] as $path => $model) {
+            if($model !== null && !isset($errors[$path])) $this->checkCallable($model, 'public_models', $path);
+        }
 
         // 삭제·미사용 행은 늘 빠지므로 조건으로 세지 않는다
         if(!isset($section['access']) && !isset($section['has']) && !count(array_diff(array_keys($section['where'] ?? []), ['del_yn', 'use_yn']))) $this->addIssue('warning', 'where', 'no condition - every row of this resource is public');
@@ -612,11 +644,13 @@ class Resource_checker
             }
         }
 
-        // 선택지: method 를 서버가 부르는 종류만. api 의 method 는 HTTP 메서드, script 는 화면 JS 함수다
+        // 선택지: method 가 부르는 이름인 종류만. api 의 method 는 HTTP 메서드다
         if(isset($props['option_type'], $props['option_data']) && is_string($value['option_type'] ?? null)) {
-            $kind = ['method' => 'controller_methods', 'model' => 'model_methods', 'custom' => 'functions'][$value['option_type']] ?? '';
-            $method = $value['option_data']['method'] ?? '';
-            if($kind !== '' && is_string($method) && $method !== '') $this->checkCallable($method, $kind, $this->join($path, 'option_data.method'));
+            $kind = ['method' => 'controller_methods', 'model' => 'model_methods', 'custom' => 'functions', 'script' => 'screen_functions'][$value['option_type']] ?? '';
+            $key = $kind === 'screen_functions' && !isset($value['option_data']['method']) ? 'function' : 'method';
+            $method = $value['option_data'][$key] ?? '';
+            if($kind !== '' && is_string($method) && $method !== '') $this->checkCallable($method, $kind, $this->join($path, "option_data.{$key}"));
+            $this->checkOptionSource($value, $path);
         }
 
         // tabs 레이아웃: 칸의 tab 은 탭 정의에 있어야 한다 (없으면 화면은 error 로그 후 첫 탭에 넣음)
@@ -667,6 +701,10 @@ class Resource_checker
         if(isset($schema['deny_key_pattern']) && preg_match('~'.$schema['deny_key_pattern'].'~i', $key)) {
             $this->addIssue('error', $path, "key '{$key}' is not allowed (event handler attributes break CSP)");
         }
+        // 화면 JS 가 부를 함수 이름을 읽는 속성. 이름은 option_attributes·change_after·onclick 에 적어야 목록으로 볼 수 있다
+        if(isset($schema['deny_key_pattern']) && preg_match('~^data-(?:option-|change-after$|onchange$|cell-click$)~i', $key)) {
+            $this->addIssue('warning', $path, "'{$key}' is written by the builder - use option_attributes, change_after or onclick", ['unlisted' => true]);
+        }
     }
 
     /** 숫자 범위 min·max */
@@ -716,14 +754,87 @@ class Resource_checker
     {
         if(!is_array($item) || !is_array($item['picker'] ?? null)) return;
         $this->checkSource($item['picker']['source'] ?? '', true, "{$path}.picker.source");
+        if(is_string($item['picker']['model'] ?? null)) $this->checkCallable($item['picker']['model'], $this->modelKind(), "{$path}.picker.model");
         if(!in_array($item['group'] ?? 'base', ['', 'base'], true)) $this->addIssue('error', "{$path}.group", 'record-picker is not supported in a group');
     }
 
     /** 허용 목록에 있는 함수·메서드 이름인지. PHP 처럼 대소문자를 가리지 않는다. 개발자가 적은 것은 동작하므로 warning 이고, resource_apply 는 거부한다 */
     protected function checkCallable(string $name, string $kind, string $path): void
     {
-        if(in_array(strtolower($name), array_map('strtolower', $this->callables[$kind]), true)) return;
+        if($this->isListed($name, $kind)) return;
+        if($kind === 'onclick_kinds') {
+            $this->checkCallable($name, 'screen_functions', $path);
+            return;
+        }
         $this->addIssue('warning', $path, "'{$name}' is not in the allowed {$kind} - see config/extra/custom_callables.php", ['unlisted' => true]);
+    }
+
+    private function isListed(string $name, string $kind): bool
+    {
+        return in_array(strtolower($name), array_map('strtolower', $this->callables[$kind]), true);
+    }
+
+    private function modelKind(): string
+    {
+        return in_array($this->flag, self::ACCESS_PLATFORMS, true) ? 'web_models' : 'models';
+    }
+
+    /** 선택지가 읽는 표·모델·칸 (MY_Controller::getOptions). 값은 CI 가 이스케이프하지만 칸 이름과 글자로 적은 조건은 그대로 SQL 이 된다 */
+    private function checkOptionSource(array $attributes, string $path): void
+    {
+        $type = $attributes['option_type'];
+        $data = $attributes['option_data'] ?? [];
+        if(!in_array($type, ['db', 'model', 'code'], true) || !is_array($data)) return;
+
+        $dataPath = $this->join($path, 'option_data');
+        if($type === 'db' && is_string($data['table'] ?? null)) $this->checkCallable($data['table'], 'tables', "{$dataPath}.table");
+        if($type === 'model' && is_string($data['model'] ?? null)) {
+            $kind = $this->modelKind();
+            $name = "{$data['model']}::".(is_string($data['method'] ?? null) ? $data['method'] : '');
+            if(!$this->isListed($name, $kind) && !$this->isListed("{$name}@{$this->context['config']}", $kind)) $this->checkCallable($data['model'], $kind, "{$dataPath}.model");
+        }
+
+        foreach ([$this->join($path, 'render') => $attributes['render'] ?? [], "{$dataPath}.select" => $data['select'] ?? []] as $place => $columns) {
+            if(!is_array($columns)) continue;
+            foreach (['id', 'text', 'add', 'extra'] as $key) {
+                foreach ((array)($columns[$key] ?? []) as $column) if($column !== '') $this->checkColumn($column, "{$place}.{$key}");
+            }
+        }
+
+        $params = $data['params'] ?? [];
+        if($type !== 'model' || !is_array($params)) {
+            $this->checkConditions($params, "{$dataPath}.params");
+            return;
+        }
+        foreach (['where', 'whereIn', 'whereNot', 'like', 'orderBy'] as $key) $this->checkConditions($params[$key] ?? [], "{$dataPath}.params.{$key}");
+        $groupBy = (array)($params['groupBy'] ?? []);
+        array_walk_recursive($groupBy, function ($column) use ($dataPath) { $this->checkColumn($column, "{$dataPath}.params.groupBy"); });
+        // 다른 표와 SQL 조각을 적는 자리. 필요하면 모델의 메서드로 만들고 model_methods 에 더한다
+        foreach (['join', 'period', 'filter', 'orLike'] as $key) {
+            if(!empty($params[$key])) $this->addIssue('warning', "{$dataPath}.params.{$key}", "'{$key}' is not allowed in params - write a model method and list it in config/extra/custom_callables.php", ['unlisted' => true]);
+        }
+    }
+
+    /** {칸: 값} 또는 그 목록. 칸 뒤에 비교 기호를 붙일 수 있다 */
+    private function checkConditions($conditions, string $path): void
+    {
+        if(!is_array($conditions)) {
+            $this->addIssue('warning', $path, 'must be {column: value} - text becomes SQL as it is', ['unlisted' => true]);
+            return;
+        }
+        foreach ($conditions as $column => $value) {
+            if(is_int($column) && is_array($value)) $this->checkConditions($value, $path);
+            else $this->checkColumn(preg_replace('/\s*(?:[<>!]?=|<>|[<>])$/D', '', (string)$column), $path);
+        }
+    }
+
+    private function checkColumn($column, string $path): void
+    {
+        if(!is_string($column) || !preg_match('/^(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*)$/D', $column, $m)) {
+            $this->addIssue('warning', $path, (is_string($column) ? "'{$column}'" : gettype($column)).' is not a plain column name - it becomes SQL as it is', ['unlisted' => true]);
+        }elseif(Public_reader::isClosedField($m[1])) {
+            $this->addIssue('warning', $path, "'{$column}' looks like personal or secret data", ['unlisted' => true]);
+        }
     }
 
     /** 허용 목록에 있는 검사 규칙인지. CI 는 모르는 규칙과 같은 이름의 PHP 함수를 요청 값으로 부른다. 부를 것이 없는 이름(오타)은 채운 값을 늘 거부하므로 error */
@@ -750,6 +861,10 @@ class Resource_checker
             }
             $this->checkRuleName($m[1], $path);
             $param = $m[2] ?? '';
+            if(isset(self::RULE_TARGETS[$m[1]])) {
+                if(preg_match(self::RULE_TARGETS[$m[1]], $param, $target)) $this->checkCallable($target[1], 'rule_columns', $path);
+                else $this->addIssue('warning', $path, "{$m[1]}[{$param}]: must name a table and a column", ['unlisted' => true]);
+            }
             if($m[1] === 'required_mod') {
                 foreach (explode('|', $param) as $mode) $this->checkValue($mode, ['ref' => 'mode'], "{$path}:required_mod");
             }

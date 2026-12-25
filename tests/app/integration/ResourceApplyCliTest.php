@@ -356,6 +356,17 @@ PHP;
             "'delFileData' is not in the allowed controller_methods" => $with(['form' => [['option_attributes' => $option('method', 'delFileData')]]]),
             "perform: 'delFileData' is not in the allowed controller_methods" => $with(['route' => ['methods' => ['index' => ['properties' => ['perform' => 'delFileData']]]]]),
             "form_demo_apply_index_config [0].rules: 'phpversion'" => $with(['methods' => ['index' => ['form' => [['field' => 'subject', 'rules' => 'phpversion']]]]]),
+            // 표·모델·칸과 화면 함수 (빌더-270)
+            "'user_token' is not in the allowed tables" => $with(['form' => [['option_attributes' => ['option_type' => 'db', 'option_data' => ['table' => 'user_token']]]]]),
+            "'Model_User' is not in the allowed web_models" => $with(['form' => [['option_attributes' => ['option_type' => 'model', 'option_data' => ['model' => 'Model_User', 'method' => 'getList', 'params' => null]]]]]),
+            "'join' is not allowed in params" => $with(['form' => [['option_attributes' => $option('model', 'getList', ['join' => ['table' => 'user', 'matches' => ['user_id' => 'user_id']]])]]]),
+            "'(select 1)' is not a plain column name" => $with(['form' => [['option_attributes' => $option('model', 'getList', ['where' => ['(select 1)' => 1]])]]]),
+            "'user.password' looks like personal or secret data" => $with(['form' => [['option_attributes' => ['render' => ['text' => 'user.password']] + $option('model', 'getList')]]]),
+            "'user_token.token' is not in the allowed rule_columns" => $with(['form' => [['rules' => 'is_unique[user_token.token]']]]),
+            "'Model_Order' is not in the allowed public_models" => $with(['public' => ['model' => 'Model_Order', 'where' => ['order_id' => 1], 'fields' => ['order_id']]]),
+            "onload: 'eval' is not in the allowed screen_functions" => $with(['form' => [['option_attributes' => ['onload' => 'eval']]]]),
+            "'data-option-onload' is written by the builder" => $with(['form' => [['attributes' => ['data-option-onload' => 'eval']]]]),
+            "buttons.x.action: 'fetch' is not in the allowed screen_functions" => $with(['route' => ['methods' => ['index' => ['buttons' => ['x' => ['action' => 'fetch']]]]]]),
             'custom_callables: unknown key' => $with(['custom_callables' => ['functions' => ['phpversion']]]),
         ] as $message => $wrong) {
             $this->assertRefused($message, $wrong, 'web demoApply');
