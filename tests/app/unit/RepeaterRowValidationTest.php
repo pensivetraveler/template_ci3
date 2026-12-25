@@ -123,6 +123,14 @@ class RepeaterRowValidationTest extends TestCase
         $this->assertSame(['items[0][name]:required'], $this->errors(['name' => ['rules' => 'trim|required']], ['items' => ['x']]));
     }
 
+    /** 묶음을 글자로 보내 검사를 건너뛰지 못한다. 빈 값은 행이 없는 것이다 */
+    public function testGroupThatIsNotAnArray(): void
+    {
+        $items = ['name' => ['rules' => 'trim|required']];
+        $this->assertSame(['items[0][name]:required'], $this->errors($items, ['items' => 'x']));
+        foreach ([null, '', []] as $empty) $this->assertSame([], $this->errors($items, ['items' => $empty]));
+    }
+
     public function testPartlyFilledRowIsChecked(): void
     {
         $blank = ['item_id' => '', 'name' => '', 'price' => '0', 'use_yn' => 'Y', 'memo' => ''];
