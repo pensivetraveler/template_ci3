@@ -27,15 +27,17 @@ return [
         ],
         // 컴포넌트 이름이 되는 칸 type·subtype, 뷰 파일 이름이 되는 값
         'structure_name' => ['type' => 'string', 'pattern' => '^[a-z0-9_-]+$', 'structure' => true],
-        // window[이름] 으로 부르는 화면 함수 이름 (render.callback·change_after.callback·option script 등)
+        // 함수 이름의 모양. 선택지의 method 는 option_type 에 따라 다른 목록을 보므로 Resource_checker::checkObject 가 본다
         'function_name' => ['type' => 'string', 'pattern' => '^[A-Za-z_][A-Za-z0-9_]*$', 'structure' => true],
+        // window[이름] 으로 부르는 화면 함수 이름 (render.callback·change_after.callback 등). string_ref 로도 쓰므로 ref 없이 적는다
+        'screen_function' => ['type' => 'string', 'pattern' => '^[A-Za-z_][A-Za-z0-9_]*$', 'structure' => true, 'callable' => 'screen_functions'],
         // {callback, params} 또는 함수 이름 문자열
         'callback' => [
             'type' => 'object',
             'accepts' => ['string', 'object'],
-            'string_ref' => 'function_name',
+            'string_ref' => 'screen_function',
             'props' => [
-                'callback' => ['type' => 'string', 'ref' => 'function_name'],
+                'callback' => ['type' => 'string', 'ref' => 'screen_function'],
                 'params' => ['type' => 'mixed'],
             ],
         ],
@@ -146,7 +148,7 @@ return [
                         'text' => ['type' => 'field'],
                         'add' => ['type' => 'field'],
                         'extra' => ['type' => 'list', 'accepts' => ['string', 'list']],
-                        'callback' => ['type' => 'string', 'ref' => 'function_name'],
+                        'callback' => ['type' => 'string', 'ref' => 'screen_function'],
                         'params' => ['type' => 'mixed'],
                     ],
                 ],

@@ -34,7 +34,7 @@ class ResourceCheckerTest extends TestCase
             ],
             'list_items_config' => [
                 ['field' => 'item_id', 'type' => 'hidden', 'subtype' => 'identifier'],
-                ['field' => 'name', 'label' => 'lang:item.name', 'onclick' => ['kind' => 'view'], 'render' => ['callback' => 'renderItemName']],
+                ['field' => 'name', 'label' => 'lang:item.name', 'onclick' => ['kind' => 'view'], 'render' => ['callback' => 'renderMenuAuthCheckbox']],
             ],
             'filter_items_config' => [
                 'filters' => [['field' => 'name', 'type' => 'text', 'filter_attributes' => ['type' => 'like']]],
@@ -214,11 +214,11 @@ class ResourceCheckerTest extends TestCase
     /** 선택지의 함수·모델 메서드·컨트롤러 메서드와 perform */
     public function testCallableNames(): void
     {
-        $option = function (string $type, $method): array { return ['option_type' => $type, 'option_data' => ['model' => 'Model_Item', 'method' => $method, 'params' => []], 'render' => ['id' => 'a', 'text' => 'b']]; };
-        foreach ([['custom', 'get_lang_options'], ['custom', 'Get_Lang_Options'], ['model', 'getList'], ['model', 'getlist'], ['method', 'getClassList'], ['api', 'post'], ['script', 'anyScreenFunction'], ['yn', 'phpversion']] as [$type, $method]) {
+        $option = function (string $type, $method): array { return ['option_type' => $type, 'option_data' => ['model' => 'Model_Board', 'method' => $method, 'params' => []], 'render' => ['id' => 'a', 'text' => 'b']]; };
+        foreach ([['custom', 'get_lang_options'], ['custom', 'Get_Lang_Options'], ['model', 'getList'], ['model', 'getlist'], ['method', 'getClassList'], ['api', 'post'], ['script', 'onChangeTrigger'], ['yn', 'phpversion']] as [$type, $method]) {
             $this->assertSame([], $this->check($this->form(['option_attributes' => $option($type, $method)])), "{$type} {$method}");
         }
-        foreach ([['custom', 'phpversion'], ['custom', 'PhpVersion'], ['custom', 'getList'], ['model', 'truncate'], ['model', 'deleteAllTables'], ['model', 'get_lang_options'], ['method', 'delFileData'], ['method', 'getList']] as [$type, $method]) {
+        foreach ([['custom', 'phpversion'], ['custom', 'PhpVersion'], ['custom', 'getList'], ['model', 'truncate'], ['model', 'deleteAllTables'], ['model', 'get_lang_options'], ['method', 'delFileData'], ['method', 'getList'], ['script', 'eval'], ['script', 'get_lang_options']] as [$type, $method]) {
             $places = [
                 'form_items_config' => $this->form(['option_attributes' => $option($type, $method)]),
                 'form_items_config [0].list_attributes' => $this->form(['list_attributes' => ['option_attributes' => $option($type, $method)]]),
@@ -247,11 +247,148 @@ class ResourceCheckerTest extends TestCase
     /** 프로젝트가 더하는 자리. 템플릿의 파일은 비어 있고, 설정 값(config)에 같은 이름을 적어도 읽지 않는다 */
     public function testProjectNames(): void
     {
-        $this->assertSame(['rules' => [], 'functions' => [], 'model_methods' => [], 'controller_methods' => []], include APPPATH.'config/extra/custom_callables.php');
+        $this->assertSame(array_fill_keys(['rules', 'functions', 'model_methods', 'controller_methods', 'tables', 'models', 'web_models', 'public_models', 'rule_columns', 'screen_functions'], []), include APPPATH.'config/extra/custom_callables.php');
         $config = array_merge($this->base(), ['form_items_config' => [['field' => 'name', 'rules' => 'trim|callback_checkName|zip_code', 'option_attributes' => ['option_type' => 'custom', 'option_data' => ['method' => 'get_shop_options', 'params' => []]]]]]);
         $this->assertCount(3, $this->check($config + ['custom_callables' => ['rules' => ['zip_code']], 'callables' => ['rules' => ['zip_code']]]));
         $checker = new Resource_checker(null, null, 'admin', ['rules' => ['callback_checkName', 'zip_code'], 'functions' => ['get_shop_options']]);
         $this->assertSame([], $checker->checkPlatform($config, 'admin'));
+
+        // 예전 모양의 파일(새 목록이 없음)도 읽는다. 표·모델·표.칸·화면 함수를 더한 것
+        $config = array_merge($this->base(), ['form_items_config' => [
+            ['field' => 'name', 'rules' => 'is_unique[shop.code]', 'option_attributes' => ['option_type' => 'db', 'option_data' => ['table' => 'shop'], 'onload' => 'setShop']],
+            ['field' => 'b', 'option_attributes' => ['option_type' => 'model', 'option_data' => ['model' => 'Model_Shop', 'method' => 'getList']]],
+        ], 'list_items_config' => [['field' => 'name', 'onclick' => ['kind' => 'setShop']]]]);
+        $this->assertCount(5, $this->check($config));
+        $checker = new Resource_checker(null, null, 'admin', ['tables' => ['shop'], 'models' => ['Model_Shop::getList'], 'rule_columns' => ['shop.code'], 'screen_functions' => ['setShop']]);
+        $this->assertSame([], $checker->checkPlatform($config, 'admin'));
+    }
+
+    private function assertUnlisted(array $issues, string $path, string $message): void
+    {
+        $this->assertSame([['warning', true, $path]], array_map(function ($issue) { return [$issue['level'], $issue['unlisted'] ?? false, $issue['path']]; }, $issues), $message);
+    }
+
+    /** 선택지가 읽는 표·모델·칸과 SQL 이 되는 조건 (빌더-270) */
+    public function testOptionSources(): void
+    {
+        $check = function (array $attributes, string $flag = 'admin'): array {
+            return (new Resource_checker(null, null, $flag))->checkPlatform(['form_items_config' => [['field' => 'name', 'option_attributes' => $attributes]]], $flag);
+        };
+        $model = function (array $params, array $data = [], array $render = []): array {
+            return ['option_type' => 'model', 'option_data' => $data + ['model' => 'Model_Board', 'method' => 'getList', 'params' => $params], 'render' => $render + ['id' => 'board_id', 'text' => 'board.board_name']];
+        };
+        foreach ([
+            $model(['where' => ['user.del_yn' => 'N', 'a >=' => 1, 'b!=' => 2, 'c' => [1, 2]], 'whereNot' => ['sml_cd' => '000'], 'orderBy' => [['a' => 'ASC'], ['b' => 'desc']], 'groupBy' => ['a', 'b.c'], 'limit' => ['limit' => 5]]),
+            $model(['where' => [['a' => "x') OR 1=1"], ['b' => 1]]], [], ['add' => 'code', 'extra' => ['a', 'board.b']]),
+            $model([], ['model' => 'Model_Sys_Cfg', 'method' => 'getBigCfgList']),
+            ['option_type' => 'code', 'option_data' => ['params' => ['big_cd' => 'USR']]],
+            ['option_type' => 'static', 'option_data' => ['params' => 'a', '1=1' => 'b']],
+        ] as $attributes) $this->assertSame([], $check($attributes), json_encode($attributes));
+
+        $data = 'option_attributes.option_data.';
+        foreach ([
+            [$data.'model', $model([], ['model' => 'Model_User_Token'])],
+            [$data.'model', $model([], ['model' => 'Model_Order'])],
+            [$data.'model', $model([], ['model' => 'Model_Sys_Cfg'])],
+            [$data.'table', ['option_type' => 'db', 'option_data' => ['table' => 'user_token', 'params' => []]]],
+            [$data.'params', ['option_type' => 'db', 'option_data' => ['table' => 'program', 'params' => '1=1 OR 1']]],
+            [$data.'params', ['option_type' => 'db', 'option_data' => ['table' => 'program', 'params' => ['(select 1)' => 1]]]],
+            [$data.'params', ['option_type' => 'code', 'option_data' => ['params' => ["cd' or 1" => 1]]]],
+            ['option_attributes.render.text', $model([], [], ['text' => 'user.password'])],
+            ['option_attributes.render.id', $model([], [], ['id' => 'user_email'])],
+            ['option_attributes.render.extra', $model([], [], ['extra' => ['(select password from user limit 1) as subject']])],
+            [$data.'select.text', $model([], ['select' => ['text' => '(select 1) as a']])],
+            [$data.'params.join', $model(['join' => [['table' => 'user', 'matches' => ['user_id' => 'user_id']]]])],
+            [$data.'params.period', $model(['period' => ['start' => 'a', 'from' => '', 'to' => '']])],
+            [$data.'params.filter', $model(['filter' => ['where' => ['a) or (1' => 1]]])],
+            [$data.'params.orLike', $model(['orLike' => ['fields' => ['password'], 'value' => 'a']])],
+            [$data.'params.where', $model(['where' => 'a = 1'])],
+            [$data.'params.where', $model(['where' => [['password' => 'a']]])],
+            [$data.'params.like', $model(['like' => ['a) or (1' => 1]])],
+            [$data.'params.whereIn', $model(['whereIn' => ["a\n" => 1]])],
+            [$data.'params.orderBy', $model(['orderBy' => ['(select sleep(1))' => 'ASC']])],
+            [$data.'params.groupBy', $model(['groupBy' => ['a', ['rand()']]])],
+        ] as [$path, $attributes]) $this->assertUnlisted($check($attributes), "[0].{$path}", json_encode($attributes));
+
+        // 사용자 페이지의 선택지는 방문자에게 나간다. 관리자에게 여는 모델도 받지 않는다
+        $this->assertUnlisted($check($model([]), 'web'), '[0].'.$data.'model', 'web');
+        $names = $model([], ['model' => 'Model_User'], ['id' => 'user_id', 'text' => 'user.name']);
+        $this->assertSame([], $check($names));
+        $this->assertUnlisted($check($names, 'web'), '[0].'.$data.'model', 'web user');
+        $filter = ['filter_logs_user_access_config' => ['filters' => [['field' => 'name', 'option_attributes' => $names]]]];
+        $this->assertSame([], (new Resource_checker(null, null, 'web'))->checkPlatform($filter, 'web'));
+
+        $picker = function (string $model): array {
+            return $this->check($this->form(['type' => 'text', 'subtype' => 'record-picker', 'picker' => ['source' => 'items/list', 'model' => $model]]));
+        };
+        $this->assertSame([], $picker('Model_Board'));
+        $this->assertUnlisted($picker('Model_User_Token'), '[0].picker.model', 'picker');
+    }
+
+    /** 검사 규칙의 인자로 적는 표와 칸 (빌더-270) */
+    public function testRuleTargets(): void
+    {
+        foreach (['is_unique[user.id]', 'is_unique[user.email.user_id]', 'edit_unique[user.id.3]', 'check_conditions[user.id|del_yn.use_yn|N.Y]', 'check_conditions[user.id||]', 'required_if_empty_data[category.category_icon.category_id]', 'required_if_empty_file[a[]|category.category_icon.category_id]', 'max_files[3|category.category_icon.category_id]'] as $rules) {
+            $this->assertSame([], $this->check($this->form(['rules' => 'trim|'.$rules])), $rules);
+        }
+        foreach (['is_unique[user_token.token]', 'is_unique[user.password.user_id]', 'is_unique', 'is_unique[user]', 'is_unique[user.id = 1 or 1]', 'is_unique[user.id|x]', 'is_unique[user.id.user_id) or (1]', 'edit_unique[user.id]', 'check_conditions[user.id|1=1) or (a|1]', 'check_conditions[user_token.token|a|1]', 'required_if_empty_data[order.memo.order_id]', 'required_if_empty_file[a|user.password.user_id]', 'max_files[3|user.password.user_id]', 'max_files[3|category.category_icon.(select 1)]'] as $rules) {
+            $this->assertUnlisted($this->check($this->form(['rules' => 'trim|'.$rules])), '[0].rules', $rules);
+        }
+        // DB 를 읽는 규칙을 더하면 인자의 모양도 적는다
+        preg_match_all('/function (\w+)\((?:(?!\n    (?:public|protected) function).)*?->db\b/s', strstr(file_get_contents(APPPATH.'libraries/MY_Form_validation.php'), 'Custom Rules'), $m);
+        $targets = (new ReflectionClass('Resource_checker'))->getConstant('RULE_TARGETS');
+        $this->assertSame([], array_diff(array_intersect($m[1], Resource_checker::CALLABLES['rules']), array_keys($targets)));
+        $this->assertContains('is_unique', $m[1]);
+    }
+
+    /** 화면이 window[이름] 으로 부르는 자리는 모두 같은 목록을 본다 (빌더-270) */
+    public function testScreenFunctions(): void
+    {
+        $route = function (string $name): array {
+            $route = $this->base()['route_config'];
+            $route['items']['methods']['list']['buttons'] = ['fill' => ['text' => 'Fill', 'action' => $name]];
+            return ['route_config' => $route];
+        };
+        $block = function (string $name): array {
+            $route = $this->base()['route_config'];
+            $route['items']['methods']['board'] = ['category' => 'blank', 'widgets' => [['id' => 'a', 'component' => 'block.list', 'settings' => ['resource' => 'items', 'buttons' => ['fill' => ['action' => $name]]]]]];
+            return ['route_config' => $route];
+        };
+        $list = function (array $item): array { return ['list_items_config' => [['field' => 'name'] + $item]]; };
+        $places = [
+            'items.methods.list.buttons.fill.action' => $route,
+            'items.methods.board.widgets[0].settings.buttons.fill.action' => $block,
+            '[0].render.callback' => function ($name) use ($list) { return $list(['render' => ['callback' => $name]]); },
+            '[0].onclick.kind' => function ($name) use ($list) { return $list(['onclick' => ['kind' => $name]]); },
+            '[0].onClick.kind' => function ($name) use ($list) { return $list(['onClick' => ['kind' => $name]]); },
+            '[0].onchange' => function ($name) use ($list) { return $list(['onchange' => $name]); },
+            '[0].onChange' => function ($name) use ($list) { return $list(['onChange' => $name]); },
+            '[0].list_attributes.render.callback' => function ($name) { return $this->form(['list_attributes' => ['render' => ['callback' => $name]]]); },
+            '[0].form_attributes.change_after' => function ($name) { return $this->form(['form_attributes' => ['change_after' => $name]]); },
+            '[0].form_attributes.change_after.callback' => function ($name) { return $this->form(['form_attributes' => ['change_after' => ['callback' => $name, 'params' => []]]]); },
+            '[0].option_attributes.render.callback' => function ($name) { return $this->form(['option_attributes' => ['render' => ['callback' => $name]]]); },
+            '[0].option_attributes.onload' => function ($name) { return $this->form(['option_attributes' => ['onload' => $name]]); },
+            '[0].option_attributes.onchange.callback' => function ($name) { return $this->form(['option_attributes' => ['onchange' => ['callback' => $name]]]); },
+            '[0].option_attributes.option_data.method' => function ($name) { return $this->form(['option_attributes' => ['option_type' => 'script', 'option_data' => ['method' => $name]]]); },
+            '[0].option_attributes.option_data.function' => function ($name) { return $this->form(['option_attributes' => ['option_type' => 'script', 'option_data' => ['function' => $name]]]); },
+        ];
+        foreach ($places as $path => $over) {
+            $this->assertSame([], $this->check($over('onChangeTriggerSelect')), $path);
+            foreach (['eval', 'fetch', 'open', 'String', 'deleteData'] as $name) $this->assertUnlisted($this->check($over($name)), $path, "{$path} {$name}");
+            $issues = $this->check($over('redirect'));
+            if(stripos($path, 'onclick') !== false) $this->assertSame([], $issues, $path);
+            else $this->assertUnlisted($issues, $path, "{$path} redirect");
+        }
+
+        // 목록의 이름은 템플릿의 JS 에 있는 함수다 (articleListRender 는 견본 설정의 이름)
+        $scripts = implode('', array_map('file_get_contents', array_merge(glob(FCPATH.'public/assets/builder/js/*.js'), glob(FCPATH.'public/assets/admin/js/*.js'))));
+        foreach (array_diff(Resource_checker::CALLABLES['screen_functions'], ['articleListRender']) as $name) $this->assertMatchesRegularExpression("/^function {$name}\\(/m", $scripts);
+
+        // 빌더가 만드는 속성을 직접 적으면 이름이 목록을 지나지 않는다
+        foreach (['data-option-onload', 'Data-Option-Type', 'data-change-after', 'data-onchange', 'data-cell-click'] as $name) {
+            $this->assertUnlisted($this->check($this->form(['attributes' => [$name => 'eval']])), "[0].attributes.{$name}", $name);
+        }
+        $this->assertSame([], $this->check($this->form(['attributes' => ['data-options' => 'a', 'data-onchanged' => 'b']])));
     }
 
     public function testMissingConfigAndFieldReferences(): void
@@ -920,6 +1057,12 @@ class ResourceCheckerTest extends TestCase
             $this->assertSame([['warning', 'where']], array_map(function ($issue) { return [$issue['level'], $issue['path']]; }, $issues));
         }
         $this->assertStringContainsString("not read on 'admin'", $this->lines($check([], 'admin'), 'error')[0]);
+
+        // 공개할 모델도 목록에 있는 것뿐이다 (빌더-270)
+        $this->assertSame([], $check(['access' => ['model' => 'Model_Board', 'key' => 'board_id', 'column' => 'read_access'], 'files' => ['model' => 'Model_Article_Attachment', 'key' => 'article_id']]));
+        foreach (['model' => ['model' => 'Model_User'], 'access.model' => ['access' => ['model' => 'Model_User', 'key' => 'user_id', 'column' => 'id']], 'files.model' => ['files' => ['model' => 'Model_Order', 'key' => 'order_id']]] as $path => $over) {
+            $this->assertUnlisted($check($over), $path, $path);
+        }
 
         $checker = new Resource_checker(null, null, 'web');
         $this->assertSame('methods.list.public', $checker->checkMergedFile('items', ['methods' => ['list' => ['public' => $valid]]])[0]['path']);

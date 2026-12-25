@@ -146,7 +146,7 @@ return [
                 'text' => ['type' => 'lang'],
                 'icon' => ['type' => 'string'],
                 'classes' => ['type' => 'list', 'accepts' => ['string', 'list'], 'items' => 'css_class', 'separator' => ' '],
-                'action' => ['type' => 'string', 'ref' => 'function_name'],
+                'action' => ['type' => 'string', 'ref' => 'screen_function'],
                 'params' => ['type' => 'mixed'],
             ],
         ],
