@@ -349,35 +349,61 @@ class MY_Controller_API extends RestController
      */
     protected bool $requestTransactionOpen = false;
 
+    /** 커밋한 뒤에 지울 저장소 파일의 경로 */
+    private array $filesToDelete = [];
+
     protected function beginRequestTransaction(): void
     {
         if($this->requestTransactionOpen) return;
-        $this->db->trans_begin();
-        $this->requestTransactionOpen = true;
+        $this->requestTransactionOpen = $this->db->trans_begin();
     }
 
     /**
      * 응답 직전에 바깥 트랜잭션을 끝낸다: 2xx·3xx 커밋, 그 밖 롤백.
      * 모델의 트랜잭션(MY_Model::addDataPDO 등)은 그 안에 중첩되어 실제 커밋·롤백은 여기서만 일어난다.
      * 응답 없이 끝나면(show_error·치명적 오류) 커밋하지 않은 트랜잭션은 DB 연결이 닫힐 때 롤백된다.
+     * @return bool 커밋이 실패했으면 false. 파일을 지우는 것처럼 되돌릴 수 없는 일은 true 일 때만 한다
      */
-    protected function finishRequestTransaction(int $httpCode): void
+    protected function finishRequestTransaction(int $httpCode): bool
     {
-        if(!$this->requestTransactionOpen) return;
+        if(!$this->requestTransactionOpen) return true;
         $this->requestTransactionOpen = false;
+        $files = $this->filesToDelete;
+        $this->filesToDelete = [];
 
         if($httpCode >= 200 && $httpCode < 400) {
-            $this->db->trans_commit();
-        }else{
-            $this->db->trans_rollback();
+            // 연결이 끊겨 실패하면 반영됐는지 알 수 없으므로 파일은 남긴다
+            if($this->db->trans_commit() === false) {
+                $this->db->trans_rollback();
+                return false;
+            }
+            if(count($files)) $this->load->library('storage');
+            foreach ($files as $path) {
+                if(!$this->storage->delete($this->storage->keyFromUri($path))) log_message('error', "file was not deleted: {$path}");
+            }
+            return true;
         }
+        $this->db->trans_rollback();
+        return true;
+    }
+
+    /** 요청 트랜잭션 안에서는 커밋한 뒤로 미룬다. 먼저 지우면 되돌린 행이 없는 파일을 가리킨다 (빌더-234) */
+    protected function deleteStoredFile(string $path): void
+    {
+        if($this->requestTransactionOpen) $this->filesToDelete[] = $path;
+        else parent::deleteStoredFile($path);
     }
 
     public function response($data = null, $http_code = null, $exit = true)
     {
         // code 없이 부르면 floor(0/10)=0 → RestController 가 200으로 바꾸므로 500으로 응답한다
         if($http_code === null) $http_code = empty($data['code']) ? RestController::HTTP_INTERNAL_SERVER_ERROR : floor((int)$data['code']/10);
-        $this->finishRequestTransaction((int)$http_code);
+        if(!$this->finishRequestTransaction((int)$http_code)) {
+            // 저장되지 않았는데 성공으로 답하지 않는다 (빌더-234)
+            log_message('error', "{$this->router->class}/{$this->router->method}: request transaction commit failed");
+            $data = ['code' => INTERNAL_SERVER_ERROR];
+            $http_code = RestController::HTTP_INTERNAL_SERVER_ERROR;
+        }
         $response = $this->setResponseData($data, $http_code);
         RestController::response($response, $http_code);
 

@@ -24,7 +24,7 @@ scripts/test.sh development --filter testCompanyCrud
 ## 하는 일
 
 - `template_test` DB 를 `docs/schema/schema.sql`, `seed.sql` 로 새로 만들고 끝나면 지운다. 개발 DB 와 `.env.docker` 는 건드리지 않는다.
-- 컨테이너 안 `127.0.0.1:8081` 에 시험 서버(`tests/app/router.php`)를 띄운다. 메일 시험용 수신기는 2526 포트다.
+- 컨테이너 안 `127.0.0.1:8081` 에 시험 서버(`tests/app/router.php`)를 띄운다. 메일 시험용 수신기는 2526, 커밋 실패를 만드는 DB 중계기(`db_proxy.php`, `CommitFailureTest` 가 띄움)는 2527 포트다.
 - 운영 모드는 `CI_ENV=production` 으로 돈다 (`SetEnv` 대신 router 가 정하므로 HTTPS 도 켜진 것으로 처리).
 
 ## 시험 추가

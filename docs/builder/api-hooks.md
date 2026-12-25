@@ -812,10 +812,10 @@ API의 `formConfig`도 화면과 같은 `BuilderColumnsTrait::setFormColumn()`�
 쓰기 요청(POST·PUT·PATCH·DELETE)은 한 트랜잭션으로 묶인다.
 
 - 시작: RestController가 인증·요청 제한·요청 로그(`rest_logs`)를 마친 뒤 `beforeControllerMethod()`에서 연다(`MY_Builder_API::$useRequestTransaction`, 기본 true). 로그·제한 카운터는 트랜잭션 밖이라 실패 응답에도 남는다.
-- 끝: `MY_Controller_API::response()`가 응답 직전 `finishRequestTransaction()` — 2xx·3xx 커밋, 그 밖 롤백. 모델 트랜잭션(`MY_Model::addDataPDO` 등)은 그 안에 중첩된다(CI3 트랜잭션 깊이).
+- 끝: `MY_Controller_API::response()`가 응답 직전 `finishRequestTransaction()` — 2xx·3xx 커밋, 그 밖 롤백. 커밋이 실패하면 응답을 버리고 500(`code` 5000)으로 답한다. 직접 부를 때는 돌려주는 값을 본다(false 면 저장되지 않음). 모델 트랜잭션(`MY_Model::addDataPDO` 등)은 그 안에 중첩된다(CI3 트랜잭션 깊이).
 - 응답 없이 끝나면(`show_error`, 치명적 오류) 커밋하지 않은 트랜잭션은 DB 연결이 닫힐 때 롤백된다.
 - 빼는 곳: `$noTransactionEndpoints`(기본 `['reset']` — 표를 비우는 초기화), `Setup`(`$useRequestTransaction = false`, DDL). truncate·DDL은 MySQL이 그 자리에서 커밋하므로 묶이지 않는다.
-- 되돌리지 못하는 것: 파일 저장소(업로드·삭제·복사), 외부 호출.
+- 되돌리지 못하는 것: 파일 저장소(업로드·복사), 외부 호출. `delFileData()`의 파일 삭제는 커밋한 뒤에 한다 — 커밋하지 못하면 파일이 남고, 커밋했는데 파일을 지우지 못하면 로그만 남기고 성공으로 답한다(파일 행은 지워졌다). 컨트롤러가 파일을 직접 지우면 `deleteStoredFile($path)`를 쓴다.
 - 한 요청 안에서 쿼리가 한 번 실패하면 같은 요청의 이후 모델 쓰기도 실패로 돌아온다(CI3 트랜잭션 상태가 요청 끝까지 유지됨).
 
 ### 선택형 값 라벨 (2026-10-28)

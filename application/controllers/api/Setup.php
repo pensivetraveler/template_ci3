@@ -64,7 +64,7 @@ class Setup extends Common
             if($this->input->post('redirect_to'))
                 $redirectTo = base_url($this->input->post('redirect_to'));
 
-            $this->Model_User->addData($set);
+            if($this->Model_User->addData($set) === false) $this->response(['code' => INTERNAL_SERVER_ERROR]);
 
             $this->response([
                 'code' => DATA_CREATED,

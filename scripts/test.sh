@@ -31,7 +31,7 @@ dbroot() { docker exec -i "$DB" sh -c "mariadb -uroot -p\"\$MARIADB_ROOT_PASSWOR
 
 # 시험 서버를 멈추고 시험이 만든 캐시만 지운다 (빈 화면 JS 는 3f53510 부터 만들어지지 않아 지울 것이 없다)
 cleanup() {
-    docker exec "$WEB" sh -c 'pkill -f "[t]ests/app/router.php" ; pkill -f "[t]ests/app/smtp_sink.php" ; cd '"$CWD"' && rm -f application/cache/menu_done application/cache/user_logs_purged /tmp/template_test_mail.txt' >/dev/null 2>&1
+    docker exec "$WEB" sh -c 'pkill -f "[t]ests/app/router.php" ; pkill -f "[t]ests/app/smtp_sink.php" ; pkill -f "[t]ests/app/db_proxy.php" ; cd '"$CWD"' && rm -f application/cache/menu_done application/cache/user_logs_purged /tmp/template_test_mail.txt' >/dev/null 2>&1
 }
 trap 'cleanup; rm -rf "$LOCK"' EXIT
 

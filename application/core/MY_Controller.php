@@ -361,9 +361,14 @@ class MY_Controller extends CI_Controller
         $fileData = $this->Model_File->getDataWhere([], $dto);
         if(!$fileData) $this->response(['code' => UPLOAD_DATA_NOT_EXIST]);
 
-        $this->Model_File->delData($dto);
+        if($this->Model_File->delData($dto) === false) $this->response(['code' => INTERNAL_SERVER_ERROR]);
+        $this->deleteStoredFile($fileData->full_path);
+    }
+
+    protected function deleteStoredFile(string $path): void
+    {
         $this->load->library('storage');
-        if(!$this->storage->delete($this->storage->keyFromUri($fileData->full_path))) $this->response(['code' => INTERNAL_SERVER_ERROR]);
+        if(!$this->storage->delete($this->storage->keyFromUri($path))) $this->response(['code' => INTERNAL_SERVER_ERROR]);
     }
 
     /**
