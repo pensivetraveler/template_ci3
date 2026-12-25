@@ -205,6 +205,7 @@ app-page-list.js (DataTable)
 | [view-excel.md](docs/builder/view-excel.md) | 상세 보기(view) 설정과 화면, 엑셀 가져오기 설정 |
 | [api-hooks.md](docs/builder/api-hooks.md) | API 컨트롤러에서 오버라이드하는 공통 메서드(hook): 요청별 호출 순서, hook 레퍼런스, 자주 쓰는 패턴, 공통 모델 메서드 |
 | [resources.md](docs/builder/resources.md) | 리소스 설정 형식: 분할형(종류별 파일)과 통합형(엔티티당 파일 하나), 통합형 키 대응, 메뉴 연결, `resource_dump`·`resource_check` 명령 |
+| [page-editor-guide.md](docs/builder/page-editor-guide.md) | 페이지 편집(시각 빌더) 사용 안내: 고객사 담당자용(고치기·게시·이력), 개발자용(켜기·적용·잠그기·배포) |
 | [components.md](docs/builder/components.md) | v4 컴포넌트 규약: 이름(`field.*`·`block.*`), 정의 파일 위치·형식(JSON 값만), props schema, 칸 variants, 파생 프로젝트 전용 칸, 칸 추가 체크리스트 |
 
 문서는 코드 동작 기준으로 썼다. 동작하지 않거나 구현되지 않은 항목은 문서에 `**미구현**`, `**주의**`로 짧게 표시했고, 전체 목록은 [`TODO.md` 6장 "빌더 설정 조사"](TODO.md#6-빌더-설정-조사-2026-10-23)에 있다.

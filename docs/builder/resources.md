@@ -282,7 +282,7 @@ php index.php module/cli resource_to_split admin administrators apply
 
 ## 8. 덮어쓰기 층
 
-v6 의 "개발자 화면은 파일(git), 고객사가 고친 것은 DB 에 따로 저장해 파일 위에 덮는다"를 위한 **읽는 자리**다(v4 8단계, 빌더-180). 시각 빌더의 고객사 단계(`.env` 의 `PAGE_EDITOR=publish`)가 사용자 페이지에 쓴다(빌더-290, [v6-visual-builder.md](v6-visual-builder.md) 3-6·9장 V9). 켜지 않으면 아무것도 덮지 않는다.
+v6 의 "개발자 화면은 파일(git), 고객사가 고친 것은 DB 에 따로 저장해 파일 위에 덮는다"를 위한 **읽는 자리**다(v4 8단계, 빌더-180). 시각 빌더의 고객사 단계(`.env` 의 `PAGE_EDITOR=publish`)가 사용자 페이지에 쓴다(빌더-290, [v6-visual-builder.md](v6-visual-builder.md) 3-6·9장 V9). 켜지 않으면 아무것도 덮지 않는다. 사용 순서는 [page-editor-guide.md](page-editor-guide.md).
 
 - **게시한 값**: `BuilderWebDraftTrait::applyPublished()` 가 연 화면의 마지막 게시 한 행(`tbl_page_publish`)만 읽어 `Page_publish` 를 공급자로 `applyOverrides()` 를 부른다. 표가 없거나 읽을 수 없으면 파일 값으로 그린다. 그래서 다른 화면의 블록을 가리키는 설정은 파일 값을 본다.
 

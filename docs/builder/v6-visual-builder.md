@@ -381,6 +381,8 @@ CREATE TABLE `tbl_page_publish` (
 
 ## 9. 구현 기록
 
+쓰는 법(고객사 담당자용·개발자용)은 [page-editor-guide.md](page-editor-guide.md).
+
 ### V1 초안 저장·초안 API·편집 권한 (빌더-213)
 
 **한 것**
