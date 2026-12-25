@@ -107,13 +107,30 @@ PHP;
         };
         self::writeDemo(self::FILE, self::CODE);
         $before = $read();
-        $targets = ['web home', 'web home index', 'web about', 'web about index', 'web demoApply', 'web demoApply index', 'web demoApply noid', 'admin administrators', 'admin articles'];
+        $targets = ['web home', 'web home index', 'web about', 'web about index', 'web demoApply', 'web demoApply index', 'web demoApply noid', 'admin administrators', 'admin articles', 'admin dashboard', 'admin dashboard view', 'admin boards list'];
         foreach ($targets as $target) {
             [$code, $output] = self::cli('resource_apply '.implode(' ', array_slice(explode(' ', $target), 0, 2)).' apply', self::cli('resource_export '.$target)[1]);
             $this->assertSame(0, $code, $target.$output);
             $this->assertStringContainsString('nothing to change', $output, $target);
         }
         $this->assertSame($before, $read());
+    }
+
+    /** 관리자 화면에는 seo 가 없다. 내보낸 빈 seo 는 없는 것이고, 값을 넣으면 거부한다 (빌더-294) */
+    public function testAdminScreenHasNoSeo(): void
+    {
+        $doc = self::export('admin dashboard view');
+        $this->assertSame([], $doc['screen']['seo']);
+        $doc['screen']['widgets'][0]['colspan'] = 4;
+        [$code, $output] = self::apply('admin dashboard', $doc);
+        $this->assertSame(0, $code, $output);
+        $this->assertStringContainsString('route.methods.view.widgets[0].colspan: 3 -> 4', $output);
+        $this->assertStringNotContainsString('seo', $output);
+
+        $doc['screen']['seo'] = ['title' => 'x'];
+        [$code, $output] = self::apply('admin dashboard', $doc);
+        $this->assertSame(1, $code, $output);
+        $this->assertStringContainsString("seo is not read on 'admin'", $output);
     }
 
     public function testScreenChangesOnlyItsKeys(): void

@@ -114,6 +114,8 @@ class Page_draft
     public static function check(array $screen, array $config, string $flag, string $class, string $method): array
     {
         $config['route_config'][$class]['methods'][$method] = array_merge($config['route_config'][$class]['methods'][$method], $screen);
+        // 초안의 모양에는 언제나 seo 가 있지만 관리자 화면의 설정에는 없다. 빈 것은 적지 않은 것이다
+        if($screen['seo'] === [] && !in_array($flag, Resource_checker::ACCESS_PLATFORMS, true)) unset($config['route_config'][$class]['methods'][$method]['seo']);
 
         $prefix = "{$class}.methods.{$method}.";
         $issues = [];
