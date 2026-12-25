@@ -89,9 +89,11 @@ class Cli extends Common
      */
     public function resource_check($flag = 'admin')
     {
+        $this->requirePlatform($flag);
         $this->loadBuilderPlatform($flag, false);
         $loader = $this->resourceLoader;
         $problems = [];
+        $broken = []; // 이미 알린 파일. 다시 읽으면 거기서 멈춰 나머지를 검사하지 못한다 (빌더-273)
 
         foreach (glob(APPPATH."config/extra/{$flag}/resources/[!.]*.php") ?: [] as $file) {
             $class = basename($file, '.php');
@@ -99,13 +101,17 @@ class Cli extends Common
                 $data = $loader->readMergedFile($file);
             } catch (Throwable $e) {
                 $problems[] = "merged {$class}: ".$e->getMessage();
+                $broken[$class] = [];
                 continue;
             }
             $conflicts = $loader->findSplitConflicts($class, $data);
-            if(count($conflicts)) $problems[] = "merged {$class}: also defined in split config - ".implode(', ', $conflicts);
+            if(count($conflicts)) {
+                $problems[] = "merged {$class}: also defined in split config - ".implode(', ', $conflicts);
+                $broken[$class] = [];
+            }
         }
 
-        $loader->loadMergedResources($flag);
+        $loader->loadMergedResources($flag, $broken);
 
         foreach ($this->collectNavClasses($this->config->item("{$flag}_nav_menu") ?: []) as $class) {
             if($loader->routeKey($class) === '') $problems[] = "nav {$class}: no route_config entry";
@@ -270,6 +276,11 @@ class Cli extends Common
             }
         }
         foreach ($deletes as $file) if(file_exists($file)) unlink($file);
+    }
+
+    protected function requirePlatform(string $flag): void
+    {
+        if(!preg_match('/^\w+$/D', $flag) || !is_dir(APPPATH."controllers/{$flag}") || !is_dir(APPPATH."config/extra/{$flag}")) $this->cliFail("no such platform: {$flag}");
     }
 
     protected function cliFail(string $message): void

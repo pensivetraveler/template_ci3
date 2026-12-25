@@ -110,7 +110,7 @@ php index.php module/cli resource_dump admin projects
 php index.php module/cli resource_check admin
 ```
 
-통합형 파일의 키·중복, 메뉴 class가 route에 없는 항목, admin 컨트롤러 파일이 없는 route를 검사한다. 문제가 있으면 목록을 출력하고 종료 코드 1로 끝난다.
+통합형 파일의 키·중복, 메뉴 class가 route에 없는 항목, admin 컨트롤러 파일이 없는 route를 검사한다. 문제가 있으면 목록을 출력하고 종료 코드 1로 끝난다. 읽다가 오류가 나는 통합형 파일(문법 오류·예외)은 그 파일만 알리고 나머지를 계속 검사한다. 없는 플랫폼 이름(`controllers/{flag}`·`config/extra/{flag}` 폴더가 없음)도 종료 코드 1이다.
 
 ## 7. 형식 변환 명령
 
