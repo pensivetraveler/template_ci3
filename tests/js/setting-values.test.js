@@ -1,15 +1,16 @@
 // 화면 스크립트 중 설정·DB 값을 읽는 함수만 꺼내 브라우저 없이 확인한다 (npm run test:js, 빌더-282)
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
-import * as acorn from 'acorn';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const acorn = require('acorn');
 
-const js = new URL('../../../public/assets/', import.meta.url);
+const js = path.join(__dirname, '../../public/assets');
 
 // 파일 안(중첩 포함)에서 이름이 같은 함수 선언을 찾아 context 에서 실행할 수 있게 한다
 function load(file, name, context) {
-    const code = readFileSync(new URL(file, js), 'utf8');
+    const code = readFileSync(path.join(js, file), 'utf8');
     const find = (node) => {
         if (!node || typeof node !== 'object') return null;
         if (node.type === 'FunctionDeclaration' && node.id.name === name) return node;
@@ -67,7 +68,7 @@ test('이동·요청 주소는 스크립트 스킴을 막는다', () => {
 test('data-action go 는 스크립트 주소로 이동하지 않는다', () => {
     const ctx = context();
     Object.assign(ctx, { window: {}, location: { href: 'before' }, document: { addEventListener() {} } });
-    vm.runInContext(readFileSync(new URL('base/js/actions.js', js), 'utf8'), ctx);
+    vm.runInContext(readFileSync(path.join(js, 'base/js/actions.js'), 'utf8'), ctx);
     ctx.window.pageActions.go({ dataset: { href: 'javascript:alert(1)' } });
     assert.equal(ctx.location.href, 'before');
     ctx.window.pageActions.go({ dataset: { href: '/admin' } });
