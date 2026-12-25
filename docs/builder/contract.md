@@ -79,13 +79,14 @@ PHP 코드를 읽지 않고 같은 결과를 내는 데 필요한 것만 적는�
 | `component_ref` | 1장 3번에서 만든 컴포넌트 목록의 이름 |
 | `token_ref` | `names.tokens[값]` 의 키 |
 | `url_ref` | `link`·`image`. 받는 주소는 3-1 |
-| `callable` | `names`·`project` 의 이 목록에 있는 이름. 대소문자를 가리지 않는다. 없으면 warning |
+| `callable` | `names`·`project` 의 이 목록에 있는 이름. 대소문자를 가리지 않는다. 화면 JS 의 이름(`onclick_kinds`·`onchange_functions`·`screen_functions`)은 가린다. 없으면 warning |
 | `widget_ref` | 가리키는 블록의 종류를 알리는 표시. 검사는 `widget_filter`·`trigger_reload` |
 | `widget_id` | 블록 id 라는 표시. 검사는 `widget_id` 규칙 |
 | `source_ref` | `클래스/메서드[/블록 id]` 라는 표시. 검사는 `source_ref` 규칙 |
 | `mode_param` | `rules` 의 `required_mod[…]` 가 받는 definition. 검사는 `rule_mode` |
 | `structure` | 경로·함수·뷰 이름이 되는 값. 검사 결과는 같다. 덮어쓰기 층이 바꾸지 못한다 |
 | `overridable` | 덮어쓰기 층이 바꿀 수 있는 값([resources.md](resources.md) 8장). 블록의 `lock` 이 참이면 그 블록은 덮지 않는다. 설정 검사는 둘 다 모양만 본다 |
+| `allow_blank` | `required` 인 글을 덮어쓰기 층이 빈 글자로 바꿔도 된다. 설정 검사는 보지 않는다 |
 | `default` | 적지 않았을 때의 값. 검사하지 않는다 |
 | `description` | 영문 설명. 검사하지 않는다 |
 
@@ -180,7 +181,7 @@ PHP 코드를 읽지 않고 같은 결과를 내는 데 필요한 것만 적는�
 | `access_empty` | error | `access` 가 빈 목록이다 | |
 | `access_platform` | error | 다른 플랫폼의 화면에 `access`·`seo` 가 있다 | 그 키 |
 
-목록의 이름은 계약의 `project` 에 있고, `rules` 말고는 대소문자를 가리지 않는다. 3-3 의 warning 은 개발자가 적은 설정에서는 동작한다. 바깥에서 받은 JSON 을 적용하는 쪽은 `option_callable`·`option_source`·`option_params`·`rule_target`·`callable`·`builder_attribute`·`address_attribute`·`option_request`·`request_address`·`link_address`·`change_after_quote`·`html_text`·`block_api`·`public_model_listed`·`rule_name` 이 하나라도 있으면 거부한다.
+목록의 이름은 계약의 `project` 에 있고, `rules` 와 화면 JS 의 이름(`onclick_kinds`·`onchange_functions`·`screen_functions`) 말고는 대소문자를 가리지 않는다. 3-3 의 warning 은 개발자가 적은 설정에서는 동작한다. 바깥에서 받은 JSON 을 적용하는 쪽은 `option_callable`·`option_source`·`option_params`·`rule_target`·`callable`·`builder_attribute`·`address_attribute`·`option_request`·`request_address`·`link_address`·`change_after_quote`·`html_text`·`block_api`·`public_model_listed`·`rule_name` 이 하나라도 있으면 거부한다.
 
 **`option_source`**: `option_type` 이 `db` 면 `table` 을 `option_tables` 에서, `model` 이면 `model` 을 `option_models` 에서 찾는다. `access_platforms` 의 화면이면 `option_models` 대신 `web_option_models` 다. 모델 목록의 항목은 세 모양이다: `모델`, `모델::메서드`(그 `method` 로만), `모델::메서드@설정`(그 설정 이름에서만). `picker.model` 은 첫 모양만 맞는다.
 

@@ -587,6 +587,8 @@ class Cli extends Common
         $this->requireResourceName($flag, $class);
         if(stream_isatty(STDIN)) $this->cliFail("no JSON on the standard input\n  {$usage}");
 
+        $json = stream_get_contents(STDIN);
+        if($mode === 'apply') $this->lockConfigFiles();
         $this->loadBuilderPlatform($flag, false);
         $this->load->helper('builder/builder_api');
         $this->load->library('resource_converter', null, 'resourceConverter');
@@ -594,7 +596,7 @@ class Cli extends Common
         require_once APPPATH.'libraries/Resource_catalog.php';
         $creator = new Resource_creator($this->resourceLoader, $this->resourceConverter, $this->config, $this->router->routes);
         try {
-            $doc = Resource_applier::readDoc(stream_get_contents(STDIN), true);
+            $doc = Resource_applier::readDoc($json, true);
             if([$doc['platform'], $doc['class']] !== [$flag, $class]) throw new RuntimeException("the JSON is for {$doc['platform']} {$doc['class']}, not {$flag} {$class}");
             $plan = $creator->plan($flag, $class, $doc['resource']);
             $hasSavedMenu = $this->hasSavedMenu($flag, $class);
