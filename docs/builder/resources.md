@@ -96,7 +96,7 @@ return [
 - 트리에 `['class' => 'projects']`처럼 같은 class 항목이 있으면, 트리에 적힌 값은 그대로 두고 빈 키(`icon`, `title` 등)만 `nav` 값으로 채운다.
 - 트리에 없으면 `nav.parent` 아래, `nav.order` 위치에 넣는다.
   - `parent`: 상위 메뉴의 `class` 또는 `title`. 없거나 못 찾으면 최상위.
-  - `order`: 같은 단계에서 0부터 센 위치. 없으면 맨 끝.
+  - `order`: 같은 단계에서 0부터 센 위치. 없으면 맨 끝. **그 파일을 넣을 때**의 위치라, 여러 파일이 `order` 를 적으면 뒤의 것이 앞의 것을 밀어낸다. 순서를 정하려면 `{flag}_nav_config.php` 의 트리에 `['class' => 'lessons']` 만 적는다.
 - `parent`, `order`는 메뉴 항목 키가 아니라서 넣기 전에 빠진다. 그 밖의 키는 `builder_nav_menu_base`와 같다.
 - `CACHING_MENU=true`면 메뉴가 파일 캐시(`menu_done`)·DB에 저장되므로, 메뉴를 바꾼 뒤에는 캐시를 지워야 반영된다.
 
@@ -605,6 +605,8 @@ php index.php module/cli resource_create admin contracts apply < contracts.json 
 
 web 의 `public`(9장)은 받은 그대로 적고 `!! ACCESS` 로 알린다. 이것만으로 열리는 주소는 없고 화면의 블록이 읽는다. 화면을 열기 전에 칸과 조건을 본다.
 
+**`!! ACCESS` 에 남는 것**: 닫은 것, 받은 `public`·`model`, 화면의 `actions`·`allows`·`checkOwner`·`perform`·`allowNoLogin`, 화면의 종류와 다른 `mode`, 메뉴의 `is…`, 이미 있는 API, 확인하지 못한 메뉴. 화면이 새로 생긴다는 것과 적지 않아도 같은 `mode`(등록 화면의 `create` 등)는 접근을 바꾸지 않으므로 적지 않는다. `resource_apply`(11장)는 전과 같이 모두 알린다.
+
 닫는 것은 화면뿐이다. 다음은 사람이 본다.
 
 - **같은 이름의 API 컨트롤러가 이미 있으면** 새 설정의 `form`·`list` 를 바로 읽는다. 그 API 의 권한은 바뀌지 않는다. `!! ACCESS` 로 알린다.
@@ -617,4 +619,4 @@ web 의 `public`(9장)은 받은 그대로 적고 `!! ACCESS` 로 알린다. 이
 - **값**: 11장과 같다. `resource_check` 의 error 와 허용 목록(6-1장)에 없는 이름이 있으면 쓰지 않는다. 표가 있으면 `public` 의 칸도 본다.
 - 운영 환경, 명령줄이 아닌 곳. dry run 도 같다.
 
-JSON 의 글자는 설정 파일의 값으로만 쓰인다. 컨트롤러에 들어가는 것은 검사를 지난 클래스 이름뿐이다. 만든 뒤 내보내면 접근만 빼고 넣은 값과 같다. 강제로 죽어 하나만 남으면 13장처럼 지우고 다시 부른다.
+JSON 의 글자는 설정 파일의 값으로만 쓰인다. 컨트롤러에 들어가는 것은 검사를 지난 클래스 이름뿐이다. 화면의 제목(경로 표시, 폼 카드, 엑셀 올리기)은 그릴 때 그 화면의 메뉴 이름(`nav.title`)을 읽는다. 뼈대의 `protected bool $isMenuTitle = true;` 가 그 뜻이고, 메뉴가 없으면 클래스 이름이다. 다른 제목을 쓰려면 이 줄을 지우고 생성자에서 `$this->titleList[] = '제목';` 을 적는다. 만든 뒤 내보내면 접근만 빼고 넣은 값과 같다. 강제로 죽어 하나만 남으면 13장처럼 지우고 다시 부른다.

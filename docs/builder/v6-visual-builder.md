@@ -850,7 +850,7 @@ image: {
 | widget 의 `lock` | schema(bool)와 `Resource_loader::overrideWidget()`. 그리기·미리보기·게시가 모두 이 함수를 지난다. 저장은 `Page_publish::fromScreen()` 이 거절한다 |
 | `Page_publish::findClosed()` | `/api/pageDrafts` 답의 `closed` `{블록 id: lock \| no_id}`. 패널이 못 고치는 까닭을 보인다 |
 | `/api/pageImages` | 고객사 단계에서도 열린다. 화면 설정이 있고 `canEditScreen()` 을 지나야 한다(모든 단계). 없으면 404 |
-| `PageEditor` 의 `choices.pages` | 링크로 고를 페이지. 방문자가 여는 것만이고 자료(`resources`)는 여전히 보내지 않는다 |
+| `PageEditor` 의 `choices.pages` | 링크로 고를 페이지. 방문자가 여는 것만이고(개발자 단계 `file` 에서는 닫힌 화면도 "(닫힘)"을 붙여 보낸다 — 빌더-307) 자료(`resources`)는 여전히 보내지 않는다 |
 | `EditorPublish.js` | 잠긴 블록·id 없는 블록은 까닭만, 자료로 채우는 카드는 모양만. 좁은 창에서 블록을 누르면 "내용"으로 간다 |
 
 **정한 것**

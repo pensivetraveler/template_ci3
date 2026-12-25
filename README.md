@@ -173,12 +173,19 @@ app-page-list.js (DataTable)
 
 ## 엔티티 추가하기
 
-`administrators`가 설정이 맞게 짜인 예시다. 새 엔티티 `{class}`(예: `projects`)를 추가할 때 손댈 곳은 다음과 같다.
+**`resource_create` 로 시작한다.** 리소스 JSON 하나로 통합형 설정(4~8번)과 컨트롤러 뼈대(2번)를 만든다. 사용자 페이지는 `page_create web` 이다. 만든 화면은 시스템 관리자에게만 열려 있다. JSON 의 모양과 여는 법은 [resources.md](docs/builder/resources.md) 16장.
+
+```bash
+php index.php module/cli resource_create admin contracts < contracts.json         # 만들 내용만 보인다
+php index.php module/cli resource_create admin contracts apply < contracts.json   # 만든다
+```
+
+남는 것은 표(migration), 모델(1번), API(3번), 그리고 아래에서 필요한 것이다. 손으로 만들 때 손댈 곳도 같은 표다. `administrators`가 설정이 맞게 짜인 예시다. 새 엔티티가 `{class}`(예: `projects`)일 때다.
 
 | # | 파일 | 내용 |
 |---|---|---|
 | 1 | `models/Model_{Name}.php` | `Model_Common` 상속. `table`, `identifier`, `primaryKeyList`, `uniqueKeyList`, `notNullList`, `nullList`, `strList`, `intList`, `fileList` 등 선언 |
-| 2 | `controllers/admin/{Class}.php` | `Common` 상속. `titleList[]` 추가, `addJsVars(['API_URI' => $this->apiUri.'{class}', 'API_PARAMS' => []])` |
+| 2 | `controllers/admin/{Class}.php` | `Common` 상속. 생성자에서 `titleList[]` 에 제목을 넣거나 `protected bool $isMenuTitle = true;` 로 메뉴 이름을 쓴다. `addJsVars(['API_URI' => $this->apiUri.'{class}', 'API_PARAMS' => []])` |
 | 3 | `controllers/api/{Class}.php` | `Common` 상속. `routeTitle`, `validateModel('Model_{Name}', 'Model')`, `setProperties($this->Model)` |
 | 4 | `admin/admin_route_config.php` | `route_config['{class}']`에 route와 methods 정의. [route-method-nav.md](docs/builder/route-method-nav.md) |
 | 5 | `admin/admin_form_config.php` | `form_{class}_config`. [form.md](docs/builder/form.md) |
@@ -187,6 +194,8 @@ app-page-list.js (DataTable)
 | 8 | `admin/admin_nav_config.php` | `admin_nav_menu`에 `class`, `title`, `icon` 추가 |
 | 9 | `language/{korean,english}/admin/*_lang.php` | 필드 라벨(`{class}.{field}`), 메뉴 제목(`nav.*`) |
 | 10 | 메뉴 DB | `CACHING_MENU=true`일 때만 필요. 첫 요청 때 nav 설정으로 생성되며, 시스템 관리자가 아닌 등급에는 `menu_auth` 행이 있어야 한다. |
+| 11 | `config/extra/custom_callables.php` | 외래 키로 고를 모델은 `models`, 사용자 페이지에 열 모델은 `public_models`. `resource_create` 전에 적는다. 없으면 거부된다 |
+| 12 | `config/extra/custom_upload_config.php` | 이미지·파일 칸마다 `{field}_upload_config`. [form.md](docs/builder/form.md) 10장 |
 
 - 설정 키의 `{class}`는 컨트롤러 클래스명(소문자)과 정확히 같아야 한다. 단수·복수가 다르면(`company` vs `companies`) 찾지 못한다.
 - form 설정의 `field`는 Model 컬럼명과 같아야 한다.

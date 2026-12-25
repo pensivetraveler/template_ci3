@@ -255,6 +255,7 @@ $(function () {                                      // 마운트 뒤에 돈다.
 - **바탕 설정**: 블록은 그 리소스 메서드의 설정을 그대로 쓰고 `settings` 가 덮는다. 폼·상세 메서드가 없는 리소스(목록 옆 폼만 있음)는 그 목록의 `formConfig`·`viewConfig` 로 만든다.
 - **이동 버튼**: `actions`·`buttons` 는 블록의 settings 다. 화면 설정의 같은 키는 자기 리소스 블록의 바탕값으로 읽는다(호환용).
 - **목록**: `limit` 은 한 쪽의 행 수이고, `paging: false` 와 같이 쓰면 앞의 그만큼만 보여 준다. 옆 폼·모달 상세는 목록에 딸려 `{id}-side`·`{id}-modal` 이 된다(이 이름은 다른 블록에 쓰지 않는다).
+- **보일 열**: `'fields' => ['subject', 'created_dt']` 면 그 리소스 `list` 설정의 열 가운데 그것만, **적은 차례대로** 보인다. 적지 않거나 비우면 지금처럼 모두다. 행 번호와 행의 버튼은 그대로 나온다. 없는 칸은 `resource_check` 가 error 로 알리고, 화면에서는 그 칸만 빼고 error 로그를 남긴다(하나도 맞지 않으면 모든 열). 칸을 4칸처럼 좁게 놓으면 아래의 건수 글과 쪽 번호가 겹치므로 `paging: false` 와 함께 쓴다. **보이는 열만 줄이는 것이지 자료를 숨기는 장치가 아니다** — 목록 API 의 응답에는 나머지 칸도 있고 검색도 전과 같다. 숨기려면 API 의 `hiddenListFields` 를 쓴다. 화면에서 내보내기(엑셀 등)를 하면 고른 열만 나간다.
 - **검색 폼**: 목록의 `filter` 에 검색 폼의 id 를 적어 잇는다. 하나는 한 목록에만 잇는다. 검색 폼에 `resource` 를 적지 않으면 그 목록의 리소스를 쓴다.
 - **폼**: 레코드가 있으면 수정, 없으면 등록이다. 자기 리소스 폼은 화면이 연 레코드, 다른 리소스 폼은 `key` 의 레코드. `block.view` 도 같고, 레코드가 없으면 그리지 않는다. 저장 뒤에는 그 리소스의 목록 화면으로 가고, `actions.list: false` 면 화면에 남는다.
 - **권한**: 다른 리소스의 블록은 그 메뉴의 권한을 서버가 따로 본다 — 목록·검색 폼·상세·달력·차트·통계 카드 `read`, 폼 `create`/`update`, 엑셀 가져오기 `import`. 없으면 HTML 도 `common.WIDGETS` 도 만들지 않는다. 기준(시스템 관리자, `isSuper`, 숨긴 메뉴, 메뉴 없는 리소스는 관리자만)은 API 권한 검사와 같고, API 는 요청마다 다시 본다. 한 가지가 다르다: API 는 목록 조회에 메뉴 표시만 보지만 다른 화면에 놓은 목록 블록은 `read` 가 있어야 보인다. 같은 class 의 다른 화면을 가리키는 메뉴만 있으면(이 화면도 기준 화면도 아님) 어느 메뉴의 권한인지 정할 수 없어 시스템 관리자에게만 그린다. 사용자 페이지(web)에는 메뉴 권한이 없으므로 그 화면의 `access` 로 본다([v5-web-pages.md](v5-web-pages.md) 2-4).
@@ -467,6 +468,7 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 | `unit`, `period` | `day`·`month` 면 날짜 칸을 그 단위로 묶어 오늘까지 최근 `period` 개(기본 30일·12달, 최대 92·36). 행이 없는 날도 0 으로 나온다 |
 | `limit` | `unit` 이 없을 때 큰 것부터 몇 묶음(기본 10, 도넛 7, 최대 30·도넛 8). `count`·`sum` 은 나머지를 "그 밖"으로 더한다 |
 | `aggregate`, `field` | `count`(기본)·`sum`·`avg` 와 그 숫자 칸. 도넛에는 `avg` 를 쓸 수 없다 |
+| `where` | 세는 행의 조건 `[칸 => 값 하나나 목록]`. 통계 카드와 같다(7-11) |
 
 - **데이터 API** 는 가리키는 리소스 API 의 `GET {api}/widgetData?source={class}/{method}/{widget id}` 하나다(`BuilderApiWidgetTrait`). 브라우저는 블록 이름과 달력의 기간(`start`·`end`, 최대 62일)만 보내고, 칸·집계 방식·행 수는 API 가 **서버 설정에서 다시 읽는다**. 다른 이름의 값이 있으면 400, 설정에 없는 블록이나 다른 리소스의 블록이면 404. 컨트롤러가 실행 중에 `widgets` 를 바꾼 블록은 찾지 못한다.
 - **어떤 행인가**: 목록 API 와 같은 조건이다 — 데이터 범위(`getDataScope`) → `beforeList` → 데이터 범위, 삭제·미사용 행 제외는 모델의 `where()`. 집계도 같은 조건의 행만 센다(`MY_Model::getAggregateList()` 가 모델의 `getList()` 를 그대로 지나 조인·조건을 함께 쓴다).
@@ -499,10 +501,23 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 | `unit`, `period` | `day`·`month` 면 오늘까지 최근 `period` 개만 센다(기본 30일·12달, 최대 92·36). 차트와 같다. 카드에 "최근 30일" 이 붙는다 |
 | `date` | 그때 볼 날짜 칸(메인 표의 date·datetime·timestamp). `unit` 과 함께만 적는다 |
 | `icon` | Remix 아이콘 클래스 하나(`ri-…`) |
+| `where` | 세는 행의 조건 `[칸 => 값 하나나 목록]`. 모양은 `public.where`([resources.md](resources.md) 9장)와 같다. 여러 칸은 모두 맞아야 한다 |
+
+```php
+['id' => 'w2t6h9c', 'component' => 'block.stat', 'colspan' => 3, 'settings' => [
+    'resource' => 'enrollments', 'title' => '접수 대기', 'where' => ['status' => 'wait'],
+]],
+['id' => 'p7b3n5k', 'component' => 'block.stat', 'colspan' => 3, 'settings' => [
+    'resource' => 'enrollments', 'title' => '인원(취소 제외)', 'aggregate' => 'sum', 'field' => 'people', 'where' => ['status' => ['wait', 'done']],
+]],
+```
 
 - 데이터 주소·행 조건·권한·쓸 수 없는 칸·로그를 남기지 않는 것은 **차트와 같다**(7-10). 응답은 `{value}` 이고, 행이 없으면 건수·합계는 0, 평균은 `null`(화면에는 `-`). 틀린 설정은 `get_widget_data_errors()` 가 검사기·화면·API 에서 함께 막는다.
 - **링크**: 카드를 누르면 그 리소스의 목록 화면으로 간다. 화면을 열 때와 같은 기준으로 열 수 있을 때만 붙고(메뉴 없는 리소스는 시스템 관리자만), 지금 화면 자신을 가리키면 붙지 않는다. 기간을 정한 카드도 목록은 거르지 않은 채로 연다.
-- **조건(칸 = 값)은 없다.** 정해진 조건의 행만 세려면 그 조건을 `beforeList()` 에 둔 API 를 `resource`(또는 `api`)로 가리킨다. 목록·카드가 늘 같은 행을 본다.
+- **조건 `where` 는 좁히기만 한다.** 데이터 범위·`beforeList`·삭제 제외를 지난 행을 바깥에서 한 번 더 거르므로(`MY_Model::getAggregatePDO()`), 모델에 `or` 조건이 있어도 행이 늘지 않는다. 값은 서버 설정에서만 읽고 브라우저로 보내지도, 요청에서 받지도 않는다.
+  - 칸은 그 리소스 메인 표의 칸만. 없는 칸은 표가 있으면 `resource_check`·`resource_apply`·`resource_create` 가 error 로, 화면에서는 400 으로 막는다. 비밀번호·이메일·전화처럼 감추는 칸은 쓸 수 없다. 숫자만 보여도 값을 알아낼 수 있기 때문이다.
+  - "아닌 것"·범위·`or` 는 없다. "취소를 뺀" 은 남길 값을 모두 적는다. 새 상태가 생기면 여기에도 더한다. 빈 값(`NULL`)은 고를 수 없다. 그보다 복잡하면 그 조건을 `beforeList()` 에 둔 API 를 `resource`(또는 `api`)로 가리킨다.
+  - 카드의 링크는 조건을 넘기지 않는다. 목록은 거르지 않은 채로 열린다.
 - 엔드포인트를 스스로 좁힌 API(`checkApiPermission()` 에서 목록만 여는 `userApprovals` 등)는 `widgetData` 도 403 이라 카드에 오류가 보인다. 쓰려면 그 API 에서 `widgetData` GET 을 연다. 승인 대기 수는 머리글 알림에 이미 있어 대시보드에 넣지 않았다.
 
 **대시보드**(`dashboard/view`): 새 게시글(최근 30일)·전체 게시글·업체·관리자 카드 → 날짜별 게시글 차트 → 최근 게시글·최근 업체 목록. 권한이 없는 블록은 빠지고, 하나도 남지 않으면 안내가 보인다. 파생 프로젝트가 리소스를 `route_config` 에서 빼면 그 블록만 빠지지만 열 때마다 error 로그가 남고 `resource_check` 가 error 로 알리므로, 대시보드의 그 항목도 지운다.
@@ -722,6 +737,7 @@ return [
 | `block.record` | **`resource`**, **`bind`** `{title, text, image, alt}`, `files`(첨부를 받는 화면 경로), `back` `{link, key}`(목록 링크), `level` `h1`·`h2`·`h3` |
 
 **`bind`** 는 `{자리: 칸 이름}` 이다. 식이나 `{subject}` 같은 틀은 받지 않는다.
+- **날짜·금액 꾸미기나 다른 표의 이름은** 화면 컨트롤러가 `prepareBlockRepeat()`·`prepareBlockRecord()` 를 덮어써 더한다. 부모가 돌려준 값을 고쳐 돌려준다. 본: `controllers/web/Shop.php`, `controllers/web/Board.php`.
 - `public.fields` 에 있는 칸만. 밖의 칸을 가리키면 검사기 error 이고, 목록은 그 블록을 그리지 않고 상세는 404 다(error 로그).
 - 값은 모두 이스케이프한다. HTML 을 저장하는 칸은 `block.record` 의 `text` 에 `['field' => 'content', 'format' => 'html']` 로 적는다(그릴 때마다 `sanitize_rich_html()`). 카드에는 HTML 자리가 없으니 요약 칸을 쓴다.
 - 레코드의 글이 `lang:` 으로 시작해도 번역하지 않는다. 날짜·숫자도 저장된 글자 그대로 나간다.

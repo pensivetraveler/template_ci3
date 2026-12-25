@@ -199,7 +199,9 @@ PREVIEW_PORT=8091 scripts/preview.sh down
    php index.php module/cli resource_apply web services apply < web-services-index.json
    ```
 
-4. 새 페이지를 공개하려면 설정 파일의 `access` 를 `'public'` 으로 바꾼다. 메뉴의 링크는 따로 넣는다.
+   서로 잇는 페이지는 아직 닫혀 있어도 된다. 개발자 단계(`file`)의 링크 목록에는 방문자가 못 여는 화면도 이름 뒤에 "(닫힘)"이 붙어 나온다. 번호가 있어야 열리는 화면은 목록에 없으므로 "직접 적기"로 주소를 적는다. 고객사 단계(`publish`)의 목록에는 닫힌 화면이 나오지 않는다.
+
+4. 새 페이지를 공개하려면 설정 파일의 `access` 를 `'public'` 으로 바꾼다. "(닫힘)" 으로 이은 페이지도 함께 연다. 메뉴의 링크는 따로 넣는다.
 5. `php index.php module/cli resource_check web` 과 `git diff` 를 보고, 설정·컨트롤러·복사된 이미지를 함께 커밋한다.
 
 컨테이너에서는 `docker exec -i <웹 컨테이너>` 를 앞에 붙인다(`-i` 가 없으면 JSON 이 들어가지 않는다).

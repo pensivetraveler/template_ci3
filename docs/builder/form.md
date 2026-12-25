@@ -207,7 +207,7 @@ PHP 클래스는 공통으로 `form-control dt-{field} form-input_{category} for
 | `file` | `base`/`single`/`thumbnail` | `form_upload`. `accept`/`max_size` 자동 (10장) | - | 값 대입 없음. `with_list` 면 목록 렌더링 | 노드 clone 교체 + value='' | 파일 선택 시만. 1개면 `name`, 여러 개면 `name[]` |
 | `file` | `multiple` | `multiple` 속성 | | 동일 | | 동일 |
 | `file` | `readonly` | class `d-none` + 목록 라벨 (`get_admin_form_list_item()`) | | 목록 있으면 unit 표시, 없으면 숨김 (`setFormListItem()`) | | |
-| `file` | `dropzone` (사이드) | 뷰 조각 `fields/dropzone.php`(side): `div.dropzone-wrapper` + `dz-*` 속성(`set_dropzone_attributes()`) | `setDropzone()` | 기본 분기: `form[name].value = data` | 고른 파일과 미리보기를 비움 | 그 폼의 Dropzone 파일을 `field` / `field[i]` 로 append (`getFormData()`) |
+| `file` | `dropzone` (사이드) | 뷰 조각 `fields/dropzone.php`(side): `div.dropzone-wrapper` + `dz-*` 속성(`set_dropzone_attributes()`) | `setDropzone()` | 기본 분기: `form[name].value = data`. **옆 폼에서는 저장된 파일이 보이지 않는다**(그대로 저장하면 파일은 남는다). 이미지 한 장은 `file`/`thumbnail` 에 `with_list` 를 쓴다 | 고른 파일과 미리보기를 비움 | 그 폼의 Dropzone 파일을 `field` / `field[i]` 로 append (`getFormData()`) |
 | `file` | `dropzone-full` | **부분 구현** — class `input-dropzone d-none` 만 붙고 페이지에선 일반 경로로 렌더링. dropzone 에셋은 읽는다 | - | 기본 분기(file input 에 문자열 대입) | | |
 | `custom` | `unique` | `form_{base,grid,side}_custom_unique.php`: hidden `{field}_unique` + input(`type="custom"`) + 중복확인 버튼 | `[data-btn-type=dup_check]` input 핸들러로 버튼 활성화(`app-page-form-event.js`), `checkDuplicate()` | `customs` 기본 분기 `form[name].value=data` + `data-original-value` 기록 | | 값 + `{field}_unique`(hidden, 서버에서 컬럼이 아니라 제거) |
 | `custom` | `youtube` | `form_{base,side}_custom_youtube.php`: `<input type=url>` + 링크 목록 | - | `setFormListItem()` (youtube) | | |

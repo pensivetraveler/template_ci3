@@ -94,13 +94,15 @@ docker compose -f docker/docker-compose.yml up -d --build
 
 ## 7. 첫 엔티티
 
-순서는 **문서 → 설정 → 화면**이다. 양식은 [docs/spec/](spec/README.md) 에 있다.
+순서는 **문서(규칙) → 설정 → 문서(표) → 화면**이다. 엔티티 문서에 규칙만 먼저 적고, `resource_create` 로 설정을 만든 뒤 `doc_sync` 로 표를 채운다. 양식은 [docs/spec/](spec/README.md) 에 있다.
 
 1. **문서**: `docs/spec/prd.md`(요구)와 `ia.md`(사용자 종류, 만들 화면)를 채운다. 게시판을 쓰지 않으면 보기 `boards.md` 는 지운다.
-2. **설정**: 엔티티 설정 파일을 먼저 쓴다(메뉴 `nav` 는 아직 적지 않는다). `resource_check admin` 이 error 0 이면, `_entity.md` 를 복사해 `doc_sync` 로 표를 채우고 사용자가 그 표로 칸과 화면을 확인한다. 고칠 것은 설정에서 고친다.
-3. **화면**: 아래 표의 나머지(SQL·모델·컨트롤러·업무 규칙·시험)를 만들고 `nav` 를 적는다.
+   엔티티마다 `_entity.md` 를 복사해 업무 규칙을 적는다. 표 자리는 비워 둔다.
+2. **설정**: 고를 모델이 있으면 `custom_callables.php` 에 먼저 적고, 리소스 JSON 을 `resource_create`([resources.md](builder/resources.md) 16장)로 미리 본 뒤 `apply` 한다. 설정과 컨트롤러 뼈대가 생기고 시스템 관리자에게만 열린다. `resource_check admin` 이 error 0 이면 `doc_sync` 로 표를 채우고 사용자가 그 표로 칸과 화면을 확인한다. 고칠 것은 설정에서 고친다. 설정을 손으로 써도 된다. 그때는 컨트롤러를 만들 때까지 `nav` 를 적지 않는다.
+3. **화면**: 아래 표의 나머지(표의 migration(6장)·모델·API·업로드 설정·업무 규칙·시험)를 만들고, 확인한 뒤 연다(16장의 "여는 법").
+4. **사용자 페이지**: `page_create web` 으로 만들고 편집기로 채운다([page-editor-guide.md](builder/page-editor-guide.md) 2부). `web/…` 자리가 있는 엔티티 문서는 페이지가 생긴 뒤에 `doc_sync` 를 다시 돌린다.
 
-README "엔티티 추가하기"의 표(모델·관리자 컨트롤러·API 컨트롤러·route·form·list·nav·언어)를 따른다. 설정 상세는 `docs/builder/`.
+README "엔티티 추가하기"의 표(모델·관리자 컨트롤러·API 컨트롤러·route·form·list·nav·언어·고를 모델·업로드)를 따른다. 이 순서로 작은 사이트를 끝까지 만들어 본 기록은 [v8-trial.md](builder/v8-trial.md) 다. 설정 상세는 `docs/builder/`.
 
 - 엔티티 설정은 나눠 쓰기(`config/extra/admin/admin_*_config.php`)와 엔티티 한 파일(`config/extra/admin/resources/<entity>.php`) 둘 다 된다. 새 프로젝트 엔티티는 한 파일이 merge 충돌이 적다. `docs/builder/resources.md`
 - 쓰지 않는 템플릿 메뉴(게시판·업체·Projects 등)는 `admin_nav_config.php` 에서 빼고, 메뉴 관리에서 초기화한다(초기화하면 메뉴 권한 행이 지워지므로 권한을 다시 준다)
