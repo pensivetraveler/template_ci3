@@ -55,26 +55,31 @@ class Page_creator
         ]];
         $this->requireValid($class, $data);
 
-        $name = ucfirst($class);
         return [
-            APPPATH."controllers/web/{$name}.php" => ['before' => null, 'after' => "<?php\ndefined('BASEPATH') or exit('No direct script access allowed');\n\nrequire_once __DIR__.'/Common.php';\n\n"
-                ."/** 내용은 config/extra/web/resources/{$class}.php 의 widgets */\nclass {$name} extends Common\n{\n}\n"],
+            APPPATH.'controllers/web/'.ucfirst($class).'.php' => ['before' => null, 'after' => self::controllerCode('web', $class)],
             APPPATH."config/extra/web/resources/{$class}.php" => ['before' => null, 'after' => $this->converter->mergedFileContent($class, $data), 'sets' => [[[], $data]]],
         ];
     }
 
-    /** 이 이름을 쓸 수 없는 까닭. 쓸 수 있으면 '' */
-    public function findNameProblem(string $class): string
+    /** 화면 컨트롤러의 뼈대. $class 는 findNameProblem() 을 지난 이름만, $body 는 코드에 적은 것만 준다 */
+    public static function controllerCode(string $flag, string $class, string $body = ''): string
+    {
+        return "<?php\ndefined('BASEPATH') or exit('No direct script access allowed');\n\nrequire_once __DIR__.'/Common.php';\n\n"
+            ."/** 화면 설정은 config/extra/{$flag}/resources/{$class}.php */\nclass ".ucfirst($class)." extends Common\n{\n{$body}}\n";
+    }
+
+    /** 이 이름을 쓸 수 없는 까닭. 쓸 수 있으면 ''. resource_create 도 쓴다 */
+    public function findNameProblem(string $class, string $flag = 'web'): string
     {
         if(!preg_match('/^[a-z][A-Za-z0-9_]{0,63}$/D', $class)) return 'it must start with a lowercase letter and have only letters, digits and _ (up to 64)';
         $lower = strtolower($class);
         if(in_array($lower, self::CI_NAMES, true)) return 'CodeIgniter uses it';
 
         // 맥의 디스크와 PHP 의 클래스는 대소문자를 가리지 않는다
-        foreach (glob(APPPATH.'controllers/web/*') ?: [] as $file) {
-            if(strtolower(basename($file, '.php')) === $lower) return 'application/controllers/web/'.basename($file).' already exists';
+        foreach (glob(APPPATH."controllers/{$flag}/*") ?: [] as $file) {
+            if(strtolower(basename($file, '.php')) === $lower) return "application/controllers/{$flag}/".basename($file).' already exists';
         }
-        $names = array_map(function ($file) { return basename($file, '.php'); }, glob(APPPATH.'config/extra/web/resources/*.php') ?: []);
+        $names = array_map(function ($file) { return basename($file, '.php'); }, glob(APPPATH."config/extra/{$flag}/resources/*.php") ?: []);
         foreach (array_merge($names, array_map('strval', array_keys($this->config->item('route_config') ?: []))) as $name) {
             // form_our_team_config 처럼 설정 이름이 같아지는 것도 (ourTeam 과 our_team)
             if(strtolower($name) === $lower || builder_config_name($name) === builder_config_name($class)) return "the settings of '{$name}' already exist";
@@ -87,11 +92,15 @@ class Page_creator
             if(strtolower(basename($file, '.php')) === $lower) return str_replace(APPPATH, 'application/', $file).' has this class name';
         }
 
-        foreach (self::SERVER_PREFIXES as $prefix) if(strpos($lower, $prefix) === 0) return "the web server does not pass addresses that start with '{$prefix}' to the application (.htaccess)";
-        if(in_array($lower, self::SERVER_NAMES, true)) return 'the web server refuses this address (.htaccess)';
-        foreach (scandir(FCPATH) ?: [] as $name) if(strtolower($name) === $lower) return "a file or folder '{$name}' of the project has this address";
-        foreach ([$class, $lower] as $address) {
-            if($this->findRoute($address) !== "web/{$address}") return "the address /{$address} does not open a web page (config/extra/custom_routes.php)";
+        // 첫 플랫폼이 아니면 주소가 /{플랫폼}/{이름} 이라 웹 서버가 막는 이름과 겹치지 않는다
+        $prefix = $flag === ($this->routes['default_platform'] ?? '') ? '' : "{$flag}/";
+        if($prefix === '') {
+            foreach (self::SERVER_PREFIXES as $name) if(strpos($lower, $name) === 0) return "the web server does not pass addresses that start with '{$name}' to the application (.htaccess)";
+            if(in_array($lower, self::SERVER_NAMES, true)) return 'the web server refuses this address (.htaccess)';
+            foreach (scandir(FCPATH) ?: [] as $name) if(strtolower($name) === $lower) return "a file or folder '{$name}' of the project has this address";
+        }
+        foreach ([$class, $lower, "{$class}/list"] as $address) {
+            if($this->findRoute($prefix.$address) !== "{$flag}/{$address}") return "the address /{$prefix}{$address} does not open a {$flag} page (config/extra/custom_routes.php)";
         }
         return '';
     }

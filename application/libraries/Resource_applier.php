@@ -7,6 +7,7 @@ require_once __DIR__.'/Page_image.php';
 /**
  * resource_export 의 JSON 을 설정 파일에 적용한다 (빌더-219, docs/builder/resources.md 11장). module/cli resource_apply 가 쓴다.
  * plan() 은 파일을 바꾸지 않고 바뀔 내용을 돌려주고, write() 가 그 내용을 파일에 쓴다.
+ * 새 리소스(planNew)는 Resource_creator 가 이름과 접근을 본 뒤에 부른다.
  * JSON 은 믿지 않는 자료다. 파일 경로는 JSON 에서 받지 않고, 값은 글자·숫자·배열로만 적는다.
  * 통합형을 넣기(loadMergedResources) 전의 설정에서 부른다. 못 하면 RuntimeException.
  */
@@ -32,8 +33,11 @@ class Resource_applier
     /* JSON                                                             */
     /* --------------------------------------------------------------- */
 
-    /** JSON 을 읽고 겉모양을 본다. 화면 하나면 screen, 리소스 전체면 resource, 사이트 공통 모양이면 site 가 있다 */
-    public static function readDoc(string $json): array
+    /**
+     * JSON 을 읽고 겉모양을 본다. 화면 하나면 screen, 리소스 전체면 resource, 사이트 공통 모양이면 site 가 있다
+     * @param bool $isNew 새 리소스(resource_create). 견줄 파일이 없으므로 base_hash 없이 resource 만 받는다
+     */
+    public static function readDoc(string $json, bool $isNew = false): array
     {
         try {
             $doc = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
@@ -42,19 +46,21 @@ class Resource_applier
         }
         if(!is_array($doc)) throw new RuntimeException('the JSON must be an object');
 
-        if(array_key_exists('site', $doc)) $keys = ['format', 'platform', 'base_hash', 'site'];
+        if($isNew) $keys = ['format', 'platform', 'class', 'resource'];
+        elseif(array_key_exists('site', $doc)) $keys = ['format', 'platform', 'base_hash', 'site'];
         else $keys = array_key_exists('screen', $doc) || array_key_exists('method', $doc)
             ? ['format', 'platform', 'class', 'method', 'base_hash', 'screen'] : ['format', 'platform', 'class', 'base_hash', 'resource'];
         $problems = [];
+        if($isNew && array_key_exists('base_hash', $doc)) throw new RuntimeException('base_hash is for changing a file (resource_apply) - a new resource has none, remove it');
         foreach (array_diff(array_map('strval', array_keys($doc)), $keys) as $key) $problems[] = self::printable($key).': unknown key';
         foreach (array_diff($keys, array_keys($doc)) as $key) $problems[] = "{$key}: required key is missing";
         self::stopOn('wrong JSON', $problems);
 
         if($doc['format'] !== Resource_exporter::FORMAT) $problems[] = 'format: must be '.Resource_exporter::FORMAT;
         if(!self::isName($doc['platform'], '/^[a-z]+$/D')) $problems[] = 'platform: invalid name';
-        if(isset($keys[4]) && !self::isName($doc['class'])) $problems[] = 'class: invalid name';
+        if(in_array('class', $keys, true) && !self::isName($doc['class'])) $problems[] = 'class: invalid name';
         if(isset($keys[5]) && !self::isName($doc['method'])) $problems[] = 'method: invalid name';
-        if(!self::isName($doc['base_hash'], '/^[0-9a-f]{64}$/D')) $problems[] = 'base_hash: must be the SHA-256 from resource_export';
+        if(!$isNew && !self::isName($doc['base_hash'], '/^[0-9a-f]{64}$/D')) $problems[] = 'base_hash: must be the SHA-256 from resource_export';
         if(!is_array($doc[end($keys)])) $problems[] = end($keys).': must be an object';
         self::stopOn('wrong JSON', $problems);
         return $doc;
@@ -102,6 +108,36 @@ class Resource_applier
             foreach ($wanted as [$path, $old, $new]) $plan['changes'] = array_merge($plan['changes'], $old === null ? [self::pathName($path).': added '.self::short($new)] : self::differences($old, $new, $path));
             $plan['files'] = $this->planFiles($flag, $class, $wanted, $settings, $plan);
             $this->checkResult($doc, $wanted, $settings, $plan, $original);
+            return $plan;
+        } finally {
+            $this->config->config = $original;
+        }
+    }
+
+    /**
+     * 새 리소스의 통합형 파일. 빈 값도 받은 그대로 적는다(다시 내보낸 값이 같다). 이름이 비었는지와 접근은 Resource_creator 가 보았다
+     * @return array plan() 과 같다
+     */
+    public function planNew(string $flag, string $class, array $resource): array
+    {
+        self::requireDeveloperCli();
+        self::requireResourceShape($resource);
+        $this->converter->literal($resource, 0, ['resource']);
+        $original = $this->config->config;
+        try {
+            $plan = ['changes' => [], 'access' => $this->accessChanges($flag, $resource, []), 'comments' => [], 'notes' => [], 'warnings' => [], 'files' => []];
+            $wanted = $problems = [];
+            foreach (self::flatten($resource) as $name => [$path, $value]) {
+                $wanted[] = [$path, null, $value];
+                if($path[0] === 'methods' && !in_array($path[1], self::methodNames($resource), true)) $problems[] = "{$name}: no such method in the route";
+                // 화면은 하나씩 보인다
+                $screens = $path === ['route'] && is_array($value['methods'] ?? null) ? $value['methods'] : [];
+                foreach ($screens as $method => $config) $plan['changes'][] = self::pathName(['route', 'methods', $method]).': added '.self::short($config);
+                if(!count($screens)) $plan['changes'][] = self::pathName($path).': added '.self::short($value);
+            }
+            self::stopOn('wrong resource', $problems);
+            $plan['files'][APPPATH."config/extra/{$flag}/resources/{$class}.php"] = ['before' => null, 'after' => $this->converter->mergedFileContent($class, $resource), 'sets' => [[[], $resource]]];
+            $this->checkResult(['platform' => $flag, 'class' => $class, 'resource' => $resource], $wanted, [], $plan, $original);
             return $plan;
         } finally {
             $this->config->config = $original;
@@ -218,10 +254,8 @@ class Resource_applier
         return self::issueLines(array_filter($issues, function ($issue) { return $issue['level'] === 'error'; }));
     }
 
-    /**
-     * 리소스 전체에서 바뀌는 설정: 맨 위 키마다, methods 는 메서드의 종류마다 하나. JSON 에 없는 설정은 그대로 둔다
-     */
-    private function wantedSettings(string $flag, array $resource, array $current, array &$plan): array
+    /** 받은 리소스의 맨 위 키와 methods 의 모양. 그 안은 검사기가 본다 */
+    public static function requireResourceShape(array $resource): void
     {
         $problems = [];
         foreach ($resource as $key => $value) {
@@ -238,10 +272,25 @@ class Resource_applier
             }
         }
         self::stopOn('wrong resource', $problems);
+    }
 
+    /** 메서드마다의 설정(methods)을 적을 수 있는 이름 */
+    private static function methodNames(array $resource): array
+    {
+        $methods = $resource['route']['methods'] ?? [];
+        return array_merge(array_map('strval', array_keys(is_array($methods) ? $methods : [])), Resource_loader::ENTITY_KINDS);
+    }
+
+    /**
+     * 리소스 전체에서 바뀌는 설정: 맨 위 키마다, methods 는 메서드의 종류마다 하나. JSON 에 없는 설정은 그대로 둔다
+     */
+    private function wantedSettings(string $flag, array $resource, array $current, array &$plan): array
+    {
+        self::requireResourceShape($resource);
+        $problems = [];
         $received = self::flatten($resource);
         $written = self::flatten($current);
-        $methods = array_merge(array_map('strval', array_keys($resource['route']['methods'] ?? $current['route']['methods'] ?? [])), Resource_loader::ENTITY_KINDS);
+        $methods = self::methodNames(isset($resource['route']['methods']) ? $resource : $current);
         $wanted = [];
         foreach ($received as $name => [$path, $value]) {
             if(isset($written[$name])) {
@@ -477,7 +526,7 @@ class Resource_applier
 
     /**
      * plan() 의 files 를 쓴다. 모든 파일을 같은 폴더의 임시 파일로 만들어 확인한 뒤 차례로 바꾸고, 하나라도 실패하면 모두 원래대로 돌린다.
-     * 설정 파일 말고는 새 파일(before null)만 받는다: 페이지의 이미지(page_apply), web 컨트롤러(page_create). 이 둘에는 sets 가 없다
+     * 설정 파일 말고는 새 파일(before null)만 받는다: 페이지의 이미지(page_apply), 화면 컨트롤러(page_create, resource_create). 이 둘에는 sets 가 없다
      */
     public function write(array $files): void
     {
@@ -518,12 +567,18 @@ class Resource_applier
         }
     }
 
+    /** 화면을 가진 플랫폼(admin, web …)인지. api·module 의 컨트롤러는 만들지 않는다 */
+    public static function isScreenPlatform(string $flag): bool
+    {
+        return preg_match('/^[a-z]+$/D', $flag) && $flag !== 'builder' && is_file(APPPATH."config/extra/{$flag}/{$flag}_route_config.php") && is_file(APPPATH."controllers/{$flag}/Common.php");
+    }
+
     /** 쓸 수 있는 자리의 종류: config | controller | image, 나머지는 '' */
     private static function findPlace(string $file): string
     {
         if(strpos($file, '..') !== false) return '';
         if(strpos($file, APPPATH.'config/extra/') === 0) return 'config';
-        if(preg_match('~^'.preg_quote(APPPATH, '~').'controllers/web/[A-Z][A-Za-z0-9_]*\.php$~D', $file)) return 'controller';
+        if(preg_match('~^'.preg_quote(APPPATH, '~').'controllers/([a-z]+)/[A-Z][A-Za-z0-9_]*\.php$~D', $file, $m) && self::isScreenPlatform($m[1])) return 'controller';
         return preg_match('~^'.preg_quote(FCPATH.Page_image::PAGE_DIR, '~').'[0-9a-f-]+\.(?:'.implode('|', array_keys(Page_image::TYPES)).')$~D', $file) ? 'image' : '';
     }
 
@@ -651,14 +706,15 @@ class Resource_applier
         return self::printable($name);
     }
 
-    private static function short($value): string
+    /** 한 줄로 줄여 보이는 값 */
+    public static function short($value): string
     {
         $text = self::printable((string)json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR));
         return mb_strlen($text) > 100 ? mb_substr($text, 0, 100).'...' : $text;
     }
 
     /** JSON 에서 온 글자가 터미널을 조작하거나 줄을 꾸며 내지 못하게 제어 문자·방향 문자를 바꾼다 */
-    private static function printable(string $text): string
+    public static function printable(string $text): string
     {
         return preg_replace('/[\p{C}\x{2028}\x{2029}]/u', '?', $text) ?? preg_replace('/[^\x20-\x7E]/', '?', $text);
     }

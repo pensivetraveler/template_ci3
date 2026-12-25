@@ -191,8 +191,9 @@ class Cli extends Common
      * 엔티티 설정(form·list·view·filter)의 field 가 그 엔티티 모델 테이블(과 외래 키 테이블)에 있는지. 없으면 warning.
      * 모델은 통합형 model 키, 없으면 API 컨트롤러(controllers/api/{클래스}.php)의 validateModel('Model_…') 들.
      * 조인·별칭·화면 전용 칸이 있으므로 error 로 보지 않는다. DB 에 연결할 수 없으면 건너뛴다.
+     * @param array $new 아직 파일이 없는 통합형 [클래스 => 배열] (resource_create)
      */
-    protected function modelFieldIssues(Resource_loader $loader): array
+    protected function modelFieldIssues(Resource_loader $loader, array $new = []): array
     {
         $issues = [];
         try {
@@ -216,7 +217,7 @@ class Cli extends Common
         foreach (array_keys($this->config->item('route_config') ?: []) as $class) {
             $models = [];
             if(isset($loader->mergedResources[$class])) {
-                $data = include $loader->mergedResources[$class];
+                $data = $new[$class] ?? include $loader->mergedResources[$class];
                 if(!empty($data['model'])) $models[] = $data['model'];
             }
             foreach (glob(APPPATH.'controllers/api/[!.]*.php') ?: [] as $file) {
@@ -497,6 +498,78 @@ class Cli extends Common
         echo "  note   : 지금은 시스템 관리자(USR000)만 열 수 있다. 공개하려면 config/extra/web/resources/{$class}.php 의 'access' 를 'public' 으로 바꾼다".PHP_EOL;
         echo "  note   : 메뉴에는 넣지 않았다. 편집기의 \"사이트 모양\"이나 web_nav_config.php 에서 /{$class} 링크를 더한다".PHP_EOL;
         echo "done - next: /admin/pageEditor?class={$class}&method=index, git status".PHP_EOL;
+    }
+
+    /* --------------------------------------------------------------- */
+    /* JSON 으로 새 리소스                                                */
+    /*   php index.php module/cli resource_create admin contracts < contracts.json       */
+    /*   php index.php module/cli resource_create admin contracts apply < contracts.json */
+    /* --------------------------------------------------------------- */
+
+    /**
+     * 새 리소스의 JSON {format, platform, class, resource} 을 표준 입력으로 받아 통합형 설정 파일과 컨트롤러 뼈대를 만든다 (docs/builder/resources.md 15장).
+     * 표·모델·API 는 만들지 않고, 화면은 시스템 관리자만 연다. 마지막 인자가 apply 가 아니면 만들 내용만 출력한다. 못 하면 종료 코드 1 이고 아무 파일도 남지 않는다.
+     */
+    public function resource_create($flag = '', $class = '', $mode = 'dry')
+    {
+        $usage = 'usage: php index.php module/cli resource_create {flag} {class} [apply] < file.json';
+        if($class === '' || !in_array($mode, ['dry', 'apply'], true)) $this->cliFail($usage);
+        if(ENVIRONMENT === 'production') $this->cliFail('resources cannot be created in production - create it in development and deploy');
+        $this->requireResourceName($flag, $class);
+        if(stream_isatty(STDIN)) $this->cliFail("no JSON on the standard input\n  {$usage}");
+
+        $this->loadBuilderPlatform($flag, false);
+        $this->load->helper('builder/builder_api');
+        $this->load->library('resource_converter', null, 'resourceConverter');
+        require_once APPPATH.'libraries/Resource_creator.php';
+        require_once APPPATH.'libraries/Resource_catalog.php';
+        $creator = new Resource_creator($this->resourceLoader, $this->resourceConverter, $this->config, $this->router->routes);
+        try {
+            $doc = Resource_applier::readDoc(stream_get_contents(STDIN), true);
+            if([$doc['platform'], $doc['class']] !== [$flag, $class]) throw new RuntimeException("the JSON is for {$doc['platform']} {$doc['class']}, not {$flag} {$class}");
+            $plan = $creator->plan($flag, $class, $doc['resource']);
+            $hasSavedMenu = $this->hasSavedMenu($flag, $class);
+            if($hasSavedMenu === null) $plan['notes'][] = 'no database - the menu list (tbl_menu) was not checked for this name';
+            if($hasSavedMenu) throw new RuntimeException("cannot use the name '{$class}': the menu list (tbl_menu) already has it - its permissions would open the new screen");
+
+            // resource_check 가 표와 모델을 읽어 보는 것도 쓰기 전에 본다
+            $resource = $plan['resource'];
+            $this->resourceLoader->loadMergedResources($flag, [$class => $resource]);
+            $names = array_merge([$class], array_keys($this->resourceLoader->mergedConfigKeys($class, $resource)));
+            $errors = [];
+            foreach (array_merge($this->modelFieldIssues($this->resourceLoader, [$class => $resource]), $this->publicFieldIssues()) as $issue) {
+                if(!in_array($issue['config'], $names, true)) continue;
+                $line = Resource_applier::printable(Resource_checker::format($issue));
+                if($issue['level'] === 'error') $errors[] = $line;
+                else $plan['warnings'][] = $line;
+            }
+            if(count($errors)) throw new RuntimeException("the new resource has errors, nothing was written\n  ".implode("\n  ", $errors));
+            $plan['notes'] = array_merge($plan['notes'], (new Resource_catalog($this->resourceLoader, $this->config))->describeLinks($class, $resource['route']['methods']));
+
+            echo "resource_create {$flag} {$class}".PHP_EOL;
+            $this->printPlan($plan);
+            foreach ($creator->findNextSteps($flag, $class, $plan) as $line) echo "  next   : {$line}".PHP_EOL;
+            if($mode !== 'apply') { echo "dry run - 'apply'를 붙이면 실행".PHP_EOL; return; }
+
+            $creator->write($plan);
+        } catch (RuntimeException $e) {
+            $this->cliFail($e->getMessage());
+        }
+        echo "done - next: git status, git diff, php index.php module/cli resource_check {$flag}".PHP_EOL;
+    }
+
+    /** 메뉴 관리에서 만든 메뉴가 이 이름을 쓰는지. 권한 행이 있으면 새 화면이 바로 열린다. DB 에 연결할 수 없으면 null */
+    protected function hasSavedMenu(string $flag, string $class): ?bool
+    {
+        if(in_array($flag, Resource_checker::ACCESS_PLATFORMS, true)) return false;
+        try {
+            $this->load->database();
+            $this->db->db_debug = false;
+            $this->load->model('Model_Menu');
+            return $this->db->table_exists($this->Model_Menu->table) && $this->Model_Menu->getCnt(['where' => ['class' => $class]]) > 0;
+        } catch (Throwable $e) {
+            return null;
+        }
     }
 
     /* --------------------------------------------------------------- */
