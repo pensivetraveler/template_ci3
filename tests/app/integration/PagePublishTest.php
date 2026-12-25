@@ -700,7 +700,8 @@ class PagePublishTest extends ApiTestCase
         $page = self::page();
         $this->assertSame(200, $page->status);
         $this->assertStringNotContainsString('A PHP Error', $page->body);
-        $this->assertSame(2, substr_count($page->body, 'src="'.ApiClient::base().$image['url'].'"'));
+        // 운영 환경의 시험은 https 로 온 요청으로 돈다(router.php)
+        $this->assertSame(2, preg_match_all('~src="https?://'.preg_quote(substr(ApiClient::base(), 7).$image['url'], '~').'"~', $page->body));
         foreach (['href="https://customer.example/a?b=1&amp;c=&quot;"', 'alt="고객그림"', '고객카드 &lt;b&gt;', '둘째카드'] as $part) $this->assertStringContainsString($part, $page->body);
         $this->assertStringNotContainsString('<script>evil()', $page->body);
         $this->assertStringNotContainsString('파일카드', $page->body);
