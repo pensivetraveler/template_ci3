@@ -342,7 +342,9 @@ trait BuilderWebFormTrait
                 }else{
                     if($item['type'] !== 'view') {
                         $item = $this->setFormColumn($item);
-                        $item['attributes'] = get_admin_form_attributes($item, 'page');
+                        // 돌려받는 것은 항목 전체다 (전에는 attributes 에 통째로 넣어 label·rules 등이 HTML 속성으로 나왔다, 빌더-283)
+                        $item['name'] = $item['name'] ?? $item['field'];
+                        $item = get_admin_form_attributes($item, 'page');
                     }
                     $item = array_merge($this->config->get('builder_view_base'), $item);
                 }

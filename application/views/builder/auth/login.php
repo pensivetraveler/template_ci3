@@ -42,7 +42,7 @@ extract(trans_formdata_dit_type($formData));
 												'name' => $id['field'],
 												'id' => $id['id'],
 											],
-											set_admin_form_value($id['field'], $id['default'], null),
+											set_admin_form_value($id['field'], $id['default'], null, false),
 											$id['attributes']
 										);
 										echo form_label(lang($id['label']), $id['id']);
@@ -59,7 +59,7 @@ extract(trans_formdata_dit_type($formData));
 												'name' => $password['field'],
 												'id' => $password['id'],
 											],
-											set_admin_form_value($password['field'], $password['default'], null),
+											set_admin_form_value($password['field'], $password['default'], null, false),
 											$password['attributes']
 										);
 										echo form_label(lang($password['label']), $password['id']);
