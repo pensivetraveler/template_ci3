@@ -20,7 +20,7 @@ return [
         // 아래 셋은 화면 메서드의 properties 에도 적는다. 화면에 놓은 상세(widgets)는 그 값을 물려받지 않고 여기 적은 것만 쓴다
         'isComments' => ['type' => 'bool', 'default' => false, 'description' => 'Comments below the record (block.comments as {id}-comments).'],
         'commentApi' => ['type' => 'string', 'pattern' => '^([A-Za-z][A-Za-z0-9_]*)?$', 'structure' => true, 'description' => 'commentApi of block.comments.'],
-        'readApi' => ['type' => 'string', 'pattern' => '^([A-Za-z][A-Za-z0-9_]*)?$', 'structure' => true, 'default' => '', 'description' => 'API called with PUT {identifier: key} when the record is opened (view count, read mark).'],
+        'readApi' => ['type' => 'string', 'pattern' => '^([A-Za-z][A-Za-z0-9_]*)?$', 'structure' => true, 'callable' => 'read_apis', 'default' => '', 'description' => 'API called with PUT {identifier: key} when the record is opened (view count, read mark).'],
     ],
     // 상세에 딸려 {id}-comments 가 되는 블록
     'children' => ['comments'],

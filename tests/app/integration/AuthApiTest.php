@@ -40,6 +40,17 @@ class AuthApiTest extends ApiTestCase
         $this->assertSame(self::NOT_REGISTERED, (new ApiClient())->request('POST', '/api/auth/signup', $this->signupData())->code());
     }
 
+    /** 관리자 등급을 적으면 누구나 관리자로 가입하게 되므로 가입을 닫는다 (빌더-209) */
+    public function testSignupIsClosedForAdministratorGrade(): void
+    {
+        foreach (['USR000', 'USR001', 'USR002', ' USR001 '] as $grade) {
+            $data = $this->signupData();
+            $response = (new ApiClient())->request('POST', '/api/auth/signup', $data, ['SIGNUP_USER_CD' => $grade]);
+            $this->assertSame(self::NOT_REGISTERED, $response->code(), $grade.' '.$response->body);
+            $this->assertSame('0', (string)TestDb::value("SELECT COUNT(*) FROM tbl_user WHERE id = '{$data['id']}'"), $grade);
+        }
+    }
+
     public function testSignupForcesConfiguredGrade(): void
     {
         $data = $this->signupData(['user_cd' => 'USR000']);

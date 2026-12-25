@@ -215,7 +215,7 @@ class ResourceCheckerTest extends TestCase
     public function testCallableNames(): void
     {
         $option = function (string $type, $method): array { return ['option_type' => $type, 'option_data' => ['model' => 'Model_Board', 'method' => $method, 'params' => []], 'render' => ['id' => 'a', 'text' => 'b']]; };
-        foreach ([['custom', 'get_lang_options'], ['custom', 'Get_Lang_Options'], ['model', 'getList'], ['model', 'getlist'], ['method', 'getClassList'], ['api', 'post'], ['script', 'onChangeTrigger'], ['yn', 'phpversion']] as [$type, $method]) {
+        foreach ([['custom', 'get_lang_options'], ['custom', 'Get_Lang_Options'], ['model', 'getList'], ['model', 'getlist'], ['method', 'getClassList'], ['api', 'get'], ['script', 'onChangeTrigger'], ['yn', 'phpversion']] as [$type, $method]) {
             $this->assertSame([], $this->check($this->form(['option_attributes' => $option($type, $method)])), "{$type} {$method}");
         }
         foreach ([['custom', 'phpversion'], ['custom', 'PhpVersion'], ['custom', 'getList'], ['model', 'truncate'], ['model', 'deleteAllTables'], ['model', 'get_lang_options'], ['method', 'delFileData'], ['method', 'getList'], ['script', 'eval'], ['script', 'get_lang_options']] as [$type, $method]) {
@@ -247,7 +247,7 @@ class ResourceCheckerTest extends TestCase
     /** 프로젝트가 더하는 자리. 템플릿의 파일은 비어 있고, 설정 값(config)에 같은 이름을 적어도 읽지 않는다 */
     public function testProjectNames(): void
     {
-        $this->assertSame(array_fill_keys(['rules', 'functions', 'model_methods', 'controller_methods', 'tables', 'models', 'web_models', 'public_models', 'rule_columns', 'screen_functions'], []), include APPPATH.'config/extra/custom_callables.php');
+        $this->assertSame(array_fill_keys(['rules', 'functions', 'model_methods', 'controller_methods', 'tables', 'models', 'web_models', 'public_models', 'rule_columns', 'read_apis', 'screen_functions'], []), include APPPATH.'config/extra/custom_callables.php');
         $config = array_merge($this->base(), ['form_items_config' => [['field' => 'name', 'rules' => 'trim|callback_checkName|zip_code', 'option_attributes' => ['option_type' => 'custom', 'option_data' => ['method' => 'get_shop_options', 'params' => []]]]]]);
         $this->assertCount(3, $this->check($config + ['custom_callables' => ['rules' => ['zip_code']], 'callables' => ['rules' => ['zip_code']]]));
         $checker = new Resource_checker(null, null, 'admin', ['rules' => ['callback_checkName', 'zip_code'], 'functions' => ['get_shop_options']]);
@@ -384,11 +384,127 @@ class ResourceCheckerTest extends TestCase
         $scripts = implode('', array_map('file_get_contents', array_merge(glob(FCPATH.'public/assets/builder/js/*.js'), glob(FCPATH.'public/assets/admin/js/*.js'))));
         foreach (array_diff(Resource_checker::CALLABLES['screen_functions'], ['articleListRender']) as $name) $this->assertMatchesRegularExpression("/^function {$name}\\(/m", $scripts);
 
+        // 부르면 바로 저장하는 함수는 목록의 onchange 에만. onload·render 에 적으면 화면을 여는 것만으로 PATCH 가 나간다 (빌더-281)
+        foreach (['afterSelectColumnChange', 'afterCheckboxColumnChange'] as $name) {
+            $this->assertMatchesRegularExpression("/^function {$name}\\(/m", $scripts);
+            foreach ($places as $path => $over) {
+                if(in_array($path, ['[0].onchange', '[0].onChange'], true)) $this->assertSame([], $this->check($over($name)), $path);
+                else $this->assertUnlisted($this->check($over($name)), $path, "{$path} {$name}");
+            }
+        }
+
         // 빌더가 만드는 속성을 직접 적으면 이름이 목록을 지나지 않는다
         foreach (['data-option-onload', 'Data-Option-Type', 'data-change-after', 'data-onchange', 'data-cell-click'] as $name) {
             $this->assertUnlisted($this->check($this->form(['attributes' => [$name => 'eval']])), "[0].attributes.{$name}", $name);
         }
         $this->assertSame([], $this->check($this->form(['attributes' => ['data-options' => 'a', 'data-onchanged' => 'b']])));
+    }
+
+    /** 폼을 열거나 값을 바꾸면 나가는 요청: 이 사이트 API 의 목록과 선택지를 GET 으로만 (빌더-281) */
+    public function testRequestAddresses(): void
+    {
+        $api = function (array $data): array { return $this->form(['option_attributes' => ['option_type' => 'api', 'option_data' => $data]]); };
+        foreach ([[], ['url' => 'api/items', 'method' => 'GET'], ['url' => '/api/items/options', 'params' => ['url' => 'a']], ['url' => '', 'method' => '']] as $data) $this->assertSame([], $this->check($api($data)), json_encode($data));
+        foreach (['post', 'POST', 'put', 'delete'] as $method) $this->assertUnlisted($this->check($api(['url' => 'api/items', 'method' => $method])), '[0].option_attributes.option_data.method', $method);
+        foreach (['auth/logout', 'api/items/5', 'api/menuList/caching', 'api/items/prepareExports', 'module/logger/visit', 'admin/api/items', 'api', "api//items"] as $url) {
+            $this->assertUnlisted($this->check($api(['url' => $url])), '[0].option_attributes.option_data.url', $url);
+        }
+        // 다른 종류의 선택지는 이 값을 읽지 않는다
+        $this->assertSame([], $this->check($this->form(['option_attributes' => ['option_type' => 'yn', 'option_data' => ['url' => 'auth/logout', 'method' => 'post']]])));
+
+        $route = function (array $params): array {
+            $route = $this->base()['route_config'];
+            $route['items']['methods']['list']['buttons'] = ['x' => ['text' => 'X', 'action' => 'fillDefaultAuth', 'params' => $params]];
+            return ['route_config' => $route];
+        };
+        $list = function (array $item): array { return ['list_items_config' => [['field' => 'name'] + $item]]; };
+        $places = [
+            '[0].form_attributes.change_after.params' => function ($params) { return $this->form(['form_attributes' => ['change_after' => ['callback' => 'onChangeTriggerSelect', 'params' => $params]]]); },
+            '[0].option_attributes.onload.params' => function ($params) { return $this->form(['option_attributes' => ['onload' => ['callback' => 'onChangeTriggerSelect', 'params' => $params]]]); },
+            '[0].option_attributes.render.params' => function ($params) { return $this->form(['option_attributes' => ['render' => ['callback' => 'onChangeTriggerSelect', 'params' => $params]]]); },
+            '[0].option_attributes.option_data.params' => function ($params) { return $this->form(['option_attributes' => ['option_type' => 'script', 'option_data' => ['method' => 'onChangeTriggerSelect', 'params' => $params]]]); },
+            '[0].render.params' => function ($params) use ($list) { return $list(['render' => ['callback' => 'onChangeTriggerSelect', 'params' => $params]]); },
+            '[0].onclick.params' => function ($params) use ($list) { return $list(['onclick' => ['kind' => 'onChangeTriggerSelect', 'params' => $params]]); },
+            'items.methods.list.buttons.x.params' => $route,
+        ];
+        foreach ($places as $path => $over) {
+            foreach ([['target' => 'name'], ['url' => '/admin/api/items/options'], ['url' => '/api/items'], ['add_uri' => 'api/items/options'], ['add_uri' => '/api/items', 'render' => ['id' => 'a']]] as $params) $this->assertSame([], $this->check($over($params)), $path.json_encode($params));
+            foreach (['https://example.com/a', '//example.com/api/items', 'api/items', '/web/api/items', '/admin/auth/logout', '/admin/api/items/options?a=1', '/admin/api/../auth/logout', ['a']] as $url) $this->assertUnlisted($this->check($over(['url' => $url])), "{$path}.url", $path.json_encode($url));
+            foreach (['auth/logout', 'api/items/5', '../api/items'] as $url) $this->assertUnlisted($this->check($over(['add_uri' => $url])), "{$path}.add_uri", $path.$url);
+        }
+
+        // 화면 JS 는 change_after 의 ' 를 " 로 바꿔 읽는다: 아래 값은 callback 이 eval 이 된다
+        $this->assertUnlisted($this->check($places['[0].form_attributes.change_after.params'](['target' => "a'},'callback':'eval','params':{'x':'b"])), '[0].form_attributes.change_after', 'quote');
+    }
+
+    /** 상세를 열 때 PUT 하는 API 와 블록의 API 주소 (빌더-281) */
+    public function testScreenApis(): void
+    {
+        $view = function (string $api): array {
+            $route = $this->base()['route_config'];
+            $route['items']['methods']['view'] = ['category' => 'view', 'properties' => ['readApi' => $api]];
+            return ['route_config' => $route];
+        };
+        $block = function (array $settings, string $component = 'block.view'): array { return $this->checkWidgets([['id' => 'a1', 'component' => $component, 'settings' => $settings + ['resource' => 'items', 'key' => 3]]]); };
+        foreach (['', 'articleRead', 'ArticleRead'] as $api) {
+            $this->assertSame([], $this->check($view($api)));
+            $this->assertSame([], $block(['readApi' => $api]));
+        }
+        $this->assertUnlisted($this->check($view('administrators')), 'items.methods.view.properties.readApi', 'screen');
+        $this->assertUnlisted($block(['readApi' => 'administrators']), 'items.methods.board.widgets[0].settings.readApi', 'block');
+        $checker = new Resource_checker(null, null, 'admin', ['read_apis' => ['noticeRead']]);
+        $this->assertSame([], $checker->checkPlatform(array_merge($this->base(), $view('noticeRead')), 'admin'));
+
+        $this->assertSame([], $block(['api' => 'itemStock']));
+        foreach (['menuList/caching', 'userApprovals/approve', 'items/'] as $api) $this->assertUnlisted($block(['api' => $api]), 'items.methods.board.widgets[0].settings.api', $api);
+    }
+
+    /** 누르면 여는 주소와 요청을 보내는 HTML 속성 (빌더-281) */
+    public function testScreenLinks(): void
+    {
+        $places = [
+            ['admin_nav_menu', '[0].attr.href', function ($url) { return ['admin_nav_menu' => [['title' => 'A', 'attr' => ['href' => $url]]]]; }],
+            ['list_items_config', '[0].onclick.attrs.href', function ($url) { return ['list_items_config' => [['field' => 'name', 'onclick' => ['kind' => 'popup', 'attrs' => ['href' => $url, 'title' => 'A']]]]]; }],
+            ['form_items_config', '[0].form_attributes.sample_file', function ($url) { return $this->form(['form_attributes' => ['sample_file' => $url]]); }],
+        ];
+        foreach ($places as [$config, $path, $over]) {
+            foreach (['', '#', '#a', '/admin/items', 'public/assets/a.xlsx', 'https://example.com/a?b=1', 'mailto:a@example.com'] as $url) $this->assertSame([], $this->check($over($url)), $path.$url);
+            foreach (['javascript:alert(1)', 'javascript://x/%0aalert(1)', "java\tscript:alert(1)", 'data:text/html,a', '//example.com', 'https://a@example.com', '\\\\example.com'] as $url) $this->assertUnlisted($this->check($over($url)), $path, $path.$url);
+        }
+        $this->assertUnlisted($this->check($places[2][2]('/a" data-action="go')), $places[2][1], 'quote');
+        $merged = (new Resource_checker(null, null, 'admin'))->checkMergedFile('items', ['nav' => ['title' => 'A', 'attr' => ['href' => 'javascript:alert(1)']]]);
+        $this->assertUnlisted($merged, 'nav.attr.href', 'merged');
+
+        foreach (['data-action', 'Data-Href', 'formaction', 'action', 'formmethod', 'href', 'xlink:href', 'src', 'srcset', 'ping'] as $name) {
+            $this->assertUnlisted($this->check($this->form(['attributes' => [$name => '/a']])), "[0].attributes.{$name}", $name);
+        }
+        $this->assertSame([], $this->check($this->form(['attributes' => ['data-actions' => 'a', 'data-src-type' => 'b', 'accept' => '.jpg', 'class' => ['a', 'b']]])));
+    }
+
+    /** 글자가 HTML 이 되어 위의 검사를 피하는 값: 태그와 속성을 끝내는 " (빌더-281) */
+    public function testTextBecomesHtml(): void
+    {
+        $tag = '<select data-option-type="api" data-option-method="post" data-option-url="api/items"></select>';
+        $places = [
+            '[0].label' => ['label' => $tag],
+            '[0].form_text' => ['form_text' => $tag],
+            '[0].form_text.line' => ['form_text' => ['line' => $tag]],
+            '[0].form_text.replace[0]' => ['form_text' => ['line' => 'a %s', 'replace' => [$tag]]],
+            '[0].errors.required' => ['errors' => ['required' => $tag]],
+            '[0].form_attributes.unit' => ['form_attributes' => ['unit' => $tag]],
+            '[0].group_attributes.form_text' => ['group_attributes' => ['form_text' => $tag]],
+            '[0].attributes.title' => ['attributes' => ['title' => 'a" data-option-onload="eval']],
+            '[0].attributes.class[1]' => ['attributes' => ['class' => ['a', 'b" data-action="go']]],
+            '[0].category' => ['category' => 'a" data-action="go'],
+        ];
+        foreach ($places as $path => $item) $this->assertUnlisted($this->check($this->form($item)), $path, $path);
+        $this->assertUnlisted($this->check(['list_items_config' => [['field' => 'name', 'label' => $tag]]]), '[0].label', 'list');
+        $this->assertUnlisted($this->check(['filter_items_config' => ['filters' => [['field' => 'name']], 'help_block' => ['text' => $tag]]]), 'help_block.text', 'filter');
+        $route = $this->base()['route_config'];
+        $route['items']['methods']['list']['buttons'] = ['x' => ['text' => $tag]];
+        $this->assertUnlisted($this->check(['route_config' => $route]), 'items.methods.list.buttons.x.text', 'button');
+
+        $this->assertSame([], $this->check($this->form(['label' => "a < b & 'c'", 'form_text' => '"확인"을 누르면<br>저장합니다. <b>한 번</b>만<br />', 'rules' => 'regex_match[/^[<a"]+$/]', 'attributes' => ['title' => "it's"]])));
     }
 
     public function testMissingConfigAndFieldReferences(): void

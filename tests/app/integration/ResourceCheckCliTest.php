@@ -113,4 +113,22 @@ PHP);
         $this->assertStringContainsString('no such platform', $errors);
         $this->assertSame(1, self::runSplit('admin jsno')[0]);
     }
+
+    /** 허용 목록 밖의 값은 동작하므로 화면에 알리지 않고, 틀린 설정은 알린다 (개발 환경만) */
+    public function testScreenShowsOnlyRealIssues(): void
+    {
+        if((getenv('TEST_CI_ENV') ?: 'development') !== 'development') $this->markTestSkipped('개발 환경에서만 검사한다');
+        $file = APPPATH.'config/extra/builder/builder_form_config.php';
+        $source = file_get_contents($file);
+        $screen = function (string $line) use ($file, $source): string {
+            file_put_contents($file, $source."\n\$config['form_login_config'][0]".$line.";\n");
+            return (new ApiClient())->request('GET', '/admin/auth/login')->body;
+        };
+        try {
+            $this->assertStringNotContainsString('data-config-issues', $screen("['form_text'] = '<a href=\"/help\">help</a>'"));
+            $this->assertStringContainsString('data-config-issues', $screen("['no_such_key'] = 1"));
+        } finally {
+            file_put_contents($file, $source);
+        }
+    }
 }

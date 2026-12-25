@@ -382,7 +382,7 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 |---|---|---|
 | `isComments` | 상세 아래에 댓글 블록을 붙인다. id 는 `{상세 id}-comments` | `false` |
 | `commentApi` | 댓글 API 이름. 비우면 `comments`(게시글 댓글) | `''` |
-| `readApi` | 상세를 열 때 `{식별자: 키}` 를 PUT 할 API (게시글은 `articleRead` — 조회수·읽음) | `''` |
+| `readApi` | 상세를 열 때 `{식별자: 키}` 를 PUT 할 API (게시글은 `articleRead` — 조회수·읽음. 다른 API 는 `read_apis` 목록에 더한다, resources.md 6-1) | `''` |
 
 혼자 놓기: `['id' => 'c5m2t8n', 'component' => 'block.comments', 'settings' => ['resource' => 'articles', 'key' => 7]]`. `key` 를 비우면 그 화면이 연 레코드다. 공통 settings 와 `commentApi` 를 쓰고, `title` 은 "댓글" 글자를 대신한다.
 

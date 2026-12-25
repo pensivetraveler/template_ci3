@@ -24,8 +24,8 @@ return [
                 'onclick' => ['type' => 'object', 'ref' => 'list_onclick'],
                 'onClick' => ['type' => 'object', 'ref' => 'list_onclick'],
                 // select 셀 change 시 부를 전역 함수 이름 (문자열만)
-                'onchange' => ['type' => 'string', 'ref' => 'screen_function'],
-                'onChange' => ['type' => 'string', 'ref' => 'screen_function'],
+                'onchange' => ['type' => 'string', 'ref' => 'screen_function', 'callable' => 'onchange_functions'],
+                'onChange' => ['type' => 'string', 'ref' => 'screen_function', 'callable' => 'onchange_functions'],
                 'render' => ['type' => 'object', 'props' => ['callback' => ['type' => 'string', 'ref' => 'screen_function'], 'params' => ['type' => 'mixed']]],
                 'option_attributes' => ['type' => 'object', 'component_prop' => 'field._base.option_attributes'],
                 'options' => ['type' => 'object', 'open' => true, 'generated' => true],
@@ -38,7 +38,7 @@ return [
             'props' => [
                 // view·popup·redirect·download·bs, 그 밖은 window[kind](element, params)
                 'kind' => ['type' => 'string', 'required' => true, 'ref' => 'screen_function', 'callable' => 'onclick_kinds'],
-                'attrs' => ['type' => 'object', 'open' => true],
+                'attrs' => ['type' => 'object', 'open' => true, 'props' => ['href' => ['type' => 'mixed']]],
                 'params' => ['type' => 'mixed'],
                 'noValue' => ['type' => 'bool'],
             ],

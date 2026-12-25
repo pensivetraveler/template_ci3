@@ -139,6 +139,10 @@ trait BuilderApiUserLogTrait
         if($this->cache->file->get($cacheKey) === $today) return;
 
         $db->where($condition, null, false)->limit(1000)->delete($table);
-        if($db->affected_rows() < 1000) $this->cache->file->save($cacheKey, $today, 172800);
+        if($db->affected_rows() < 1000) {
+            $this->afterCommit(function () use ($cacheKey, $today) {
+                $this->cache->file->save($cacheKey, $today, 172800);
+            });
+        }
     }
 }

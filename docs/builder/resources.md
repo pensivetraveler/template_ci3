@@ -125,7 +125,7 @@ php index.php module/cli resource_check admin
 |---|---|---|
 | `route_config`(route·methods), `{flag}_nav_menu`, `form_*`·`list_*`·`filter_*`·`view_*`·`tabs_*`·`excel_*`·`public_*_config` 의 **모르는 키·타입·enum** | 칸은 컴포넌트 schema `components/field._base.php`, 나머지는 `config/extra/builder/schemas/{route,nav,form,list,filter,view,tabs,excel,public}.php` | error |
 | **구조 값** — 뷰·경로 이름(type·subtype·group 뷰·list_type), 함수 이름(`render.callback`·`onclick.kind`·`onchange`·`change_after.callback`·option `method`·`script`·`perform`·버튼 `action`), 태그 이름(`help_block.tag`), HTML 속성 이름(`on*` 이벤트 속성은 거부) | schema 의 `pattern`·`enum` (`structure: true`) | error |
-| **서버와 화면이 부르는 이름, 읽는 표** — 칸의 `rules`, 선택지의 `method`·`table`·`model`·`params`, `perform`, 화면 JS 함수, 공개 데이터의 모델 | 허용 목록 (6-1) | 부를 것이 없는 규칙 이름(오타)은 error, 나머지는 warning. `resource_apply` 는 모두 거부 |
+| **서버와 화면이 부르는 이름, 읽는 표, 부르거나 여는 주소** — 칸의 `rules`, 선택지의 `method`·`table`·`model`·`params`·`url`, `perform`, 화면 JS 함수와 그 `params`, 공개 데이터의 모델, `readApi`, 링크, HTML 이 되는 글자 | 허용 목록과 모양 (6-1) | 부를 것이 없는 규칙 이름(오타)은 error, 나머지는 warning. `resource_apply` 는 모두 거부 |
 | 없는 설정·필드 참조 — `formConfig`·`filterConfig`·`viewConfig`·`tabsConfig`·`resourceConfig` 가 가리키는 설정, `baseMethod`, `show_if_field`·`matches[x]`, 칸의 `tab`(탭 정의가 있을 때), 메뉴의 `class`·`method` | 같은 플랫폼 설정 | error (`allows` 에 없는 메서드는 warning) |
 | 예전 칸 mode `add`·`edit` (`required_mod[…]`·`view_mod`) | `field._base` `definitions.mode.legacy` | warning — 로더가 `create`·`update` 로 바꿔 넣으므로 동작은 같다 |
 | 메서드의 `access`(web): 모르는 값·빈 목록 / 관리자 설정에 적음 | schema, `ACCESS_PLATFORMS` | error |
@@ -159,13 +159,13 @@ php index.php module/cli resource_check admin json > check.json
 - 메시지에 든 `.env`(환경 변수)의 값은 `***` 로, 이 컴퓨터의 경로는 저장소에서 본 경로로 바꾼다. 8자보다 짧은 값은 이름에 `PASS`·`SECRET`·`TOKEN`·`KEY` 가 있을 때만(4자부터) 바꾼다. 글 출력은 바꾸지 않는다.
 
 - 검사는 로더가 값을 고치기 **전**의 설정을 본다. 화면·API 는 `BuilderCommonTrait::loadConfigs()` 끝에서 `Resource_loader::normalizeConfigs()` 가 고친 값을 쓴다(예전 mode → 새 mode, id 없는 widget → 위치 id). **PHP 설정 파일은 고쳐 쓰지 않는다.**
-- **개발 환경 화면 경고**: `ENVIRONMENT=development` 이면 화면마다 그 화면이 읽는 route·엔티티 설정을 검사해 내용 위에 알림으로 보여 준다(`MY_Builder_WEB::checkScreenConfig()`, 뷰 `layout/config_issues.php`, 20개까지). 운영·시험 환경에서는 검사하지 않는다. 화면은 고친 뒤의 값을 보므로 예전 mode 경고는 이 명령에서만 나온다.
+- **개발 환경 화면 경고**: `ENVIRONMENT=development` 이면 화면마다 그 화면이 읽는 route·엔티티 설정을 검사해 내용 위에 알림으로 보여 준다(`MY_Builder_WEB::checkScreenConfig()`, 뷰 `layout/config_issues.php`, 20개까지). 운영·시험 환경에서는 검사하지 않는다. 화면은 고친 뒤의 값을 보므로 예전 mode 경고는 이 명령에서만 나온다. 허용 목록 밖의 값(6-1장)의 warning 도 이 명령에서만 나온다 — 개발자가 적은 것은 그대로 동작하고, `resource_apply` 에만 문제다.
 - 검사기는 `libraries/Resource_checker.php`(CI 에 기대지 않음 — 단위 시험 `ResourceCheckerTest`가 설정 배열만 넣어 부름). 쓰이지 않는 빌더 키(문서의 "미구현")도 schema 에 **알려진 키**로 적혀 있다 — 지우지 않는 확장 지점이다. 새 키를 코드에 더하면 schema 에도 더한다(아니면 이 명령이 "unknown key").
 - 템플릿 자체 설정은 통과해야 한다(통합 시험 `ResourceCheckCliTest`).
 
-### 6-1. 부르는 이름과 읽는 표의 허용 목록
+### 6-1. 부르는 이름과 읽는 표, 주소의 허용 목록
 
-설정에는 서버와 화면이 그대로 부르는 이름과, SQL 에 그대로 들어가는 이름이 있다. 바깥에서 만든 JSON 이 아무 함수나 부르거나 회원·토큰·주문 표를 읽지 못하게, 쓸 수 있는 이름을 정해 둔다(빌더-264·270).
+설정에는 서버와 화면이 그대로 부르는 이름, SQL 에 그대로 들어가는 이름, 화면이 요청을 보내는 주소가 있다. 바깥에서 만든 JSON 이 아무 함수나 부르거나, 회원·토큰·주문 표를 읽거나, 화면을 여는 사람의 권한으로 저장하지 못하게 쓸 수 있는 값을 정해 둔다(빌더-264·270·281).
 
 **서버가 부르는 이름**
 
@@ -202,12 +202,30 @@ php index.php module/cli resource_check admin json > check.json
 
 | 자리 | 목록 |
 |---|---|
-| 목록의 `render.callback`·`onchange`, 선택지의 `render.callback`·`onload`·`onchange`, `option_type: script` 의 `method`(또는 `function`), `change_after`, 버튼 `action` | `screen_functions` |
+| 목록의 `render.callback`, 선택지의 `render.callback`·`onload`·`onchange`, `option_type: script` 의 `method`(또는 `function`), `change_after`, 버튼 `action` | `screen_functions` |
+| 목록의 `onchange` | `onchange_functions`(`afterSelectColumnChange`·`afterCheckboxColumnChange`) 또는 `screen_functions`. 앞의 둘은 부르면 바로 저장하므로 다른 자리에는 적지 못한다 |
 | 목록의 `onclick.kind` | `onclick_kinds`(`view`·`popup`·`redirect`·`download`·`bs`) 또는 `screen_functions` |
 
-- 템플릿의 이름은 `onChangeTrigger`·`onChangeTriggerSelect`·`onChangeTriggerAPIParams`, `afterSelectColumnChange`·`afterCheckboxColumnChange`, `renderMenuAuthCheckbox`·`fillDefaultAuth`·`resetMenuAuthDB`, `approveSignup`, 견본 설정의 `articleListRender` 다.
+- 템플릿의 이름은 `onChangeTrigger`·`onChangeTriggerSelect`·`onChangeTriggerAPIParams`, `renderMenuAuthCheckbox`·`fillDefaultAuth`·`resetMenuAuthDB`, `approveSignup`, 견본 설정의 `articleListRender` 다.
 - 칸의 `attributes` 에 `data-option-*`·`data-change-after`·`data-onchange`·`data-cell-click` 을 직접 적는 것도 안 된다. 빌더가 위의 자리에서 만드는 속성이라, 적으면 이름이 목록을 지나지 않는다.
 - 이름을 설정에 적지 않고 부르는 화면별 함수(`renderColumn{칸}`, `after{그룹}RepeaterShow`, `applyFrmValues{그룹}`)는 앞부분이 정해져 있어 보지 않는다.
+
+**화면이 부르거나 여는 주소**: 목록이 아니라 모양으로 본다. `readApi` 만 이름을 더할 수 있다.
+
+| 자리 | 언제 | 받는 것 |
+|---|---|---|
+| `option_type: api` 의 `url`·`method` | 폼을 열 때 | `api/{클래스}`, `api/{클래스}/options`(앞의 `/` 는 있어도 된다). 비우면 화면 API 의 `/options`. `method` 는 `get` 만 |
+| 화면 함수에 넘기는 `params` 의 `add_uri` — `change_after`·`onload`·`onchange`·`render`·`script`·`onclick`·버튼 | 폼을 열거나 값을 바꿀 때 | 위와 같다 |
+| 같은 `params` 의 `url` | 같음 | `/{플랫폼}/api/…`, `/api/…` 로 시작하는 같은 모양 |
+| `readApi` | 상세를 열 때 PUT | `read_apis` 목록. 템플릿은 `articleRead` |
+| 블록의 `api` | 블록을 열 때 GET, 저장할 때 POST·PUT·DELETE | API 이름 하나. `/` 가 있으면 `menuList/caching`·`userApprovals/approve` 같은 다른 함수가 된다 |
+| 메뉴의 `attr.href`, `onclick` 의 `attrs.href`, `sample_file` | 누를 때 | `url_ref` 의 `link` 와 같다. `/` 없이 시작하는 사이트 안 경로도 된다. `javascript:`·`//호스트` 는 안 된다 |
+| 칸의 `attributes` | 누를 때 | `data-action`·`data-href`·`formaction`·`action`·`formmethod`·`href`·`src`·`srcset`·`srcdoc`·`ping`·`poster`·`background` 는 안 된다 |
+
+- 다른 API 함수가 필요하면 그 API 의 `options_get()` 을 만들거나, 화면 함수(`option_type: script`)로 부르고 `screen_functions` 에 적는다.
+- `change_after` 안의 글자에 `'` 를 쓰지 않는다. 화면 JS 가 `'` 를 `"` 로 바꿔 읽어 다른 함수 이름이나 주소가 될 수 있다.
+- **HTML 이 되는 글자**: 폼·목록·검색·상세 설정의 글자(`label`·`form_text`·`errors`·`attributes` 의 값 등)와 버튼의 `text` 는 이스케이프 없이 그려진다. 태그를 적으면 `data-option-*` 가 붙은 칸을 만들어 위의 검사를 피할 수 있다. 그래서 속성 없는 꾸밈 태그(`br`·`b`·`strong`·`em`·`i`·`u`·`small`·`p`·`span`·`ul`·`ol`·`li`)만 받는다. `form_text`·버튼의 `text`·`form_attributes` 밖에서는 `"` 도 안 된다. 링크가 든 도움말은 언어 파일에 두고 `lang:` 이름으로 적는다. 언어 파일은 JSON 으로 바꿀 수 없다.
+- 폼은 그 리소스(`resource`)나 블록의 `api` 로 보낸다. 어느 리소스의 폼을 만드는지는 막지 않으므로 dry run 에서 `resource`·`api`·`commentApi` 를 본다. 권한은 그 API 가 다시 본다.
 
 **이름 더하기**: `config/extra/custom_callables.php` 에 적는다. 이 파일은 검사기가 직접 읽는다. JSON 으로는 바꿀 수 없다.
 
@@ -222,6 +240,7 @@ return [
     'web_models' => [],
     'public_models' => ['Model_Notice'],
     'rule_columns' => ['project.code'],
+    'read_apis' => ['noticeRead'],
     'screen_functions' => ['renderProjectStatus'],
 ];
 ```
@@ -233,14 +252,14 @@ return [
 - `resource_apply`·`page_apply`: 목록에 없으면 거부하고 파일을 쓰지 않는다. 리소스 전체의 JSON 은 파일에 있던 이름도 거부한다. 이름이 그대로여도 `params` 가 바뀔 수 있기 때문이다. 화면 하나의 JSON 은 `rules`·`option_data` 를 바꿀 수 없으므로 파일에 있던 warning 에는 막히지 않는다. 블록의 버튼 `action` 은 바꿀 수 있고, 새 이름이면 거부한다.
 - 화면과 API 가 실행될 때는 막지 않는다. 설정은 파일에서만 오고, 요청·초안(12장)·덮어쓰기 층(8장)의 값은 이 자리에 닿지 않는다.
 
-**파생 프로젝트를 올릴 때**: 두 플랫폼을 검사해 아래의 줄을 본다. `is not in the allowed` 는 맞는 이름이면 위 파일에 더하고, 오타면 고친다. 나머지는 SQL 이 되는 값과 빌더가 만드는 속성이다. 화면은 그대로 동작하지만 그 리소스에는 `resource_apply` 를 쓸 수 없다.
+**파생 프로젝트를 올릴 때**: 두 플랫폼을 검사해 아래의 줄을 본다. `is not in the allowed` 는 맞는 이름이면 위 파일에 더하고, 오타면 고친다. 나머지는 SQL 이나 HTML 이 되는 값, 받지 않는 주소, 빌더가 만드는 속성이다. 화면은 그대로 동작하지만 그 리소스에는 `resource_apply` 를 쓸 수 없다.
 
 ```bash
-php index.php module/cli resource_check admin | grep -E 'not in the allowed|not allowed in params|plain column|secret data|becomes SQL|must name a table|written by the builder'
+php index.php module/cli resource_check admin | grep -E 'not in the allowed|not allowed in params|plain column|secret data|becomes (SQL|HTML)|must name a table|written by the builder|not allowed (as a|- it)|only get|must not contain|one API name'
 ```
 
 ```bash
-php index.php module/cli resource_check web | grep -E 'not in the allowed|not allowed in params|plain column|secret data|becomes SQL|must name a table|written by the builder'
+php index.php module/cli resource_check web | grep -E 'not in the allowed|not allowed in params|plain column|secret data|becomes (SQL|HTML)|must name a table|written by the builder|not allowed (as a|- it)|only get|must not contain|one API name'
 ```
 
 ## 7. 형식 변환 명령
@@ -438,7 +457,7 @@ php index.php module/cli resource_apply web home apply < home.json
 - `base_hash` 가 없거나 파일의 지금 해시와 다르다. 파일과 JSON 의 다른 곳을 보인다(내보낸 뒤 파일에서 바뀐 것과 JSON 에서 고친 것이 함께 나온다). 다시 내보내 고친다.
 - 바꿀 곳에 계산하는 값이 있거나, 한 번만 적힌 배열이 아니거나, 다른 코드가 바꾼 값이다(10장과 같은 판정).
 - 적용한 결과를 `resource_check` 의 schema 검사로 보아 이 리소스에 error 가 있거나 다른 설정에 새 error 가 생긴다. 전부터 있던 다른 리소스의 error 는 막지 않는다. DB 의 칸은 보지 않으므로 적용한 뒤 `resource_check` 를 돌린다.
-- 검사 규칙, 서버와 화면이 부르는 함수, 읽는 표·모델의 이름이 허용 목록에 없거나, 선택지의 조건이 SQL 이 될 수 있는 값이다(6-1).
+- 검사 규칙, 서버와 화면이 부르는 함수, 읽는 표·모델의 이름이 허용 목록에 없거나, 선택지의 조건이 SQL 이 될 수 있는 값이거나, 화면이 부르거나 여는 주소를 받지 않는다(6-1).
 - 심볼릭 링크 너머의 파일, 쓸 수 없는 파일, 소유자·권한을 지킬 수 없는 파일.
 
 **같은 JSON 을 다시 적용하면** 파일이 이미 그 값이므로 `nothing to change`(종료 코드 0). 그 뒤 파일이 바뀌었으면 해시가 달라 멈춘다. id 없는 새 블록이 든 JSON 도 다시 적용하면 멈춘다(처음에 준 id 가 JSON 에 없다).

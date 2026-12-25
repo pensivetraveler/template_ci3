@@ -47,6 +47,7 @@ return [
             'open' => true,
             'key_pattern' => '^[a-zA-Z_:][-a-zA-Z0-9_:.]*$',
             'deny_key_pattern' => '^on',
+            'values' => ['type' => 'mixed', 'items' => ['type' => 'mixed']],
         ],
         // 이 설정 안의 다른 칸 이름 (show_if_field 등) — 검사기가 같은 설정에 있는지 본다
         'field_ref' => ['type' => 'field', 'same_config' => true],
@@ -57,7 +58,7 @@ return [
         'label' => ['type' => 'lang', 'default' => '', 'description' => 'lang:xxx is translated. Default for placeholder and aria-label. Omitted label stays empty (no automatic lang key).'],
         'form' => ['type' => 'bool', 'default' => true, 'description' => 'false excludes the item from FORM_DATA (list-only column).'],
         'rules' => ['type' => 'rules', 'default' => '', 'description' => 'CI validation rules ("|" separated, "|" inside [] is kept). Source of HTML attributes, client and server validation. required_mod[<mode>|<mode>] takes the mode definition.', 'mode_param' => 'mode'],
-        'errors' => ['type' => 'object', 'default' => [], 'open' => true, 'description' => 'Per-rule messages {"required": "..."}.'],
+        'errors' => ['type' => 'object', 'default' => [], 'open' => true, 'values' => ['type' => 'mixed'], 'description' => 'Per-rule messages {"required": "..."}.'],
         'category' => ['type' => 'string', 'default' => 'base', 'description' => 'No branching. Only adds the class form-input_{category}.'],
         'type' => ['type' => 'string', 'default' => 'text', 'ref' => 'structure_name', 'description' => 'Rendering, plugin and value branching (form.md section 4). type === subtype turns subtype into base.'],
         'subtype' => ['type' => 'string', 'default' => 'base', 'ref' => 'structure_name', 'description' => 'Plugin and custom view selection (form.md section 4). identifier marks the identifier field.'],
@@ -68,7 +69,7 @@ return [
             'description' => 'Help text below the input (form.md 3-2). Object form {line, replace, icon, icon_size}.',
             'props' => [
                 'line' => ['type' => 'lang'],
-                'replace' => ['type' => 'mixed'],
+                'replace' => ['type' => 'mixed', 'items' => ['type' => 'mixed'], 'values' => ['type' => 'mixed']],
                 'icon' => ['type' => 'string'],
                 'icon_size' => ['type' => 'mixed'],
             ],

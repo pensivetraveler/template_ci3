@@ -367,6 +367,14 @@ PHP;
             "onload: 'eval' is not in the allowed screen_functions" => $with(['form' => [['option_attributes' => ['onload' => 'eval']]]]),
             "'data-option-onload' is written by the builder" => $with(['form' => [['attributes' => ['data-option-onload' => 'eval']]]]),
             "buttons.x.action: 'fetch' is not in the allowed screen_functions" => $with(['route' => ['methods' => ['index' => ['buttons' => ['x' => ['action' => 'fetch']]]]]]),
+            // 화면이 부르거나 여는 주소 (빌더-281)
+            'option_data.method: only get is allowed' => $with(['form' => [['option_attributes' => ['option_type' => 'api', 'option_data' => ['url' => 'api/users', 'method' => 'post']]]]]),
+            '"https://example.com/a" is not allowed as a request address' => $with(['form' => [['form_attributes' => ['change_after' => ['callback' => 'onChangeTriggerSelect', 'params' => ['target' => 'subject', 'url' => 'https://example.com/a']]]]]]),
+            "onload: 'afterSelectColumnChange' is not in the allowed screen_functions" => $with(['form' => [['option_attributes' => ['onload' => 'afterSelectColumnChange']]]]),
+            "readApi: 'users' is not in the allowed read_apis" => $with(['route' => ['methods' => ['index' => ['properties' => ['readApi' => 'users']]]]]),
+            '"javascript:alert(1)" is not allowed as a link' => $with(['list' => [['field' => 'subject', 'onclick' => ['kind' => 'view', 'attrs' => ['href' => 'javascript:alert(1)']]]]]),
+            "'formaction' is not allowed" => $with(['form' => [['attributes' => ['formaction' => '/a']]]]),
+            'form_text: becomes HTML as it is' => $with(['form' => [['form_text' => '<a href="/admin/auth/logout">a</a>']]]),
             'custom_callables: unknown key' => $with(['custom_callables' => ['functions' => ['phpversion']]]),
         ] as $message => $wrong) {
             $this->assertRefused($message, $wrong, 'web demoApply');

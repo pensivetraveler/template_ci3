@@ -227,6 +227,8 @@ trait ResourceWidgetCheckTrait
         }
         $this->checkWidgetResource($component, $settings, isset($filterUsers[$widget['id']]), "{$path}.settings");
         if(isset(WIDGET_DATA_FIELDS[$component])) $this->checkDataWidget($component, $settings, "{$path}.settings");
+        // 블록은 이 주소를 열면서 부르고 저장도 여기로 보낸다. 다른 함수(menuList/caching, userApprovals/approve)를 가리키지 못하게 한다
+        elseif(is_string($settings['api'] ?? null) && strpos($settings['api'], '/') !== false) $this->addIssue('warning', "{$path}.settings.api", 'must be one API name', ['unlisted' => true]);
 
         $filter = $settings['filter'] ?? '';
         if(is_string($filter) && $filter !== '') {
