@@ -255,6 +255,26 @@ class ResourceCreateCliTest extends ApiTestCase
         $this->assertStringNotContainsString('the JSON', self::create('web', 'demoNew', self::webResource(['USR000']), '')[1], '이미 닫힌 값은 그대로다');
     }
 
+    /** 알림에는 접근에 관한 것만 남는다. 이름의 기본값과 다른 mode 와 화면을 여는 다른 키는 남는다 */
+    public function testAccessLinesAreOnlyAboutAccess(): void
+    {
+        $resource = self::adminResource();
+        $resource['route']['properties'] += ['noIndex' => true, 'allows' => ['list', 'add', 'edit', 'send']];
+        $resource['route']['methods']['list'] += ['layout' => ['allowed' => ['modal']], 'actions' => ['view' => false]];
+        $resource['route']['methods']['list']['properties']['checkOwner'] = true;
+        $resource['route']['methods']['send'] = ['category' => 'action', 'mode' => 'delete', 'properties' => ['perform' => 'getClassList']];
+        $resource['route']['methods']['view'] = ['category' => 'view', 'type' => 'page', 'mode' => 'read'];
+        // 등록 화면을 읽기 권한으로 여는 것
+        $resource['route']['methods']['write'] = ['category' => 'form', 'type' => 'base', 'mode' => 'read'];
+        [$code, $output] = self::create('admin', 'demoNew', $resource, '');
+        $this->assertSame(0, $code, $output);
+        preg_match_all('/^  !! ACCESS : (\S+?):/m', $output, $lines);
+        $names = $lines[1];
+        sort($names);
+        $this->assertSame(['model', 'nav.isSuper', 'nav.isSuper', 'route.methods.list.actions', 'route.methods.list.properties.checkOwner', 'route.methods.send.mode', 'route.methods.send.properties.perform', 'route.methods.write.mode', 'route.properties.allows'], $names, $output);
+        $this->assertStringContainsString('change : route.methods.add: added', $output, '뺀 값은 change 줄에 있다');
+    }
+
     /** 관리자 화면을 로그인 없이 여는 길: allowNoLogin 과 그 기본값(subtype auth) */
     public function testAdminScreenNeedsLogin(): void
     {

@@ -125,7 +125,7 @@ class Resource_applier
         $this->converter->literal($resource, 0, ['resource']);
         $original = $this->config->config;
         try {
-            $plan = ['changes' => [], 'access' => $this->accessChanges($flag, $resource, []), 'comments' => [], 'notes' => [], 'warnings' => [], 'files' => []];
+            $plan = ['changes' => [], 'access' => $this->accessChanges($flag, $resource, [], true), 'comments' => [], 'notes' => [], 'warnings' => [], 'files' => []];
             $wanted = $problems = [];
             foreach (self::flatten($resource) as $name => [$path, $value]) {
                 $wanted[] = [$path, null, $value];
@@ -325,19 +325,22 @@ class Resource_applier
     /* 접근 변화                                                         */
     /* --------------------------------------------------------------- */
 
-    /** 누가 여는지·무엇이 공개되는지가 달라지는 곳. 넓어지든 좁아지든 모두 알린다 */
-    private function accessChanges(string $flag, array $resource, array $current): array
+    /**
+     * 누가 여는지·무엇이 공개되는지가 달라지는 곳. 넓어지든 좁아지든 모두 알린다
+     * @param bool $isNew 새 리소스. 견줄 앞의 값이 없어 모든 키가 달라지므로, 적어도 여는 사람이 그대로인 것(isPlainForNew)은 뺀다
+     */
+    private function accessChanges(string $flag, array $resource, array $current, bool $isNew = false): array
     {
         $lines = [];
         $isWeb = in_array($flag, Resource_checker::ACCESS_PLATFORMS, true);
         $old = $current['route'] ?? [];
         $new = $resource['route'] ?? $old;
         foreach (is_array($new['methods'] ?? null) ? $new['methods'] : [] as $method => $config) {
-            $isNew = !isset($old['methods'][$method]);
-            $before = $isNew ? null : get_route_access($old, (string)$method);
+            $isNewScreen = !isset($old['methods'][$method]);
+            $before = $isNewScreen ? null : get_route_access($old, (string)$method);
             $after = get_route_access($new, (string)$method);
             if($isWeb && $before !== $after) $lines[] = self::pathName(['route', 'methods', $method]).': opens to '.self::accessLine($before, $after, 'no screen');
-            elseif(!$isWeb && $isNew) $lines[] = self::pathName(['route', 'methods', $method]).': new screen';
+            elseif(!$isWeb && $isNewScreen && !$isNew) $lines[] = self::pathName(['route', 'methods', $method]).': new screen';
         }
         $written = self::flatten($current);
         foreach (self::flatten($resource) as $setting => [$path, $value]) {
@@ -346,10 +349,23 @@ class Resource_applier
             $before = $this->accessValues($written[$setting][1] ?? null, $path);
             $after = $this->accessValues($value, $path);
             foreach ($before + $after as $name => $unused) {
+                if($isNew && self::isPlainForNew((string)$name, $new['methods'] ?? [])) continue;
                 if(($before[$name] ?? null) !== ($after[$name] ?? null)) $lines[] = "{$name}: ".self::accessLine($before[$name] ?? null, $after[$name] ?? null);
             }
         }
         return $lines;
+    }
+
+    /** 새 리소스에서 여는 사람과 상관없는 값: 배치(layout), 주소의 모양(noIndex), 적지 않아도 같은 mode(MY_Builder_WEB::getPageAuthMode). 다른 mode 는 화면이 보는 권한을 바꾸므로 알린다 */
+    private static function isPlainForNew(string $name, array $methods): bool
+    {
+        if(preg_match('~^route\.(?:.+\.)?(?:layout|noIndex)$~D', $name)) return true;
+        if(!preg_match('~^route\.methods\.(\w+)\.mode$~D', $name, $match)) return false;
+        $config = $methods[$match[1]] ?? [];
+        $category = $config['category'] ?? '';
+        if($category === 'list') return true;
+        if($category === 'view') return $config['mode'] === 'read';
+        return $config['mode'] === (['add' => 'create', 'edit' => 'update', 'excel' => 'import'][$match[1]] ?? null);
     }
 
     /** 줄여 적은 글이 같아 보이면 자세한 것은 change 줄에 있다 */
