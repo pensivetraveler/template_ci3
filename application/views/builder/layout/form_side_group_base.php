@@ -9,7 +9,7 @@
 						'name' => $fieldData['name'],
 						'id' => $fieldData['id'],
 					],
-					set_admin_form_value($fieldData['field'], $fieldData['default'], null),
+					set_admin_form_value($fieldData['field'], $fieldData['default'], null, false),
 					$fieldData['attributes'],
 				);
 			else :

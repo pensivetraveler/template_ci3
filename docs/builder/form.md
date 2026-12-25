@@ -102,7 +102,7 @@
 | `category` | string | `'base'` | **분기 없음.** `form-input_{category}` 클래스만 출력 | `get_admin_form_attributes()` |
 | `type` | string | `'text'` | 렌더링·플러그인·값 적용 분기의 핵심 (4장). `type === subtype` 이면 subtype 을 `base` 로 바꾼다 | `setFormColumn()`, `get_form_input_by_type()` |
 | `subtype` | string | `'base'` | 플러그인과 커스텀 뷰 선택 (4장). `identifier` 는 식별자 지정 | `MY_Builder_WEB::setIdentifier()`, `setFormData()` |
-| `default` | mixed | `''` | 초기값(`set_value`). 비어있지 않으면 `data-default-value` 출력 | `get_admin_form_attributes()`, `get_form_input_by_type()` |
+| `default` | mixed | `''` | 초기값(`set_admin_form_value`). 비어있지 않으면 `data-default-value` 출력. 뷰에서 `form_*()` 의 값으로 넘길 때는 네 번째 인자를 `false` 로(폼 함수가 이스케이프한다), HTML 에 그대로 출력할 때는 생략(이스케이프) | `get_admin_form_attributes()`, `get_form_input_by_type()` |
 | `icon` | string\|null | `null` | `null`: 규칙/타입으로 자동(`integer`/`numeric`→`ri-number-2`, select→없음, 그 외 `get_icon_classname_by_type()`). `'none'`: 아이콘 없음. `'svg:ri-xxx'`: SVG 아이콘 | `get_admin_form_icon()`, `create_admin_form_icon()`, `get_admin_form_icon_classname()`, `builder_web_helper.php` `get_icon_classname_by_type()` |
 | `form_text` | string\|array | `''` | 입력 아래 도움말 (3-2) | `get_admin_form_text()` |
 | `attributes` | array | `[]` | 네이티브 HTML 속성 (5-1) | `get_admin_form_attributes()` |

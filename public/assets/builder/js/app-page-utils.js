@@ -919,9 +919,8 @@ function onChangeTriggerSelect(node, params)
     const form = node.closest('form');
     const targetId = form.querySelector(`[data-form-field="${params.target}"]`).id;
 
-    params.target = `#${targetId}`;
-
-    setDynamicSelectOptions(`#${node.id}`, params);
+    // 받은 params 는 selectpicker 가 다음 변경에도 쓰므로 바꾸지 않는다 (빌더-283)
+    setDynamicSelectOptions(`#${node.id}`, { ...params, target: `#${targetId}` });
 }
 
 function onChangeTriggerAPIParams(node, params) {

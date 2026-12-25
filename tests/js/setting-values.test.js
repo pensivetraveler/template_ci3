@@ -98,3 +98,22 @@ test('메뉴 이름(DB 값)을 HTML 로 넣지 않는다', () => {
     assert.equal(item.innerHTML, undefined);
     assert.equal(item.textContent, title);
 });
+
+test('selectpicker 로 여러 번 바꿔도 change_after 대상을 찾는다 (빌더-283)', () => {
+    const ctx = context();
+    const fields = { method: { id: 'form_side-method' } };
+    const targets = [];
+    let changed;
+    const node = { id: 'form_side-class', dataset: { changeAfter: JSON.stringify({ callback: 'onChangeTriggerSelect', params: { target: 'method', add_uri: 'x' } }) },
+        closest: () => ({ querySelector: (selector) => fields[selector.match(/^\[data-form-field="(.*)"\]$/)[1]] ?? null }) };
+    const $select = { is: () => true, each(fn) { fn.call(node); }, data() {}, off: () => $select, on(name, handler) { changed = handler; return $select; },
+        selectpicker() {}, find: () => ({ addClass() {} }) };
+    Object.assign(ctx, { window: {}, $: () => $select, setDynamicSelectOptions: (selector, params) => targets.push([selector, plain(params)]) });
+    load('builder/js/app-page-utils.js', 'parseChangeAfter', ctx);
+    ctx.window.onChangeTriggerSelect = load('builder/js/app-page-utils.js', 'onChangeTriggerSelect', ctx);
+    load('builder/js/app-page-utils.js', 'initSelectpicker', ctx)(node);
+    changed();
+    changed();
+    const expected = ['#form_side-class', { target: '#form_side-method', add_uri: 'x' }];
+    assert.deepEqual(targets, [expected, expected]);
+});

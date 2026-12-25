@@ -36,7 +36,7 @@ extract(trans_formdata_dit_type($formData));
 										'name' => $email['field'],
 										'id' => $email['id'],
 									],
-									set_admin_form_value($email['field'], $email['default'], null),
+									set_admin_form_value($email['field'], $email['default'], null, false),
 									$email['attributes']
 								);
 								echo form_label(lang($email['label']), $email['id']);
@@ -55,7 +55,7 @@ extract(trans_formdata_dit_type($formData));
 										'name' => $name['field'],
 										'id' => $name['id'],
 									],
-									set_admin_form_value($name['field'], $name['default'], null),
+									set_admin_form_value($name['field'], $name['default'], null, false),
 									$name['attributes']
 								);
 								echo form_label(lang($name['label']), $name['id']);
@@ -74,7 +74,7 @@ extract(trans_formdata_dit_type($formData));
 												'name' => $tel['field'],
 												'id' => $tel['id'],
 										],
-										set_admin_form_value($tel['field'], $tel['default'], null),
+										set_admin_form_value($tel['field'], $tel['default'], null, false),
 										$tel['attributes']
 								);
 								echo form_label(lang($tel['label']), $tel['id']);

@@ -9,7 +9,7 @@ function get_admin_form_textarea($item, $formType = '')
                     'id' => $item['id'],
                     'rows' => $item['attributes']['rows']
                 ],
-                set_admin_form_value($item['field'], $item['default'], null),
+                set_admin_form_value($item['field'], $item['default'], null, false),
                 $item['attributes']
             );
         }else{
@@ -19,7 +19,7 @@ function get_admin_form_textarea($item, $formType = '')
                     'name' => $item['field'],
                     'id'   => $item['id'],
                 ],
-                set_admin_form_value($item['field'], $item['default'], null),
+                set_admin_form_value($item['field'], $item['default'], null, false),
                 [
                     'data-textarea-id' => "{$item['id']}-quill",
                 ]
@@ -34,7 +34,7 @@ function get_admin_form_textarea($item, $formType = '')
                 'id' => $item['id'],
                 'rows' => $item['attributes']['rows']
             ],
-            set_admin_form_value($item['field'], $item['default'], null),
+            set_admin_form_value($item['field'], $item['default'], null, false),
             $item['attributes']
         );
     }
@@ -740,12 +740,18 @@ function set_dropdown_default_value($item)
     return set_admin_form_value($item['field'], $default, null);
 }
 
+/**
+ * 칸의 처음 값. form_input()·form_textarea()·form_dropdown() 등 폼 함수의 값 인자로 넘길 때는 $html_escape 를 false 로 준다
+ * (폼 함수가 이스케이프하므로 두 번 하면 &quot; 가 글자로 보인다, 빌더-283). HTML 에 그대로 출력할 때는 기본값(이스케이프)을 쓴다.
+ */
 function set_admin_form_value($field, $default = '', $view = null, $html_escape = TRUE)
 {
     if($view) {
         return array_key_exists($field, $view)?$view[$field]:'';
     }else{
-        return set_value($field, $default, $html_escape);
+        $value = set_value($field, $default, $html_escape);
+        // 이스케이프할 때처럼 문자열로 (form_dropdown 의 느슨한 비교에서 1·true 가 다른 선택지와 같아지지 않게)
+        return $value && is_scalar($value) ? (string)$value : $value;
     }
 }
 
@@ -783,7 +789,7 @@ function get_form_input_by_type($item, $formType): string
                     'name' => $item['name'],
                     'id' => $item['id'],
                 ],
-                set_admin_form_value($item['field'], $item['default']??'', null),
+                set_admin_form_value($item['field'], $item['default']??'', null, false),
                 $item['attributes']
             );
         case 'checkbox' :
@@ -798,7 +804,7 @@ function get_form_input_by_type($item, $formType): string
             return form_dropdown(
                 $item['name'],
                 $item['options'] ?? [],
-                set_admin_form_value($item['field'], $item['default']??'', null),
+                set_admin_form_value($item['field'], $item['default']??'', null, false),
                 array_merge([
                     'id' => $item['id'],
                     'data-style' => 'btn-default'
@@ -811,7 +817,7 @@ function get_form_input_by_type($item, $formType): string
                     'id' => $item['id'],
                     'rows' => $item['attributes']['rows']
                 ],
-                set_admin_form_value($item['field'], $item['default']??'', null),
+                set_admin_form_value($item['field'], $item['default']??'', null, false),
                 $item['attributes']
             );
         case 'file' :
@@ -828,7 +834,7 @@ function get_form_input_by_type($item, $formType): string
                             'name' => $item['name'],
                             'id' => $item['id'],
                         ],
-                        set_admin_form_value($item['field'], $item['default']??'', null),
+                        set_admin_form_value($item['field'], $item['default']??'', null, false),
                         $item['attributes']
                     );
                 }else{
@@ -839,7 +845,7 @@ function get_form_input_by_type($item, $formType): string
                             'name' => $item['name'],
                             'id' => $item['id'],
                         ],
-                        set_admin_form_value($item['field'], $item['default']??'', null),
+                        set_admin_form_value($item['field'], $item['default']??'', null, false),
                         $item['attributes']
                     );
                     $html .= "<span class='input-group-text border-left-0 input-group-text-unit text-primary'>{$item['form_attributes']['unit']}</span>";
@@ -852,7 +858,7 @@ function get_form_input_by_type($item, $formType): string
                         'name' => $item['name'],
                         'id' => $item['id'],
                     ],
-                    set_admin_form_value($item['field'], $item['default']??'', null),
+                    set_admin_form_value($item['field'], $item['default']??'', null, false),
                     $item['attributes']
                 );
             }
@@ -863,7 +869,7 @@ function get_form_input_by_type($item, $formType): string
                     'name' => $item['name'],
                     'id' => $item['id'],
                 ],
-                set_admin_form_value($item['field'], $item['default']??'', null),
+                set_admin_form_value($item['field'], $item['default']??'', null, false),
                 $item['attributes']
             );
     }

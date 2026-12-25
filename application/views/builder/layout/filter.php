@@ -46,7 +46,7 @@
                                     'name' => $item['name'],
                                     'id' => $item['id'],
                                 ],
-                                set_admin_form_value($item['field'], $item['default'], null),
+                                set_admin_form_value($item['field'], $item['default'], null, false),
                                 $item['attributes']
                             );
                             break;
@@ -60,7 +60,7 @@
                             echo form_dropdown(
                                 $item['name'],
                                 $item['options'] ?? [],
-                                set_admin_form_value($item['field'], $item['default'], null),
+                                set_admin_form_value($item['field'], $item['default'], null, false),
                                 array_merge([
                                     'id' => $item['id'],
                                     'data-style' => 'btn-default'
@@ -74,7 +74,7 @@
                                     'id' => $item['id'],
                                     'rows' => $item['attributes']['rows']
                                 ],
-                                set_admin_form_value($item['field'], $item['default'], null),
+                                set_admin_form_value($item['field'], $item['default'], null, false),
                                 $item['attributes']
                             );
                             break;
@@ -91,7 +91,7 @@
                                     'name' => $item['name'],
                                     'id' => $item['id'],
                                 ],
-                                set_admin_form_value($item['field'], $item['default'], null),
+                                set_admin_form_value($item['field'], $item['default'], null, false),
                                 $item['attributes']
                             );
                     }

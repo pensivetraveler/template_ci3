@@ -27,7 +27,7 @@
 										'id' => $item['id'],
 										'rows' => 20,
 									],
-									set_admin_form_value($item['field'], $item['default'], null),
+									set_admin_form_value($item['field'], $item['default'], null, false),
 									$item['attributes']
 								);
 								?>

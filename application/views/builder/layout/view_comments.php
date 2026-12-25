@@ -10,7 +10,7 @@
 			'_event' => '',
 			'comment_id' => '',
 			// $identifier 는 식별자 항목 목록(prepareViewData) — 게시글은 article_id 하나
-			'article_id' => set_admin_form_value('article_id', '', null),
+			'article_id' => set_admin_form_value('article_id', '', null, false),
 			'depth' => 0,
 			'parent_id' => 0,
 		]);
