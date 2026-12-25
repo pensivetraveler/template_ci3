@@ -25,7 +25,7 @@ return [
                     'type' => 'object',
                     'props' => [
                         'baseMethod' => ['type' => 'string', 'ref' => 'url_name', 'method_ref' => true],
-                        'allows' => ['type' => 'list', 'items' => 'url_name', 'method_ref' => true],
+                        'allows' => ['type' => 'list', 'items' => ['ref' => 'url_name', 'method_ref' => true]],
                         'noIndex' => ['type' => 'bool'],
                         'allowNoLogin' => ['type' => 'bool'],
                         'includes' => [

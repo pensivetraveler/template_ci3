@@ -507,7 +507,7 @@ protected function beforePost($key = 0, $model = null): array
 
 ### 5-5. 저장 후 연관 데이터 처리
 
-`afterAdd`/`afterModify`의 `$dto`에는 폼의 비컬럼 필드(반복 그룹 등)가 그대로 남아 있고, 등록이면 생성된 identifier도 들어 있다. 처리 후 **마지막 줄**에서 parent를 불러 응답한다.
+`afterAdd`/`afterModify`의 `$dto`에는 폼의 비컬럼 필드(반복 그룹 등)가 그대로 남아 있고, 등록이면 생성된 identifier도 들어 있다. 처리 후 **마지막 줄**에서 parent를 불러 응답한다. 반복 그룹에는 더하기만 하고 채우지 않은 행도 검사 없이 들어 있으므로([form.md](form.md) 7-5) 저장하기 전에 거른다.
 
 ```php
 // bizsoft_dev api/Apis.php
