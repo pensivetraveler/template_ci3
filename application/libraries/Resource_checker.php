@@ -352,8 +352,10 @@ class Resource_checker
         $this->issues = [];
         $this->context = [];
         $this->checkValue($value, $prop, $path);
-        if($value === '' && !empty($prop['required']) && isset($prop['url_ref'])) $this->addIssue('error', $path, 'required key is missing');
-        return array_map(function (array $issue): array { return ['path' => $issue['path'], 'message' => $issue['message']]; }, $this->issues);
+        $issues = array_map(function (array $issue): array { return ['path' => $issue['path'], 'message' => $issue['message']]; }, $this->issues);
+        // 설정 검사의 규칙이 아니므로 addIssue 를 쓰지 않는다
+        if($value === '' && !empty($prop['required']) && isset($prop['url_ref'])) $issues[] = ['path' => $path, 'message' => 'required key is missing'];
+        return $issues;
     }
 
     /** 블록 하나 안의 칸끼리 맞지 않는 것 [칸 => '칸: 까닭']. 값마다 보는 checkWidgetOverride 로는 알 수 없다 (링크가 있는 이미지의 빈 설명 등) */
