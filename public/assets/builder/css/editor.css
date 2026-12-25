@@ -8,6 +8,8 @@
 .editor-status[data-state="unsaved"] { color: var(--bs-danger-text-emphasis, #a3262a); font-weight: 600; }
 .editor-actions { display: flex; gap: .5rem; }
 .page-editor .btn[aria-disabled="true"] { opacity: .45; }
+/* 고른 폭과 고른 칸. 테마의 옅은 회색만으로는 구별되지 않는다 */
+.editor-bar .btn[aria-pressed="true"], .editor-panes .btn[aria-pressed="true"] { color: var(--bs-heading-color); font-weight: 600; box-shadow: inset 0 0 0 2px var(--bs-primary); }
 
 .editor-notice:empty { display: none; }
 .editor-notice > div { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .625rem .75rem; border-bottom: 1px solid var(--bs-border-color); background: #fff4e0; color: #4a3200; font-size: .875rem; }
@@ -27,7 +29,7 @@
 .editor-tree [aria-level="1"] { font-weight: 600; }
 .editor-tree [aria-level="2"] { padding-inline-start: 1.5rem; }
 .editor-tree [role="treeitem"]:hover { background: rgba(var(--bs-primary-rgb), .06); }
-.editor-tree [aria-selected="true"] { background: rgba(var(--bs-primary-rgb), .16); }
+.editor-tree [role="treeitem"][aria-selected="true"] { background: rgba(var(--bs-primary-rgb), .16); }
 .editor-tree [role="treeitem"]:focus-visible, .editor-panel h2:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
 .editor-tree [data-error]::after { content: " !"; color: var(--bs-danger); font-weight: 700; }
 .editor-tree [role="treeitem"] { user-select: none; -webkit-user-select: none; }
@@ -92,7 +94,7 @@
 .editor-field > .form-select + .form-control:not([hidden]), .editor-field > .form-select + .form-select:not([hidden]) { margin-top: .375rem; }
 .editor-field > .editor-field { margin-top: .5rem; margin-bottom: .5rem; }
 
-.editor-dialog { max-width: 30rem; border: 0; border-radius: .5rem; padding: 1.5rem; }
+.editor-dialog { max-width: min(30rem, calc(100vw - 2rem)); border: 0; border-radius: .5rem; padding: 1.5rem; }
 .editor-dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .editor-dialog > div:not([class]) { white-space: pre-line; overflow-wrap: anywhere; }
 .editor-dialog h2 { font-size: 1.125rem; }

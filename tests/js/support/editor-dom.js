@@ -66,6 +66,7 @@ class Node {
     fire(name, event = {}) { (this.listeners[name] ?? []).forEach((run) => run({ target: this, preventDefault() {}, stopPropagation() {}, ...event })); }
     click() { this.focus(); this.fire('click'); }
     focus() { document.activeElement = this; }
+    scrollIntoView() { document.scrolledTo = this; }
     get all() { return this.children.filter((node) => node instanceof Node).flatMap((node) => [node, ...node.all]); }
     contains(node) { return node !== null && (node === this || this.all.includes(node)); }
     matches(selector) {
