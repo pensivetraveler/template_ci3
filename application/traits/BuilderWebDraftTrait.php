@@ -63,7 +63,8 @@ trait BuilderWebDraftTrait
         if($overrides === null) log_message('error', "published row {$row->publish_id} of '{$class}/{$method}' cannot be read - the file is shown");
         if(!$overrides) return;
 
-        $this->resourceLoader->applyOverrides('web', new Page_publish($class, $method, $overrides));
+        // lock 처럼 뜻한 것도 버린 값이고 방문자 요청마다 지난다. 알리는 것은 편집기와 module/cli page_overrides 다
+        $this->resourceLoader->applyOverrides('web', new Page_publish($class, $method, $overrides), 'debug');
         $this->routeConfig['methods'][$method]['widgets'] = $this->config->item('route_config')[$class]['methods'][$method]['widgets'];
     }
 

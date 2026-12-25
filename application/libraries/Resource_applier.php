@@ -554,6 +554,15 @@ class Resource_applier
         } catch (Throwable $e) {
             $failed = [];
             foreach (array_reverse($done) as $file) {
+                clearstatcache();
+                $now = is_file($file) ? file_get_contents($file) : null;
+                if($now === $files[$file]['before']) continue;
+                // 내가 쓴 뒤에 다른 사람이 고친 것을 옛 내용으로 덮거나 지우지 않는다
+                if($now !== $files[$file]['after']) {
+                    if($backup[$file] !== null) $this->temporary = array_diff($this->temporary, [$backup[$file]]);
+                    $failed[] = self::relative($file).' (changed by someone else after this command wrote it'.($backup[$file] === null ? ')' : ', original: '.self::relative($backup[$file]).')');
+                    continue;
+                }
                 $isBack = $backup[$file] === null ? (!is_file($file) || @unlink($file)) : @rename($backup[$file], $file);
                 if($isBack) continue;
                 // 복사본이 남은 하나뿐인 원래 내용이므로 지우지 않는다

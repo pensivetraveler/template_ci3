@@ -222,6 +222,19 @@ class PagePublishTest extends ApiTestCase
         $this->assertSame($file, file_get_contents(APPPATH.'config/extra/web/resources/pubdemo.php'));
     }
 
+    /** 답을 잃은 저장을 알아보는 번호는 초안에만 있고 게시한 값에는 들어가지 않는다 */
+    public function testSaveIdStaysInTheDraft(): void
+    {
+        $editor = $this->editor();
+        $id = 'abc123def456';
+        $draft = $this->ok(self::call($editor, 'PUT', 'pageDrafts', ['save_id' => $id] + self::body($this->open($editor), ['title' => '번호'])));
+        $this->assertSame([$id, $id], [$draft['save_id'], $this->open($editor)['save_id']]);
+        $published = $this->ok(self::call($editor, 'POST', 'pagePublishes', self::publishBody($draft)), 201);
+        $this->assertNull($published['save_id']);
+        $this->assertStringNotContainsString($id, TestDb::value('SELECT doc FROM tbl_page_publish ORDER BY publish_id DESC LIMIT 1'));
+        $this->assertShows('번호');
+    }
+
     /** 편집기를 닫거나 개발자 단계로 바꾸면 파일 값이 나온다. 행은 남는다 */
     public function testPublishedValuesAreShownOnlyInThePublishStage(): void
     {
@@ -436,6 +449,9 @@ class PagePublishTest extends ApiTestCase
         TestDb::exec("DELETE FROM tbl_page_publish WHERE method <> 'removed'");
         [$code, $output] = $run();
         $this->assertSame([0, true], [$code, strpos($output, 'no longer an editable page') !== false], $output);
+        self::insert('{', 'removed');
+        [$code, $output] = $run();
+        $this->assertSame([0, true], [$code, strpos($output, 'pubdemo/removed is no longer an editable page - the published values cannot be read') !== false], $output);
     }
 
     /** 확인하지 못한 것은 "없음"(0)도 "있음"(2)도 아니다 */
@@ -531,10 +547,11 @@ class PagePublishTest extends ApiTestCase
         };
         foreach ($clients as $name => $client) $check($client, $name);
 
-        // 열어 둔 뒤에 권한이 바뀐 사람. 조회만 있는 권한, 숨긴 메뉴, 쓰지 않는 메뉴, 시스템 관리자 전용 메뉴
+        // 열어 둔 뒤에 권한이 바뀐 사람. 조회만 있는 권한, 기본 권한에 수정이 없는 메뉴, 숨긴 메뉴, 쓰지 않는 메뉴, 시스템 관리자 전용 메뉴
         $menu = self::menuId('pageEditor');
         foreach ([
             ["UPDATE tbl_menu_auth SET menu_auth = '110111' WHERE menu_id = $menu", "UPDATE tbl_menu_auth SET menu_auth = '001000' WHERE menu_id = $menu"],
+            ["UPDATE tbl_menu SET base_auth = '110111' WHERE menu_id = $menu", "UPDATE tbl_menu SET base_auth = '001000' WHERE menu_id = $menu"],
             ["UPDATE tbl_menu_auth SET is_show = 0 WHERE menu_id = $menu", "UPDATE tbl_menu_auth SET is_show = 1 WHERE menu_id = $menu"],
             ["UPDATE tbl_menu SET is_use = 0 WHERE menu_id = $menu", "UPDATE tbl_menu SET is_use = 1 WHERE menu_id = $menu"],
             ["UPDATE tbl_menu SET is_super = 1 WHERE menu_id = $menu", "UPDATE tbl_menu SET is_super = 0 WHERE menu_id = $menu"],

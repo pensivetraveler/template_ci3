@@ -79,6 +79,23 @@ class PageDraftApiTest extends ApiTestCase
         return $response->json['data'][0];
     }
 
+    /** 답을 잃은 저장을 알아보는 번호. 다음 사람의 저장에는 남지 않는다 */
+    public function testSaveIdComesBack(): void
+    {
+        $this->needsOpenEditor();
+        $admin = $this->systemAdmin();
+        $this->assertNull($this->open($admin)['save_id']);
+        $response = self::call($admin, 'PUT', self::ABOUT, ['save_id' => 'abc123def456'] + self::body($this->open($admin)));
+        $this->assertSame([200, 'abc123def456'], [$response->status, $response->json['data'][0]['save_id'] ?? null], $response->body);
+        $opened = $this->open($admin);
+        $this->assertSame('abc123def456', $opened['save_id']);
+        $response = self::call($admin, 'PUT', self::ABOUT, self::body($opened));
+        $this->assertSame([200, null], [$response->status, $response->json['data'][0]['save_id']], $response->body);
+        foreach (['short', 'ABC123DEF456', 'abc123def456"', str_repeat('a', 41), 12345678, ['abc123def456']] as $id) {
+            $this->assertSame(422, self::call($admin, 'PUT', self::ABOUT, ['save_id' => $id] + self::body($this->open($admin)))->status, json_encode($id));
+        }
+    }
+
     private static function target(array $draft): string
     {
         return self::ABOUT."&draft_id={$draft['draft_id']}&row_version={$draft['row_version']}";

@@ -44,7 +44,7 @@ class EditorDraft {
         this.dirtySince = null;
         // 저장하지 못한 까닭 {type, fields: [{kind, id, prop, path?, code|message}]}. 없으면 null
         this.problem = null;
-        // 보냈지만 답을 받지 못한 화면들. 그 가운데 하나가 서버에 저장됐을 수 있다
+        // 보냈지만 답을 받지 못한 저장 [{id: save_id, screen, finish?}]. 그 가운데 하나가 서버에 저장됐을 수 있다. finish(앞의 화면)는 저장된 것을 알았을 때 할 일
         this.unanswered = [];
         this.failures = 0;
     }
@@ -412,18 +412,31 @@ class EditorDraft {
         return this.saving;
     }
 
+    /** 저장할 것이 없거나 저장하지 못할 때까지. 저장하는 동안 친 글은 다음 저장으로 가므로 save() 한 번으로는 남을 수 있다 */
+    async saveAll() {
+        do await this.save();
+        while(this.needsSave && !this.problem && !this.isBusy);
+    }
+
     /** 저장 요청의 본문 */
-    makeBody(sent) {
+    makeBody(sent, save_id) {
         const { draft_id, row_version, base_hash } = this.info;
-        return { draft_id, row_version, base_hash, screen: sent };
+        return { draft_id, row_version, base_hash, save_id, screen: sent };
+    }
+
+    /** 저장 요청의 번호. 답을 잃은 뒤 서버의 초안이 내가 보낸 것인지 안다. 같은 화면을 다시 보내면 같은 번호다 */
+    makeSaveId(sent) {
+        const random = () => Math.random().toString(36).slice(2, 12).padEnd(10, '0');
+        return this.unanswered.find(({ screen }) => EditorDraft.isSame(screen, sent))?.id ?? random() + random();
     }
 
     async send(sent) {
+        const id = this.makeSaveId(sent);
         let response;
         try {
-            response = await this.request('PUT', this.makeBody(sent));
+            response = await this.request('PUT', this.makeBody(sent, id));
         } catch (error) {
-            return this.fail('offline', sent);
+            return this.fail('offline', sent, id);
         }
 
         if(response.status === 200 && response.data) return this.accept(response.data, sent);
@@ -433,7 +446,7 @@ class EditorDraft {
         if(response.status === 413) return this.stop('too_large');
         if(response.status === 422) return this.stop('invalid', response.errors.map((error) => this.constructor.findField(error, sent)));
         if(response.status === 404 || response.status === 401) return this.stop('denied');
-        if(response.status >= 500 || response.status === 200) return this.fail('server', sent);
+        if(response.status >= 500 || response.status === 200) return this.fail('server', sent, id);
         this.stop('refused');
     }
 
@@ -449,7 +462,7 @@ class EditorDraft {
         this.onEvent('saved', before, this.saved);
     }
 
-    /** 보낸 값에서 서버가 바꾼 것(정화한 HTML)만 옮긴다. 그 사이에 사용자가 고친 값은 그대로 둔다 */
+    /** 보낸 값에서 서버가 바꾸거나 뺀 것(정화한 HTML, 되돌린 값)만 옮긴다. 그 사이에 사용자가 고친 값은 그대로 둔다 */
     static merge(current, sent, saved) {
         if(EditorDraft.isSame(current, sent)) return EditorDraft.copy(saved);
         const merged = EditorDraft.copy(current);
@@ -457,16 +470,21 @@ class EditorDraft {
             const find = (screen) => screen.widgets.find((item) => item.id === widget.id)?.settings ?? {};
             const was = find(sent);
             const now = find(saved);
-            Object.keys(now).forEach((name) => {
-                if(widget.settings && Object.hasOwn(widget.settings, name) && EditorDraft.isSame(widget.settings[name], was[name])) widget.settings[name] = EditorDraft.copy(now[name]);
+            // PHP 의 빈 객체는 [] 로 올 수 있다
+            const settings = { ...widget.settings };
+            Object.keys({ ...was, ...now }).forEach((name) => {
+                if(!EditorDraft.isSame(settings[name], was[name])) return;
+                if(Object.hasOwn(now, name)) settings[name] = EditorDraft.copy(now[name]);
+                else delete settings[name];
             });
+            if(widget.settings || Object.keys(settings).length) widget.settings = settings;
         });
         return merged;
     }
 
     /**
-     * 앞의 요청이 저장됐는데 답만 받지 못했으면 다음 저장은 자기 자신과 부딪힌다. 서버의 초안이 그때 보낸 것과 같으면 이어서 쓴다.
-     * 다른 사람의 저장이면 false
+     * 앞의 요청이 저장됐는데 답만 받지 못했으면 다음 저장은 자기 자신과 부딪힌다. 서버의 초안이 그때 보낸 번호면 이어서 쓴다.
+     * 화면의 내용으로는 알 수 없다: 서버가 정화한 HTML 은 보낸 것과 다르다. 다른 사람의 저장이면 false
      */
     async acceptUnanswered() {
         if(!this.unanswered.length) return false;
@@ -476,9 +494,11 @@ class EditorDraft {
         } catch (error) {
             return false;
         }
-        const sent = response.data?.draft_id ? this.unanswered.find((screen) => EditorDraft.isSame(response.data.screen, screen)) : null;
+        const sent = response.data?.draft_id ? this.unanswered.find(({ id }) => id === response.data.save_id) : null;
         if(!sent) return false;
-        this.accept(response.data, sent);
+        const before = this.screen;
+        this.accept(response.data, sent.screen);
+        sent.finish?.(before);
         return true;
     }
 
@@ -488,9 +508,9 @@ class EditorDraft {
     }
 
     /** 서버에 닿지 못했다. 저절로 다시 보낸다 */
-    fail(type, sent) {
+    fail(type, sent, id) {
         this.stop(type);
-        if(!this.unanswered.some((screen) => EditorDraft.isSame(screen, sent))) this.unanswered.push(sent);
+        if(!this.unanswered.some((item) => item.id === id)) this.unanswered.push({ id, screen: sent });
         const delay = EditorDraft.RETRY[Math.min(this.failures++, EditorDraft.RETRY.length - 1)];
         this.timer = this.setTimer(() => this.save(), delay);
     }

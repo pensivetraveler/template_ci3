@@ -142,6 +142,24 @@ class ResourceApplyWriteTest extends TestCase
         $this->assertSame([self::BEFORE, 'other'], [file_get_contents($this->dir.'one.php'), file_get_contents($this->dir.'two.php')]);
     }
 
+    /** 내가 쓴 뒤 다른 사람이 고친 파일은 되돌리지 않고, 원래 내용이 어디 있는지 알린다. 새로 만든 파일도 지우지 않는다 */
+    public function testFileChangedAfterItWasWritten(): void
+    {
+        try {
+            $this->applier(function (string $temporary, string $file) {
+                if(basename($file) !== 'two.php') return;
+                foreach (['one', 'new'] as $name) file_put_contents($this->dir.$name.'.php', $name.' by someone');
+                unlink($temporary);
+            })->write($this->changes(['one', 'new', 'two']));
+            $this->fail();
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('could NOT restore', $e->getMessage());
+            $this->assertSame(1, preg_match('~one\.php \(changed by someone else after this command wrote it, original: application/(\S+?)\)~', $e->getMessage(), $match), $e->getMessage());
+        }
+        $this->assertSame(['one by someone', 'new by someone', self::BEFORE], array_map(function (string $name): string { return file_get_contents($this->dir.$name.'.php'); }, ['one', 'new', 'two']));
+        $this->assertSame(self::BEFORE, file_get_contents(APPPATH.$match[1]));
+    }
+
     /** root 가 아닌 사용자: 읽기 전용 파일이나 폴더에는 쓰지 않는다. is_writable 은 실제 사용자(real uid)로 보므로 프로세스째 바꾼다 */
     public function testNotWritable(): void
     {

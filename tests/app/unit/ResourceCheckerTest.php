@@ -261,6 +261,9 @@ class ResourceCheckerTest extends TestCase
         $this->assertCount(5, $this->check($config));
         $checker = new Resource_checker(null, null, 'admin', ['tables' => ['shop'], 'models' => ['Model_Shop::getList'], 'rule_columns' => ['shop.code'], 'screen_functions' => ['setShop']]);
         $this->assertSame([], $checker->checkPlatform($config, 'admin'));
+        // 화면은 window[이름] 으로 찾으므로 대소문자까지 같아야 한다
+        $config['list_items_config'] = [['field' => 'name', 'onclick' => ['kind' => 'setshop']], ['field' => 'b', 'onchange' => 'afterselectcolumnchange']];
+        $this->assertSame(['[0].onclick.kind', '[1].onchange'], array_column($checker->checkPlatform($config, 'admin'), 'path'));
     }
 
     private function assertUnlisted(array $issues, string $path, string $message): void

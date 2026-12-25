@@ -386,13 +386,15 @@ class Cli extends Common
         $this->requireResourceName($flag, $class);
         if(stream_isatty(STDIN)) $this->cliFail("no JSON on the standard input\n  {$usage}");
 
+        $json = stream_get_contents(STDIN);
+        if($mode === 'apply') $this->lockConfigFiles();
         $this->loadBuilderPlatform($flag, false);
         $this->load->helper('builder/builder_api');
         $this->load->library('resource_converter', null, 'resourceConverter');
         require_once APPPATH.'libraries/Resource_applier.php';
         $applier = new Resource_applier($this->resourceLoader, $this->resourceConverter, $this->config);
         try {
-            $doc = Resource_applier::readDoc(stream_get_contents(STDIN));
+            $doc = Resource_applier::readDoc($json);
             // 받은 파일이 다른 리소스를 바꾸지 않게 명령에 적은 이름과 견준다
             $name = $doc['class'] ?? Site_draft::NAME;
             if([$doc['platform'], $name] !== [$flag, $class]) throw new RuntimeException("the JSON is for {$doc['platform']} {$name}, not {$flag} {$class}");
@@ -439,6 +441,7 @@ class Cli extends Common
         $row = $this->Model_Page_Draft->findById((int)$id);
         if(!$row) $this->cliFail("no such draft: {$id}");
 
+        if($mode === 'apply') $this->lockConfigFiles();
         $this->loadBuilderPlatform('web', false);
         $this->load->helper(['builder/builder_api', 'builder/builder_page']);
         $this->load->library('resource_converter', null, 'resourceConverter');
@@ -512,7 +515,7 @@ class Cli extends Common
             $config = $routes[$row->class]['methods'][$row->method] ?? null;
             if(!is_array($config['widgets'] ?? null)) {
                 // 편집기로 열 수 없어 고를 길이 없다. 세면 배포할 때마다 같은 것으로 멈춘다
-                if($overrides) echo "  note : {$screen} is no longer an editable page - ".Page_publish::count($overrides).' published values are not shown'.PHP_EOL;
+                if($overrides !== []) echo "  note : {$screen} is no longer an editable page - ".($overrides === null ? 'the published values cannot be read' : Page_publish::count($overrides).' published values are not shown').PHP_EOL;
                 continue;
             }
             if($overrides === null) {
@@ -548,6 +551,7 @@ class Cli extends Common
         [$flag, $class, $title] = $arguments;
         if($flag !== 'web') $this->cliFail('pages can be created only in web');
 
+        $this->lockConfigFiles();
         $this->loadBuilderPlatform($flag);
         $this->load->helper('builder/builder_api');
         $this->load->library('resource_converter', null, 'resourceConverter');
@@ -653,6 +657,7 @@ class Cli extends Common
     {
         if($class === '') { echo "usage: php index.php module/cli resource_to_merged {flag} {class} [apply]".PHP_EOL; return; }
 
+        if($mode === 'apply') $this->lockConfigFiles();
         $this->loadBuilderPlatform($flag, false);
         $this->load->library('resource_converter', null, 'resourceConverter');
         $loader = $this->resourceLoader;
@@ -703,6 +708,7 @@ class Cli extends Common
     {
         if($class === '') { echo "usage: php index.php module/cli resource_to_split {flag} {class} [apply]".PHP_EOL; return; }
 
+        if($mode === 'apply') $this->lockConfigFiles();
         $this->loadBuilderPlatform($flag, false);
         $this->load->library('resource_converter', null, 'resourceConverter');
         $loader = $this->resourceLoader;
@@ -801,6 +807,23 @@ class Cli extends Common
             $this->cliFail($e->getMessage());
         }
         echo 'done - next: git diff'.PHP_EOL;
+    }
+
+    /** @var resource|null 설정 파일을 쓰는 명령의 잠금. 명령이 끝나면 풀린다 */
+    private $configLock = null;
+
+    /**
+     * 설정 파일을 쓰는 명령을 한 번에 하나만 돌린다. 설정을 읽기 전에 부른다: 다른 명령이 반쯤 쓴 것을 읽고 고치거나, 그 명령이 되돌리며 내 것을 지우지 않게.
+     * 같은 컴퓨터(컨테이너) 안의 명령끼리만 안다. 편집기로 고치는 사람은 Resource_applier::write() 가 내용을 견주어 안다
+     */
+    protected function lockConfigFiles(): void
+    {
+        $this->configLock = fopen(__FILE__, 'r');
+        for ($i = 0; $i < 50; $i++) {
+            if(flock($this->configLock, LOCK_EX | LOCK_NB)) return;
+            usleep(200000);
+        }
+        $this->cliFail('another command is changing the config files - try again when it ends');
     }
 
     protected function cliFail(string $message): void

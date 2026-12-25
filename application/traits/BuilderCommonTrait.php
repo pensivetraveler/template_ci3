@@ -107,9 +107,10 @@ trait BuilderCommonTrait
     /**
      * 고객사 단계의 편집 권한. 시스템 관리자, 또는 관리자 화면에 들어갈 수 있는 등급이고 메뉴 "페이지 편집"이 보이며 수정(U)이 켜진 사람.
      * 사용자 페이지와 API 에는 관리자 메뉴가 없으므로 표를 바로 읽는다. 메뉴의 "권한 확인 안 함"은 여기서는 듣지 않고,
-     * 권한 자료를 쓰지 않는 설정(CACHING_MENU=false)이면 시스템 관리자만이다
+     * 권한 자료를 쓰지 않는 설정(CACHING_MENU=false)이면 시스템 관리자만이다.
+     * 파트너별 권한은 보지 않는다. getApiMenuAuth() 를 바꿔 쓰는 프로젝트는 이것도 바꾼다
      */
-    private function hasPageEditorAuth(): bool
+    protected function hasPageEditorAuth(): bool
     {
         $userCd = (string)$this->session->userdata('user_cd');
         if($userCd === '' || !is_admin_screen_grade($userCd) || !$this->isSessionTokenCurrent()) return false;

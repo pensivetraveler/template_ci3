@@ -438,7 +438,7 @@ class Resource_loader
     /* 덮어쓰기 층 (v4 8단계, 빌더-180). 고객사 단계의 게시한 값이 쓴다       */
     /* --------------------------------------------------------------- */
 
-    /** 이번 요청에서 버린 덮어쓰기와 이유 (error 로그에도 남긴다) */
+    /** 이번 요청에서 버린 덮어쓰기와 이유 (로그에도 남긴다) */
     public array $overrideIssues = [];
 
     /**
@@ -446,8 +446,9 @@ class Resource_loader
      * 화면(클래스·메서드)과 widget id 로 찾아, 컴포넌트 props 에 overridable 로 적힌 키만, props schema 를 통과한 값만 쓴다.
      * 나머지는 그 키만 버리고 파일 값으로 그린다. widget 추가·삭제·순서는 다루지 않는다(v6).
      * 위치 id 까지 붙은 normalizeConfigs() 뒤에 부른다. CLI(검사·형식 변환)는 파일 값만 봐야 하므로 부르지 않는다.
+     * @param string $logLevel 버린 값을 적을 로그 수준
      */
-    public function applyOverrides(string $flag, ?Resource_override_provider $provider): void
+    public function applyOverrides(string $flag, ?Resource_override_provider $provider, string $logLevel = 'error'): void
     {
         $overrides = $provider === null ? [] : $provider->overrides($flag);
         if(!count($overrides)) return;
@@ -463,16 +464,16 @@ class Resource_loader
                     $path = "{$class}/{$method}/{$id}";
                     $index = $this->findWidgetIndex($routes[$key]['methods'][$method]['widgets'] ?? null, (string)$id);
                     if($index === null) {
-                        $this->skipOverride($path, 'no such widget');
+                        $this->skipOverride($path, 'no such widget', $logLevel);
                         continue;
                     }
                     if(!is_array($settings)) {
-                        $this->skipOverride($path, 'settings must be an array');
+                        $this->skipOverride($path, 'settings must be an array', $logLevel);
                         continue;
                     }
 
                     [$widget, $rejected] = self::overrideWidget($routes[$key]['methods'][$method]['widgets'][$index], $settings, $checker);
-                    foreach ($rejected as $name => $reason) $this->skipOverride("{$path}.{$name}", $reason);
+                    foreach ($rejected as $name => $reason) $this->skipOverride("{$path}.{$name}", $reason, $logLevel);
                     $routes[$key]['methods'][$method]['widgets'][$index] = $widget;
                 }
             }
@@ -509,11 +510,11 @@ class Resource_loader
     }
 
     /** 덮어쓰기 값은 파일 밖에서 오므로 로그 한 줄을 나누는 글자를 지운다 */
-    protected function skipOverride(string $path, string $reason): void
+    protected function skipOverride(string $path, string $reason, string $logLevel): void
     {
         $message = preg_replace('/[\x00-\x1F\x7F]+/', ' ', "{$path}: {$reason}");
         $this->overrideIssues[] = $message;
-        log_message('error', "Resource override skipped - {$message}");
+        log_message($logLevel, "Resource override skipped - {$message}");
     }
 
     /**

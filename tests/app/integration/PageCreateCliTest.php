@@ -37,6 +37,18 @@ class PageCreateCliTest extends ApiTestCase
         $this->assertSame($before, self::files(), $arguments);
     }
 
+    /** 설정 파일을 쓰는 다른 명령이 도는 동안에는 기다리다 그만둔다 */
+    public function testAnotherCommandIsRunning(): void
+    {
+        $other = fopen(APPPATH.'controllers/module/Cli.php', 'r');
+        $this->assertTrue(flock($other, LOCK_EX | LOCK_NB));
+        try {
+            $this->assertRefused('another command is changing the config files', 'web demoNew 이름');
+        } finally {
+            fclose($other);
+        }
+    }
+
     /** 만들고, 검사하고, 관리자만 열고, 편집기에서 열어 미리보고 저장한다 */
     public function testCreateAndOpen(): void
     {

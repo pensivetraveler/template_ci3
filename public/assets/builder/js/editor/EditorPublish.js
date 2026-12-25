@@ -24,21 +24,31 @@ class EditorPublishDraft extends EditorDraft {
         this.info.closed = data.closed ?? {};
     }
 
-    makeBody(sent) {
-        return { ...super.makeBody(sent), published_id: this.info.published_id };
+    makeBody(sent, save_id) {
+        return { ...super.makeBody(sent, save_id), published_id: this.info.published_id };
     }
 
     /**
      * 게시하거나(POST) 되돌린다(PUT). 저장이 끝난 뒤에 하고, 하는 동안에는 저장하지 않는다. 끝났으면 '', 아니면 까닭.
-     * 게시한 뒤의 화면은 답으로 온다. 되돌릴 때 고치던 초안은 서버에 그대로 있다
+     * 게시한 뒤의 화면은 답으로 온다. 되돌릴 때 고치던 초안은 서버에 그대로 있다. 답을 기다리는 동안 고친 것은 남아 다음 초안이 된다
      */
-    publish(send, method, values) {
+    async publish(send, method, values) {
+        await this.saveAll();
+        if(method === 'POST' && (this.problem || this.needsSave)) return 'stopped';
         return this.runAlone(async () => {
+            const before = EditorDraft.copy(this.screen);
             const { draft_id, row_version, base_hash, published_id } = this.info;
             const response = await send(method, { ...(method === 'POST' && { draft_id, row_version, base_hash }), published_id, ...values });
             if([200, 201].includes(response.status) && response.data) {
+                const { screen } = this;
                 this.reset(response.data);
-                this.onEvent('open');
+                if(EditorDraft.isSame(screen, before)) this.onEvent('open');
+                else {
+                    // 되돌리기 한 번이면 게시한 화면이다. 치던 칸이 사라지지 않게 다시 열지 않는다
+                    this.undoList = [this.screen];
+                    this.screen = this.constructor.merge(screen, before, response.data.screen);
+                    this.onEvent('change');
+                }
                 return '';
             }
             return this.readRefusal(response);
@@ -60,21 +70,28 @@ class EditorPublishDraft extends EditorDraft {
      * 새 원본을 고른 것은 되돌리기로 돌아간다. 화면에 나오지 않던 값을 버린 것은 초안을 버려야 돌아온다
      */
     async choose(choice) {
-        await this.save();
+        await this.saveAll();
+        // 게시하는 중이면 저장하지 못한 글이 남는다
         if(this.problem || this.needsSave) return 'stopped';
         const type = this.info.drift.find((item) => item.id === choice.id && item.name === choice.name)?.type;
+        const finish = (before) => {
+            if(EditorDraft.isSame(before, this.screen)) return;
+            // 이름표(id)가 없는 블록의 값은 다시 적을 수 없다. 그 값이 든 앞의 화면으로 돌아가면 저장되지 않는다
+            this.undoList = type === 'position' ? [] : [...this.undoList, before];
+            this.redoList = [];
+            this.lastGroup = null;
+        };
         return this.runAlone(async () => {
             const { draft_id, row_version, base_hash, published_id } = this.info;
-            const response = await this.request('PUT', { draft_id, row_version, base_hash, published_id, choice });
+            const sent = EditorDraft.copy(this.screen);
+            const save_id = this.makeSaveId(sent);
+            const response = await this.request('PUT', { draft_id, row_version, base_hash, save_id, published_id, choice }).catch(() => ({ status: 0 }));
+            // 저장됐는지 모른다. 다음 저장이 알아본다
+            if(response.status === 0 || response.status >= 500 || (response.status === 200 && !response.data)) this.unanswered.push({ id: save_id, screen: sent, finish });
             if(response.status !== 200 || !response.data) return this.readRefusal(response);
             const before = this.screen;
-            this.accept(response.data, before);
-            if(!EditorDraft.isSame(before, this.screen)) {
-                // 이름표(id)가 없는 블록의 값은 다시 적을 수 없다. 그 값이 든 앞의 화면으로 돌아가면 저장되지 않는다
-                this.undoList = type === 'position' ? [] : [...this.undoList, before];
-                this.redoList = [];
-                this.lastGroup = null;
-            }
+            this.accept(response.data, sent);
+            finish(before);
             return '';
         });
     }
@@ -145,7 +162,7 @@ function makePublishActions({ draft, info, text, fill, get, ask, request, showNo
 
     async function publish() {
         // 막 친 글까지 저장하고 묻는다
-        await draft.save();
+        await draft.saveAll();
         if(draft.problem) {
             if(draft.problem.fields.length) goToField(draft.problem.fields[0]);
             return;
@@ -285,6 +302,14 @@ function makePublishActions({ draft, info, text, fill, get, ask, request, showNo
             if(isBusy) return;
             isBusy = true;
             const index = draft.info.drift.findIndex((item) => item.id === id && item.name === name);
+            // 답을 잃었던 것을 그사이 알아봤다. 이미 끝난 것이다
+            if(index < 0) {
+                isBusy = false;
+                render();
+                status.textContent = '';
+                (list.children[0] ?? get('dialog-buttons')).querySelector('button').focus();
+                return;
+            }
             const reason = await draft.choose({ id, name, action });
             isBusy = false;
             // 까닭은 위의 알림이 보여 준다
@@ -297,7 +322,10 @@ function makePublishActions({ draft, info, text, fill, get, ask, request, showNo
             const { drift } = draft.info;
             status.textContent = `${fill(action === 'keep' ? 'drift_kept' : 'drift_discarded', { name: title })} ${drift.length ? fill('drift_left', { n: drift.length }) : text.drift_done}`;
             // 누른 버튼이 사라졌다. 다음 것으로, 더 없으면 닫기로 간다
-            (list.children[Math.min(index, drift.length - 1)] ?? get('dialog-buttons')).querySelector('button').focus();
+            const row = list.children[Math.min(index, drift.length - 1)];
+            (row ?? get('dialog-buttons')).querySelector('button').focus();
+            // 초점은 버튼까지만 보이게 한다. 무엇을 고르는지(이름과 값)부터 보인다
+            row?.scrollIntoView({ block: 'start' });
         }
     }
 

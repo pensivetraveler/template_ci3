@@ -52,10 +52,10 @@ class Server {
     gate = null;
     running = 0;
     data() {
-        return { draft_id: this.row?.id ?? null, row_version: this.row?.version ?? 0, base_hash: 'h', file_hash: 'h', is_applied: this.isApplied, saved_dt: null, screen: copy(this.row?.screen ?? SCREEN), warnings: [] };
+        return { draft_id: this.row?.id ?? null, row_version: this.row?.version ?? 0, save_id: this.row?.saveId ?? null, base_hash: 'h', file_hash: 'h', is_applied: this.isApplied, saved_dt: null, screen: copy(this.row?.screen ?? SCREEN), warnings: [] };
     }
-    save(screen) {
-        this.row = { id: this.row?.id ?? 7, version: (this.row?.version ?? 0) + 1, screen: copy(screen) };
+    save(screen, saveId) {
+        this.row = { id: this.row?.id ?? 7, version: (this.row?.version ?? 0) + 1, screen: copy(screen), saveId };
     }
     async request(method, body) {
         this.log.push([method, body && copy(body)]);
@@ -76,7 +76,7 @@ class Server {
         if(!isMine) return { status: 409, errors: [{ type: 'conflict' }] };
         const screen = copy(body.screen);
         screen.widgets.forEach((widget) => { if(widget.settings.html) widget.settings.html = widget.settings.html.replace(/<script>.*?<\/script>/g, ''); });
-        this.save(screen);
+        this.save(screen, body.save_id);
         if(plan === 'lost') throw new TypeError('lost');
         return { status: 200, data: this.data(), errors: [] };
     }
@@ -216,6 +216,29 @@ test('저장됐는데 답만 잃었으면 자기 저장과 부딪힌 것으로 �
     await clock.pass(5000);
     assert.strictEqual(draft.state, 'saved');
     assert.strictEqual(server.row.screen.seo.title, '둘');
+});
+
+test('서버가 정화해 보낸 것과 달라진 저장도 답만 잃었으면 자기 것이다', async () => {
+    const { clock, server, draft } = await start();
+    server.plan = ['lost', 'lost'];
+    draft.setSetting('a', 'html', '<p>하나</p><script>1</script>');
+    await clock.pass(600);
+    draft.setSetting('a', 'title', '둘');
+    await clock.pass(14000);
+    assert.strictEqual(draft.state, 'saved');
+    assert.deepStrictEqual([server.row.screen.widgets[0].settings.html, server.row.screen.widgets[0].settings.title], ['<p>하나</p>', '둘']);
+    assert.strictEqual(draft.widget('a').settings.html, '<p>하나</p>');
+});
+
+test('답을 잃은 뒤 다른 사람이 같은 내용을 저장했으면 부딪힌 것이다', async () => {
+    const { clock, server, draft } = await start();
+    server.plan = ['lost'];
+    draft.setSeo('title', '하나');
+    await clock.pass(600);
+    server.save(server.row.screen, 'someoneelse');
+    draft.setSeo('title', '둘');
+    await clock.pass(5000);
+    assert.strictEqual(draft.problem.type, 'conflict');
 });
 
 test('답을 잃은 뒤 다른 사람이 저장했으면 부딪힌 것이다', async () => {

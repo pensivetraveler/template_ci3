@@ -10,7 +10,7 @@ require_once APPPATH.'traits/PageEditorApiTrait.php';
 /**
  * 시각 빌더의 화면 초안 (빌더-213, docs/builder/v6-visual-builder.md 3-9). 화면은 언제나 ?class=&method= 로 가리킨다
  *  - GET    열기. 초안이 없으면 파일 값(draft_id null, row_version 0). 아무것도 저장하지 않는다
- *  - PUT    저장. JSON {draft_id, row_version, base_hash, screen: {seo, sections, widgets}}
+ *  - PUT    저장. JSON {draft_id, row_version, base_hash, screen: {seo, sections, widgets}}. save_id 를 함께 보내면 그 초안의 답에 그대로 있다(답을 잃은 저장을 알아보는 번호)
  *  - DELETE 버리기. &draft_id=&row_version=
  * 고객사 단계(PAGE_EDITOR=publish)에서는 블록의 overridable 인 값만 받고, 답의 screen 은 언제나 지금 파일 위에 고친 값을 덮은 것이다(Page_publish).
  * 첫 저장에는 연 화면의 게시 번호 published_id 도 보낸다. 답의 drift 는 파일이 바뀌어 사람이 고를 값들이고(Page_publish::findDrift),
@@ -80,7 +80,7 @@ class PageDrafts extends Common
         [$screen, $issues] = $this->readScreen($body['screen'], $key, $config);
         $errors = $this->pickIssues($issues, 'error');
         if(count($errors)) $this->refuse($errors);
-        $doc = $this->encodeScreen($screen);
+        $doc = $this->addSaveId($this->encodeScreen($screen), $body['save_id']);
         // 정화가 글자를 늘릴 수 있어(& → &amp;) 저장할 것도 본다
         if(strlen($doc) > Page_draft::MAX_BYTES) $this->refuseSize();
 
@@ -137,7 +137,7 @@ class PageDrafts extends Common
         $screen = Page_publish::merge($file, $overrides, $checker);
         $errors = $this->findNewErrors($screen, $file, $key);
         if(count($errors)) $this->refuse($errors);
-        $doc = Page_publish::encodeDraft($screen, $overrides);
+        $doc = $this->addSaveId(Page_publish::encodeDraft($screen, $overrides), $body['save_id']);
         if(strlen($doc) > Page_draft::MAX_BYTES) $this->refuseSize();
 
         $userId = (int)$this->session->userdata('user_id');
@@ -258,11 +258,25 @@ class PageDrafts extends Common
         $this->response(['code' => DATA_DELETED]);
     }
 
+    /** 저장 요청의 번호를 저장할 JSON 에 함께 적는다. 화면의 값이 아니라 Page_draft::decode 등은 읽지 않는다 */
+    private function addSaveId(string $doc, ?string $saveId): string
+    {
+        return $saveId === null ? $doc : substr($doc, 0, -1).',"save_id":"'.$saveId.'"}';
+    }
+
+    /** 이 초안을 저장한 요청의 번호. 보내지 않은 저장이면 null */
+    private function readSaveId(?object $row): ?string
+    {
+        $doc = $row ? json_decode($row->doc, true) : null;
+        return is_string($doc['save_id'] ?? null) ? $doc['save_id'] : null;
+    }
+
     /** 저장 요청의 본문 */
     private function readBody(): array
     {
-        $body = $this->readJson(array_merge(['draft_id', 'row_version', 'base_hash', 'screen'], $this->isPublishStage() ? ['published_id', 'choice'] : []));
+        $body = $this->readJson(array_merge(['draft_id', 'row_version', 'base_hash', 'save_id', 'screen'], $this->isPublishStage() ? ['published_id', 'choice'] : []));
         $errors = $this->findDraftErrors($body);
+        if($body['save_id'] !== null && (!is_string($body['save_id']) || !preg_match('/^[a-z0-9]{8,40}$/D', $body['save_id']))) $errors[] = ['path' => 'save_id', 'message' => 'must be 8 to 40 characters of a-z and 0-9'];
         if(($body['draft_id'] === null || $this->isPublishStage()) && !is_string($body['base_hash'])) $errors[] = ['path' => 'base_hash', 'message' => 'must be the base_hash of the opened screen'];
         if($this->isPublishStage() && $body['draft_id'] === null && !is_int($body['published_id'])) $errors[] = ['path' => 'published_id', 'message' => 'must be the published_id of the opened screen'];
         if(($body['choice'] ?? null) !== null) {
@@ -316,6 +330,7 @@ class PageDrafts extends Common
         $this->response(['code' => $code, 'data' => $key + [
             'draft_id' => $row ? (int)$row->draft_id : null,
             'row_version' => $row ? (int)$row->row_version : 0,
+            'save_id' => $this->readSaveId($row),
             'base_hash' => $row ? $row->base_hash : $fileHash,
             'file_hash' => $fileHash,
             'is_applied' => $row !== null && $this->isApplied($config, $row),
@@ -339,6 +354,7 @@ class PageDrafts extends Common
         $this->response(['code' => $code, 'data' => $key + [
             'draft_id' => $row ? (int)$row->draft_id : null,
             'row_version' => $row ? (int)$row->row_version : 0,
+            'save_id' => $this->readSaveId($row),
             'base_hash' => $hash,
             'file_hash' => $hash,
             'is_applied' => false,

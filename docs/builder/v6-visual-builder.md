@@ -381,6 +381,8 @@ CREATE TABLE `tbl_page_publish` (
 
 ## 9. 구현 기록
 
+쓰는 법(고객사 담당자용·개발자용)은 [page-editor-guide.md](page-editor-guide.md).
+
 ### V1 초안 저장·초안 API·편집 권한 (빌더-213)
 
 **한 것**
@@ -402,7 +404,8 @@ CREATE TABLE `tbl_page_publish` (
 | PUT, JSON `{draft_id, row_version, base_hash, screen: {seo, sections, widgets}}` | 저장. 연 값에서 `screen` 만 바꿔 그대로 돌려준다. 응답은 정화하고 id 를 준 `screen` 과 새 `row_version`, `warnings` |
 | DELETE `&draft_id=&row_version=` | 버리기. 파일에서 사라진 화면의 초안도 버릴 수 있다 |
 
-- 응답의 `data[0]`: `platform`·`class`·`method`·`draft_id`·`row_version`·`base_hash`·`file_hash`·`saved_dt`·`screen`·`warnings`.
+- **`save_id`(선택)**: PUT 에 요청마다 새로 만든 글자(영문 소문자·숫자 8~40자)를 넣으면 그 초안의 답에 그대로 있다. 저장됐는데 답만 잃은 편집기가 409 를 받았을 때 서버의 초안이 자기가 보낸 것인지 안다. 화면의 내용으로 견주면 정화한 HTML 이 보낸 것과 달라 남의 저장으로 본다.
+- 응답의 `data[0]`: `platform`·`class`·`method`·`draft_id`·`row_version`·`save_id`·`base_hash`·`file_hash`·`saved_dt`·`screen`·`warnings`.
 - 틀린 칸은 `errors[].param`(`widgets[0].settings.url`), 까닭은 `errors[].type` 으로 나눈다.
 
 | 상태 | `type` | 언제 |
@@ -779,7 +782,7 @@ image: {
 2. 코드를 올린다. 여기까지는 방문자 화면도 관리자 메뉴도 그대로다.
 3. 메뉴가 저장된 DB 면 `2026-12-25-page-editor-menu.sql` 을 실행하고 `application/cache/menu_done` 을 지운다.
 4. `.env` 에 `PAGE_EDITOR=publish`. 이때부터 시스템 관리자가 고치고 게시할 수 있다.
-5. 메뉴 권한에서 고객사 담당자의 등급에 "페이지 편집"의 노출을 켠다. 기본 권한이 수정(U)이라 **노출을 켜면 수정도 함께 켜진다.** "기본 권한으로 채우기"도 행이 없는 등급에 이 권한을 준다. 볼 수만 있는 권한은 없다. `CACHING_MENU=true` 여야 한다(아니면 시스템 관리자만).
+5. 메뉴 권한에서 고객사 담당자의 등급에 "페이지 편집"의 노출을 켠다. 기본 권한이 수정(U)이라 **노출을 켜면 수정도 함께 켜진다.** "기본 권한으로 채우기"도 행이 없는 등급에 이 권한을 준다. 볼 수만 있는 권한은 없다. `CACHING_MENU=true` 여야 한다(아니면 시스템 관리자만). 파트너별 권한(`tbl_partner_auth`)은 보지 않으므로, 쓰는 프로젝트는 `hasPageEditorAuth()` 를 바꾼다.
 
 멈추기: 고치는 것만 막으려면 메뉴 권한을 끈다. `PAGE_EDITOR` 를 비우면 **게시한 값도 화면에서 사라지고** 파일 값이 나온다(행은 남아 다시 켜면 돌아온다). 게시한 뒤에는 `.env` 를 옮기거나 새로 만들 때 이 값을 빠뜨리지 않는다.
 
