@@ -125,9 +125,10 @@ PHP 코드를 읽지 않고 같은 결과를 내는 데 필요한 것만 적는�
 | `pattern` | error | 정규식에 맞지 않는다 | |
 | `key_pattern` | error | 키가 정규식에 맞지 않는다 | |
 | `deny_key_pattern` | error | 받지 않는 키 | |
+| `builder_attribute` | warning | `deny_key_pattern` 이 있는 객체의 키가 `^data-(?:option-\|change-after$\|onchange$\|cell-click$)` 에 맞는다(대소문자를 가리지 않는다). 빌더가 만드는 속성이고, 화면이 부를 함수 이름이 든다 | 그 키 |
 | `string_list` | error | 목록이나 나눠 적은 문자열의 한 조각이 틀렸다 | 목록은 `…[n]`, 문자열은 번호 없음 |
 | `field_name` | error | 칸 이름의 모양 | |
-| `string_ref` | error | 문자열로 적은 값이 그 정의에 맞지 않는다 | |
+| `string_ref` | error·warning | 문자열로 적은 값이 그 정의에 맞지 않는다. 그 정의에 `callable` 이 있으면 목록도 본다(warning) | |
 | `component_prop` | error | 가리킨 prop 의 정의에 맞지 않는다 | |
 | `variant` | error | 칸의 종류가 더하는 props: 빠진 것, 다른 종류에 적은 것 | |
 | `definition_ref` | error | `ref` 가 없는 definition 을 가리킨다. 정의의 잘못이다 | `''` |
@@ -164,11 +165,35 @@ PHP 코드를 읽지 않고 같은 결과를 내는 데 필요한 것만 적는�
 | `rule_name` | error·warning | `rules` 목록에도 `names.regexp` 에도 없는 이름. `callback_…` 이거나 서버의 언어가 그 이름의 함수를 부를 수 있으면 warning. 대소문자를 가린다 | |
 | `rule_mode` | error | `required_mod[…]` 의 값이 definition `mode` 에 맞지 않는다. 예전 값은 `legacy_value` | `…rules:required_mod` |
 | `rule_field` | error | `matches[…]`·`password_matches[…]` 의 칸이 같은 설정에 없다 | |
-| `option_callable` | warning | 선택지가 부르는 이름이 목록에 없다. `option_type` 이 `method` 면 `controller_methods`, `model` 이면 `model_methods`, `custom` 이면 `option_functions` | `….option_data.method` |
-| `callable` | warning | schema 의 `callable` 목록에 없는 이름 | |
+| `option_callable` | warning | 선택지가 부르는 이름이 목록에 없다. `option_type` 이 `method` 면 `controller_methods`, `model` 이면 `model_methods`, `custom` 이면 `option_functions`, `script` 면 `screen_functions` | `….option_data.method`. `script` 에 `method` 가 없으면 `….function` |
+| `option_source` | warning | 선택지와 레코드 고르기 칸이 읽는 표·모델이 목록에 없다(아래) | `….option_data.table`, `….option_data.model`, `….picker.model` |
+| `option_params` | warning | 선택지의 조건·칸이 SQL 이 되거나 닫힌 칸이다(아래) | `….params`, `….params.{키}`, `….render.{키}`, `….select.{키}` |
+| `rule_target` | warning | DB 를 읽는 규칙의 인자가 아래 모양이 아니거나, 그 `표.칸` 이 `rule_columns` 에 없다 | |
+| `callable` | warning | schema 의 `callable` 목록에 없는 이름. 목록이 `onclick_kinds` 면 `screen_functions` 에 있어도 된다 | |
 | `access_missing` | warning | `access_platforms` 의 화면에 `access` 가 없다 | `….access` |
 | `access_empty` | error | `access` 가 빈 목록이다 | |
 | `access_platform` | error | 다른 플랫폼의 화면에 `access`·`seo` 가 있다 | 그 키 |
+
+목록의 이름은 계약의 `project` 에 있고, `rules` 말고는 대소문자를 가리지 않는다. 3-3 의 warning 은 개발자가 적은 설정에서는 동작한다. 바깥에서 받은 JSON 을 적용하는 쪽은 `option_callable`·`option_source`·`option_params`·`rule_target`·`callable`·`builder_attribute`·`public_model_listed`·`rule_name` 이 하나라도 있으면 거부한다.
+
+**`option_source`**: `option_type` 이 `db` 면 `table` 을 `option_tables` 에서, `model` 이면 `model` 을 `option_models` 에서 찾는다. `access_platforms` 의 화면이면 `option_models` 대신 `web_option_models` 다. 모델 목록의 항목은 세 모양이다: `모델`, `모델::메서드`(그 `method` 로만), `모델::메서드@설정`(그 설정 이름에서만). `picker.model` 은 첫 모양만 맞는다.
+
+**`option_params`**: `option_type` 이 `db`·`model`·`code` 일 때 본다.
+
+- 칸을 적는 자리는 `render`·`option_data.select` 의 `id`·`text`·`add`·`extra`, 조건의 키, `groupBy` 다. `^(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*)$` 여야 하고, 칸 이름이 `public_closed_field` 에 걸리지 않아야 한다. 빈 문자열은 보지 않는다.
+- 조건은 `{칸: 값}` 이나 그 목록이다. 문자열이면 안 된다. 키 끝의 `=`·`!=`·`<`·`>`·`<=`·`>=`·`<>` 는 떼고 본다.
+- `model` 의 `params` 는 `where`·`whereIn`·`whereNot`·`like`·`orderBy` 가 저마다 조건이다. `join`·`period`·`filter`·`orLike` 는 비어 있어야 한다. 나머지 종류의 `params` 는 통째로 조건이다.
+
+**`rule_target`**: 첫 묶음이 `표.칸` 이다.
+
+```
+is_unique               ^(\w+\.\w+)(?:\.\w+)?$
+edit_unique             ^(\w+\.\w+)\.\w+$
+check_conditions        ^(\w+\.\w+)\|[\w.]*\|[^|]*$
+required_if_empty_data  ^(\w+\.\w+)\.\w+$
+required_if_empty_file  ^[^|]*\|(\w+\.\w+)\.\w+$
+max_files               ^[^|]*\|(\w+\.\w+)\.\w+$
+```
 
 ### 3-4. 테마·사이트 메뉴·편집기 정의
 
@@ -198,6 +223,7 @@ PHP 코드를 읽지 않고 같은 결과를 내는 데 필요한 것만 적는�
 | `resource_public` | error | `public` 을 메서드 안에 적었다 | `methods.{메서드}.public` |
 | `public_platform` | error | `access_platforms` 가 아닌 곳의 `public_…_config`. 나머지는 보지 않는다 | `''` |
 | `public_model` | error | 없는 모델. 자료의 `models` 가 있는 모델이다 | `model`, `files.model` |
+| `public_model_listed` | warning | 있는 모델이지만 `public_models` 에 없다 | `model`, `access.model`, `files.model` |
 | `public_access_model` | error | `access` 의 `model` 과 `key` 가운데 하나만 있다 | `access` |
 | `public_fields` | error | `fields` 가 비었다 | `fields` |
 | `public_closed_field` | error | 개인 정보나 비밀 값으로 보이는 이름(아래) | `fields[n]` |
