@@ -73,6 +73,13 @@ class EditorPublishDraft extends EditorDraft {
         await this.saveAll();
         if(this.problem) return 'stopped';
         const type = this.info.drift.find((item) => item.id === choice.id && item.name === choice.name)?.type;
+        const finish = (before) => {
+            if(EditorDraft.isSame(before, this.screen)) return;
+            // 이름표(id)가 없는 블록의 값은 다시 적을 수 없다. 그 값이 든 앞의 화면으로 돌아가면 저장되지 않는다
+            this.undoList = type === 'position' ? [] : [...this.undoList, before];
+            this.redoList = [];
+            this.lastGroup = null;
+        };
         return this.runAlone(async () => {
             const { draft_id, row_version, base_hash, published_id } = this.info;
             const sent = EditorDraft.copy(this.screen);
@@ -82,18 +89,13 @@ class EditorPublishDraft extends EditorDraft {
                 response = await this.request('PUT', { draft_id, row_version, base_hash, save_id, published_id, choice });
             } catch (error) {
                 // 저장됐는지 모른다. 다음 저장이 알아본다
-                this.unanswered.push({ id: save_id, screen: sent });
+                this.unanswered.push({ id: save_id, screen: sent, finish });
                 throw error;
             }
             if(response.status !== 200 || !response.data) return this.readRefusal(response);
             const before = this.screen;
             this.accept(response.data, sent);
-            if(!EditorDraft.isSame(before, this.screen)) {
-                // 이름표(id)가 없는 블록의 값은 다시 적을 수 없다. 그 값이 든 앞의 화면으로 돌아가면 저장되지 않는다
-                this.undoList = type === 'position' ? [] : [...this.undoList, before];
-                this.redoList = [];
-                this.lastGroup = null;
-            }
+            finish(before);
             return '';
         });
     }

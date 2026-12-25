@@ -157,6 +157,8 @@ test('고른 것의 답을 잃어도 다음 저장이 자기 것으로 알아본
     draft.request = async (method, body) => (method === 'GET' ? { status: 200, data, errors: [] } : body.draft_id === null ? { status: 409, errors: [{ type: 'conflict' }] } : request(method, body));
     await draft.saveAll();
     assert.deepEqual([draft.problem, draft.info.draft_id, draft.widget('a').settings.title], [null, 3, '글']);
+    draft.undo();
+    assert.equal(draft.widget('a').settings.title, '내 글', '고르기 전으로 되돌릴 수 있다');
 });
 
 test('다른 사람이 먼저 게시했으면 멈추고 새로 읽을 때까지 저장하지 않는다', async () => {

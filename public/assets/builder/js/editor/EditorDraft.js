@@ -44,7 +44,7 @@ class EditorDraft {
         this.dirtySince = null;
         // 저장하지 못한 까닭 {type, fields: [{kind, id, prop, path?, code|message}]}. 없으면 null
         this.problem = null;
-        // 보냈지만 답을 받지 못한 저장 [{id: save_id, screen}]. 그 가운데 하나가 서버에 저장됐을 수 있다
+        // 보냈지만 답을 받지 못한 저장 [{id: save_id, screen, finish?}]. 그 가운데 하나가 서버에 저장됐을 수 있다. finish(앞의 화면)는 저장된 것을 알았을 때 할 일
         this.unanswered = [];
         this.failures = 0;
     }
@@ -496,7 +496,9 @@ class EditorDraft {
         }
         const sent = response.data?.draft_id ? this.unanswered.find(({ id }) => id === response.data.save_id) : null;
         if(!sent) return false;
+        const before = this.screen;
         this.accept(response.data, sent.screen);
+        sent.finish?.(before);
         return true;
     }
 
