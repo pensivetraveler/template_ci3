@@ -297,7 +297,10 @@ function makePublishActions({ draft, info, text, fill, get, ask, request, showNo
             const { drift } = draft.info;
             status.textContent = `${fill(action === 'keep' ? 'drift_kept' : 'drift_discarded', { name: title })} ${drift.length ? fill('drift_left', { n: drift.length }) : text.drift_done}`;
             // 누른 버튼이 사라졌다. 다음 것으로, 더 없으면 닫기로 간다
-            (list.children[Math.min(index, drift.length - 1)] ?? get('dialog-buttons')).querySelector('button').focus();
+            const row = list.children[Math.min(index, drift.length - 1)];
+            (row ?? get('dialog-buttons')).querySelector('button').focus();
+            // 초점은 버튼까지만 보이게 한다. 무엇을 고르는지(이름과 값)부터 보인다
+            row?.scrollIntoView({ block: 'start' });
         }
     }
 

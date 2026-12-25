@@ -4,6 +4,8 @@
  */
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 const { Node, document, load, plain } = require('./support/editor-dom');
 
 const { Draft, Tree, Panel, makeActions } = load('EditorDraft', 'EditorTree', 'EditorList', 'EditorLink', 'EditorPanel', 'EditorPublish');
@@ -202,6 +204,7 @@ test('값마다 고를 수 있는 것만 버튼으로 보이고, 고르면 다�
     await press(0);
     assert.deepEqual(calls, [{ id: 'a', name: 'title', action: 'keep' }]);
     assert.equal(document.activeElement, list.children[0].querySelector('button'));
+    assert.equal(document.scrolledTo, list.children[0], '버튼만이 아니라 무엇을 고르는지부터 보인다');
     await press(1);
     await press(0);
     assert.equal(list.children.length, 0);
@@ -222,4 +225,12 @@ test('카드 목록은 카드마다 칸 이름과 값으로 보인다', async ()
     drift();
     const cells = list.children[0].all.filter((node) => node.tag === 'dd').map((node) => node.textContent);
     assert.deepEqual(plain(cells), ['1. 카드 제목: 하나\n설명: <drift_blank>\n\n2. 카드 제목: <b>둘</b>\nnew_tab: <drift_on>', '<drift_blank>']);
+});
+
+test('휴대폰 폭에서 창이 가장자리에 붙지 않고, 고른 칸·폭·블록이 눈에 보인다', () => {
+    const css = fs.readFileSync(path.join(__dirname, '../../public/assets/builder/css/editor.css'), 'utf8');
+    assert.match(css, /\.editor-dialog \{ max-width: min\(30rem, calc\(100vw - 2rem\)\)/);
+    assert.match(css, /\.editor-panes \.btn\[aria-pressed="true"\] \{[^}]*box-shadow/);
+    // 마우스가 올라간 색(:hover)보다 약하면 누른 바로 뒤에 고른 표시가 사라진다
+    assert.match(css, /\.editor-tree \[role="treeitem"\]\[aria-selected="true"\] \{/);
 });
