@@ -222,6 +222,9 @@ class ResourceCreateCliTest extends ApiTestCase
     {
         $with = function (array $nav): array { return self::create('admin', 'demoNew', ['nav' => $nav] + self::adminResource()); };
         $this->assertRefused('nav.class: leave it out', $with(['title' => 'a', 'class' => 'administrators', 'isAuth' => false]));
+        // 빈 값도 거부한다. 빈 class 는 메뉴가 이 리소스를 가리키지 않게 한다 (Codex 감사 지적)
+        $this->assertRefused('nav.class: leave it out', $with(['title' => 'a', 'class' => '']));
+        $this->assertRefused('nav.class: leave it out', $with(['title' => 'a', 'class' => null]));
         $this->assertRefused('nav.subMenu: leave it out', $with(['title' => 'a', 'subMenu' => [['title' => 'b', 'class' => 'system', 'isAuth' => false]]]));
 
         foreach (['administrators', 'Nothing', ['a']] as $parent) $this->assertRefused('nav.parent: no such group', $with(['title' => 'a', 'parent' => $parent]));

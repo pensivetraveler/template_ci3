@@ -156,10 +156,10 @@ class Resource_creator
         return false;
     }
 
-    /** 메뉴 항목. 다른 class 나 하위 메뉴를 적으면 이미 있는 화면의 메뉴와 권한이 바뀌므로 거부한다 */
+    /** 메뉴 항목. 다른 class 나 하위 메뉴를 적으면 이미 있는 화면의 메뉴와 권한이 바뀌고, 빈 class 는 이 리소스를 가리키지 않게 하므로 키가 있으면 거부한다 */
     private function closeMenu(string $class, array $nav, callable $note): array
     {
-        foreach (['class', 'subMenu'] as $key) if(!empty($nav[$key])) throw new RuntimeException("nav.{$key}: leave it out - the menu of a new resource points only to {$class}");
+        foreach (['class', 'subMenu'] as $key) if(array_key_exists($key, $nav)) throw new RuntimeException("nav.{$key}: leave it out - the menu of a new resource points only to {$class}");
         foreach (['isSuper' => true, 'isAuth' => true] as $key => $closed) {
             // isAuth 는 적지 않으면 true 다
             if(($nav[$key] ?? $key === 'isAuth') === $closed) continue;
