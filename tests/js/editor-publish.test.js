@@ -43,7 +43,7 @@ test('바꿀 수 있는 칸만 보인다. 자리와 화면 정보의 칸은 없�
 });
 
 test('고칠 수 없는 블록은 까닭만 보이고, 자료로 채우는 카드는 모양만 고친다', async () => {
-    const widgets = ['lock', 'no_id', 'ok', 'data'].map((id) => ({ id, component: 'block.repeat', settings: id === 'data' ? { resource: 'articles' } : { items: [{ title: '카드' }] } }));
+    const widgets = ['lock', 'no_id', 'ok', 'constructor', 'data'].map((id) => ({ id, component: 'block.repeat', settings: id === 'data' ? { resource: 'articles' } : { items: [{ title: '카드' }], ...(id === 'ok' ? { resource: '' } : {}) } }));
     const { draft } = await open({ screen: { ...SCREEN, widgets }, closed: { lock: 'lock', no_id: 'no_id' } });
     const root = Object.assign(new Node('div'), { isRoot: true });
     const panel = new Panel({ root, title: new Node('h2'), draft, fields: { seo: {}, section: {} }, text: TEXT, getName: () => '블록', announce() {} });
@@ -54,6 +54,7 @@ test('고칠 수 없는 블록은 까닭만 보이고, 자료로 채우는 카�
     assert.deepEqual(show('lock'), [[], '<closed_lock>']);
     assert.deepEqual(show('no_id'), [[], '<closed_no_id>']);
     assert.deepEqual(show('ok')[0], ['items', 'columns']);
+    assert.deepEqual(show('constructor')[0], ['items', 'columns']);
     assert.deepEqual(show('data'), [['columns'], '<cards_from_data>']);
     assert.equal(panel.explain({ message: 'required key is missing' }, { schema: { url_ref: 'link' } }), '<error_empty>');
     assert.equal(panel.explain({ message: 'x' }, { schema: { url_ref: 'link' } }), '<error_link>');

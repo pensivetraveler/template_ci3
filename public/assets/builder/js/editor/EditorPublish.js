@@ -101,12 +101,13 @@ class EditorPublishPanel extends EditorPanel {
     /** 바꿀 수 있는 칸(정의의 props)만. 나머지는 보여도 할 수 있는 일이 없다 */
     makeWidget(id) {
         const { draft, text } = this;
-        const closed = draft.info.closed[id];
+        // 블록 id 는 constructor 같은 이름도 된다
+        const closed = Object.hasOwn(draft.info.closed, id) ? draft.info.closed[id] : '';
         if(closed) return [this.make('p', 'form-text', text[`closed_${closed}`])];
         const { component, settings } = draft.widget(id);
         const { props = {}, controls } = draft.blocks[component] ?? {};
         // 자료의 행으로 채우는 카드에 직접 적은 카드를 더하면 저장되지 않는다
-        const isFromData = props.items !== undefined && settings?.resource !== undefined;
+        const isFromData = props.items !== undefined && (settings?.resource ?? '') !== '';
         const names = Object.keys(props).filter((name) => !(isFromData && name === 'items'));
         const groups = Object.entries(controls?.groups ?? {}).map(([group, list]) => [group, list.filter((name) => names.includes(name))]);
         const placed = groups.flatMap(([, list]) => list);
