@@ -425,6 +425,10 @@ class Cli extends Common
     {
         if($flag !== 'web') $this->cliFail('usage: php index.php module/cli page_overrides web');
         $this->loadBuilderPlatform($flag);
+        // 운영에서는 분할형과 겹친 통합형을 로그만 남기고 건너뛴다. 빠진 화면을 없어진 화면으로 보면 "없음"으로 답하게 된다
+        $files = array_map(function (string $file): string { return basename($file, '.php'); }, glob(APPPATH."config/extra/{$flag}/resources/[!.]*.php") ?: []);
+        $skipped = array_diff($files, array_map('strval', array_keys($this->resourceLoader->mergedResources)));
+        if(count($skipped)) $this->cliFail('some settings were not read ('.implode(', ', $skipped).") - see: php index.php module/cli resource_check {$flag}");
         $this->load->helper('builder/builder_api');
         require_once APPPATH.'libraries/Page_publish.php';
         require_once APPPATH.'libraries/Resource_applier.php';

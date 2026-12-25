@@ -416,6 +416,16 @@ class PagePublishTest extends ApiTestCase
         [$code, $output] = self::cli('page_overrides web', $env, self::ENV + ['DB_HOST' => '127.0.0.1', 'DB_PORT' => '1']);
         $this->assertNotContains($code, [0, 2], $output);
         $this->assertStringNotContainsString('nothing to review', $output);
+
+        // 분할형과 겹친 통합형은 운영에서 로그만 남기고 빠진다. 그 화면을 없어진 것으로 보고 0 으로 답하지 않는다
+        file_put_contents($file = APPPATH.'config/extra/web/resources/notices.php', "<?php\nreturn ['form' => []];\n");
+        try {
+            [$code, $output] = self::cli('page_overrides web', $env, self::ENV);
+        } finally {
+            unlink($file);
+        }
+        $this->assertNotContains($code, [0, 2], $output);
+        $this->assertStringNotContainsString('nothing to review', $output);
     }
 
     public function testConflicts(): void
