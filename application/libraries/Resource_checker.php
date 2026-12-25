@@ -15,10 +15,11 @@ require_once APPPATH.'helpers/builder/builder_site_helper.php';
  *   - 모르는 키, 타입, enum (예전 mode 값 add·edit 는 경고 — 로더가 create·update 로 바꿔 넣는다)
  *   - 구조 값(경로·함수·뷰·태그 이름이 되는 값)의 허용 목록·패턴 (componentization-review.md 6장)
  *   - 서버와 화면이 부르는 이름(검사 규칙, 선택지의 함수·모델 메서드, perform, 화면 JS 함수)과 읽는 표·모델이 허용 목록에 있는지 (CALLABLES, resources.md 6-1장)
+ *   - 화면이 부르거나 여는 주소가 이 사이트의 읽는 API 나 링크인지, 글자가 HTML 이 되어 그 검사를 피하지 않는지 (resources.md 6-1장)
  *   - 없는 설정·필드 참조 (formConfig 가 가리키는 form 설정, show_if_field, 탭 이름, 메뉴의 route·method)
  *   - 블록 정의의 controls (편집기의 입력): 가리키는 prop 이 있는지, 견본 값이 맞는지
  *   - 화면 블록 widgets (ResourceWidgetCheckTrait): 겹치는 id, 블록 settings, 리소스·검색 폼 연결. id 가 없으면 경고 — 로더가 위치 id 를 붙인다. PHP 설정 파일은 고쳐 쓰지 않는다
- * 결과는 [['level' => error|warning, 'config' => 설정 키, 'path' => 위치, 'message' => …], …]. 허용 목록에 없는 이름과 SQL 이 될 수 있는 값에는 'unlisted' => true 가 더 있다.
+ * 결과는 [['level' => error|warning, 'config' => 설정 키, 'path' => 위치, 'message' => …], …]. 허용 목록에 없는 이름, SQL·HTML 이 될 수 있는 값, 받지 않는 주소에는 'unlisted' => true 가 더 있다.
  *
  * CI 에 기대지 않는 클래스다(단위 시험이 설정 배열만 넣어 부른다). CLI 는 module/cli resource_check,
  * 개발 환경 화면 경고는 MY_Builder_WEB::viewApp() 이 부른다.
@@ -62,9 +63,13 @@ class Resource_checker
         'rule_columns' => ['user.id', 'user.email', 'category.category_icon'],
         // onclick.kind 의 정해진 값. 그 밖의 kind 는 screen_functions 다. redirect 는 다른 자리에 적으면 아무 주소로나 옮기는 전역 함수라 목록을 나눈다
         'onclick_kinds' => ['view', 'popup', 'redirect', 'download', 'bs'],
+        // 목록의 onchange 에만 적는 함수. 부르면 바로 PATCH 를 보내므로 onload·render 에 적으면 화면을 여는 것만으로 저장된다. 그 밖의 onchange 는 screen_functions 다
+        'onchange_functions' => ['afterSelectColumnChange', 'afterCheckboxColumnChange'],
+        // readApi: 상세를 열 때 PUT 하는 API
+        'read_apis' => ['articleRead'],
         // 화면이 window[이름] 으로 부르는 함수. 목록을 인자로 받는 함수(resetMenuAuthDB 등)는 onload 에 적으면 오류로 멈춘다
         'screen_functions' => [
-            'onChangeTrigger', 'onChangeTriggerSelect', 'onChangeTriggerAPIParams', 'afterSelectColumnChange', 'afterCheckboxColumnChange',
+            'onChangeTrigger', 'onChangeTriggerSelect', 'onChangeTriggerAPIParams',
             'renderMenuAuthCheckbox', 'fillDefaultAuth', 'resetMenuAuthDB', 'approveSignup',
             'articleListRender', // 견본(form_sample_config)의 이름. 함수는 없다
         ],
@@ -556,6 +561,7 @@ class Resource_checker
             $this->addIssue('error', $path, "invalid field name '{$value}'");
         }
         if($type === 'rules') $this->checkRules($value, $path);
+        elseif(!in_array($this->context['kind'] ?? 'route', ['route', 'nav', 'public'], true)) $this->checkText($value, $path);
 
         // 목록을 문자열로 받는 값 ("a|b") — 원소 schema 로
         if(isset($schema['items']) && in_array('string', $schema['accepts'] ?? [], true) && ($schema['type'] ?? '') === 'list') {
@@ -651,7 +657,12 @@ class Resource_checker
             $method = $value['option_data'][$key] ?? '';
             if($kind !== '' && is_string($method) && $method !== '') $this->checkCallable($method, $kind, $this->join($path, "option_data.{$key}"));
             $this->checkOptionSource($value, $path);
+            if($value['option_type'] === 'api') $this->checkOptionRequest($value['option_data'] ?? [], $this->join($path, 'option_data'));
+            if($value['option_type'] === 'script') $this->checkFunctionParams($value['option_data']['params'] ?? null, $this->join($path, 'option_data.params'));
         }
+        // 화면 함수와 함께 적는 params: 콜백·render, onclick, 버튼
+        if(isset($props['params']) && (isset($props['callback']) || isset($props['kind']) || isset($props['action']))) $this->checkFunctionParams($value['params'] ?? null, $this->join($path, 'params'));
+        if(isset($props['action'], $props['params']) && is_string($value['text'] ?? null)) $this->checkText($value['text'], $this->join($path, 'text'));
 
         // tabs 레이아웃: 칸의 tab 은 탭 정의에 있어야 한다 (없으면 화면은 error 로그 후 첫 탭에 넣음)
         if(isset($value['tab']) && is_string($value['tab']) && $value['tab'] !== '' && $this->context['tabs'] !== null && isset($props['tab'])) {
@@ -671,6 +682,11 @@ class Resource_checker
             $this->checkScreenPlatform($this->context['method'], $key, $path);
             $properties = $this->context['method']['properties'] ?? [];
             if(is_array($properties) && !empty($properties['isComments'])) $this->checkCommentTarget($this->context['routeClass'], $properties['commentApi'] ?? '', $this->join($path, 'properties.commentApi'));
+        }
+        if(in_array($key, ['href', 'sample_file'], true)) $this->checkLink($value, $path);
+        // 화면 JS 가 이 JSON 의 ' 를 모두 " 로 바꿔 읽는다. 값에 ' 가 있으면 다른 함수 이름이나 주소가 될 수 있다
+        if($key === 'change_after' && strpos((string)json_encode($value, JSON_UNESCAPED_UNICODE), "'") !== false) {
+            $this->addIssue('warning', $path, "must not contain ' - the screen reads it as the end of a value", ['unlisted' => true]);
         }
         $this->checkValue($value, $prop, $path);
     }
@@ -704,6 +720,10 @@ class Resource_checker
         // 화면 JS 가 부를 함수 이름을 읽는 속성. 이름은 option_attributes·change_after·onclick 에 적어야 목록으로 볼 수 있다
         if(isset($schema['deny_key_pattern']) && preg_match('~^data-(?:option-|change-after$|onchange$|cell-click$)~i', $key)) {
             $this->addIssue('warning', $path, "'{$key}' is written by the builder - use option_attributes, change_after or onclick", ['unlisted' => true]);
+        }
+        // 누르면 옮기거나 보내는 속성(data-action 은 base/js/actions.js), 주소를 읽는 속성
+        if(isset($schema['deny_key_pattern']) && preg_match('~^(?:data-(?:action|href)|(?:form)?action|formmethod|(?:xlink:)?href|src|srcset|srcdoc|ping|poster|background)$~i', $key)) {
+            $this->addIssue('warning', $path, "'{$key}' is not allowed - it sends a request or opens an address", ['unlisted' => true]);
         }
     }
 
@@ -762,7 +782,7 @@ class Resource_checker
     protected function checkCallable(string $name, string $kind, string $path): void
     {
         if($this->isListed($name, $kind)) return;
-        if($kind === 'onclick_kinds') {
+        if(in_array($kind, ['onclick_kinds', 'onchange_functions'], true)) {
             $this->checkCallable($name, 'screen_functions', $path);
             return;
         }
@@ -812,6 +832,47 @@ class Resource_checker
         // 다른 표와 SQL 조각을 적는 자리. 필요하면 모델의 메서드로 만들고 model_methods 에 더한다
         foreach (['join', 'period', 'filter', 'orLike'] as $key) {
             if(!empty($params[$key])) $this->addIssue('warning', "{$dataPath}.params.{$key}", "'{$key}' is not allowed in params - write a model method and list it in config/extra/custom_callables.php", ['unlisted' => true]);
+        }
+    }
+
+    /** option_type api: 폼을 열 때 화면이 보내는 요청. 읽기만 한다 */
+    private function checkOptionRequest($data, string $path): void
+    {
+        if(!is_array($data)) return;
+        if(!in_array(strtolower((string)json_encode($data['method'] ?? '')), ['""', '"get"'], true)) $this->addIssue('warning', "{$path}.method", 'only get is allowed - the request is sent when the form opens', ['unlisted' => true]);
+        $this->checkApiPath($data['url'] ?? '', '/*', "{$path}.url");
+    }
+
+    /** 화면 함수의 params 가운데 요청의 주소가 되는 것 (setDynamicSelectOptions). url 은 그대로, add_uri 는 플랫폼 주소에 붙여 부른다 */
+    private function checkFunctionParams($params, string $path): void
+    {
+        if(!is_array($params)) return;
+        $this->checkApiPath($params['url'] ?? '', '/(?:'.preg_quote($this->flag, '~').'/)?', "{$path}.url");
+        $this->checkApiPath($params['add_uri'] ?? '', '/*', "{$path}.add_uri");
+    }
+
+    /** 이 사이트 API 의 목록(api/{클래스})이나 선택지(api/{클래스}/options). 다른 사이트, 화면(로그아웃), 저장·내보내기 같은 다른 함수는 받지 않는다 */
+    private function checkApiPath($value, string $prefix, string $path): void
+    {
+        if($value === '' || (is_string($value) && preg_match('~^'.$prefix.'api/[A-Za-z][A-Za-z0-9_]*(?:/options)?$~D', $value))) return;
+        $this->addIssue('warning', $path, json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)." is not allowed as a request address: api/{class} or api/{class}/options of this site", ['unlisted' => true]);
+    }
+
+    /** 누르면 여는 주소. url_ref 의 link 규칙이고, 이미 쓰던 '/' 없는 경로도 받는다 */
+    private function checkLink($value, string $path): void
+    {
+        if(!$value) return;
+        if(is_string($value) && strpos($value, '"') === false && (is_block_url($value) || (strpos($value, ':') === false && is_block_url('/'.$value)))) return;
+        $this->addIssue('warning', $path, json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE).' is not allowed as a link: http(s), mailto:, tel:, a path of this site or #id', ['unlisted' => true]);
+    }
+
+    /** 폼·목록의 글자는 이스케이프 없이 HTML 이나 속성이 된다. 태그나 " 로 요청을 보내는 속성(data-option-*)을 만들 수 있다. 속성 없는 꾸밈 태그는 받는다 */
+    private function checkText(string $value, string $path): void
+    {
+        // form_attributes 의 " 는 빌더가 ' 로 바꾼다
+        $isBody = preg_match('/\.form_attributes\.|\.(?:form_text|line|text)$/D', $path) === 1;
+        if(preg_match('~<(?!/?(?:br|b|strong|em|i|u|small|p|span|ul|ol|li) ?/?>)[a-z/!?]~i', $value) || (!$isBody && strpos($value, '"') !== false)) {
+            $this->addIssue('warning', $path, 'becomes HTML as it is - only tags without attributes are allowed'.($isBody ? '' : ', and no "'), ['unlisted' => true]);
         }
     }
 

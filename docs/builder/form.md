@@ -337,7 +337,7 @@ JS 가 직접 읽는 attributes:
 
 > **주의**
 > - 컬럼 매핑은 `render.{id,text,add}`. 예전 문서의 `option_data.select.{id,text,extra}`도 받는다(render 가 비었을 때). `extra`(컬럼 목록, `render.extra`도 됨): db·model·code 옵션에서 그 컬럼 값을 `<option data-{컬럼}>`으로 붙인다(`collectOptionExtras` → `option_extras` → `data-option-extra` → `decorateOptions`).
-> - `option_type => 'api'`: `option_data.url`(BASE_URI 기준 경로, 예: `api/frames/options`. 없으면 화면 API의 `/options`)·`method`(get|post)·`params`로 브라우저가 요청(`_mode=option`, `render`의 id·text·add)해서 채운다. `option_type => 'script'`: `window[option_data.method](node, option_data.params)`(`function` 키도 됨)가 돌려준 목록(`{값: 라벨}` 또는 `[{id, text}]`). 둘 다 서버 쪽 옵션은 비어 있다(`getOptions`가 `[]`).
+> - `option_type => 'api'`: `option_data.url`(BASE_URI 기준 경로, 예: `api/frames/options`. 없으면 화면 API의 `/options`)·`method`(get. post 도 동작하지만 `resource_check` 가 알린다)·`params`로 브라우저가 요청(`_mode=option`, `render`의 id·text·add)해서 채운다. `option_type => 'script'`: `window[option_data.method](node, option_data.params)`(`function` 키도 됨)가 돌려준 목록(`{값: 라벨}` 또는 `[{id, text}]`). 둘 다 서버 쪽 옵션은 비어 있다(`getOptions`가 `[]`).
 > - 콜백(2026-10-28 구현, `app-page-form.js loadOptionSources`, `preparePlugins` 처음): 값은 `'함수명'` 또는 `['callback' => 함수명, 'params' => 값]`.
 >   - `onload`: 옵션을 채운 뒤 `window[이름](params ?? node)`
 >   - `onchange`: 값이 바뀔 때 `window[이름](params ?? node, event)`
@@ -357,7 +357,7 @@ JS 가 직접 읽는 attributes:
 
 ### 6-4. 동적 옵션 (JS, `app-page-form.js`)
 
-- `setDynamicSelectOptions(selector, params)`: `GET {url | BASE_URI/add_uri | API_URI/options}?_mode=option&{form_field}={value}[&render=]` → `prepareSelectOptions(target, json.data)`.
+- `setDynamicSelectOptions(selector, params)`: `GET {url | BASE_URI/add_uri | API_URI/options}?_mode=option&{form_field}={value}[&render=]` → `prepareSelectOptions(target, json.data)`. `url`·`add_uri` 에 적을 수 있는 주소는 [resources.md](resources.md) 6-1.
 - `prepareSelectOptions(node, data)`: 객체 `{value:text}` 와 배열 `[{id,text}]` 를 모두 받는다. `data-original-value` 가 옵션에 있으면 선택을 복원하고 selectpicker 를 리빌드한다.
 - 서버 `MY_Builder_API::options_get()` 은 일반 GET 이고, `_mode=option` 이면 `beforeResponse()` 에서 `getOptionsFromDBList($data['list'], $data['render'])` 로 변환한다.
 - 보조 함수: `reloadSelect2()`, `resetSelect2()`, `setSelect2Readonly()`.

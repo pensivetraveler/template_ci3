@@ -23,6 +23,8 @@ return [
     'public_models' => [],
     // is_unique·edit_unique·check_conditions·required_if_empty_data·required_if_empty_file·max_files 가 보는 '표.칸'
     'rule_columns' => [],
+    // 상세를 열 때 PUT 하는 API 이름 (readApi). 열람 기록만 하는 API 를 적는다
+    'read_apis' => [],
     // 화면 JS 의 전역 함수: render.callback, onclick.kind, onchange, onload, change_after, option_type script, 버튼 action
     'screen_functions' => [],
 ];
