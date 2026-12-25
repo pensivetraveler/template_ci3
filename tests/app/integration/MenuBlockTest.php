@@ -72,10 +72,11 @@ class MenuBlockTest extends ApiTestCase
         if (!$show) TestDb::exec("UPDATE tbl_menu_auth SET is_show = 0 WHERE grade_cd = '$grade' AND menu_id = ".self::menuId('system', 'menuAuth'));
     }
 
-    /** 개발 환경의 설정 경고(일부러 틀리게 적은 시험 설정)를 뺀 화면 */
+    /** 개발 환경의 설정 경고(일부러 틀리게 적은 시험 설정)와 nonce 를 뺀 화면 */
     private function output(string $body): string
     {
-        return str_replace('\/', '/', preg_replace('/<h6[^>]*>Builder config check.*?<\/ul>/s', '', $body));
+        // nonce 는 무작위라 "m1 로 시작하기도 한다
+        return str_replace('\/', '/', preg_replace(['/<h6[^>]*>Builder config check.*?<\/ul>/s', '/ nonce="[^"]*"/'], '', $body));
     }
 
     private function assertNoMenuList(string $body): void
