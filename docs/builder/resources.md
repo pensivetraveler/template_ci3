@@ -18,6 +18,7 @@
 12. [편집기의 초안을 적용하기](#12-편집기의-초안을-적용하기)
 13. [새 사용자 페이지 만들기](#13-새-사용자-페이지-만들기)
 14. [개발 문서의 표 채우기](#14-개발-문서의-표-채우기)
+15. [JSON 으로 새 리소스 만들기](#15-json-으로-새-리소스-만들기)
 
 ---
 
@@ -533,3 +534,52 @@ php index.php module/cli doc_sync docs/spec/boards.md apply    # 채운다
 - **표에 나오지 않는 것**: 컨트롤러가 여닫는 조건(`.env`, 표가 없을 때의 404, 행마다의 접근), 컨트롤러가 아직 없는지, `widgets` 화면의 블록 안에 있는 칸, 운영 화면에서 바꾼 메뉴. DB 를 읽지 않으므로 DB 에서 오는 선택지는 어디서 오는지만 나온다.
 - 규칙은 필수와 길이만 우리말로 바꾸고 나머지는 설정의 이름 그대로 둔다. 이름은 늘 한국어 언어 파일로 바꾼다.
 - 쓸 수 있는 문서는 이 저장소의 `docs/` 아래 `.md` 뿐이고(`..`·심볼릭 링크 거부), 개발 환경의 명령줄에서만 된다.
+
+## 15. JSON 으로 새 리소스 만들기
+
+```bash
+php index.php module/cli resource_create admin contracts < contracts.json         # 만들 내용만 보인다
+php index.php module/cli resource_create admin contracts apply < contracts.json   # 만든다
+```
+
+아직 없는 리소스의 JSON 을 받아 통합형 설정(`config/extra/{플랫폼}/resources/contracts.php`)과 컨트롤러 뼈대(`controllers/{플랫폼}/Contracts.php`)를 만든다(`libraries/Resource_creator.php`). 표·모델·API 는 만들지 않고 `next` 줄로 알린다. 있는 리소스를 고치는 것은 `resource_apply`(11장), 빈 사용자 페이지는 `page_create`(13장)다. 컨테이너에서는 `docker exec -i` 로 부른다.
+
+```json
+{
+    "format": 1,
+    "platform": "admin",
+    "class": "contracts",
+    "resource": {
+        "route": {"category": "page", "type": "page", "subtype": "base", "properties": {"baseMethod": "list"}, "methods": {
+            "list": {"category": "list", "type": "table", "subtype": "datatable", "properties": {"formExist": false}},
+            "add": {"category": "form", "type": "base", "subtype": "base", "mode": "create"}
+        }},
+        "nav": {"icon": "ri-file-line", "title": "계약 관리"},
+        "form": [{"field": "title", "label": "제목", "rules": "trim|required|max_length[50]", "type": "text", "subtype": "base"}],
+        "list": [{"field": "title", "label": "제목", "type": "text"}],
+        "model": "Model_Contract"
+    }
+}
+```
+
+`resource` 는 2장의 통합형과 같고 10장에서 내보낸 것과도 같다. **`base_hash` 는 없다.** 견줄 파일이 없기 때문이고, 있으면 거부한다. 그래서 고치자는 제안과 새로 만들자는 제안이 섞이지 않는다. 화면(`route.methods`)이 하나는 있어야 한다. `admin`·`web` 처럼 화면이 있는 플랫폼만 된다.
+
+**접근은 닫고 시작한다.** JSON 에 더 넓게 적혀 있어도 따르지 않고, 바꾼 것을 `!! ACCESS : …: the JSON asks for "public" - written as ["USR000"]` 로 알린다. 여는 것은 사람이 파일에서 한다.
+
+| 플랫폼 | 쓰는 값 | 여는 법 |
+|---|---|---|
+| web | 모든 화면의 `access` 를 `['USR000']` 으로 | `access` 를 고친다 |
+| admin, `nav` 있음 | `nav.isSuper` 를 `true`, `isAuth: false` 는 `true` 로 | `isSuper` 를 지우고, 메뉴 관리에서 메뉴를 맞춘 뒤 권한을 준다 |
+| admin, `nav` 없음 | 없음(메뉴가 없는 화면은 시스템 관리자만 연다) | `nav` 를 적고 위와 같이 |
+| 둘 다 | `properties.allowNoLogin: true` 는 `false` 로. 관리자 화면의 `subtype: 'auth'` 는 적지 않아도 기본값이 열려 있으므로 `false` 를 적는다 | |
+
+web 의 `public`(9장)은 받은 그대로 적고 `!! ACCESS` 로 알린다. 이것만으로 열리는 주소는 없고 화면의 블록이 읽는다. 화면을 열기 전에 칸과 조건을 본다.
+
+**거부하는 것** (까닭을 보이고 종료 코드 1, 파일은 하나도 남지 않는다)
+
+- **이름**: 13장과 같은 규칙이다(관리자 화면은 주소가 `/admin/…` 이라 `.htaccess` 의 이름은 보지 않는다). 더해서 메뉴 설정·저장된 메뉴(`tbl_menu`)·위 메뉴와 바닥글의 링크·다른 화면의 블록이 이미 가리키는 이름, 설정 이름이 다른 리소스와 겹치는 것(`board` 의 `list` 화면과 `board_list`)도 거부한다. 메뉴에만 있는 `projects` 도 여기 든다.
+- **메뉴**: `nav.class`·`nav.subMenu`. 다른 화면의 메뉴와 권한이 바뀐다. `nav.parent` 는 이미 하위 메뉴가 있는 묶음만 된다.
+- **값**: 11장과 같다. `resource_check` 의 error 와 허용 목록(6-1장)에 없는 이름이 있으면 쓰지 않는다. 표가 있으면 `public` 의 칸도 본다.
+- 운영 환경, 명령줄이 아닌 곳. dry run 도 같다.
+
+JSON 의 글자는 설정 파일의 값으로만 쓰인다. 컨트롤러에 들어가는 것은 검사를 지난 클래스 이름뿐이다. 만든 뒤 내보내면 접근만 빼고 넣은 값과 같다. 강제로 죽어 하나만 남으면 13장처럼 지우고 다시 부른다.
