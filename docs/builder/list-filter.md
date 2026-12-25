@@ -178,7 +178,7 @@ function renderMenuAuthCheckbox(data, type, full, meta, column, params) {
 
 ### 3-1. `onclick` (`getColumnClickAction()`)
 
-`onclick`(또는 `onClick`)이 비어 있지 않으면 `renderColumnHTML()`이 wrapper에 `cursor-pointer` class와 클릭 동작을 담은 `data-cell-click`(JSON) 속성을 붙인다. 실행은 `BuilderList.bindCellEvents()`의 위임 이벤트가 한다(inline `onclick` 문자열을 만들지 않음). 이동 주소가 `javascript:`·`data:`·`vbscript:`면 실행하지 않는다. `kind`가 없으면 예외.
+`onclick`(또는 `onClick`)이 비어 있지 않으면 `renderColumnHTML()`이 wrapper에 `cursor-pointer` class와 클릭 동작을 담은 `data-cell-click`(JSON) 속성을 붙인다. 실행은 `BuilderList.bindCellEvents()`의 위임 이벤트가 한다(inline `onclick` 문자열을 만들지 않음). 이동 주소가 `javascript:`·`data:`·`vbscript:`면 실행하지 않는다(`isSafeListUrl()` → `base/js/actions.js` `isSafeUrl()`. 앞에 공백·제어 문자를 끼운 주소도 막는다). `kind`가 없으면 예외.
 
 | 키 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
@@ -417,7 +417,7 @@ method config 기본값은 `method_list_base_config` + `method_list_table_datata
 | 키 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `filters` | list | `[]` | 필터 필드 목록 (5-3) |
-| `help_block` | dict | `[]` | `{tag: 'span', text: '…', attr: […]}` → 필터 제목 아래 출력(`get_help_block()`). **주의** — `attr` 없으면 Notice |
+| `help_block` | dict | `[]` | `{tag: 'span', text: '…', attr: […]}` → 필터 제목 아래 출력(`get_help_block()`). `text` 는 HTML 그대로, `attr` 값은 이스케이프한다. **주의** — `attr` 없으면 Notice |
 | `actions.submit` | bool | `true` | 검색 버튼 출력 |
 | `actions.reset` | bool | `true` | 초기화 버튼 출력 |
 | `buttons` | dict | `[]` | **미구현** — 사용처 없음 |
