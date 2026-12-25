@@ -190,7 +190,9 @@ trait BuilderApiValidationTrait
                         if($enveloped && $this->isBlankRepeaterRow($row, $groupConfig, $_FILES[$group]['name'][$i] ?? [])) continue;
                         // 행마다 새로 검사한다. 앞 행의 오류와 값이 남으면 뒤 행의 오류가 되거나, 뒤 행에 빠진 칸이 앞 행의 값으로 통과한다 (빌더-279)
                         $this->form_validation->reset_validation();
-                        $this->form_validation->set_data($row);
+                        // 글자로 온 행은 빈 행으로 본다. 빈 배열을 넣으면 CI 가 $_POST 전체를 대신 검사한다
+                        if(!is_array($row)) $row = [];
+                        $this->form_validation->set_data(count($row) ? $row : ['_' => '']);
                         $this->form_validation->set_rules(set_array_checkbox_rule_fields($groupConfig, $row));
                         if($this->form_validation->run() === false) {
                             $errors = array_merge(
@@ -255,7 +257,15 @@ trait BuilderApiValidationTrait
         foreach ($groupConfig as $item) {
             $default = (string)($item['default'] ?? '');
             if(($item['type'] ?? '') === 'select' && ($default === '' || !empty($item['form_attributes']['set_default_first']))) {
-                $default = (string)key($item['options'] ?? []);
+                $options = $item['options'] ?? [];
+                // 묶은 선택지(optgroup)는 묶음 이름이 아니라 그 안의 첫 값이 골라진다
+                foreach ($options as $group) {
+                    if(!is_array($group)) break;
+                    if(!count($group)) continue;
+                    $options = $group;
+                    break;
+                }
+                $default = (string)key($options);
             }
             $initials[$item['field']] = $default;
         }

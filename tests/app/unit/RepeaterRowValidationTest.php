@@ -111,6 +111,18 @@ class RepeaterRowValidationTest extends TestCase
         $this->assertSame(['items[3][name]:max_length'], $this->errors(self::ITEMS, ['items' => [0 => $blank, 3 => $bad]]));
     }
 
+    public function testUntouchedRowWithGroupedOptionsIsSkipped(): void
+    {
+        $items = ['name' => ['rules' => 'trim|required'], 'kind' => ['type' => 'select', 'options' => ['빈 묶음' => [], '분류' => ['A' => 'a', 'B' => 'b']]]];
+        $this->assertSame([], $this->errors($items, ['items' => [['name' => '', 'kind' => 'A']]]));
+        $this->assertSame(['items[0][name]:required'], $this->errors($items, ['items' => [['name' => '', 'kind' => 'B']]]));
+    }
+
+    public function testRowThatIsNotAnArray(): void
+    {
+        $this->assertSame(['items[0][name]:required'], $this->errors(['name' => ['rules' => 'trim|required']], ['items' => ['x']]));
+    }
+
     public function testPartlyFilledRowIsChecked(): void
     {
         $blank = ['item_id' => '', 'name' => '', 'price' => '0', 'use_yn' => 'Y', 'memo' => ''];
