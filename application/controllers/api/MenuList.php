@@ -319,13 +319,16 @@ class MenuList extends Common
         return parent::beforeResponse($data, $isFetch);
     }
 
+    /** 공용 캐시라 저장이 커밋된 뒤에 DB 를 다시 읽어 만든다 (빌더-234 감사) */
     protected function cachingMenu()
     {
-        $this->cache->file->delete('menu_done');
+        $this->afterCommit(function () {
+            $this->cache->file->delete('menu_done');
 
-        $menuList = $this->deformMenuList($this->list([], false)['list']);
+            $menuList = $this->deformMenuList($this->list([], false)['list']);
 
-        $this->cache->file->save('menu_done', $menuList, 0);
+            $this->cache->file->save('menu_done', $menuList, 0);
+        });
     }
 
     public function options_get()

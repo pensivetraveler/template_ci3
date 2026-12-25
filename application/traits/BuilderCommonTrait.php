@@ -12,14 +12,17 @@ trait BuilderCommonTrait
             $columns = $this->config->item('autologin_columns');
             $this->db->delete($this->config->item('autologin_table'), [$columns['key'] => $this->autologinKeyHash($key)]);
         }
-        delete_cookie($cookieName);
 
         // 이 세션의 API 토큰 행도 지운다. 토큰은 회원당 하나라, 다른 곳 로그인으로 바뀐 토큰(새 로그인)은 남긴다 (v3.0 감사)
         $userId = $this->session->userdata('user_id');
         $token = $this->session->userdata('token');
         if($userId && $token) $this->Model_User_Token->delData(['user_id' => $userId, 'token' => $token]);
 
-        parent::destroyUserData();
+        // 행을 지운 것이 저장되지 않으면 세션과 쿠키도 남긴다 (빌더-234 감사)
+        $this->afterCommit(function () use ($cookieName) {
+            delete_cookie($cookieName);
+            parent::destroyUserData();
+        });
     }
 
     protected function getIdentifierData($key, $identifiers): array

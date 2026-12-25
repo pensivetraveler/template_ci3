@@ -55,6 +55,29 @@ class FieldRuleTest extends ApiTestCase
         $this->assertTrue(password_verify('Abcd12345', self::passwordHash($userId)));
     }
 
+    /** 앞뒤 공백은 다듬은 값으로 검사하고 보낸 그대로 저장해, 검사한 값과 저장한 값이 달랐다 (빌더-209) */
+    public function testPasswordWithOuterSpacesIsRejected(): void
+    {
+        [$id, $userId, $adminId] = self::makeAdministrator();
+        $hash = self::passwordHash($userId);
+        $body = ['administrator_id' => $adminId, 'user_id' => $userId, 'id' => $id, 'name' => '이름', 'tel' => '01000000001'];
+        $newId = self::uniqueId('space');
+        $new = ['id' => $newId, 'name' => '공백', 'email' => $newId.'@example.test', 'tel' => '01000000000'];
+
+        foreach ([' Abcd12345', 'Abcd12345 ', "\tAbcd12345"] as $password) {
+            $passwords = ['password' => $password, 'password_confirm' => $password];
+            foreach ([['POST', '', $new], ['POST', "/$adminId", $body], ['PUT', "/$adminId", $body], ['PATCH', "/$adminId", []]] as [$method, $key, $data]) {
+                $response = $this->systemAdmin()->request($method, '/admin/api/administrators'.$key, $data + $passwords);
+                $this->assertSame(422, $response->status, $method.$key.' '.$response->body);
+                $this->assertSame(['password:strong_password'], $response->errorTypes());
+                $this->assertStringContainsString('비밀번호', $response->json['errors'][0]['msg']);
+                $this->assertNoPlainPassword('Abcd12345', $response);
+            }
+        }
+        $this->assertSame($hash, self::passwordHash($userId));
+        $this->assertSame('0', (string)TestDb::value("SELECT COUNT(*) FROM tbl_user WHERE id = '$newId'"));
+    }
+
     /** 첫 시스템 관리자도 빈칸 비밀번호로는 만들지 않는다. 만들어지면 로그인할 수 없고 설치 화면도 닫힌다 */
     public function testSetupRejectsBlankPassword(): void
     {
@@ -65,7 +88,7 @@ class FieldRuleTest extends ApiTestCase
         $id = self::uniqueId('setup');
         $data = ['id' => $id, 'name' => '설치', 'email' => $id.'@example.test', 'tel' => '01000000000'];
         try {
-            foreach ([[], ['password' => ''], ['password' => '    ']] as $password) {
+            foreach ([[], ['password' => ''], ['password' => '    '], ['password' => ' Abcd12345'], ['password' => "Abcd12345\t"]] as $password) {
                 $response = (new ApiClient())->request('POST', '/api/setup/addSystemUser', $data + $password);
                 $this->assertSame(400, $response->status, $response->body);
                 $this->assertSame('0', (string)TestDb::value("SELECT COUNT(*) FROM tbl_user WHERE id = '$id'"));
