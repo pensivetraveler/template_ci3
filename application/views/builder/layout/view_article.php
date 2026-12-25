@@ -27,7 +27,7 @@ $uploads = isset($viewFields['uploads']);
 					'name' => $item['field'],
 					'id' => $item['id'],
 				],
-				set_admin_form_value($item['field'], $item['default'], null),
+				set_admin_form_value($item['field'], $item['default'], null, false),
 				$item['attributes'],
 			);
 		}

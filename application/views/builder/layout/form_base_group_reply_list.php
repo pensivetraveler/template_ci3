@@ -23,7 +23,7 @@
                         'id' => $reply_content['id'],
                         'rows' => $reply_content['attributes']['rows']
                     ],
-                    set_admin_form_value($reply_content['field'], $reply_content['default'], null),
+                    set_admin_form_value($reply_content['field'], $reply_content['default'], null, false),
                     $reply_content['attributes']
                 );
                 echo form_label(lang($reply_content['label']), $reply_content['id']);
