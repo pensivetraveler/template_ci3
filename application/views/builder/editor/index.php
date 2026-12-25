@@ -2,9 +2,11 @@
 /**
  * 편집 화면의 틀 (controllers/admin/PageEditor.php). 초안의 값은 여기서 그리지 않고 브라우저가 textContent·value 로 넣는다.
  * $previewPages 는 사이트 공통 모양(traits/PageEditorSiteTrait.php)일 때만 있다: 구조 대신 고칠 곳의 목록, 미리볼 페이지 고르기
+ * $isPublish 는 고객사 단계다: 블록을 옮기거나 넣는 버튼이 없고 "적용" 대신 게시·이력이 있다
  * 동작: public/assets/builder/js/editor/
  */
 $isSite = isset($previewPages);
+$isPublish = $isPublish ?? false;
 $t = function (string $key) use ($text): string { return html_escape($text[$key]); };
 ?>
 <div class="page-editor" id="page-editor" data-pane="tree">
@@ -23,8 +25,13 @@ $t = function (string $key) use ($text): string { return html_escape($text[$key]
 		<span class="editor-status" id="editor-status" role="status"></span>
 		<div class="editor-actions">
 			<button type="button" class="btn btn-sm btn-text-danger" data-editor="discard"><?=$t('discard')?></button>
+<?php if($isPublish): ?>
+			<button type="button" class="btn btn-sm btn-outline-primary" data-editor="versions"><?=$t('versions')?></button>
+			<button type="button" class="btn btn-sm btn-primary" data-editor="publish"><?=$t('publish_action')?></button>
+<?php else: ?>
 			<button type="button" class="btn btn-sm btn-outline-primary" data-editor="download"><?=$t('download')?></button>
 			<button type="button" class="btn btn-sm btn-primary" data-editor="apply"><?=$t('apply')?></button>
+<?php endif; ?>
 		</div>
 	</header>
 
@@ -44,6 +51,9 @@ $t = function (string $key) use ($text): string { return html_escape($text[$key]
 			<p class="editor-help"><?=html_escape($text['site']['scope'])?></p>
 <?php else: ?>
 			<ul class="editor-tree" id="editor-tree" role="tree" aria-labelledby="editor-tree-title" aria-describedby="editor-tree-help"></ul>
+<?php if($isPublish): ?>
+			<p class="editor-help" id="editor-tree-help"><?=$t('tree_help')?></p>
+<?php else: ?>
 			<div class="editor-tools" role="group" aria-label="<?=$t('tools')?>">
 				<button type="button" class="btn btn-sm btn-outline-secondary" data-editor="up"><?=$t('up')?></button>
 				<button type="button" class="btn btn-sm btn-outline-secondary" data-editor="down"><?=$t('down')?></button>
@@ -54,6 +64,7 @@ $t = function (string $key) use ($text): string { return html_escape($text[$key]
 			<h2 id="editor-add-title"><?=$t('add')?></h2>
 			<div class="editor-add" id="editor-add" role="group" aria-labelledby="editor-add-title"></div>
 			<p class="editor-help mt-4"><?=$t('site_hint')?> <a href="<?=html_escape(base_url('admin/pageEditor?class=_site'))?>"><?=html_escape($text['site']['title'])?></a></p>
+<?php endif; ?>
 <?php endif; ?>
 		</section>
 		<section class="editor-preview" aria-label="<?=$t('pane_preview')?>">

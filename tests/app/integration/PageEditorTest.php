@@ -61,7 +61,7 @@ class PageEditorTest extends ApiTestCase
     public function testClosedByDefaultAndInProduction(): void
     {
         $admin = $this->systemAdmin();
-        $values = ['', 'publish', 'FILE', 'true', 'file,publish'];
+        $values = ['', 'PUBLISH', 'FILE', 'true', 'file,publish'];
         if (!self::devMode()) $values[] = 'file';
         foreach ($values as $value) {
             $env = ['PAGE_EDITOR' => $value];

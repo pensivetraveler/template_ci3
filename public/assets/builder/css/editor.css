@@ -139,3 +139,12 @@
     .page-editor[data-pane="preview"] .editor-preview { display: flex; }
     .editor-status { text-align: start; flex: 1; }
 }
+
+/* 게시 이력 (EditorPublish.js) */
+.editor-notice > div[data-level="success"] { background: #e3f6e8; color: #14482a; }
+.editor-versions { list-style: none; margin: 1rem 0; padding: 0; max-height: 50vh; overflow-y: auto; }
+.editor-version { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem 0; border-top: 1px solid var(--bs-border-color); font-size: .875rem; }
+.editor-version small { display: block; color: var(--bs-secondary-color); overflow-wrap: anywhere; }
+.editor-version .btn, .editor-version .badge { flex: none; }
+.editor-version .badge { color: #14482a !important; }
+.editor-dialog .btn[hidden] { display: none !important; }

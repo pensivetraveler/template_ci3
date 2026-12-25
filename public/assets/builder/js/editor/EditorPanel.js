@@ -74,7 +74,12 @@ class EditorPanel {
         groups.advanced = [...(groups.advanced ?? []), ...rest];
         const list = Object.entries(groups).map(([group, names]) => this.makePart(text.groups[group] ?? group, names.map((name) => this.makeSetting(id, name)), group === 'advanced'));
         if(!controls) list.unshift(this.make('p', 'form-text', text.not_ready));
+        return [...list, this.makePosition(id)];
+    }
 
+    /** 놓는 자리와 폭, 숨길 기기 */
+    makePosition(id) {
+        const { draft, text } = this;
         const common = [];
         if(draft.hasSections) {
             common.push(this.makeSelect('section', {
@@ -85,7 +90,7 @@ class EditorPanel {
             }));
         }
         common.push(...this.makeWidths(id), this.makeHide(() => draft.widget(id)?.hide, (value) => draft.setWidget(id, 'hide', value)));
-        return [...list, this.makePart(text.position, common)];
+        return this.makePart(text.position, common);
     }
 
     makeSetting(id, name) {
@@ -442,9 +447,9 @@ class EditorPanel {
 /** 편집 화면을 시작한다. 이 파일은 편집 화면에만 실린다 (controllers/admin/PageEditor.php) */
 function startPageEditor() {
     const info = common.EDITOR;
-    // 사이트 공통 모양의 편집(EditorSite.js)은 이 부분들과 문구 몇을 바꾼다
-    const { Draft, Tree, Preview, Panel, Drag } = { Draft: EditorDraft, Tree: EditorTree, Preview: EditorPreview, Panel: EditorPanel, Drag: EditorDrag, ...common.EDITOR_PARTS };
-    const text = { ...common.LOCALE.editor, ...(common.EDITOR_PARTS && common.LOCALE.editor.site) };
+    // 사이트 공통 모양의 편집(EditorSite.js)과 고객사 단계(EditorPublish.js)는 이 부분들과 문구 몇(LOCALE.editor 의 묶음 이름 texts)을 바꾼다
+    const { Draft, Tree, Preview, Panel, Drag, makeActions, texts } = { Draft: EditorDraft, Tree: EditorTree, Preview: EditorPreview, Panel: EditorPanel, Drag: EditorDrag, makeActions: () => ({}), ...common.EDITOR_PARTS };
+    const text = { ...common.LOCALE.editor, ...common.LOCALE.editor[texts] };
     const root = document.getElementById('page-editor');
     const get = (id) => document.getElementById(`editor-${id}`);
     // 읽기 전에 넣은 블록은 저장할 곳이 없다
@@ -455,13 +460,15 @@ function startPageEditor() {
 
     /* 서버 */
 
-    async function request(method, body = null) {
-        const url = new URL(info.api, location.href);
-        url.search = new URLSearchParams({ class: info.class, method: info.method, ...(method === 'DELETE' ? body : {}) });
+    /** body 는 PUT·POST 면 JSON 본문, 나머지는 주소에 붙는다 */
+    async function request(method, body = null, api = info.api) {
+        const isJson = ['PUT', 'POST'].includes(method);
+        const url = new URL(api, location.href);
+        url.search = new URLSearchParams({ class: info.class, method: info.method, ...(!isJson && body) });
         const response = await fetch(url, {
             method,
-            headers: { 'X-Requested-With': 'XMLHttpRequest', ...getApiAuthHeaders(), ...(method === 'PUT' && { 'Content-Type': 'application/json' }) },
-            body: method === 'PUT' ? JSON.stringify(body) : undefined,
+            headers: { 'X-Requested-With': 'XMLHttpRequest', ...getApiAuthHeaders(), ...(isJson && { 'Content-Type': 'application/json' }) },
+            body: isJson ? JSON.stringify(body) : undefined,
             cache: 'no-store',
             // 답이 오지 않는 저장을 끝없이 기다리지 않는다
             signal: AbortSignal.timeout(20000),
@@ -517,19 +524,20 @@ function startPageEditor() {
         return node;
     }
 
-    /** 물어보기. Esc 와 취소는 아무것도 하지 않는다. 닫으면 초점은 브라우저가 누른 버튼으로 돌려준다 */
-    function ask(name, actions) {
+    /** 물어보기. Esc 와 취소는 아무것도 하지 않는다. 닫으면 초점은 브라우저가 누른 버튼으로 돌려준다. nodes 는 설명 아래에 넣을 것 */
+    function ask(name, actions, { isClose = name.startsWith('apply'), nodes = [], values = {} } = {}) {
         const dialog = get('dialog');
         get('dialog-title').textContent = text[`${name}_title`];
-        get('dialog-body').textContent = fill(`${name}_body`, { ...info, draft_id: draft.info.draft_id });
+        get('dialog-body').textContent = fill(`${name}_body`, { ...info, draft_id: draft.info.draft_id, ...values });
+        get('dialog-body').append(...nodes);
         get('dialog-buttons').replaceChildren(
-            makeButton(name.startsWith('apply') ? 'close' : 'cancel', () => dialog.close(), 'btn-outline-secondary'),
+            makeButton(isClose ? 'close' : 'cancel', () => dialog.close(), 'btn-outline-secondary'),
             ...actions.map(([label, run, className, isKept]) => makeButton(label, () => {
                 if(!isKept) dialog.close();
                 run();
             }, className)),
         );
-        dialog.showModal();
+        if(!dialog.open) dialog.showModal();
     }
 
     /* 부분들 */
@@ -562,7 +570,7 @@ function startPageEditor() {
 
     const handlers = {
         open() {
-            body.inert = false;
+            body.inert = draft.isLocked;
             drag?.cancel();
             images.cancel();
             tree.select({ type: 'screen', id: '' });
@@ -585,9 +593,11 @@ function startPageEditor() {
 
     /* 저장 상태 */
 
+    // JSON 은 개발자가 파일에 적용할 때 쓴다. 고객사 단계에는 받는 버튼이 없다
+    const canDownload = button('download') !== null;
     const retry = ['save_again', () => draft.save()];
     const download = ['download', downloadJson];
-    const reload = ['reload', () => ask('reload', [['download', downloadJson, 'btn-outline-primary', true], ['reload', openDraft, 'btn-danger']])];
+    const reload = ['reload', () => ask('reload', [...(canDownload ? [['download', downloadJson, 'btn-outline-primary', true]] : []), ['reload', openDraft, 'btn-danger']])];
 
     function showState() {
         const { state, problem } = draft;
@@ -610,7 +620,8 @@ function startPageEditor() {
                 too_large: [retry], offline: [retry], server: [retry],
                 invalid: fields.length ? [['go_to_field', () => goToField(fields[0])]] : [],
                 denied: [['sign_in', () => window.open(info.site + '/admin', '_blank', 'noopener')], retry, download],
-            }[problem.type];
+                published: [reload], other_stage: [['discard', run.discard]],
+            }[problem.type].filter((action) => action !== download || canDownload);
             showNotice(problem.type, text[`error_${problem.type}`], actions, 'error', fields.filter((field) => field.kind === 'screen' && field.prop === '').map((field) => field.message));
         }else if(draft.info.draft_id !== null && draft.info.file_hash !== draft.info.base_hash) {
             const isApplied = draft.info.is_applied;
@@ -682,8 +693,10 @@ function startPageEditor() {
         discard: () => ask('discard', [['discard', discardDraft, 'btn-danger']]),
         // 명령은 저장된 초안을 읽는다. 파일을 쓰는 것은 명령뿐이고 여기서는 보여 주기만 한다
         apply: () => (draft.info.draft_id === null ? ask('apply_none', []) : ask('apply', [['download', downloadJson, 'btn-primary', true]])),
+        ...makeActions({ draft, info, text, fill, get, ask, request, showNotice, makeButton, goToField }),
     };
-    Object.entries(run).forEach(([name, action]) => button(name).addEventListener('click', () => {
+    // 단계마다 있는 버튼이 다르다
+    Object.entries(run).filter(([name]) => button(name)).forEach(([name, action]) => button(name).addEventListener('click', () => {
         if(draft.isOpen && button(name).getAttribute('aria-disabled') !== 'true') action();
     }));
     root.querySelectorAll('[data-pane-button]').forEach((node) => node.addEventListener('click', () => showPane(node.dataset.paneButton)));

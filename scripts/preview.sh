@@ -1,5 +1,5 @@
 #!/bin/bash
-# 작업 트리(v4·이슈 브랜치)의 화면을 브라우저로 보는 임시 서버. 사용: scripts/preview.sh [up [--editor]|down]   주소: http://127.0.0.1:8090/admin
+# 작업 트리(v4·이슈 브랜치)의 화면을 브라우저로 보는 임시 서버. 사용: scripts/preview.sh [up [--editor[=publish]]|down]   주소: http://127.0.0.1:8090/admin
 # localhost:8080 은 원래 체크아웃(v3)만 보여 주므로, 실행한 작업 트리를 다른 포트에 띄운다.
 #  - DB: 개발 DB(template)를 복사한 template_preview. 업로드 파일도 복사본이라 저장·삭제해 봐도 개발 자료는 바뀌지 않는다. 로그인 계정은 개발 DB 와 같다.
 #    원래 체크아웃에 없는 docs/migrations/*.sql 은 이 복사본에만 적용한다(이미 개발 DB 에 적용했어도 다시 실행할 수 있게 쓴다)
@@ -8,6 +8,7 @@
 #  - 주소는 127.0.0.1 로 연다: localhost 로 열면 8080 과 쿠키를 같이 써서 서로 로그아웃된다
 #  - 메일·문자·S3·결제 등 바깥 서비스 값은 비운다. 여기 없는 이름의 키를 더 쓰는 프로젝트는 아래 sed 에 더한다
 #  - 시각 빌더(화면 편집기)는 up --editor 로 켠다: 이 컨테이너에만 PAGE_EDITOR=file 을 넣고, 초안 표가 없으면 복사본에 만든다. 주소는 /admin/pageEditor
+#    up --editor=publish 는 고객사 단계(블록의 값만 고치고 게시)다. 게시 표도 만든다. 개발자 초안이 남아 있으면 그 화면은 버린 뒤에 고친다
 #  - 비밀번호 없이 보기: http://127.0.0.1:8090/preview-login 을 열면 시스템 관리자로 로그인된다. 이 컨테이너에만 있는 주소다(preview-login.php)
 set -eu
 cd "$(dirname "$0")/.."
@@ -30,7 +31,8 @@ case "$*" in
     down) down; echo '내렸습니다'; exit 0 ;;
     ''|up) ;;
     'up --editor') EDITOR_MODE=file ;;
-    *) echo '사용: scripts/preview.sh [up [--editor]|down]'; exit 2 ;;
+    'up --editor=publish') EDITOR_MODE=publish ;;
+    *) echo '사용: scripts/preview.sh [up [--editor[=publish]]|down]'; exit 2 ;;
 esac
 
 case "${PWD#"$MAIN"}" in
@@ -57,6 +59,12 @@ done
 if [ -n "$EDITOR_MODE" ] && [ -z "$(dbroot 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -uroot -N '"$DBNAME"' -e "SHOW TABLES LIKE '"'tbl_page_draft'"'"')" ]; then
     echo '복사본에 적용: docs/migrations/2026-12-24-page-draft.sql'
     dbroot 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -uroot '"$DBNAME" < docs/migrations/2026-12-24-page-draft.sql >/dev/null
+fi
+if [ "$EDITOR_MODE" = publish ]; then
+    # 둘 다 다시 실행해도 된다
+    for file in docs/migrations/2026-12-25-page-publish.sql docs/migrations/2026-12-25-page-editor-menu.sql; do
+        dbroot 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -uroot '"$DBNAME" < "$file" >/dev/null
+    done
 fi
 
 # vendor·.env.development 는 작업 트리에서 ../../../ 링크라 컨테이너 안에서는 /vendor·/.env.development 를 가리킨다

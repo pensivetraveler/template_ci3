@@ -17,6 +17,8 @@ class EditorDraft {
     static RETRY = [3000, 10000, 30000];
     static HISTORY = 50;
     static MAX_ITEMS = 100;
+    /** 새로 읽을 때까지 저장하지 않는 까닭 */
+    static LOCKS = ['conflict', 'file_changed'];
     /** 읽기 전의 값. 초안의 값(screen)이 다른 편집기는 이것과 merge·findErrors·findField·toJson·getFileName 을 바꾼다 (EditorSite.js) */
     static EMPTY = { seo: {}, sections: [], widgets: [] };
 
@@ -347,7 +349,7 @@ class EditorDraft {
 
     /** 다른 사람의 저장이나 바뀐 파일과 부딪히면 새로 읽을 때까지 저장하지 않는다 */
     get isLocked() {
-        return ['conflict', 'file_changed'].includes(this.problem?.type);
+        return this.constructor.LOCKS.includes(this.problem?.type);
     }
 
     /** clean 고친 것 없음 | waiting 저장 전 | saving | saved | unsaved 저장하지 못함(problem) */
@@ -410,11 +412,16 @@ class EditorDraft {
         return this.saving;
     }
 
-    async send(sent) {
+    /** 저장 요청의 본문 */
+    makeBody(sent) {
         const { draft_id, row_version, base_hash } = this.info;
+        return { draft_id, row_version, base_hash, screen: sent };
+    }
+
+    async send(sent) {
         let response;
         try {
-            response = await this.request('PUT', { draft_id, row_version, base_hash, screen: sent });
+            response = await this.request('PUT', this.makeBody(sent));
         } catch (error) {
             return this.fail('offline', sent);
         }
@@ -422,7 +429,7 @@ class EditorDraft {
         if(response.status === 200 && response.data) return this.accept(response.data, sent);
         const type = response.errors?.[0]?.type;
         if(response.status === 409 && type === 'conflict' && await this.acceptUnanswered()) return;
-        if(response.status === 409) return this.stop(type === 'file_changed' ? type : 'conflict');
+        if(response.status === 409) return this.stop(this.constructor.LOCKS.includes(type) ? type : 'conflict');
         if(response.status === 413) return this.stop('too_large');
         if(response.status === 422) return this.stop('invalid', response.errors.map((error) => this.constructor.findField(error, sent)));
         if(response.status === 404 || response.status === 401) return this.stop('denied');
