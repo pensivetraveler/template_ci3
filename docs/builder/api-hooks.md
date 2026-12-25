@@ -768,7 +768,7 @@ $config['api_method_config'] = [
 - 이름에 `password`가 들어간 필드와 `token`·`secret`·`api_key`·`authorization`은 요청 로그(`tbl_rest_logs`)와 오류 응답에서 가린다 (`is_sensitive_field()`). 다른 민감 필드가 있으면 이 함수에 추가한다.
 - `/api/auth/*`는 `.env WEB_AUTH_API`를 켠 프로젝트만 받고, 끄면 404다 (`permission.web`). `/admin/api/auth/*`와 가입은 이 값과 관계없다.
 - 회원가입은 `.env SIGNUP_USER_CD`가 있을 때만 `/api/auth/signup`으로 받고, 등급은 요청 값 대신 이 값으로 저장한다. 받는 값은 `form_signup_config`의 아이디·비밀번호·이름·이메일·전화번호이고, 템플릿에 가입 화면은 없다. 비어 있으면 404, `/admin/api/auth/signup`은 항상 404. 관리자 등급(`USR000`~`USR002`)을 넣으면 가입을 닫는다(404).
-- 새 비밀번호의 앞뒤 공백은 다듬지 않고 422 로 거부한다. 재설정·가입은 `strong_password` 규칙이(가운데 공백도), 관리자 화면의 등록·수정은 `setData()` 가 본다. 새 비밀번호 칸의 규칙에 `strong_password` 를 쓰면 `trim` 은 적지 않는다 — 다듬은 값으로 검사하고 보낸 그대로 저장하게 된다.
+- 새 비밀번호의 앞뒤 공백은 다듬지 않고 422 로 거부한다. 재설정·가입은 `strong_password` 규칙이(가운데 공백도), 관리자 화면의 등록·수정은 `setData()` 가 본다. 설치(`Setup::addSystemUser_post`)는 400 이다. 새 비밀번호 칸의 규칙에 `strong_password` 를 쓰면 `trim` 은 적지 않는다 — 다듬은 값으로 검사하고 보낸 그대로 저장하게 된다.
 - 메뉴와 API 설정은 URL 대소문자와 관계없이 찾는다 (`/admin/api/SysCfg`도 같은 검사).
 
 | 순서 | 조건 | 결과 |
@@ -816,6 +816,7 @@ API의 `formConfig`도 화면과 같은 `BuilderColumnsTrait::setFormColumn()`�
 - 끝: `MY_Controller_API::response()`가 응답 직전 `finishRequestTransaction()` — 2xx·3xx 커밋, 그 밖 롤백. 커밋이 실패하면 응답을 버리고 500(`code` 5000)으로 답한다. 직접 부를 때는 돌려주는 값을 본다(false 면 저장되지 않음). 모델 트랜잭션(`MY_Model::addDataPDO` 등)은 그 안에 중첩된다(CI3 트랜잭션 깊이).
 - 응답 없이 끝나면(`show_error`, 치명적 오류) 커밋하지 않은 트랜잭션은 DB 연결이 닫힐 때 롤백된다.
 - 빼는 곳: `$noTransactionEndpoints`(기본 `['reset']` — 표를 비우는 초기화), `Setup`(`$useRequestTransaction = false`, DDL). truncate·DDL은 MySQL이 그 자리에서 커밋하므로 묶이지 않는다.
+- 되돌릴 수 없는 일(공용 캐시 쓰기, 세션·쿠키 정리, 파일 삭제)은 `$this->afterCommit(function () { … })`로 커밋한 뒤로 미룬다. 롤백하거나 커밋이 실패하면 하지 않고, 요청 트랜잭션이 없으면 바로 한다. 그 안의 오류는 로그만 남기고 응답은 그대로다. 그 안에서 `response()`를 부르지 않는다. `destroyUserData()`·`MenuList::cachingMenu()`·`delFileData()`가 쓴다. 메일처럼 저장된 것을 확인하고 이어서 할 일은 `finishRequestTransaction(200)`이 true 인지 보고 한다(`Auth::requestPasswordReset`).
 - 되돌리지 못하는 것: 파일 저장소(업로드·복사), 외부 호출. `delFileData()`의 파일 삭제는 커밋한 뒤에 한다 — 커밋하지 못하면 파일이 남고, 커밋했는데 파일을 지우지 못하면 로그만 남기고 성공으로 답한다(파일 행은 지워졌다). 컨트롤러가 파일을 직접 지우면 `deleteStoredFile($path)`를 쓴다.
 - 한 요청 안에서 쿼리가 한 번 실패하면 같은 요청의 이후 모델 쓰기도 실패로 돌아온다(CI3 트랜잭션 상태가 요청 끝까지 유지됨).
 

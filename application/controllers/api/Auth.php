@@ -349,15 +349,21 @@ class Auth extends Common
 
         if($user && !$this->isPasswordResetCoolingDown($user->user_id)) {
             $token = $this->createPasswordResetToken($user->user_id, 1800);
-            $this->sendEmail([
-                'to' => $user->email,
-                'subject' => '비밀번호 재설정 안내',
-                'template' => 'password_reset',
-                'doc_id' => $user->user_id,
-                'no_bcc' => true,
-                'link' => rtrim(getenv('APP_URL'), '/').'/'.$path.'?token='.$token,
-                'minutes' => 30,
-            ]);
+            // 토큰을 저장한 뒤에 보낸다. 저장하지 못했으면 쓸 수 없는 링크를 보내지 않되, 계정이 있다는 것이 드러나지 않게 응답은 같다 (빌더-234 감사)
+            $isSaved = $this->db->trans_status() !== false;
+            if($this->finishRequestTransaction($isSaved ? RestController::HTTP_OK : RestController::HTTP_INTERNAL_SERVER_ERROR) && $isSaved) {
+                $this->sendEmail([
+                    'to' => $user->email,
+                    'subject' => '비밀번호 재설정 안내',
+                    'template' => 'password_reset',
+                    'doc_id' => $user->user_id,
+                    'no_bcc' => true,
+                    'link' => rtrim(getenv('APP_URL'), '/').'/'.$path.'?token='.$token,
+                    'minutes' => 30,
+                ]);
+            }else{
+                log_message('error', 'password reset token was not saved - mail is not sent');
+            }
         }
         $this->response([
             'code' => DATA_PROCESSED,
@@ -445,9 +451,9 @@ class Auth extends Common
         $this->Model_User_Autologin->delData([
             'user_id' => $this->session->userdata('user_id'),
         ]);
-        $this->failOnQueryError();
 
         $this->destroyUserData();
+        $this->failOnQueryError();
 
         $this->response([
             'code' => DATA_PROCESSED,

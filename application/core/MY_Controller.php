@@ -365,6 +365,12 @@ class MY_Controller extends CI_Controller
         $this->deleteStoredFile($fileData->full_path);
     }
 
+    /** 저장이 커밋된 뒤에 할 일. 요청 트랜잭션이 없으면 바로 한다 (MY_Controller_API 가 다시 정의) */
+    protected function afterCommit(callable $task): void
+    {
+        $task();
+    }
+
     protected function deleteStoredFile(string $path): void
     {
         $this->load->library('storage');

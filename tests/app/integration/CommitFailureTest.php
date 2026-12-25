@@ -6,6 +6,8 @@
 class CommitFailureTest extends ApiTestCase
 {
     const PORT = '2527';
+    const MAIL_FILE = '/tmp/template_test_mail.txt';
+    const FAILING = ['DB_HOST' => '127.0.0.1', 'DB_PORT' => self::PORT];
 
     private static $proxy;
     private array $files = [];
@@ -32,7 +34,7 @@ class CommitFailureTest extends ApiTestCase
 
     private function failingRequest(string $method, string $path, array $data = []): ApiResponse
     {
-        return $this->systemAdmin()->request($method, $path, $data, ['DB_HOST' => '127.0.0.1', 'DB_PORT' => self::PORT]);
+        return $this->systemAdmin()->request($method, $path, $data, self::FAILING);
     }
 
     private function assertNotSaved(ApiResponse $response, string $label): void
@@ -104,6 +106,94 @@ class CommitFailureTest extends ApiTestCase
             clearstatcache();
             $this->assertFileDoesNotExist($path, $type);
             $this->assertSame('0', (string)TestDb::value("SELECT COUNT(*) FROM tbl_file WHERE file_id = $fileId"), $type);
+        }
+    }
+
+    /** 탈퇴가 저장되지 않았는데 로그아웃되지 않는다 */
+    public function testWithdrawKeepsLoginWhenNotSaved(): void
+    {
+        [$id, $userId] = self::makeUser('USR001');
+        $client = $this->login($id);
+        $cookies = $client->cookies;
+
+        $this->assertNotSaved($client->request('POST', '/admin/api/auth/withdraw', [], self::FAILING), '탈퇴');
+        $this->assertSame('N', TestDb::value("SELECT withdraw_yn FROM tbl_user WHERE user_id = $userId"));
+        $this->assertSame($cookies, $client->cookies);
+        $this->assertSame(200, $client->request('POST', '/admin/api/auth/passwordCheck', ['password' => self::PASSWORD])->status, '로그인 유지');
+
+        $done = $client->request('POST', '/admin/api/auth/withdraw');
+        $this->assertSame(200, $done->status, $done->body);
+        $this->assertSame('Y', TestDb::value("SELECT withdraw_yn FROM tbl_user WHERE user_id = $userId"));
+        $this->assertSame('0', (string)TestDb::value("SELECT COUNT(*) FROM tbl_user_token WHERE user_id = $userId"));
+        $this->assertNotSame($cookies, $client->cookies);
+        $client->cookies = $cookies;
+        $this->assertSame(401, $client->request('POST', '/admin/api/auth/passwordCheck', ['password' => self::PASSWORD])->status, '옛 세션 쿠키');
+    }
+
+    /** 저장하지 못한 재설정 링크는 메일로 보내지 않는다. 응답은 없는 계정과 같다 */
+    public function testResetMailIsNotSentWhenTokenIsNotSaved(): void
+    {
+        $this->setUserCfg(['PASSWORD_FIND_MODE' => 'reset']);
+        [$id, $userId] = self::makeUser('USR001');
+        $row = TestDb::row("SELECT email, tel FROM tbl_user WHERE user_id = $userId");
+        $env = ['MAIL_HOST' => '127.0.0.1', 'MAIL_PORT' => '2526', 'MAIL_USERNAME' => '', 'MAIL_PASSWORD' => '', 'MAIL_ENCRYPTION' => '', 'MAIL_FROM_ADDRESS' => 'no-reply@example.test', 'APP_URL' => 'https://app.example.test'];
+        $find = function (array $identity, array $env) {
+            return (new ApiClient())->request('POST', '/admin/api/auth/findPassword', $identity, $env);
+        };
+        @unlink(self::MAIL_FILE);
+        try {
+            $unknown = $find(['id' => 'nobody', 'email' => 'a@b.test', 'tel' => '0'], $env + self::FAILING);
+            $failed = $find(['id' => $id] + $row, $env + self::FAILING);
+            $this->assertSame('0', (string)TestDb::value("SELECT COUNT(*) FROM tbl_password_reset WHERE user_id = $userId"));
+            $this->assertFileDoesNotExist(self::MAIL_FILE);
+            $this->assertSame(200, $unknown->status, $unknown->body);
+            $this->assertSame($unknown->status, $failed->status, $failed->body);
+            // 개발 환경은 끊긴 연결의 세션 경고가 뒤에 붙는다 (assertNotSaved 참고)
+            $this->assertStringStartsWith($unknown->body, $failed->body);
+            if(!self::devMode()) $this->assertSame($unknown->body, $failed->body);
+
+            $this->assertSame($unknown->body, $find(['id' => $id] + $row, $env)->body);
+            $this->assertStringContainsString('token=', quoted_printable_decode((string)@file_get_contents(self::MAIL_FILE)));
+        } finally {
+            $this->clearUserCfg();
+            TestDb::exec("DELETE FROM tbl_password_reset WHERE user_id = $userId");
+        }
+    }
+
+    /** 저장되지 않은 메뉴와 "로그를 지웠다" 는 표시를 공용 캐시에 남기지 않는다 */
+    public function testCacheIsWrittenOnlyAfterCommit(): void
+    {
+        $title = uniqid('메뉴');
+        TestDb::exec("INSERT INTO tbl_menu (parent_id, code, title, class, method, depth, srt, is_sub_menu, is_login, is_auth, is_super, is_use, base_auth) VALUES (0, '', '$title', 'tmpmenu', 'index', 1, 99, 0, 1, 1, 0, 1, '111111')");
+        $menu = (int)TestDb::conn()->insert_id;
+        $purged = APPPATH.'cache/user_logs_purged';
+        $cachedSrt = function () use ($title) {
+            $cache = unserialize((string)file_get_contents(APPPATH.'cache/menu_done'));
+            return array_column(array_map(function ($item) { return (array)$item; }, $cache['data']), 'srt', 'title')[$title] ?? null;
+        };
+        $this->setUserCfg(['LOG_KEEP_DAYS' => '30']);
+        $client = $this->systemAdmin();
+        try {
+            $this->assertSame(200, $client->request('GET', '/admin/api/menuList/caching')->status);
+            $this->assertEquals(99, $cachedSrt());
+            $save = function (array $env) use ($client, $menu, $purged) {
+                @unlink($purged);
+                return $client->request('POST', '/admin/api/menuList/saveAll', [['menu_id' => $menu, 'parent_id' => 0, 'depth' => 1, 'srt' => 98]], $env, ['Content-Type: application/json']);
+            };
+
+            $this->assertNotSaved($save(self::FAILING), '메뉴');
+            $this->assertEquals(99, $cachedSrt());
+            $this->assertFileDoesNotExist($purged);
+
+            $saved = $save([]);
+            $this->assertSame(200, $saved->status, $saved->body);
+            $this->assertEquals(98, $cachedSrt());
+            $this->assertFileExists($purged);
+        } finally {
+            $this->clearUserCfg();
+            TestDb::exec("DELETE FROM tbl_menu WHERE menu_id = $menu");
+            @unlink(APPPATH.'cache/menu_done');
+            @unlink($purged);
         }
     }
 }

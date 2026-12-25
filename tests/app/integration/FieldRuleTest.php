@@ -88,7 +88,7 @@ class FieldRuleTest extends ApiTestCase
         $id = self::uniqueId('setup');
         $data = ['id' => $id, 'name' => '설치', 'email' => $id.'@example.test', 'tel' => '01000000000'];
         try {
-            foreach ([[], ['password' => ''], ['password' => '    ']] as $password) {
+            foreach ([[], ['password' => ''], ['password' => '    '], ['password' => ' Abcd12345'], ['password' => "Abcd12345\t"]] as $password) {
                 $response = (new ApiClient())->request('POST', '/api/setup/addSystemUser', $data + $password);
                 $this->assertSame(400, $response->status, $response->body);
                 $this->assertSame('0', (string)TestDb::value("SELECT COUNT(*) FROM tbl_user WHERE id = '$id'"));

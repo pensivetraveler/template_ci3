@@ -47,6 +47,11 @@ class Setup extends Common
                 'code' => BAD_REQUEST,
                 'msg' => '비밀번호를 입력해 주세요.',
             ]);
+        }elseif($this->input->post('password') !== trim($this->input->post('password'))) {
+            $this->response([
+                'code' => BAD_REQUEST,
+                'msg' => '비밀번호 앞뒤에 공백을 넣을 수 없습니다.',
+            ]);
         }else{
             $columns = $this->getSystemUserColumn();
 

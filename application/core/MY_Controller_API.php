@@ -351,8 +351,8 @@ class MY_Controller_API extends RestController
      */
     protected bool $requestTransactionOpen = false;
 
-    /** 커밋한 뒤에 지울 저장소 파일의 경로 */
-    private array $filesToDelete = [];
+    /** 커밋한 뒤에 할 일 (afterCommit) */
+    private array $afterCommitTasks = [];
 
     protected function beginRequestTransaction(): void
     {
@@ -370,30 +370,58 @@ class MY_Controller_API extends RestController
     {
         if(!$this->requestTransactionOpen) return true;
         $this->requestTransactionOpen = false;
-        $files = $this->filesToDelete;
-        $this->filesToDelete = [];
+        $tasks = $this->afterCommitTasks;
+        $this->afterCommitTasks = [];
 
         if($httpCode >= 200 && $httpCode < 400) {
-            // 연결이 끊겨 실패하면 반영됐는지 알 수 없으므로 파일은 남긴다
+            // 연결이 끊겨 실패하면 반영됐는지 알 수 없으므로 뒤의 일은 하지 않는다 (파일도 남긴다)
             if($this->db->trans_commit() === false) {
                 $this->db->trans_rollback();
                 return false;
             }
-            if(count($files)) $this->load->library('storage');
-            foreach ($files as $path) {
-                if(!$this->storage->delete($this->storage->keyFromUri($path))) log_message('error', "file was not deleted: {$path}");
-            }
+            if(count($tasks)) $this->runAfterCommitTasks($tasks);
             return true;
         }
         $this->db->trans_rollback();
         return true;
     }
 
-    /** 요청 트랜잭션 안에서는 커밋한 뒤로 미룬다. 먼저 지우면 되돌린 행이 없는 파일을 가리킨다 (빌더-234) */
+    /**
+     * 되돌릴 수 없는 일(파일 삭제·공용 캐시·세션 정리)을 커밋한 뒤로 미룬다. 롤백하거나 커밋이 실패하면 하지 않는다 (빌더-234).
+     * 미룬 일은 응답을 내보내기 직전에 돌고, 거기서 난 오류는 로그만 남긴다. 그 안에서 response() 를 부르지 않는다
+     */
+    protected function afterCommit(callable $task): void
+    {
+        if($this->requestTransactionOpen) $this->afterCommitTasks[] = $task;
+        else parent::afterCommit($task);
+    }
+
+    private function runAfterCommitTasks(array $tasks): void
+    {
+        // 이미 저장된 요청이 DB 오류 화면(db_debug)으로 끝나지 않게 한다
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+        foreach ($tasks as $task) {
+            try {
+                $task();
+            } catch (Throwable $e) {
+                log_message('error', 'after commit task failed - '.get_class($e).' '.basename($e->getFile()).':'.$e->getLine());
+            }
+        }
+        $this->db->db_debug = $debug;
+    }
+
+    /** 먼저 지우면 되돌린 행이 없는 파일을 가리킨다 (빌더-234) */
     protected function deleteStoredFile(string $path): void
     {
-        if($this->requestTransactionOpen) $this->filesToDelete[] = $path;
-        else parent::deleteStoredFile($path);
+        if(!$this->requestTransactionOpen) {
+            parent::deleteStoredFile($path);
+            return;
+        }
+        $this->afterCommit(function () use ($path) {
+            $this->load->library('storage');
+            if(!$this->storage->delete($this->storage->keyFromUri($path))) log_message('error', "file was not deleted: {$path}");
+        });
     }
 
     public function response($data = null, $http_code = null, $exit = true)
