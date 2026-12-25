@@ -36,6 +36,15 @@ class FormAttributeEscapeTest extends TestCase
         $this->assertSame($key, $select->getAttribute('data-default-value'));
     }
 
+    /** 화면이 이 값을 읽어 입력 칸에 넣는다 (readyFrmInputs) */
+    public function testDefaultValueIsKeptAsWritten(): void
+    {
+        foreach (['A &amp; B', 'A & "B"', '0'] as $default) {
+            $item = $this->item(['type' => 'text', 'default' => $default]);
+            $this->assertSame($default, $this->element(form_input('sample', '', $item['attributes']), 'input')->getAttribute('data-default-value'));
+        }
+    }
+
     public function testQuotesInConfigValuesSurvive(): void
     {
         $changeAfter = ['callback' => 'fn', 'params' => ['target' => 'it\'s "x" &quot;', 'name' => '한글']];
@@ -69,6 +78,8 @@ class FormAttributeEscapeTest extends TestCase
             $this->assertSame('help', $p->getAttribute('id'));
             $this->assertNotContains('b', explode(' ', $p->getAttribute('class')));
         }
+        $zero = $this->element(get_help_block_html(['text' => '글', 'attr' => ['tabindex' => 0, 'data-count' => '0', 'hidden' => '']]), 'span');
+        $this->assertSame(['0', '0', true], [$zero->getAttribute('tabindex'), $zero->getAttribute('data-count'), $zero->hasAttribute('hidden')]);
         $this->assertSame('<span>글</span>', get_help_block_html(['text' => '글']));
         $this->assertSame('<label for="x">라벨<br></label>', form_label('라벨<br>', 'x'));
     }

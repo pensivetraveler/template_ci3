@@ -641,7 +641,7 @@ function get_admin_form_attributes($item, $form_type = 'side', $form_sub_type = 
     ) {
         $item['default'] = array_key_first($item['options']);
     }
-    if(strlen($item['default'])) $attributes['data-default-value'] = $item['default'];
+    if(strlen($item['default'])) $attributes['data-default-value'] = html_escape($item['default']); // 화면이 입력 칸에 넣는 값이라 '&amp;' 도 글자 그대로 (빌더-282 감사)
 
     // class (설정의 attributes.class 는 자동 클래스 뒤에 덧붙임)
     if(!is_empty($item['attributes'], 'class')) $classList[] = $item['attributes']['class'];

@@ -264,7 +264,7 @@ function get_help_block_html($data = []) {
     if(!is_empty($data, 'attr')) {
         foreach ($data['attr'] as $key => $val) {
             if($key === 'id' || $key === 'class') continue;
-            $attr .= ' '.$key.($val ? '="'.html_escape($val, FALSE).'"' : '');
+            $attr .= ' '.$key.(strlen((string)$val) ? '="'.html_escape($val, FALSE).'"' : '');
         }
 
         // id
