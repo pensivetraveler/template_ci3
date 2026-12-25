@@ -54,4 +54,12 @@ $config['kakao_login']['secret'] = '';
 $config['file_editor_roots'] = [];
 $config['file_editor_menu'] = '';
 
+/*
+|--------------------------------------------------------------------------
+| APP LOGIN EXAMPLE (/app, controllers/app/Common.php)
+|--------------------------------------------------------------------------
+| 인증 없이 토큰을 발급하는 예시라 기본은 404. 컨트롤러에 인증을 넣은 프로젝트만 true
+*/
+$config['app_login_example'] = false;
+
 require_once __DIR__.'/custom_options.php';

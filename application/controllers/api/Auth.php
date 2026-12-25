@@ -486,7 +486,14 @@ class Auth extends Common
         $user = $this->Model->getDataWhere([], array_merge($params, ['withdraw_yn' => 'N']));
 
         if($user && !$this->isPasswordResetCoolingDown($user->user_id)) {
-            $this->mailPasswordReset($user, $this->createPasswordResetToken($user->user_id, self::RESET_MINUTES * 60));
+            $token = $this->createPasswordResetToken($user->user_id, self::RESET_MINUTES * 60);
+            // 토큰을 저장한 뒤에 보낸다. 저장하지 못했으면 쓸 수 없는 링크를 보내지 않되, 계정이 있다는 것이 드러나지 않게 응답은 같다 (빌더-234 감사)
+            $isSaved = $this->db->trans_status() !== false;
+            if($this->finishRequestTransaction($isSaved ? RestController::HTTP_OK : RestController::HTTP_INTERNAL_SERVER_ERROR) && $isSaved) {
+                $this->mailPasswordReset($user, $token);
+            }else{
+                log_message('error', 'password reset token was not saved - mail is not sent');
+            }
         }
         $this->response([
             'code' => DATA_PROCESSED,
@@ -683,6 +690,7 @@ class Auth extends Common
         $this->failOnQueryError();
 
         $this->destroyUserData();
+        $this->failOnQueryError();
 
         // 탈퇴를 먼저 확정한다. 커밋하기 전에 주문을 찾으면 그 사이에 만든 주문을 놓치고, 주문과 잠그는 차례도 어긋난다
         if(!$this->finishRequestTransaction(RestController::HTTP_OK)) $this->response(['code' => INTERNAL_SERVER_ERROR]);

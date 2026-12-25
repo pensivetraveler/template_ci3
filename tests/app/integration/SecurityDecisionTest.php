@@ -88,6 +88,17 @@ class SecurityDecisionTest extends ApiTestCase
         $this->assertSame(401, (new ApiClient())->request('POST', '/admin/api/companies', ['x' => 1], [], $evil)->status);
     }
 
+    /** 포트가 다르면 다른 출처다. 그 스킴의 기본 포트만 적지 않은 것과 같다 (빌더-209) */
+    public function testOriginPortIsCompared(): void
+    {
+        [$id] = self::makeUser('USR001');
+        $client = $this->login($id);
+        foreach (['https://app.example.test' => 200, 'https://app.example.test:443' => 200, 'https://app.example.test:80' => 403, 'http://app.example.test:443' => 403] as $origin => $status) {
+            $response = $client->request('POST', '/admin/api/auth/passwordCheck', ['password' => self::PASSWORD], ['APP_URL' => 'https://app.example.test'], ['Origin: '.$origin]);
+            $this->assertSame($status, $response->status, $origin.' '.$response->body);
+        }
+    }
+
     public function testMenuCodeIsNotRewrittenByGet(): void
     {
         // GET 은 Origin 검사를 받지 않으므로 DB 를 바꾸는 엔드포인트는 POST 여야 한다 (감사 medium)

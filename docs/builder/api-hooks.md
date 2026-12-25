@@ -373,7 +373,7 @@ remove($key, $data, $bool=true)
 | `POST {api}/validateExcel`, `POST {api}/uploadExcel` | 엑셀 가져오기 → [view-excel.md](view-excel.md) |
 | `PATCH {api}/deleteFile/{id}?type=` (body `file_id`) | 그 행의 파일 칸에 있는 파일만 `delFileData()`로 파일 행과 스토리지 삭제. 별도 표 첨부는 엔티티의 `deleteOtherFile()`. 데이터 범위·`$checkOwner` 검사 대상 |
 | `PATCH {api}/reorder/{id}?type=` (body `file_ids`) | 첨부 순서. 저장은 엔티티의 `reorderFiles()`(예: Articles). 데이터 범위·`$checkOwner` 검사 대상 |
-| `PATCH {api}/deleteRepeater/{id}` | 스텁(동작 없음). 필요하면 엔티티에서 구현 |
+| `PATCH {api}/deleteRepeater/{id}` | 폼의 저장된 반복 줄 삭제(본문은 그 줄의 칸). 엔티티에서 구현한다. 구현하지 않으면 400 |
 
 엔티티 전용 엔드포인트는 `{name}_{http}` 메서드를 추가하면 된다(`MenuList::saveAll_post`, `Logs::userAccess_get`).
 
@@ -769,12 +769,13 @@ $config['api_method_config'] = [
 - 가입 필드와 비밀번호 찾기 방식은 시스템 > 환경값 설정의 SYS_USER 카테고리(`tbl_sys_cfg` `big_cfg=SYS_USER`)에서 정한다. 아래는 관리자 쪽(`/admin/auth/*`, `/admin/api/auth/*`)의 찾기다. 사용자 페이지의 찾기는 규칙이 다르다(8-6). 이메일을 쓰지 않으면 비밀번호 찾기, 전화번호를 쓰지 않으면 아이디 찾기가 404다. 재설정은 `MAIL_HOST`와 `APP_URL`이 있을 때만 메일 링크(`APP_URL` 기준)로 한다. 메일 설정이 없으면 재설정 토큰을 주지 않고 비밀번호 표시(아래)로 대신한다. 이때 회원 모델 `uniqueKeyList`에 `id` 말고 고유 칸(이메일 등)이 없으면 비밀번호 찾기를 닫는다(404, 로그인 화면 링크도 숨김 — `password_find_without_mail_allowed`, 2026-11-29 결정). 값을 정하지 않으면 복호화 가능한 행은 일부를 가린 비밀번호, 아니면 "관리자에게 문의"다.
 - 이름에 `password`가 들어간 필드와 `token`·`secret`·`api_key`·`authorization`은 요청 로그(`tbl_rest_logs`)와 오류 응답에서 가린다 (`is_sensitive_field()`). 다른 민감 필드가 있으면 이 함수에 추가한다.
 - `/api/auth/*`는 `.env WEB_AUTH_API`를 켠 프로젝트만 받고, 끄면 404다 (`permission.web`). `/admin/api/auth/*`와 가입은 이 값과 관계없다.
-- 회원가입은 `.env SIGNUP_USER_CD`가 있을 때만 `/api/auth/signup`으로 받고, 등급은 요청 값 대신 이 값으로 저장한다. 받는 값은 `form_signup_config`의 아이디·비밀번호·이름·이메일·전화번호이고, 사용자 페이지의 가입 화면은 8-4. 회원 등급은 `USR010`(회원)을 쓴다. 비어 있으면 404, `/admin/api/auth/signup`은 항상 404. 관리자 등급(`USR000`~`USR002`)을 넣지 않는다.
+- 회원가입은 `.env SIGNUP_USER_CD`가 있을 때만 `/api/auth/signup`으로 받고, 등급은 요청 값 대신 이 값으로 저장한다. 받는 값은 `form_signup_config`의 아이디·비밀번호·이름·이메일·전화번호이고, 사용자 페이지의 가입 화면은 8-4. 회원 등급은 `USR010`(회원)을 쓴다. 비어 있으면 404, `/admin/api/auth/signup`은 항상 404. 관리자 등급(`USR000`~`USR002`)을 넣으면 가입을 닫는다(404).
 - 가입 승인은 환경값 `SYS_USER_APPROVE_YN`(기본 `N`)으로 켠다. 켜면 가입한 회원은 `tbl_user.approve_yn`이 `N`으로 저장되고(요청 값은 쓰지 않음), 승인 전에는 로그인할 수 없다.
   - 막는 곳: 비밀번호 로그인(비밀번호가 맞은 뒤에만 `USER_NOT_APPROVED` 4033, HTTP 403), 자동 로그인 쿠키(키 행과 쿠키를 지움), 열린 세션·토큰(API 401, 화면은 안내 뒤 로그인 화면으로). 모두 `is_approval_pending()` 하나로 본다. 로그인 경로를 새로 만들면 이 함수를 부른다.
   - 승인: 관리자 화면 머리글의 가입 승인 아이콘(대기 수 표시) → `/admin/userApprovals`, API 는 `PATCH /admin/api/userApprovals/approve/{user_id}`. 메뉴 권한이 아니라 등급(`can_approve_signup()`: `USR000`·`USR001`)으로 열어 메뉴를 넣지 않아도 된다.
   - 승인을 쓰지 않을 때 가입한 회원, 이미 있던 회원, 관리자가 만든 계정은 `Y`라 나중에 켜도 막히지 않는다. 끄면 대기 중이던 회원도 로그인할 수 있고, 다시 켜면 다시 막힌다.
   - 메일은 보내지 않는다. 가입은 로그인 없이 부르는 API 라 가입마다 메일을 보내면 관리자에게 메일을 쏟아붓는 통로가 되고, 메일 서버 응답을 기다리는 동안 가입도 늦어진다.
+- 새 비밀번호의 앞뒤 공백은 다듬지 않고 422 로 거부한다. 재설정·가입은 `strong_password` 규칙이(가운데 공백도), 관리자 화면의 등록·수정은 `setData()` 가 본다. 설치(`Setup::addSystemUser_post`)는 400 이다. 새 비밀번호 칸의 규칙에 `strong_password` 를 쓰면 `trim` 은 적지 않는다 — 다듬은 값으로 검사하고 보낸 그대로 저장하게 된다.
 - 메뉴와 API 설정은 URL 대소문자와 관계없이 찾는다 (`/admin/api/SysCfg`도 같은 검사).
 
 | 순서 | 조건 | 결과 |
@@ -928,11 +929,12 @@ API의 `formConfig`도 화면과 같은 `BuilderColumnsTrait::setFormColumn()`�
 쓰기 요청(POST·PUT·PATCH·DELETE)은 한 트랜잭션으로 묶인다.
 
 - 시작: RestController가 인증·요청 제한·요청 로그(`rest_logs`)를 마친 뒤 `beforeControllerMethod()`에서 연다(`MY_Builder_API::$useRequestTransaction`, 기본 true). 로그·제한 카운터는 트랜잭션 밖이라 실패 응답에도 남는다.
-- 끝: `MY_Controller_API::response()`가 응답 직전 `finishRequestTransaction()` — 2xx·3xx 커밋, 그 밖 롤백. 모델 트랜잭션(`MY_Model::addDataPDO` 등)은 그 안에 중첩된다(CI3 트랜잭션 깊이).
+- 끝: `MY_Controller_API::response()`가 응답 직전 `finishRequestTransaction()` — 2xx·3xx 커밋, 그 밖 롤백. 커밋이 실패하면 응답을 버리고 500(`code` 5000)으로 답한다. 직접 부를 때는 돌려주는 값을 본다(false 면 저장되지 않음). 모델 트랜잭션(`MY_Model::addDataPDO` 등)은 그 안에 중첩된다(CI3 트랜잭션 깊이).
 - 응답한 뒤에 할 일(메일 발송)이 있으면 `sendResponseNow()` 로 먼저 보낸다. 트랜잭션은 거기서 끝나므로 뒤의 저장은 `beginRequestTransaction()`·`finishRequestTransaction()` 으로 따로 묶고, 마치면 `exit` 한다.
 - 응답 없이 끝나면(`show_error`, 치명적 오류) 커밋하지 않은 트랜잭션은 DB 연결이 닫힐 때 롤백된다.
 - 빼는 곳: `$noTransactionEndpoints`(기본 `['reset']` — 표를 비우는 초기화), `Setup`(`$useRequestTransaction = false`, DDL). truncate·DDL은 MySQL이 그 자리에서 커밋하므로 묶이지 않는다.
-- 되돌리지 못하는 것: 파일 저장소(업로드·삭제·복사), 외부 호출.
+- 되돌릴 수 없는 일(공용 캐시 쓰기, 세션·쿠키 정리, 파일 삭제)은 `$this->afterCommit(function () { … })`로 커밋한 뒤로 미룬다. 롤백하거나 커밋이 실패하면 하지 않고, 요청 트랜잭션이 없으면 바로 한다. 그 안의 오류는 로그만 남기고 응답은 그대로다. 그 안에서 `response()`를 부르지 않는다. `destroyUserData()`·`MenuList::cachingMenu()`·`delFileData()`가 쓴다. 메일처럼 저장된 것을 확인하고 이어서 할 일은 `finishRequestTransaction(200)`이 true 인지 보고 한다(`Auth::requestPasswordReset`).
+- 되돌리지 못하는 것: 파일 저장소(업로드·복사), 외부 호출. `delFileData()`의 파일 삭제는 커밋한 뒤에 한다 — 커밋하지 못하면 파일이 남고, 커밋했는데 파일을 지우지 못하면 로그만 남기고 성공으로 답한다(파일 행은 지워졌다). 컨트롤러가 파일을 직접 지우면 `deleteStoredFile($path)`를 쓴다.
 - 한 요청 안에서 쿼리가 한 번 실패하면 같은 요청의 이후 모델 쓰기도 실패로 돌아온다(CI3 트랜잭션 상태가 요청 끝까지 유지됨).
 
 ### 선택형 값 라벨 (2026-10-28)
