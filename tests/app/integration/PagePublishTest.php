@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__.'/../support/ApiTestCase.php';
 require_once __DIR__.'/../support/DemoResource.php';
+require_once __DIR__.'/../support/ImageFiles.php';
 require_once __DIR__.'/../support/PageCli.php';
 require_once APPPATH.'libraries/Page_publish.php';
 
@@ -11,6 +12,7 @@ require_once APPPATH.'libraries/Page_publish.php';
 class PagePublishTest extends ApiTestCase
 {
     use DemoResource;
+    use ImageFiles;
     use PageCli;
 
     private const ENV = ['PAGE_EDITOR' => 'publish'];
@@ -32,6 +34,8 @@ class PagePublishTest extends ApiTestCase
     protected function tearDown(): void
     {
         self::removeDemo();
+        foreach (glob(FCPATH.'public/uploads/pageImages/*/*') ?: [] as $image) unlink($image);
+        TestDb::exec("DELETE FROM tbl_file WHERE file_link LIKE 'public/uploads/pageImages/%'");
         TestDb::exec('DELETE FROM tbl_page_draft');
         TestDb::exec('DELETE FROM tbl_page_publish');
     }
@@ -52,10 +56,43 @@ class PagePublishTest extends ApiTestCase
     /** 설정 파일만 다시 쓴다 (배포로 바뀐 것) */
     private static function deploy(string $title): void
     {
+        self::deployWidgets(function (array $widgets) use ($title): array {
+            $widgets[0]['settings']['title'] = $title;
+            return $widgets;
+        });
+    }
+
+    private static function deployWidgets(callable $change): void
+    {
         $file = APPPATH.'config/extra/web/resources/pubdemo.php';
         $config = include $file;
-        $config['route']['methods']['index']['widgets'][0]['settings']['title'] = $title;
+        $config['route']['methods']['index']['widgets'] = $change($config['route']['methods']['index']['widgets']);
         file_put_contents($file, "<?php\nreturn ".var_export($config, true).";\n");
+    }
+
+    /** 이미지와 카드가 있는 화면 */
+    private static function addImageBlocks(): void
+    {
+        self::deployWidgets(function (array $widgets): array {
+            return array_merge($widgets, [
+                ['id' => 'imag001', 'component' => 'block.image', 'settings' => ['src' => '/public/assets/web/img/sample.svg', 'alt' => '파일그림']],
+                ['id' => 'card001', 'component' => 'block.repeat', 'settings' => ['items' => [['title' => '파일카드']]]],
+            ]);
+        });
+    }
+
+    /** @param array $change [블록 차례 => 바꿀 값들] */
+    private static function change(array $opened, array $change): array
+    {
+        $screen = $opened['screen'];
+        foreach ($change as $index => $settings) $screen['widgets'][$index]['settings'] = $settings + $screen['widgets'][$index]['settings'];
+        return self::body($opened, [], $screen);
+    }
+
+    private static function upload(ApiClient $client, string $query = self::SCREEN, string $name = 'a.png'): ApiResponse
+    {
+        $body = "--line\r\nContent-Disposition: form-data; name=\"image\"; filename=\"$name\"\r\nContent-Type: image/png\r\n\r\n".self::png()."\r\n--line--\r\n";
+        return $client->request('POST', "/api/pageImages$query", [], self::ENV, ['Origin: '.ApiClient::base(), 'Content-Type: multipart/form-data; boundary=line'], $body);
     }
 
     private function editor(string $auth = '001000', string $grade = self::EDITOR): ApiClient
@@ -527,8 +564,8 @@ class PagePublishTest extends ApiTestCase
         foreach (['', 'file', 'PUBLISH', '1'] as $mode) {
             foreach (['GET', 'POST', 'PUT', 'DELETE'] as $method) $this->assertSame(404, self::call($admin, $method, 'pagePublishes', [], self::SCREEN, ['PAGE_EDITOR' => $mode])->status, "$mode $method");
         }
-        // 고객사 단계에 없는 것: 사이트 공통 모양, 이미지 올리기, 그 밖의 빌더 주소
-        foreach (['siteDrafts', 'pageImages'] as $api) $this->assertSame(404, self::call($admin, 'GET', $api)->status, $api);
+        // 고객사 단계에 없는 것: 사이트 공통 모양, 그 밖의 빌더 주소
+        $this->assertSame(404, self::call($admin, 'GET', 'siteDrafts')->status);
         $this->assertSame(404, self::call($admin, 'DELETE', 'pagePublishes')->status);
         $this->assertSame(404, $admin->request('GET', '/api/pagePublishes/1'.self::SCREEN, [], self::ENV)->status);
     }
@@ -573,7 +610,9 @@ class PagePublishTest extends ApiTestCase
             '순서' => ['widgets' => [$button, $text]], '지우기' => ['widgets' => [$text]], '더하기' => $with($text, [['id' => 'new0001', 'component' => 'block.text', 'settings' => ['title' => 'x']]]),
             '블록 바꾸기' => $with(['component' => 'block.public-list'] + $text), '숨기기' => $with($text + ['hide' => ['base']]), '폭' => $with($text + ['colspan' => 6]),
             '블록 access' => $with($text + ['access' => 'public']), '화면 access' => ['access' => 'public'], 'public' => ['public' => ['fields' => ['password']]],
-            '링크' => ['widgets' => [$text, array_replace_recursive($button, ['settings' => ['url' => 'https://evil.example']])]],
+            '스크립트 링크' => ['widgets' => [$text, array_replace_recursive($button, ['settings' => ['url' => 'javascript:alert(1)']])]],
+            '빈 링크' => ['widgets' => [$text, array_replace_recursive($button, ['settings' => ['url' => '']])]],
+            'lock' => $with($text + ['lock' => true]), 'lock 아님' => $with($text + ['lock' => false]),
             '틀린 값' => $with(array_replace_recursive($text, ['settings' => ['level' => 'h9']])),
         ];
         foreach (['resource' => 'users', 'bind' => ['title' => 'name'], 'access' => 'public', 'public' => true, 'api' => 'users', 'nothing' => 1] as $key => $value) {
@@ -628,13 +667,14 @@ class PagePublishTest extends ApiTestCase
         $title = ['title' => ['value' => '게시제목', 'base' => '파일제목']];
         self::insert(json_encode(['widgets' => [
             'text001' => $title + ['level' => ['value' => 'h9'], 'resource' => ['value' => 'users'], 'nothing' => ['value' => 1], 'html' => ['value' => ['x']]],
-            'butt001' => ['url' => ['value' => 'https://evil.example'], 'text' => ['value' => ['x']]], 'gone001' => $title,
+            'butt001' => ['url' => ['value' => 'javascript:evil()'], 'text' => ['value' => ['x']], 'new_tab' => ['value' => 'x']], 'gone001' => $title,
         ]]));
         $this->assertShows('게시제목');
         $page = self::page()->body;
         $this->assertStringContainsString('파일글', $page);
         $this->assertStringContainsString('파일버튼', $page);
-        $this->assertStringNotContainsString('evil.example', $page);
+        $this->assertStringNotContainsString('evil()', $page);
+        $this->assertMatchesRegularExpression('~href="[^"]*/about"~', $page);
         foreach (['{', '1', '{"widgets":1}', '{"widgets":{"text001":{"title":"x"}}}'] as $doc) {
             self::insert($doc);
             $this->assertShows('파일제목');
@@ -642,6 +682,123 @@ class PagePublishTest extends ApiTestCase
         // 개발자가 넣은 표의 HTML 도 걸러서 그린다
         self::insert(json_encode(['widgets' => ['text001' => ['html' => ['value' => '<p>글<img src=x onerror=hack()></p>']]]]));
         $this->assertStringNotContainsString('hack()', self::page()->body);
+    }
+
+    /* 이미지·링크·카드 (빌더-300) */
+
+    /** 올리고 넣어 게시하면 로그인하지 않은 방문자에게 이미지까지 보인다. 파일로 옮기는 과정은 없다 */
+    public function testImagesLinksAndCards(): void
+    {
+        self::addImageBlocks();
+        $editor = $this->editor();
+        $image = $this->ok(self::upload($editor), 201);
+        $cards = [['title' => '고객카드 <b>', 'text' => "줄1\n<script>evil()</script>", 'image' => $image['url'], 'alt' => '', 'url' => '/about'], ['title' => '둘째카드']];
+        $change = [1 => ['url' => 'https://customer.example/a?b=1&c="', 'new_tab' => true], 2 => ['src' => $image['url'], 'alt' => '고객그림', 'link' => '/home', 'width' => $image['width'], 'height' => $image['height']], 3 => ['items' => $cards]];
+        $draft = $this->ok(self::call($editor, 'PUT', 'pageDrafts', self::change($this->open($editor), $change)));
+        $this->ok(self::call($editor, 'POST', 'pagePublishes', self::publishBody($draft)), 201);
+
+        $page = self::page();
+        $this->assertSame(200, $page->status);
+        $this->assertStringNotContainsString('A PHP Error', $page->body);
+        $this->assertSame(2, substr_count($page->body, 'src="'.ApiClient::base().$image['url'].'"'));
+        foreach (['href="https://customer.example/a?b=1&amp;c=&quot;"', 'alt="고객그림"', '고객카드 &lt;b&gt;', '둘째카드'] as $part) $this->assertStringContainsString($part, $page->body);
+        $this->assertStringNotContainsString('<script>evil()', $page->body);
+        $this->assertStringNotContainsString('파일카드', $page->body);
+        $file = (new ApiClient())->request('GET', $image['url']);
+        $this->assertSame([200, 1], [$file->status, count(preg_grep('#^Content-Type: image/png#i', $file->headers))]);
+
+        // 카드를 모두 빼면 카드가 없는 화면이고, 되돌리면 다시 나온다
+        $empty = $this->ok(self::call($editor, 'PUT', 'pageDrafts', self::change($this->open($editor), [3 => ['items' => []]])));
+        $this->ok(self::call($editor, 'POST', 'pagePublishes', self::publishBody($empty)), 201);
+        $this->assertStringNotContainsString('둘째카드', self::page()->body);
+    }
+
+    public function testWrongAddressesAndCardsAreRefused(): void
+    {
+        self::addImageBlocks();
+        $editor = $this->editor();
+        $opened = $this->open($editor);
+        $item = ['title' => '카드'];
+        $script = 'javascript:evil()';
+        foreach ([
+            'widgets[2].settings.src' => [2 => ['src' => $script]], 'widgets[2].settings.link' => [2 => ['link' => $script]], 'widgets[2].settings.src ' => [2 => ['src' => '']],
+            'widgets[3].settings.items[0].url' => [3 => ['items' => [$item + ['url' => $script]]]], 'widgets[3].settings.items[1].image' => [3 => ['items' => [$item, $item + ['image' => 'data:image/svg+xml,x', 'alt' => '']]]],
+            'widgets[3].settings.items[0].onclick' => [3 => ['items' => [$item + ['onclick' => 'x']]]], 'widgets[3].settings.items[0].title' => [3 => ['items' => [['title' => ['x']]]]],
+            'widgets[3].settings.resource' => [3 => ['resource' => 'users']], 'widgets[3].settings.limit' => [3 => ['limit' => 3]],
+        ] as $path => $change) {
+            $response = self::call($editor, 'PUT', 'pageDrafts', self::change($opened, $change));
+            $this->assertSame([422, trim($path)], [$response->status, $response->json['errors'][0]['param'] ?? ''], $path.$response->body);
+        }
+        $this->assertSame([0, 0], self::counts());
+
+        // 표에 바로 넣은 틀린 값은 그리지 않고 화면은 열린다
+        foreach ([[['title' => 'x', 'url' => $script]], [['title' => 'x', 'image' => $script, 'alt' => '']], ['x'], 'x', [[['title' => 'x']]], [['title' => null]]] as $items) {
+            self::insert(json_encode(['widgets' => ['card001' => ['items' => ['value' => $items]], 'imag001' => ['src' => ['value' => $script], 'link' => ['value' => [$script]], 'width' => ['value' => 'x']]]]));
+            $page = self::page();
+            $this->assertSame(200, $page->status);
+            foreach (['A PHP Error', 'evil()'] as $wrong) $this->assertStringNotContainsString($wrong, $page->body);
+            foreach (['파일카드', '파일그림'] as $right) $this->assertStringContainsString($right, $page->body);
+        }
+    }
+
+    /** 이미지 API 도 화면을 고칠 수 있는 사람에게만 열리고, 관리자는 자기가 올린 것만 본다 */
+    public function testImagesOfOthersAreHidden(): void
+    {
+        $admin = $this->systemAdmin();
+        $editor = $this->editor();
+        $closed = '?class=pubdemo&method=closed';
+        $this->ok(self::upload($admin, $closed, 'admin.png'), 201);
+        $this->ok(self::upload($editor, self::SCREEN, 'editor.png'), 201);
+        $names = function (ApiClient $client): array { return array_column($this->ok(self::call($client, 'GET', 'pageImages'))['images'], 'name'); };
+        $this->assertSame([['editor.png'], ['editor.png', 'admin.png']], [$names($editor), $names($admin)]);
+        $this->assertSame([], $names($this->login(self::makeUser(self::EDITOR)[0])), '같은 등급의 다른 사람');
+
+        $count = TestDb::value('SELECT COUNT(*) FROM tbl_file');
+        foreach ([$closed, '?class=pubdemo&method=gone', '?class=nothing&method=index', '?class=pubdemo'] as $query) {
+            $this->assertSame([404, 404], [self::call($editor, 'GET', 'pageImages', [], $query)->status, self::upload($editor, $query)->status], $query);
+        }
+        foreach (['비로그인' => new ApiClient(), '회원' => $this->login(self::makeUser('USR010')[0]), '메뉴 권한 없는 관리자' => $this->login(self::makeUser('USR002')[0])] as $name => $client) {
+            $this->assertSame([404, 404], [self::call($client, 'GET', 'pageImages')->status, self::upload($client)->status], $name);
+        }
+        $this->assertSame($count, TestDb::value('SELECT COUNT(*) FROM tbl_file'));
+    }
+
+    /** 게시한 뒤에 잠그면 파일 값이 나오고, 저장·게시·되돌리기로도 바뀌지 않는다. lock 을 빼면 게시한 값이 다시 나온다 */
+    public function testLockedBlock(): void
+    {
+        $editor = $this->editor();
+        $first = $this->publish($editor, ['title' => '게시제목']);
+        $before = $this->save($editor, ['title' => '잠그기 전 초안']);
+        $lock = function (bool $isOn): void {
+            self::deployWidgets(function (array $widgets) use ($isOn): array {
+                unset($widgets[0]['lock']);
+                if($isOn) $widgets[0]['lock'] = true;
+                return $widgets;
+            });
+        };
+        $lock(true);
+        $this->assertShows('파일제목');
+        $opened = $this->open($editor);
+        $this->assertSame([['text001' => 'lock'], '파일제목', true], [$opened['closed'], $opened['screen']['widgets'][0]['settings']['title'], $opened['screen']['widgets'][0]['lock']]);
+        $this->assertSame([['text001', 'title', 'closed', '잠그기 전 초안']], array_map(function (array $item): array { return [$item['id'], $item['name'], $item['type'], $item['value']]; }, $opened['drift']));
+        $this->assertStringNotContainsString('잠그기 전 초안', self::page('/pubdemo?draft='.$opened['draft_id'], self::ENV, $editor)->body);
+
+        $screen = $opened['screen'];
+        unset($screen['widgets'][0]['lock']);
+        foreach ([self::body($opened, ['title' => '고침']), self::body($opened, [], $screen), self::body(['screen' => $screen] + $opened, ['title' => '고침'])] as $body) {
+            $response = self::call($editor, 'PUT', 'pageDrafts', $body);
+            $this->assertSame([422, 'widgets[0]'], [$response->status, $response->json['errors'][0]['param']], $response->body);
+        }
+        $this->assertSame($before['row_version'], $this->open($editor)['row_version']);
+
+        $draft = $this->ok(self::call($editor, 'PUT', 'pageDrafts', self::change($opened, [1 => ['text' => '다른버튼']])));
+        $second = $this->ok(self::call($editor, 'POST', 'pagePublishes', self::publishBody($draft)), 201);
+        $this->assertShows('파일제목');
+        $this->assertStringContainsString('다른버튼', self::page()->body);
+        $this->ok(self::call($editor, 'PUT', 'pagePublishes', ['publish_id' => $first['published_id'], 'published_id' => $second['published_id']]), 201);
+        $this->assertShows('파일제목');
+        $lock(false);
+        $this->assertShows('게시제목');
     }
 
     /** 개발자 단계의 초안(운영으로 옮긴 DB)은 이어 쓰거나 게시하지 못하고, 버리면 시작할 수 있다 */
@@ -734,8 +891,13 @@ class PagePublishTest extends ApiTestCase
         foreach (['apply', 'download', 'up', 'remove', 'duplicate'] as $name) $this->assertStringNotContainsString("data-editor=\"$name\"", $page->body);
         $this->assertSame(1, preg_match('~"blocks":(\{.*?\}),"fields"~s', $page->body, $m));
         $blocks = json_decode($m[1], true);
-        $this->assertSame(['text', 'style', 'align'], array_keys($blocks['block.button']['props']));
+        $this->assertSame(['text', 'url', 'style', 'align', 'new_tab'], array_keys($blocks['block.button']['props']));
+        $this->assertSame(['items', 'card', 'columns', 'level', 'ratio'], array_keys($blocks['block.repeat']['props']));
         $this->assertSame([], array_filter(array_column($blocks, 'sample')));
-        $this->assertStringContainsString('"choices":{"pages":[],"resources":{}}', $page->body);
+        // 고를 페이지는 방문자가 여는 것만. 자료의 이름은 보내지 않는다
+        $this->assertSame(1, preg_match('~"choices":\{"pages":(\[.*?\]),"resources":\{\}\}~s', $page->body, $m));
+        $paths = array_column(json_decode($m[1], true), 'path');
+        $this->assertContains('/about', $paths);
+        $this->assertNotContains('/pubdemo/closed', $paths);
     }
 }

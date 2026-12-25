@@ -31,6 +31,15 @@ trait PageEditorApiTrait
         if($this->flag !== self::PLATFORM) show_404();
     }
 
+    /** 이 요청이 가리키는 화면의 메서드 설정(파일 값). 설정이나 컨트롤러가 없거나 이 사람이 고칠 수 없는 등급의 화면이면 null */
+    protected function findScreenConfig(): ?array
+    {
+        $class = $this->requestedName('class');
+        $config = ($this->config->item('route_config') ?: [])[$class]['methods'][$this->requestedName('method')] ?? null;
+        $controllers = array_map(function ($file) { return strtolower(basename($file, '.php')); }, glob(APPPATH.'controllers/'.self::PLATFORM.'/[!.]*.php') ?: []);
+        return is_array($config) && in_array(strtolower($class), $controllers, true) && $this->canEditScreen($config) ? $config : null;
+    }
+
     /** 주소의 이름 하나. 설정의 이름 모양이 아니면 '' */
     private function requestedName(string $key, string $default = ''): string
     {

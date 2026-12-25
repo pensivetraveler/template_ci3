@@ -289,8 +289,9 @@ v6 의 "개발자 화면은 파일(git), 고객사가 고친 것은 DB 에 따�
 - **자리**: `BuilderCommonTrait::loadConfigs()` 끝의 `Resource_loader::applyOverrides()`. 플랫폼 전체를 요청마다 덮는 프로젝트의 자리이고, 게시한 값과는 따로다. 컨트롤러의 `resourceOverrideProvider()` 가 `Resource_override_provider`(메서드 하나)를 돌려주면 켜진다. 기본은 `null`.
 - **모양**: `overrides($flag)` 는 `[클래스 => [메서드 => [widget id => [settings 키 => 값]]]]`. 요청마다 한 번 부른다. 예: `['dashboard' => ['view' => ['r4m8t2q' => ['title' => '새 글', 'limit' => 10]]]]`.
 - **찾기**: 메서드 설정에 `widgets` 를 적은 화면만 된다. 메서드는 `index` 가 아니라 `methods` 의 이름으로 적는다. 위치 id(`list-1`)는 순서가 바뀌면 다른 블록을 가리키므로, 덮을 블록에는 파일에 `id` 를 적어 둔다.
-- **바꿀 수 있는 키**: 컴포넌트 props 에 `overridable` 로 적힌 것만 — `title`·`label`·`layout`(모달 버튼)·`limit`·`paging`·`isRowNumber`·`display`·`interval`, 정적 블록의 글과 모양(`html`·`text`·`alt`·`level`·`align`·`style`·`card`·`columns`·`ratio`). 구조 값과 다른 설정을 가리키는 값(`resource`·`api`·`method`·`config` 등)은 `overridable` 을 적어도 막힌다. 위젯 추가·삭제·순서와 `colspan` 은 다루지 않는다.
-- **검사**: 값은 props schema 를 통과해야 한다. 막힌 키·틀린 값은 **그 키만** 버리고, 값 하나씩은 맞아도 합쳤을 때 블록이 틀리게 되면(링크가 있는 이미지의 빈 설명) 그 블록에 덮을 것을 모두 버린다. 없는 화면·widget id 는 통째로 무시한다. 모두 error 로그(`Resource override skipped - …`)를 남기고 파일 값으로 그린다.
+- **바꿀 수 있는 키**: 컴포넌트 props 에 `overridable` 로 적힌 것만 — `title`·`label`·`layout`(모달 버튼)·`limit`·`paging`·`isRowNumber`·`display`·`interval`, 정적 블록의 글과 모양(`html`·`text`·`alt`·`level`·`align`·`style`·`card`·`columns`·`ratio`), 이미지와 링크(`src`·`width`·`height`·`url`·`link`·`new_tab`), 직접 적은 카드(`items`, 목록 전체가 값 하나). 구조 값과 다른 설정을 가리키는 값(`resource`·`api`·`method`·`config` 등)은 `overridable` 을 적어도 막힌다. 이름이 `ref` 로 끝나는 검사 가운데 `url_ref`(주소의 모양)만 예외다. 목록은 항목의 모든 칸이 단순 값일 때만 열린다. 위젯 추가·삭제·순서와 `colspan` 은 다루지 않는다.
+- **잠금**: 블록에 `lock: true` 를 적으면 그 블록에는 아무것도 덮지 않는다. 덮을 값은 지우지 않으므로 `lock` 을 빼면 다시 덮인다.
+- **검사**: 값은 props schema 를 통과해야 한다. 꼭 있어야 하는 주소(버튼 `url`, 이미지 `src`)는 파일과 달리 빈 글자도 틀린 값이다(블록이 사라진다). 막힌 키·틀린 값은 **그 키만** 버리고, 값 하나씩은 맞아도 합쳤을 때 블록이 틀리게 되면(링크가 있는 이미지의 빈 설명) 그 블록에 덮을 것을 모두 버린다. 없는 화면·widget id 는 통째로 무시한다. 모두 error 로그(`Resource override skipped - …`)를 남기고 파일 값으로 그린다.
 - `resource_check`·`resource_dump`·`resource_export`·형식 변환 명령은 파일 값만 본다.
 - 파일 원본과 부딪히면 덮은 값이 이긴다. 되돌리기는 옛 게시를 새 행으로 더한다([v6-visual-builder.md](v6-visual-builder.md) 3-4·3-6).
 

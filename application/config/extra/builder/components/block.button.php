@@ -9,10 +9,10 @@ return [
     'kind' => 'static',
     'props' => [
         'text' => ['type' => 'lang', 'required' => true, 'overridable' => true],
-        'url' => ['type' => 'string', 'url_ref' => 'link', 'required' => true, 'description' => 'http(s), mailto:, tel:, a path of this site starting with /, or #id.'],
+        'url' => ['type' => 'string', 'url_ref' => 'link', 'required' => true, 'overridable' => true, 'description' => 'http(s), mailto:, tel:, a path of this site starting with /, or #id.'],
         'style' => ['type' => 'string', 'enum' => ['primary', 'outline-primary', 'label-primary'], 'default' => 'primary', 'overridable' => true, 'description' => 'Filled, outlined or soft. All follow the primary token.'],
         'align' => ['type' => 'string', 'enum' => ['start', 'center', 'end'], 'default' => 'start', 'overridable' => true],
-        'new_tab' => ['type' => 'bool', 'default' => false],
+        'new_tab' => ['type' => 'bool', 'default' => false, 'overridable' => true],
     ],
     'render' => ['path' => 'block', 'view' => 'block_button'],
     'controls' => [

@@ -12,6 +12,7 @@ const TEXT = new Proxy({ groups: { content: '내용' }, advanced: '고급' }, { 
 const BLOCKS = {
     'block.text': { title: '글', props: { align: { type: 'string', enum: ['start', 'end'] }, title: { type: 'lang' } }, labels: {}, controls: { groups: { content: ['title', 'src'], link: ['url'] } } },
     'block.data': { title: '자료', props: {}, labels: {}, controls: null },
+    'block.repeat': { title: '카드', props: { items: { type: 'list', items: { type: 'object', props: { title: { type: 'lang', required: true } } } }, columns: { type: 'int', enum: [1, 2] } }, labels: {}, controls: { groups: { content: ['items'], style: ['columns'] } } },
 };
 const SCREEN = { seo: {}, sections: [], widgets: [{ id: 'a', component: 'block.text', settings: { title: '글' } }, { id: 'b', component: 'block.data', settings: { resource: 'x' } }] };
 
@@ -39,6 +40,37 @@ test('바꿀 수 있는 칸만 보인다. 자리와 화면 정보의 칸은 없�
         panel.show(selection);
         assert.equal(panel.fields.length, 0, selection.type);
     }
+});
+
+test('고칠 수 없는 블록은 까닭만 보이고, 자료로 채우는 카드는 모양만 고친다', async () => {
+    const widgets = ['lock', 'no_id', 'ok', 'data'].map((id) => ({ id, component: 'block.repeat', settings: id === 'data' ? { resource: 'articles' } : { items: [{ title: '카드' }] } }));
+    const { draft } = await open({ screen: { ...SCREEN, widgets }, closed: { lock: 'lock', no_id: 'no_id' } });
+    const root = Object.assign(new Node('div'), { isRoot: true });
+    const panel = new Panel({ root, title: new Node('h2'), draft, fields: { seo: {}, section: {} }, text: TEXT, getName: () => '블록', announce() {} });
+    const show = (id) => {
+        panel.show({ type: 'widget', id });
+        return [plain(panel.fields.map((field) => field.name)), root.children[0].textContent];
+    };
+    assert.deepEqual(show('lock'), [[], '<closed_lock>']);
+    assert.deepEqual(show('no_id'), [[], '<closed_no_id>']);
+    assert.deepEqual(show('ok')[0], ['items', 'columns']);
+    assert.deepEqual(show('data'), [['columns'], '<cards_from_data>']);
+    assert.equal(panel.explain({ message: 'required key is missing' }, { schema: { url_ref: 'link' } }), '<error_empty>');
+    assert.equal(panel.explain({ message: 'x' }, { schema: { url_ref: 'link' } }), '<error_link>');
+});
+
+test('좁은 창에서는 목록을 누르면 내용으로 간다', () => {
+    const root = new Node('ul');
+    const seen = [];
+    const tree = new Tree({ root, draft: {}, text: TEXT, announce() {}, onSelect: () => seen.push('select'), onEnter: () => seen.push('enter') });
+    tree.focus = () => {};
+    const target = { closest: () => ({ dataset: { type: 'widget', id: 'a' } }) };
+    root.fire('click', { target });
+    document.isNarrow = true;
+    root.fire('click', { target });
+    root.fire('click', { target: { closest: () => null } });
+    document.isNarrow = false;
+    assert.deepEqual(seen, ['select', 'select', 'enter']);
 });
 
 test('블록을 옮기거나 지우는 키를 눌러도 바뀌지 않는다', async () => {
@@ -174,4 +206,19 @@ test('값마다 고를 수 있는 것만 버튼으로 보이고, 고르면 다�
     assert.equal(list.children.length, 0);
     assert.match(status.textContent, /<drift_done>/);
     assert.equal(document.activeElement, nodes['dialog-buttons'].children[0]);
+});
+
+test('카드 목록은 카드마다 칸 이름과 값으로 보인다', async () => {
+    const widget = { id: 'c', component: 'block.repeat', settings: { items: [] } };
+    const value = [{ title: '하나', text: '' }, { title: '<b>둘</b>', new_tab: true }];
+    const { draft } = await open({ screen: { ...SCREEN, widgets: [widget] }, drift: [{ id: 'c', name: 'items', type: 'closed', value, base: null, file: [], message: '' }] });
+    let list;
+    const labels = { items: { label: '카드', props: { title: { label: '카드 제목' }, text: { label: '설명' } } } };
+    const { drift } = makeActions({
+        draft, info: { blocks: { 'block.repeat': { ...BLOCKS['block.repeat'], labels } } }, text: TEXT, get: () => new Node('div'), fill: (key) => key, getName: () => '카드 목록', goToField() {},
+        ask: (name, actions, { nodes }) => { [, list] = nodes; }, makeButton: (name, run) => Object.assign(new Node('button'), { textContent: name, run }),
+    });
+    drift();
+    const cells = list.children[0].all.filter((node) => node.tag === 'dd').map((node) => node.textContent);
+    assert.deepEqual(plain(cells), ['1. 카드 제목: 하나\n설명: <drift_blank>\n\n2. 카드 제목: <b>둘</b>\nnew_tab: <drift_on>', '<drift_blank>']);
 });

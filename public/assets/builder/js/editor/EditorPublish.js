@@ -20,6 +20,8 @@ class EditorPublishDraft extends EditorDraft {
         this.info.published_dt = data.published_dt ?? null;
         // 원본이 바뀌어 고를 값 [{id, name, type, value, base, file, message}] (서버의 Page_publish::findDrift)
         this.info.drift = data.drift ?? [];
+        // 고칠 수 없는 블록과 까닭 {블록 id: 'lock'|'no_id'} (Page_publish::findClosed)
+        this.info.closed = data.closed ?? {};
     }
 
     makeBody(sent) {
@@ -80,6 +82,14 @@ class EditorPublishDraft extends EditorDraft {
 
 /** 고르기만 한다. 블록을 옮기거나 넣고 지우는 버튼이 화면에 없다 */
 class EditorPublishTree extends EditorTree {
+    /** 좁은 창은 한 번에 한 칸만 보이므로 누르면 바로 내용으로 간다. 화살표로 고르는 동안에는 목록에 머문다 */
+    constructor(options) {
+        super(options);
+        options.root.addEventListener('click', (event) => {
+            if(event.target.closest('[role="treeitem"]') && matchMedia('(max-width: 991.98px)').matches) this.onEnter();
+        });
+    }
+
     addTools() {}
     showTools() {}
     move() {}
@@ -91,12 +101,22 @@ class EditorPublishPanel extends EditorPanel {
     /** 바꿀 수 있는 칸(정의의 props)만. 나머지는 보여도 할 수 있는 일이 없다 */
     makeWidget(id) {
         const { draft, text } = this;
-        const { props = {}, controls } = draft.blocks[draft.widget(id).component] ?? {};
-        const names = Object.keys(props);
+        const closed = draft.info.closed[id];
+        if(closed) return [this.make('p', 'form-text', text[`closed_${closed}`])];
+        const { component, settings } = draft.widget(id);
+        const { props = {}, controls } = draft.blocks[component] ?? {};
+        // 자료의 행으로 채우는 카드에 직접 적은 카드를 더하면 저장되지 않는다
+        const isFromData = props.items !== undefined && settings?.resource !== undefined;
+        const names = Object.keys(props).filter((name) => !(isFromData && name === 'items'));
         const groups = Object.entries(controls?.groups ?? {}).map(([group, list]) => [group, list.filter((name) => names.includes(name))]);
         const placed = groups.flatMap(([, list]) => list);
         groups.push(['advanced', names.filter((name) => !placed.includes(name))]);
-        return groups.filter(([, list]) => list.length).map(([group, list]) => this.makePart(text.groups[group] ?? group, list.map((name) => this.makeSetting(id, name)), group === 'advanced'));
+        const parts = groups.filter(([, list]) => list.length).map(([group, list]) => this.makePart(text.groups[group] ?? group, list.map((name) => this.makeSetting(id, name)), group === 'advanced'));
+        return isFromData ? [this.make('p', 'form-text', text.cards_from_data), ...parts] : parts;
+    }
+
+    explain(problem, field) {
+        return problem.message === 'required key is missing' ? this.text.error_empty : super.explain(problem, field);
     }
 
     makeScreen() {
@@ -207,12 +227,15 @@ function makePublishActions({ draft, info, text, fill, get, ask, request, showNo
         return block?.labels?.[name] ?? {};
     };
 
-    /** 값을 읽을 수 있는 글로. 본문은 꾸밈을 뺀 글만 보인다 */
-    function describe(value, { options }, isHtml) {
+    /** 값을 읽을 수 있는 글로. 본문은 꾸밈을 뺀 글만, 카드 목록은 카드마다 칸 이름과 값을 줄로 보인다 */
+    function describe(value, { options, props }, isHtml) {
         if(value === null) return text.drift_unset;
-        if(value === '') return text.drift_blank;
+        if(value === '' || value.length === 0) return text.drift_blank;
         if(typeof value === 'boolean') return text[value ? 'drift_on' : 'drift_off'];
-        if(typeof value === 'object') return JSON.stringify(value);
+        if(Array.isArray(value)) {
+            const line = ([name, content]) => `${props?.[name]?.label ?? name}: ${describe(content, props?.[name] ?? {})}`;
+            return value.map((item, index) => `${index + 1}. ${Object.entries(item).map(line).join('\n')}`).join('\n\n');
+        }
         return isHtml ? new DOMParser().parseFromString(value, 'text/html').body.textContent : options?.[value] ?? String(value);
     }
 

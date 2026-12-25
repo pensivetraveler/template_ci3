@@ -105,12 +105,38 @@ class ResourceOverrideTest extends TestCase
         foreach ($issues as $issue) $this->assertStringContainsString('no such widget', $issue);
     }
 
+    /** lock 을 적은 블록은 어떤 공급자의 값도 덮지 않는다 */
+    public function testLockedBlockKeepsTheFile(): void
+    {
+        $checker = new Resource_checker(null, null, 'web');
+        foreach ([true, 1, 'yes'] as $lock) {
+            $widget = ['id' => 'b000001', 'component' => 'block.button', 'lock' => $lock, 'settings' => ['text' => '파일', 'url' => '/a']];
+            $this->assertSame([$widget, ['text' => 'this block is locked', 'nothing' => 'this block is locked'], []], Resource_loader::overrideWidget($widget, ['text' => '덮음', 'nothing' => 1], $checker));
+        }
+        $this->assertSame('덮음', Resource_loader::overrideWidget(['lock' => false] + $widget, ['text' => '덮음'], $checker)[0]['settings']['text']);
+    }
+
+    /** 단순 값으로 된 목록과 주소의 모양 검사(url_ref)만 있는 칸은 연다 */
+    public function testListsOfPlainValuesAndAddresses(): void
+    {
+        $list = function (array $prop, array $item = [], array $more = []): array { return $more + ['type' => 'list', 'overridable' => true, 'items' => $item + ['type' => 'object', 'props' => ['title' => ['type' => 'lang']] + ($prop ? ['x' => $prop] : [])]]; };
+        $checker = new Resource_checker([], []);
+        foreach ([$list([]), $list(['type' => 'string', 'url_ref' => 'link']), $list(['type' => 'bool']), ['type' => 'string', 'url_ref' => 'image', 'overridable' => true]] as $prop) $this->assertTrue($checker->isOverridable($prop), json_encode($prop));
+        $props = [
+            'overridable 없음' => array_diff_key($list([]), ['overridable' => 1]), '목록이 구조 값' => $list([], [], ['structure' => true]), '목록이 참조' => $list([], [], ['widget_ref' => 'x']),
+            '항목이 정의 이름' => ['items' => 'breakpoint'] + $list([]), '항목이 글' => $list([], ['type' => 'string']), '항목이 다른 정의' => $list([], ['ref' => 'x']), '항목이 물려받음' => $list([], ['extends' => 'x']),
+            '항목이 구조 값' => $list([], ['structure' => true]), '항목의 칸을 모름' => $list([], ['props' => []]), '항목이 아무 키나 받음' => $list([], ['values' => ['type' => 'string']]),
+        ];
+        foreach ([['type' => 'string', 'structure' => true], ['type' => 'string', 'ref' => 'x'], ['type' => 'string', 'route_ref' => true], ['type' => 'string', 'new_ref' => 'x'], ['type' => 'string', 'url_ref' => 'link', 'page_ref' => 'x'], ['type' => 'object'], ['type' => 'list'], ['ref' => 'public_field']] as $i => $prop) $props["칸 $i"] = $list($prop);
+        foreach ($props as $name => $prop) $this->assertFalse($checker->isOverridable($prop), $name);
+    }
+
     /** overridable 을 잘못 적어도 구조 값·참조·묶음 값은 막힌다. 템플릿 정의에는 그런 것이 없다 */
     public function testStructureAndReferencesAreNeverOverridable(): void
     {
         $props = [];
         foreach ([['type' => 'string', 'structure' => true], ['type' => 'string', 'ref' => 'x'], ['type' => 'string', 'route_ref' => true],
-            ['type' => 'string', 'config_ref' => ['form']], ['type' => 'string', 'widget_ref' => 'block.list'], ['type' => 'object'], ['type' => 'mixed']] as $i => $prop) {
+            ['type' => 'string', 'config_ref' => ['form']], ['type' => 'string', 'widget_ref' => 'block.list'], ['type' => 'string', 'some_new_ref' => 'x'], ['type' => 'string', 'url_ref' => 'link', 'ref' => 'x'], ['type' => 'object'], ['type' => 'mixed']] as $i => $prop) {
             $props["p{$i}"] = $prop + ['overridable' => true];
         }
         $checker = new Resource_checker(['block.x' => ['name' => 'block.x', 'props' => $props + ['ok' => ['type' => 'string', 'overridable' => true]]]], []);

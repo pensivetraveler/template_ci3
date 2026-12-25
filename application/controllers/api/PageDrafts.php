@@ -57,9 +57,8 @@ class PageDrafts extends Common
      */
     protected function getScreenConfig(array $key): array
     {
-        $config = ($this->config->item('route_config') ?: [])[$key['class']]['methods'][$key['method']] ?? null;
-        $controllers = array_map(function ($file) { return strtolower(basename($file, '.php')); }, glob(APPPATH.'controllers/'.self::PLATFORM.'/[!.]*.php') ?: []);
-        if(!is_array($config) || !in_array(strtolower($key['class']), $controllers, true) || !$this->canEditScreen($config)) show_404();
+        $config = $this->findScreenConfig();
+        if($config === null) show_404();
         if(!is_array($config['widgets'] ?? null)) $this->refuse([['path' => 'widgets', 'message' => 'this screen has no widgets - it cannot be edited']], 'no_widgets');
         return $config;
     }
@@ -127,11 +126,11 @@ class PageDrafts extends Common
 
         $checker = new Resource_checker(null, null, self::PLATFORM);
         if($body['choice'] !== null) {
-            [$overrides, $errors] = Page_publish::resolve($file, $previous, $body['choice'], $checker, $this->positionIds($key));
+            [$overrides, $errors] = Page_publish::resolve($file, $previous, $body['choice'], $checker, $this->getPositionIds($key));
         }else{
             $errors = Page_draft::refuse($body['screen']);
             if(count($errors)) $this->refuse($errors);
-            [$overrides, $errors] = Page_publish::fromScreen($file, Page_draft::clean($body['screen']), $previous, $checker, $this->positionIds($key));
+            [$overrides, $errors] = Page_publish::fromScreen($file, Page_draft::clean($body['screen']), $previous, $checker, $this->getPositionIds($key));
         }
         if(count($errors)) $this->refuse($errors);
 
@@ -148,8 +147,8 @@ class PageDrafts extends Common
         $this->sendDraft($key, $config, $this->Model->findScreen(...array_values($key)), DATA_EDITED);
     }
 
-    /** 이 화면에서 파일에 id 가 없어 순서로 붙은 id 들 */
-    private function positionIds(array $key): array
+    /** 파일에 id 가 없어 순서로 붙인 id */
+    private function getPositionIds(array $key): array
     {
         return $this->resourceLoader->positionIds["{$key['class']}/{$key['method']}"] ?? [];
     }
@@ -326,7 +325,7 @@ class PageDrafts extends Common
 
     /**
      * 고객사 단계의 답. 화면은 지금 파일에서 다시 만들므로 base_hash 는 언제나 지금 파일의 것이다.
-     * 개발자 단계의 초안이 남아 있으면 is_other_stage 이고, 버려야 고칠 수 있다
+     * 개발자 단계의 초안이 남아 있으면 is_other_stage 이고, 버려야 고칠 수 있다. closed 는 고칠 수 없는 블록과 까닭이다
      */
     private function sendOverrides(array $key, array $config, ?object $row, int $code): void
     {
@@ -347,8 +346,9 @@ class PageDrafts extends Common
             'saved_dt' => $row ? ($row->updated_dt ?? $row->created_dt) : null,
             'published_id' => $latest ? (int)$latest->publish_id : 0,
             'published_dt' => $latest->created_dt ?? null,
+            'closed' => (object)Page_publish::findClosed($file, $this->getPositionIds($key)),
             'screen' => Page_draft::keepObjects($screen),
-            'drift' => Page_publish::findDrift($file, $overrides, $checker, $this->positionIds($key)),
+            'drift' => Page_publish::findDrift($file, $overrides, $checker, $this->getPositionIds($key)),
             'warnings' => [],
         ]]);
     }

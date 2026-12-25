@@ -89,7 +89,7 @@ v4 컴포넌트화([componentization-review.md](componentization-review.md) 방�
 | `required`·`not_empty` | 키가 꼭 있어야 함 / 비면 안 됨(route `methods`) |
 | `generated` | `true` = 자동 생성 키. 설정에 쓰면 경고 |
 | 참조 검사 | `same_config`(같은 설정의 칸 이름), `config_ref`(`{kind}_{값}_config` 가 있어야 함), `method_ref`(route methods), `route_ref`(route_config 키), `route_method_ref`(메뉴 method), `component_ref`(등록된 컴포넌트), `token_ref`(그 묶음의 스타일 토큰 이름, 7-14), `url_ref`(`link`·`image` 로 쓸 수 있는 주소, 7-15), `max_depth`(메뉴 깊이) |
-| `overridable` | `true` = 덮어쓰기 층이 바꿀 수 있는 블록 prop([resources.md](resources.md) 8장). 적지 않으면 막힌다. 표시 방식만 바꾸는 단순 값에만 적고, 권한·데이터 출처를 바꾸는 값(구조 값, `ref`·`*_ref`, `checkOwner`·`key` 등)에는 적지 않는다 |
+| `overridable` | `true` = 덮어쓰기 층이 바꿀 수 있는 블록 prop([resources.md](resources.md) 8장). 적지 않으면 막힌다. 단순 값(글·수·켜고 끄기, 주소 `url_ref`)과 그런 칸으로만 된 목록에 적고, 권한·데이터 출처를 바꾸는 값(구조 값, `url_ref` 말고 `ref`·`*_ref`, `checkOwner`·`key` 등)에는 적지 않는다 |
 | `legacy` | `enum` 밖의 예전 값 → 새 값. 검사기는 경고, 로더가 바꿔 넣음 |
 
 **칸 규칙 mode** (`field._base` `definitions.mode`): `create|read|update|filter` — 데이터 동작 말([componentization-review.md](componentization-review.md) 5-5). `view_mod`·`required_mod[…]` 처럼 mode 를 받는 값이 이 enum 을 쓴다. 예전 값 `add`·`edit` 는 `legacy` 에 대응(`add→create`, `edit→update`)을 적었다. 2단계(빌더-131)부터 리소스 로더(`Resource_loader::normalizeConfigs()`)가 읽은 값을 바꿔 넣고 검사기는 경고한다. 템플릿 설정 파일의 값도 이때 `create`·`update` 로 바꿨다(사용자 결정). 화면 스크립트는 아직 `readyFrmInputs(…, 'add'|'edit')` 처럼 예전 말로 mode 를 넘기므로, 견주는 곳(화면 `formModeIncludes()`, 서버 `form_mode_name()`·`Resource_loader::modeName()`)이 양쪽을 같은 말로 맞춘다. 화면 스크립트의 말을 바꾸는 것은 4단계(`BuilderForm`).
@@ -244,6 +244,7 @@ $(function () {                                      // 마운트 뒤에 돈다.
 | `colspan` | 1~12, 기본 12 (`col-md-*`). 폭마다 다르면 `{base, md, lg}`(7-12) |
 | `section` | 놓일 구역의 id. 없으면 첫 구역(7-12) |
 | `hide` | 보이지 않을 폭 `['base'\|'md'\|'lg']`(7-12). 권한이 아니다 |
+| `lock` | `true` 면 덮어쓰기 층이 이 블록에 아무것도 덮지 않는다. 시각 빌더의 고객사 단계에서 고칠 수 없고, 전에 게시한 값도 나오지 않는다(법적 문구 등). 화면의 모양과 개발자 단계의 편집에는 영향이 없다 |
 | `settings` | 컴포넌트의 props. 아래 공통 + `components/block.{이름}.php` |
 
 공통 settings (`block._base`): `resource`(route 클래스. 없으면 이 화면의 리소스), `method`(바탕으로 삼을 그 리소스의 메서드. 없으면 종류가 맞는 첫 메서드), `title`, `config`(`resourceConfig` 대신), `api`(API 이름이 클래스 이름과 다를 때).

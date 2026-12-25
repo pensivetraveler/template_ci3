@@ -324,7 +324,7 @@ class Resource_checker
 
     /**
      * 덮어쓰기 층(Resource_loader::applyOverrides)의 settings 가운데 쓸 수 없는 키: [키 => 이유]
-     * overridable 로 적힌 단순 값만 받는다. 구조 값이나 다른 설정을 가리키는 prop 은 overridable 이어도 받지 않는다(권한·데이터 출처가 바뀐다).
+     * overridable 로 적힌 단순 값과 단순 값으로 된 목록만 받는다. 구조 값이나 다른 설정을 가리키는 prop 은 overridable 이어도 받지 않는다(권한·데이터 출처가 바뀐다).
      */
     public function checkWidgetOverride($component, array $settings): array
     {
@@ -336,16 +336,27 @@ class Resource_checker
             }elseif(!$this->isOverridable($props[$key])) {
                 $rejected[$key] = 'this key cannot be overridden';
             }else{
-                $this->issues = [];
-                $this->context = [];
-                $this->checkValue($value, $props[$key], (string)$key);
-                if(count($this->issues)) $rejected[$key] = implode(', ', array_column($this->issues, 'message'));
+                $issues = $this->findValueIssues($value, $props[$key], (string)$key);
+                if(count($issues)) $rejected[$key] = implode(', ', array_column($issues, 'message'));
             }
         }
         return $rejected;
     }
 
-    /** 블록 하나 안의 칸끼리 맞지 않는 것. 값마다 보는 checkWidgetOverride 로는 알 수 없다 (링크가 있는 이미지의 빈 설명 등) */
+    /**
+     * 덮을 값 하나의 문제 [['path' => , 'message' => ], …]. path 는 목록 안의 칸까지다(items[2].url)
+     * 꼭 있어야 하는 주소를 비우면 블록이 말없이 사라지므로 파일과 달리 빈 글자도 받지 않는다
+     */
+    public function findValueIssues($value, array $prop, string $path): array
+    {
+        $this->issues = [];
+        $this->context = [];
+        $this->checkValue($value, $prop, $path);
+        if($value === '' && !empty($prop['required']) && isset($prop['url_ref'])) $this->addIssue('error', $path, 'required key is missing');
+        return array_map(function (array $issue): array { return ['path' => $issue['path'], 'message' => $issue['message']]; }, $this->issues);
+    }
+
+    /** 블록 하나 안의 칸끼리 맞지 않는 것 [칸 => '칸: 까닭']. 값마다 보는 checkWidgetOverride 로는 알 수 없다 (링크가 있는 이미지의 빈 설명 등) */
     public function findBlockProblems(array $widget): array
     {
         $this->issues = [];
@@ -354,16 +365,31 @@ class Resource_checker
         $component = is_string($widget['component'] ?? null) ? $widget['component'] : '';
         $this->checkImageAlt($component, $settings, '');
         $this->checkPublicBlock($component, $settings, '');
-        return array_map(function (array $issue): string { return "{$issue['path']}: {$issue['message']}"; }, array_values(array_filter($this->issues, function (array $issue): bool { return $issue['level'] === 'error'; })));
+        $problems = [];
+        foreach ($this->issues as $issue) {
+            $path = ltrim($issue['path'], '.');
+            if($issue['level'] === 'error') $problems[$path] = "{$path}: {$issue['message']}";
+        }
+        return $problems;
     }
 
     /** 덮어쓰기로 바꿀 수 있는 칸인지. 시각 빌더의 고객사 단계도 이 칸만 보인다 */
     public function isOverridable(array $prop): bool
     {
-        if(empty($prop['overridable']) || !empty($prop['structure'])) return false;
-        if(!in_array($prop['type'] ?? 'mixed', ['string', 'lang', 'int', 'bool'], true)) return false;
-        // ref·route_ref·config_ref·widget_ref …
-        return !count(preg_grep('/ref$/', array_keys($prop)));
+        if(empty($prop['overridable'])) return false;
+        if(($prop['type'] ?? '') !== 'list') return $this->isPlainProp($prop, ['string', 'lang', 'int', 'bool']);
+
+        // 카드처럼 항목의 모든 칸이 단순 값인 목록. 항목이 다른 정의를 물려받으면(extends·ref …) 칸을 다 볼 수 없다
+        $item = $prop['items'] ?? null;
+        if(!$this->isPlainProp($prop, ['list']) || !is_array($item) || ($item['type'] ?? '') !== 'object' || array_diff(array_keys($item), ['type', 'props', 'description'])) return false;
+        foreach ($item['props'] ?? [] as $itemProp) if(!$this->isPlainProp($itemProp, ['string', 'lang', 'int', 'bool'])) return false;
+        return !empty($item['props']);
+    }
+
+    /** 구조 값이 아니고 다른 설정을 가리키지 않는지(ref·route_ref·config_ref·widget_ref …). url_ref 는 주소의 모양만 보는 검사다 */
+    private function isPlainProp(array $prop, array $types): bool
+    {
+        return empty($prop['structure']) && in_array($prop['type'] ?? 'mixed', $types, true) && !array_diff(preg_grep('/ref$/', array_keys($prop)), ['url_ref']);
     }
 
     /** 검사할 엔티티 설정 키면 kind, 아니면 '' (builder_* 기본값·*_loaded 는 제외) */

@@ -72,11 +72,38 @@ class StaticBlockRuleTest extends TestCase
         }
     }
 
-    public function testLinkAddressIsNotOverridable(): void
+    /** 덮는 값의 주소도 파일과 같은 규칙이고, 꼭 있어야 하는 주소는 비울 수 없다 */
+    public function testOverridesOfAddressesAndCards(): void
     {
         $checker = new Resource_checker();
-        $this->assertSame([], $checker->checkWidgetOverride('block.button', ['text' => 'b', 'style' => 'label-primary']));
-        $this->assertSame(['url'], array_keys($checker->checkWidgetOverride('block.button', ['url' => '/b'])));
-        $this->assertSame(['src'], array_keys($checker->checkWidgetOverride('block.image', ['src' => '/b.png'])));
+        $item = ['title' => '카드', 'image' => '/a.png', 'alt' => '', 'url' => '/a', 'new_tab' => true];
+        $this->assertSame([], $checker->checkWidgetOverride('block.button', ['text' => 'b', 'style' => 'label-primary', 'url' => 'mailto:a@example.com', 'new_tab' => true]));
+        $this->assertSame([], $checker->checkWidgetOverride('block.image', ['src' => '/b.png', 'link' => '', 'width' => 10, 'height' => 10, 'new_tab' => false]));
+        $this->assertSame([], $checker->checkWidgetOverride('block.repeat', ['items' => [$item, ['title' => '글만', 'url' => '']]]));
+        $this->assertSame([], $checker->checkWidgetOverride('block.repeat', ['items' => []]));
+        $this->assertSame(['resource', 'bind', 'link', 'filter', 'limit', 'paging'], array_keys($checker->checkWidgetOverride('block.repeat', ['resource' => 'users', 'bind' => ['title' => 'name'], 'link' => '/a/b', 'filter' => 'x', 'limit' => 3, 'paging' => true])));
+
+        foreach (['javascript:alert(1)', 'JaVaScRiPt:alert(1)', " javascript:alert(1)", "java\nscript:alert(1)", 'data:text/html,x', 'vbscript:x', '//evil.example', '/\\evil.example'] as $url) {
+            foreach (['block.button' => ['url' => $url], 'block.image' => ['src' => $url, 'link' => $url], 'block.repeat' => ['items' => [['url' => $url] + $item]]] as $component => $settings) {
+                $this->assertSame(array_keys($settings), array_keys($checker->checkWidgetOverride($component, $settings)), $component.$url);
+            }
+            $this->assertSame(['items'], array_keys($checker->checkWidgetOverride('block.repeat', ['items' => [['image' => $url] + $item]])), $url);
+        }
+        foreach ([[$item + ['onclick' => 'x']], [$item, 'x'], ['a' => $item], [1 => $item], 'x', null, [['title' => ['x']]], [['text' => '제목 없음']]] as $items) $this->assertSame(['items'], array_keys($checker->checkWidgetOverride('block.repeat', ['items' => $items])), json_encode($items));
+        $this->assertSame(['url' => 'required key is missing'], $checker->checkWidgetOverride('block.button', ['url' => '']));
+        $this->assertSame(['src' => 'required key is missing'], $checker->checkWidgetOverride('block.image', ['src' => '']));
+        // 목록 안의 어느 칸인지도 알린다
+        $prop = $checker->getBlockProps('block.repeat')['items'];
+        $this->assertSame(['w.items[1].url'], array_column($checker->findValueIssues([$item, ['url' => 'javascript:x'] + $item], $prop, 'w.items'), 'path'));
+    }
+
+    public function testLockIsABlockKey(): void
+    {
+        $checker = new Resource_checker(null, null, 'web');
+        $check = function ($lock) use ($checker): array {
+            $config = ['route_config' => ['x' => ['methods' => ['index' => ['category' => 'blank', 'widgets' => [['id' => 'a', 'component' => 'block.text', 'lock' => $lock]]]]]]];
+            return array_values(preg_grep('/lock$/', array_column($checker->checkResource($config, 'web', 'x', []), 'path')));
+        };
+        $this->assertSame([[], ['x.methods.index.widgets[0].lock']], [$check(true), $check('yes')]);
     }
 }

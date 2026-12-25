@@ -167,8 +167,8 @@ class PageEditor extends Common
             'image' => ['max_bytes' => Page_image::maxBytes($upload), 'extensions' => Page_image::extensions($upload)],
             'site' => rtrim(base_url(), '/'),
         ] + $info + [
-            // 고객사 단계는 아직 링크와 자료를 바꾸지 않는다 (V10). 쓰지 않는 주소와 자료의 이름은 보내지 않는다
-            'choices' => page_editor_mode() === 'publish' ? ['pages' => [], 'resources' => (object)[]] : ['pages' => $this->getLinkPages(), 'resources' => (object)$this->getPublicResources()],
+            // 고객사 단계는 카드로 보일 자료를 바꾸지 않는다. 쓰지 않는 자료와 칸의 이름은 보내지 않는다
+            'choices' => ['pages' => $this->getLinkPages(), 'resources' => (object)(page_editor_mode() === 'publish' ? [] : $this->getPublicResources())],
         ]]);
         $this->addCSS[] = base_url('public/assets/builder/css/editor.css');
         $this->addJS['tail'][] = base_url('public/assets/builder/vendor/libs/quill/quill.js');

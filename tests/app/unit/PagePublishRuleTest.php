@@ -120,9 +120,16 @@ class PagePublishRuleTest extends TestCase
         $this->assertSame(['t000001.title' => 'gone', 't000001.align' => 'gone', '1234567.text' => 'gone'], self::driftTypes($overrides, $file));
         $this->assertSame(['gone', 'gone', 'gone'], array_values(self::driftTypes($overrides, ['widgets' => []] + self::FILE)));
         // 지금 정의에 맞지 않음, 없어진 칸, 바꿀 수 없게 된 칸, 개발자가 다른 블록으로 바꿈
-        $wrong = ['t000001' => ['level' => ['value' => 'h9', 'base' => 'h1'], 'old' => ['value' => 1, 'base' => 1], 'resource' => ['value' => 'users', 'base' => null]], '1234567' => ['url' => ['value' => '/b', 'base' => '/a']]];
-        $this->assertSame(['t000001.level' => 'invalid', 't000001.old' => 'closed', 't000001.resource' => 'closed', '1234567.url' => 'closed'], self::driftTypes($wrong));
+        $wrong = ['t000001' => ['level' => ['value' => 'h9', 'base' => 'h1'], 'old' => ['value' => 1, 'base' => 1], 'resource' => ['value' => 'users', 'base' => null]], '1234567' => ['name' => ['value' => '/b', 'base' => '/a']]];
+        $this->assertSame(['t000001.level' => 'invalid', 't000001.old' => 'closed', 't000001.resource' => 'closed', '1234567.name' => 'closed'], self::driftTypes($wrong));
         $this->assertNotSame('', self::drift($wrong)[0]['message']);
+        // 개발자가 블록을 잠금. 값은 남아 있으므로 알리고, 버릴 수만 있다
+        $file = self::FILE;
+        $file['widgets'][0]['lock'] = true;
+        $this->assertSame(['t000001.title' => 'closed', 't000001.align' => 'closed'], self::driftTypes($overrides, $file));
+        $this->assertSame([$overrides, ['choice.action']], self::resolve($overrides, 't000001', 'title', 'keep', $file));
+        [$next, $errors] = self::resolve($overrides, 't000001', 'title', 'discard', $file);
+        $this->assertSame([[], ['align']], [$errors, array_keys($next['t000001'])]);
         // id 가 순서로 붙은 것이 됨. 파일에 적힌 같은 글자의 id 는 아니다
         $position = ['text-4' => ['title' => ['value' => '고객', 'base' => '이름 없는 블록']]];
         $this->assertSame(['text-4.title' => 'position'], self::driftTypes($position));
@@ -180,7 +187,80 @@ class PagePublishRuleTest extends TestCase
         $this->assertSame([['value' => '', 'base' => '파일'], ['value' => 'h2', 'base' => 'h1']], [$overrides['t000001']['title'], $overrides['t000001']['level']]);
         // 다시 비워 보내도 처음의 base 를 지킨다
         $this->assertSame($overrides, self::pick($screen, $overrides)[0]);
-        $this->assertSame(['widgets[1].settings.text'], self::pick(self::screen([1 => ['text' => null]]))[1]);
+        // 비울 수 없는 칸
+        foreach ([[1, 'text', null], [1, 'url', null], [1, 'url', ''], [2, 'src', null], [2, 'src', '']] as [$index, $name, $empty]) {
+            $this->assertSame(["widgets[$index].settings.$name"], self::pick(self::screen([$index => [$name => $empty]]))[1]);
+        }
+        // 링크를 비우면 링크가 없는 이미지, 카드를 비우면 카드가 없는 블록이다
+        foreach ([null, ''] as $empty) $this->assertSame([['i000001' => ['link' => ['value' => '', 'base' => '/a']]], []], self::pick(self::screen([2 => ['link' => $empty]])));
+        $file = self::withCards([['title' => '파일 카드']]);
+        foreach ([null, []] as $empty) {
+            [$overrides, $errors] = self::pick(self::screen([4 => ['items' => $empty]], $file), [], $file);
+            $this->assertSame([['c000001' => ['items' => ['value' => [], 'base' => [['title' => '파일 카드']]]]], []], [$overrides, $errors]);
+            $this->assertSame([], self::merge($overrides, $file)['widgets'][4]['settings']['items']);
+        }
+        // 기본값이 없는 수는 비울 수 없다. 파일에 없던 것이면 덮은 것이 없어진다
+        $sized = self::screen([2 => ['width' => 10]]);
+        $this->assertSame(['widgets[2].settings.width'], self::pick(self::FILE, [], $sized)[1]);
+        $this->assertSame([[], []], self::pick(self::FILE, self::pick($sized)[0]));
+    }
+
+    private static function withCards(array $items, array $more = []): array
+    {
+        $file = self::FILE;
+        $file['widgets'][] = $more + ['id' => 'c000001', 'component' => 'block.repeat', 'settings' => ['items' => $items]];
+        return $file;
+    }
+
+    /** 이미지·링크·카드. 틀린 것은 목록 안의 칸까지 알린다 */
+    public function testImagesLinksAndCards(): void
+    {
+        $file = self::withCards([['title' => '하나'], ['title' => '둘']]);
+        $cards = [['title' => '둘', 'image' => '/b.png', 'alt' => ''], ['title' => '새 카드', 'url' => 'https://example.com']];
+        $screen = self::screen([1 => ['url' => '/b', 'new_tab' => true], 2 => ['src' => 'https://cdn.example.com/a.png', 'link' => 'tel:1', 'width' => 5, 'height' => 6], 4 => ['items' => $cards]], $file);
+        [$overrides, $errors] = self::pick($screen, [], $file);
+        $this->assertSame([], $errors);
+        $this->assertSame($screen, self::merge($overrides, $file));
+
+        $bad = [['title' => '하나'], ['title' => '둘', 'url' => 'javascript:alert(1)', 'extra' => 1]];
+        $this->assertEqualsCanonicalizing(['widgets[4].settings.items[1].url', 'widgets[4].settings.items[1].extra'], self::pick(self::screen([4 => ['items' => $bad]], $file), [], $file)[1]);
+        $this->assertSame(['widgets[4].settings.items[0].alt'], self::pick(self::screen([4 => ['items' => [['title' => '하나', 'image' => '/a.png']]]], $file), [], $file)[1]);
+        $this->assertSame(['widgets[1].settings.url'], self::pick(self::screen([1 => ['url' => 'javascript:alert(1)']]))[1]);
+        // 링크를 넣으면 고칠 것은 이미지의 설명이다
+        $plain = self::screen([2 => ['link' => null, 'alt' => '']]);
+        $this->assertSame(['widgets[2].settings.alt'], self::pick(self::screen([2 => ['link' => '/b']], $plain), [], $plain)[1]);
+
+        // 자료로 채우는 카드에는 직접 적은 카드를 넣지 못하고, 표에 있어도 그리지 않는다
+        $data = self::withCards([], ['settings' => ['resource' => 'articles', 'bind' => ['title' => 'title']]]);
+        $this->assertSame(['widgets[4].settings.resource'], self::pick(self::screen([4 => ['items' => $cards]], $data), [], $data)[1]);
+        $this->assertSame($data, self::merge(['c000001' => ['items' => ['value' => $cards, 'base' => null]]], $data));
+        foreach (['bind' => ['title' => 'password'], 'resource' => 'users', 'filter' => 'x', 'limit' => 100, 'paging' => true, 'link' => '/a/b'] as $name => $value) {
+            $this->assertSame(["widgets[4].settings.$name"], self::pick(self::screen([4 => [$name => $value]], $data), [], $data)[1]);
+        }
+    }
+
+    /** 잠근 블록은 고치지 못하고, 전에 게시한 값은 그리지 않지만 남는다. lock 을 빼면 다시 나온다 */
+    public function testLockedBlock(): void
+    {
+        [$previous] = self::pick(self::screen([0 => ['title' => '게시함', 'html' => '<p>고객 글</p>'], 1 => ['text' => '눌러요']]));
+        $file = self::FILE;
+        $file['widgets'][0]['lock'] = true;
+        $file['widgets'][0]['settings']['html'] = '<p onclick="x">글</p>';
+        $merged = self::merge($previous, $file);
+        $this->assertSame([$file['widgets'][0], '눌러요'], [$merged['widgets'][0], $merged['widgets'][1]['settings']['text']]);
+        foreach ([['title' => '고침'], ['title' => null], ['nothing' => 1], ['html' => '<p>고객 글</p>']] as $settings) $this->assertSame(['widgets[0]'], self::pick(self::screen([0 => $settings], $merged), $previous, $file)[1]);
+        // lock 을 빼거나 다른 블록에 더해 보내는 것
+        foreach ([[0, false], [0, null], [1, true]] as [$index, $lock]) {
+            $screen = $merged;
+            $screen['widgets'][$index]['lock'] = $lock;
+            if($lock === null) unset($screen['widgets'][$index]['lock']);
+            $this->assertSame(["widgets[$index]"], self::pick($screen, $previous, $file)[1]);
+        }
+        // 다른 블록을 고쳐 다시 저장해도 남는다. 고치지 않은 HTML 이 정화로 달라져도 같다
+        [$next, $errors] = self::pick(Page_draft::clean(self::screen([1 => ['text' => '또']], $merged)), $previous, $file);
+        $this->assertSame([[], $previous['t000001'], '또'], [$errors, $next['t000001'], $next[1234567]['text']['value']]);
+        $this->assertSame('게시함', self::merge($next)['widgets'][0]['settings']['title']);
+        $this->assertSame(['t000001' => 'lock', 'text-4' => 'no_id'], Page_publish::findClosed($file, ['text-4']));
     }
 
     public function testRefusesEverythingElse(): void
@@ -203,8 +283,6 @@ class PagePublishRuleTest extends TestCase
             'widgets[0]   ' => $change(function (&$s) { $s['widgets'][0]['access'] = 'public'; }),
             'widgets[0].settings.resource' => self::screen([0 => ['resource' => 'users']]),
             'widgets[0].settings.nothing' => self::screen([0 => ['nothing' => 1]]),
-            'widgets[1].settings.url' => self::screen([1 => ['url' => '/b']]),
-            'widgets[1].settings.url ' => self::screen([1 => ['url' => null]]),
             'widgets[3].settings.title' => self::screen([3 => ['title' => '차례로 붙은 id']]),
         ] as $path => $screen) {
             [$overrides, $errors] = self::pick($screen);
