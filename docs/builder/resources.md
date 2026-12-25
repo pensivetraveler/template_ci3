@@ -119,7 +119,7 @@ php index.php module/cli resource_dump admin projects
 php index.php module/cli resource_check admin
 ```
 
-플랫폼의 모든 엔티티 설정(분할형·통합형)을 schema 로 검사한다(v4 2단계, 빌더-131). 줄마다 `error`·`warning`, 마지막 줄 `OK|FAIL: n errors, m warnings`. **error 가 있으면 종료 코드 1**, warning 만 있으면 0.
+플랫폼의 모든 엔티티 설정(분할형·통합형)을 schema 로 검사한다(v4 2단계, 빌더-131). 줄마다 `error`·`warning`, 마지막 줄 `OK|FAIL: n errors, m warnings`. **error 가 있으면 종료 코드 1**, warning 만 있으면 0. 읽다가 오류가 나는 통합형 파일(문법 오류·예외)은 그 파일만 알리고 나머지를 계속 검사한다. 없는 플랫폼 이름(`controllers/{flag}`·`config/extra/{flag}` 폴더가 없음)도 종료 코드 1이다.
 
 | 보는 것 | 무엇으로 | 수준 |
 |---|---|---|

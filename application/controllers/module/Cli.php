@@ -111,10 +111,9 @@ class Cli extends Common
      */
     public function resource_check($flag = 'admin', $output = '')
     {
-        if($output === 'json') {
-            ob_start(function (string $text) { fwrite(STDERR, $text); return ''; });
-            $this->requirePlatform($flag);
-        }elseif($output !== '') $this->cliFail('usage: php index.php module/cli resource_check {flag} [json]');
+        if($output === 'json') ob_start(function (string $text) { fwrite(STDERR, $text); return ''; });
+        elseif($output !== '') $this->cliFail('usage: php index.php module/cli resource_check {flag} [json]');
+        $this->requirePlatform($flag);
         $this->loadBuilderPlatform($flag, false);
         $loader = $this->resourceLoader;
         require_once APPPATH.'libraries/Resource_checker.php';
@@ -123,6 +122,7 @@ class Cli extends Common
         $problem = function (string $level, string $config, string $message) use (&$issues) {
             $issues[] = ['level' => $level, 'config' => $config, 'path' => '', 'message' => $message];
         };
+        $broken = []; // 이미 알린 파일. 다시 읽으면 거기서 멈춰 나머지를 검사하지 못한다 (빌더-273)
 
         foreach (glob(APPPATH."config/extra/{$flag}/resources/[!.]*.php") ?: [] as $file) {
             $class = basename($file, '.php');
@@ -130,14 +130,18 @@ class Cli extends Common
                 $data = $loader->readMergedFile($file);
             } catch (Throwable $e) {
                 $problem('error', "resources/{$class}.php", $e->getMessage());
+                $broken[$class] = [];
                 continue;
             }
             $conflicts = $loader->findSplitConflicts($class, $data);
-            if(count($conflicts)) $problem('error', "resources/{$class}.php", 'also defined in split config - '.implode(', ', $conflicts));
+            if(count($conflicts)) {
+                $problem('error', "resources/{$class}.php", 'also defined in split config - '.implode(', ', $conflicts));
+                $broken[$class] = [];
+            }
             $issues = array_merge($issues, $checker->checkMergedFile($class, $data));
         }
 
-        $loader->loadMergedResources($flag);
+        $loader->loadMergedResources($flag, $broken);
 
         $issues = array_merge($issues, $checker->checkPlatform($this->config->config, $flag));
 

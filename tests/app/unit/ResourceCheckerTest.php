@@ -265,6 +265,12 @@ class ResourceCheckerTest extends TestCase
         $this->assertIssue($issues, 'error', "properties.baseMethod: method 'view' is not in methods");
         $this->assertSame(2, count($this->lines($issues, 'error')), 'filterConfig items 는 있음');
 
+        $route = $this->base()['route_config'];
+        $route['items']['properties']['allows'] = ['list', 'excel'];
+        $issues = $this->check(['route_config' => $route]);
+        $this->assertIssue($issues, 'warning', "properties.allows[1]: method 'excel' is not in methods");
+        $this->assertCount(1, $issues, 'list 는 있고, 없는 메서드도 error 는 아님');
+
         $this->assertIssue($this->check($this->form(['form_attributes' => ['show_if_field' => 'nope']])), 'error', "show_if_field: field 'nope' is not in this config");
         $this->assertIssue($this->check($this->form(['rules' => 'matches[nope]'])), 'error', "matches[nope]: field 'nope' is not in this config");
 

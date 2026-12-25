@@ -550,7 +550,7 @@ class Resource_checker
         if(!empty($schema['method_ref']) && $value !== '') {
             $methods = array_map('strval', array_keys($this->context['route']['methods'] ?? []));
             if(!in_array($value, $methods, true)) {
-                $this->addIssue(substr($path, -9) === '.allows[]' ? 'warning' : 'error', $path, "method '{$value}' is not in methods");
+                $this->addIssue(preg_match('/\.allows\[\d+\]$/', $path) ? 'warning' : 'error', $path, "method '{$value}' is not in methods");
             }
         }
         if(!empty($schema['route_ref']) && $value !== '') {
