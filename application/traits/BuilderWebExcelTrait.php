@@ -44,7 +44,7 @@ trait BuilderWebExcelTrait
             $data['excelTitle'] = lang(preg_replace('/^lang:/', '', $data['blockTitle']));
         }else{
             // 다른 리소스의 블록은 그 메뉴 이름, 자기 화면은 컨트롤러가 정한 제목
-            $data['excelTitle'] = ($block !== null && !$block['own'] ? $this->getFragmentTitle($block) : lang('nav.'.$this->titleList[1])).' 엑셀 업로드';
+            $data['excelTitle'] = ($block !== null && !$block['own'] ? $this->getFragmentTitle($block) : __('nav.'.$this->titleList[1])).' 엑셀 업로드';
         }
 
         $this->addJS['head'][] = [

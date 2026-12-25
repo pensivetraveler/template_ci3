@@ -279,7 +279,7 @@ JS 가 직접 읽는 attributes:
 | `with_list` | `data-with-list` | `false` | 입력 아래 `ul#{id}-list` 렌더(`get_admin_form_list_item()`), 값 적용 시 `setFormListItem()` | 구현 |
 | `list_type` | `data-list-type` | (subtype) | 목록 아이템 템플릿: `thumbnail` / `youtube` / `reply_list` / 그 외 = 파일 (`setFormListItem()`) | 구현 |
 | `list_field` | `data-list-field` | field | 목록 데이터를 읽을 키 (`setFormListItem()`) | 구현 |
-| `list_delete` | `data-list-delete` | `false` | 값이 있는 목록 아이템에 삭제 버튼 → `deleteFile(this, type)` → `PATCH {API}/deleteFile/{id}?type=` (`setFormListItemFile()`, `deleteFile()`) | 구현 |
+| `list_delete` | `data-list-delete` | `false` | `true` 또는 파일 종류(글자, `true` 면 칸 이름). 값이 있는 목록 아이템에 삭제 버튼 → `deleteFile(this, type)` → `PATCH {API}/deleteFile/{id}?type=` (`setFormListItemFile()`, `deleteFile()`) | 구현 |
 | `list_sorter` | `data-list-sorter` | `false` | `form-list-item-wrap_sorter` → Sortable, 종료 시 `PATCH /reorder` (body 에 new_index/article_id/file_id) (`preparePlugins()`) | **부분 구현** — 서버 `reorder_patch()` 가 스텁 |
 | `list_sorter_params` | - | - | 읽는 코드 없음 (JS 는 `data-article-id`/`data-file-id` 사용) | **미구현** |
 | `list_onclick` / `list_click` / `list_click_params` | - | `'download'` | 읽는 코드 없음 | **미구현** |

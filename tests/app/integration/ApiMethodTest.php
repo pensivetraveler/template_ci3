@@ -54,6 +54,40 @@ class ApiMethodTest extends ApiTestCase
         $this->assertSame(403, $partner->request('GET', '/admin/api/partnerAuth')->status);
     }
 
+    /** 화면은 422 가 아닌 답에서 msg 만 보인다. 엔티티가 적은 글은 나가고 개발자용 글은 errors 에만 남는다 (빌더-306) */
+    public function testEntityMessageIsTheResponseMessage(): void
+    {
+        $sys = $this->systemAdmin();
+        TestDb::exec("INSERT INTO tbl_board (board_name, board_cd, created_id) VALUES ('글이 있는 게시판', 'BRD001', 1)");
+        $boardId = (int)TestDb::conn()->insert_id;
+        TestDb::exec("INSERT INTO tbl_article (board_id, subject, created_id) VALUES ($boardId, '글', 1)");
+
+        $response = $sys->request('DELETE', '/admin/api/boards/'.$boardId);
+        $this->assertSame(409, $response->status, $response->body);
+        $this->assertSame('게시글이 있는 게시판은 지울 수 없습니다. 게시글을 먼저 지우세요.', $response->json['msg']);
+        $this->assertSame($response->json['msg'], $response->json['errors'][0]['msg']);
+
+        $response = $sys->request('DELETE', '/admin/api/boards');
+        $this->assertGreaterThanOrEqual(400, $response->status, $response->body);
+        $this->assertStringNotContainsString('missing', (string)$response->json['msg'], $response->body);
+    }
+
+    /** 언어 줄이 없는 메뉴 이름은 왼쪽 메뉴처럼 이름만 보인다 (빌더-306) */
+    public function testMenuNameWithoutLanguageLine(): void
+    {
+        $menuId = self::menuId('administrators');
+        $title = TestDb::value("SELECT title FROM tbl_menu WHERE menu_id = $menuId");
+        TestDb::exec("UPDATE tbl_menu SET title = '수강 신청' WHERE menu_id = $menuId");
+        try {
+            $body = $this->systemAdmin()->request('GET', '/admin/api/menuAuth?filters%5Bwhere%5D%5Bgrade_cd%5D=USR002')->body;
+        } finally {
+            TestDb::exec("UPDATE tbl_menu SET title = '".TestDb::esc((string)$title)."' WHERE menu_id = $menuId");
+        }
+        $body = json_encode(json_decode($body), JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('수강 신청', $body);
+        $this->assertStringNotContainsString('nav.', $body);
+    }
+
     public function testNumericIdentifierOnly(): void
     {
         [, $userId] = self::makeUser('USR003');
