@@ -451,7 +451,7 @@ JS 가 직접 읽는 attributes:
 
 **채우지 않은 행**(`isBlankRepeaterRow()`): 모든 칸이 비었거나 화면의 처음 값(`default`, 없는 select 는 첫 선택지) 그대로이고, 고른 파일이 없는 행이다. `repeater_id` 같은 숨은 칸에 값이 있으면 채운 행이다. 검사만 건너뛰고 요청 값에서 빼지는 않으므로, **저장하는 컨트롤러가 이런 행을 버리거나 받을지 정해야 한다**. 서버가 모르는 처음 값(select 의 `option_type` `api`·`script`, 화면 JS 가 넣는 값)은 채운 것으로 보므로, 그런 칸에는 빈 선택지를 두거나 `default` 를 적는다.
 
-`deleteRepeater()`(`app-page-common.js`)는 행의 `data-group-field` 값들을 `PATCH {API}/deleteRepeater/{identifier}` 로 보낸다. 저장된 줄(수정 화면이고 `repeater_id` 칸에 값이 있음. jquery 형은 `repeater_id` 를 적지 않으면 모든 줄)을 지울 때 확인창을 거쳐 부르고, 성공하면 화면에서 줄을 뺀다. 서버의 기본 `deleteRepeater_patch()` 는 400 이므로 실제 삭제는 컨트롤러에서 오버라이드해야 한다. 본보기: `api/Products::deleteRepeater_patch()`.
+`deleteRepeater()`(`app-page-common.js`)는 행의 `data-group-field` 값들을 `PATCH {API}/deleteRepeater/{identifier}` 로 보낸다. 저장된 줄(수정 화면이고 `repeater_id` 칸에 값이 있음. jquery 형은 `repeater_id` 를 적지 않으면 모든 줄)을 지울 때 확인창을 거쳐 부르고, 성공하면 화면에서 줄을 뺀다. 서버의 기본 `deleteRepeater_patch()` 는 400 이므로 실제 삭제는 컨트롤러에서 오버라이드해야 한다. 본문의 줄이 주소의 행에 속하는지 확인하고 지운다([api-hooks.md](api-hooks.md)). 본보기: `api/Products::deleteRepeater_patch()`.
 
 ---
 

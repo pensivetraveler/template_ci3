@@ -210,6 +210,11 @@ trait BuilderApiValidationTrait
                 if($enveloped) {
                     if(!array_key_exists($group, $data)) continue;
                     $targetData = $data[$group];
+                    // 글자로 온 묶음도 검사한다: 반복 묶음은 행 하나로(빈 값이면 행 없음), 아니면 빈 묶음으로 본다 (v3.4 감사)
+                    if(!is_array($targetData)) {
+                        if($attr['group_repeater']) $targetData = in_array($targetData, [null, ''], true) ? [] : [$targetData];
+                        else $targetData = ['_' => ''];
+                    }
                 }else{
                     foreach ($data as $field => $value) {
                         if(in_array($field, array_column($groupConfig, 'field'))){

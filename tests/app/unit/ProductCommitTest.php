@@ -48,6 +48,7 @@ class ProductCommitTest extends TestCase
         $controller->db = new class($isCommitted) {
             private bool $isCommitted;
             public function __construct(bool $isCommitted) { $this->isCommitted = $isCommitted; }
+            public function trans_status(): bool { return true; }
             public function trans_commit(): bool { return $this->isCommitted; }
             public function trans_rollback(): bool { return true; }
         };

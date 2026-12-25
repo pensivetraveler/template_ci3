@@ -9,13 +9,15 @@ defined('ENVIRONMENT') or define('ENVIRONMENT', 'testing');
  */
 class AfterCommitTest extends TestCase
 {
-    private function finish(bool $isCommitted, int $status): array
+    private function finish(bool $isCommitted, int $status, bool $isQueryOk = true): array
     {
         $api = (new ReflectionClass(MY_Controller_API::class))->newInstanceWithoutConstructor();
-        $api->db = new class($isCommitted) {
+        $api->db = new class($isCommitted, $isQueryOk) {
             public bool $db_debug = true;
             private bool $isCommitted;
-            public function __construct(bool $isCommitted) { $this->isCommitted = $isCommitted; }
+            private bool $isQueryOk;
+            public function __construct(bool $isCommitted, bool $isQueryOk) { $this->isCommitted = $isCommitted; $this->isQueryOk = $isQueryOk; }
+            public function trans_status() { return $this->isQueryOk; }
             public function trans_begin() { return true; }
             public function trans_commit() { return $this->isCommitted; }
             public function trans_rollback() { return true; }
@@ -48,5 +50,6 @@ class AfterCommitTest extends TestCase
         $this->assertSame([true, [false]], $this->finish(true, 200));
         $this->assertSame([true, []], $this->finish(true, 422));
         $this->assertSame([false, []], $this->finish(false, 200));
+        $this->assertSame([false, []], $this->finish(true, 200, false), '쿼리 실패');
     }
 }
