@@ -49,7 +49,7 @@ test('확인 뒤 deleteRepeater 는 줄과 지우는 함수를 따로 받는다'
 
 test('반복 줄 안의 이미지 목록에는 파일 삭제 버튼이 없다', () => {
     const context = { escapeHtml: String, common: { CURRENT_URI: '/x' } };
-    vm.runInNewContext(pick(read('app-page-form.js'), 'setFormListItemThumbnail'), context);
+    for (const name of ['getListFileType', 'setFormListItemThumbnail']) vm.runInNewContext(pick(read('app-page-form.js'), name), context);
     const field = { field: 'image', form_attributes: {} };
     const item = { orig_name: 'a.png', file_link: '/a.png' };
     assert.match(context.setFormListItemThumbnail(field, item), /data-action="delete-file"/);
