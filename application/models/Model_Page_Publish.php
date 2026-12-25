@@ -5,6 +5,7 @@ require_once __DIR__.'/Model_Common.php';
 
 /**
  * 시각 빌더에서 게시한 것. 화면마다 마지막 행이 지금 값이다 (docs/builder/v6-visual-builder.md 3-4).
+ * 읽지 못하면(표가 없음 등) 예외를 낸다. 운영은 쿼리 오류가 화면에 나오지 않아(db_debug) 없는 것과 섞이면 "게시한 것이 없음"으로 답하게 된다.
  * 더하기만 한다. 행을 고치거나 지우는 함수는 만들지 않는다 - 되돌리기도 옛 내용을 새 행으로 더한다
  */
 class Model_Page_Publish extends Model_Common
@@ -49,7 +50,7 @@ class Model_Page_Publish extends Model_Common
         if($before > 0) $this->db->where('p.publish_id <', $before);
         $result = $this->db->select('p.publish_id, p.doc, p.memo, p.created_dt, u.name')->from("{$this->table} p")->join('user u', 'u.user_id = p.created_id', 'left')
             ->order_by('p.publish_id', 'DESC')->limit($limit)->get();
-        return $result ? $result->result() : [];
+        return $this->needResult($result)->result();
     }
 
     public function addVersion(array $screen, ?string $doc, ?string $memo, int $userId): bool
@@ -65,6 +66,12 @@ class Model_Page_Publish extends Model_Common
 
     private function readRow($result): ?object
     {
-        return ($result ? $result->row() : null) ?: null;
+        return $this->needResult($result)->row() ?: null;
+    }
+
+    private function needResult($result): CI_DB_result
+    {
+        if(!$result) throw new RuntimeException('tbl_page_publish cannot be read');
+        return $result;
     }
 }

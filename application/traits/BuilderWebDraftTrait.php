@@ -51,8 +51,14 @@ trait BuilderWebDraftTrait
         $this->load->model('Model_Page_Publish');
         $debug = $this->db->db_debug;
         $this->db->db_debug = false;
-        $row = $this->Model_Page_Publish->findLatest(['platform' => 'web', 'class' => $class, 'method' => $method]);
-        $this->db->db_debug = $debug;
+        try {
+            $row = $this->Model_Page_Publish->findLatest(['platform' => 'web', 'class' => $class, 'method' => $method]);
+        } catch (RuntimeException $e) {
+            // 까닭은 CI 가 쿼리와 함께 로그에 적었다
+            $row = null;
+        } finally {
+            $this->db->db_debug = $debug;
+        }
         $overrides = $row ? Page_publish::decode($row->doc) : [];
         if($overrides === null) log_message('error', "published row {$row->publish_id} of '{$class}/{$method}' cannot be read - the file is shown");
         if(!$overrides) return;

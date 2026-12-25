@@ -412,11 +412,17 @@ class PagePublishTest extends ApiTestCase
     /** 표가 없으면(migration 전) 방문자 화면은 파일 값으로 열린다. 게시는 성공으로 답하지 않는다 */
     public function testWorksWithoutTheTable(): void
     {
+        $editor = $this->editor();
+        $draft = $this->save($editor, ['title' => '초안']);
         TestDb::exec('RENAME TABLE tbl_page_publish TO tbl_page_publish_away');
         try {
             $this->assertShows('파일제목');
             $this->assertSame(200, self::page('/home')->status);
-            $this->assertGreaterThanOrEqual(500, self::call($this->editor(), 'GET', 'pagePublishes')->status);
+            foreach ([['GET', 'pagePublishes', []], ['POST', 'pagePublishes', self::publishBody($draft)], ['PUT', 'pagePublishes', ['publish_id' => null, 'published_id' => 0]], ['GET', 'pageDrafts', []], ['PUT', 'pageDrafts', self::body($draft, ['title' => 'x'])]] as [$method, $api, $body]) {
+                $response = self::call($editor, $method, $api, $body);
+                $this->assertSame(500, $response->status, "$method $api {$response->body}");
+            }
+            $this->assertSame('1', (string)TestDb::value('SELECT row_version FROM tbl_page_draft'), '저장하지 않은 것이다');
         } finally {
             TestDb::exec('RENAME TABLE tbl_page_publish_away TO tbl_page_publish');
         }
