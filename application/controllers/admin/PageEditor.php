@@ -12,6 +12,7 @@ require_once APPPATH.'traits/PageEditorSiteTrait.php';
  *  - /admin/pageEditor                          고칠 수 있는 사용자 페이지 목록
  *  - /admin/pageEditor?class=about&method=index 편집 화면. 초안은 브라우저가 /api/pageDrafts 로 읽고 저장한다
  *  - /admin/pageEditor?class=_site             사이트 공통 모양: 토큰, 위 메뉴·바닥글 (traits/PageEditorSiteTrait.php)
+ * 고객사 단계(PAGE_EDITOR=publish)에서는 블록의 바꿀 수 있는 값만 보이고 "적용" 대신 게시·이력이 있다(js/editor/EditorPublish.js, /api/pagePublishes)
  * 편집 권한(canEditPage·canEditSite)이 없거나 편집기를 닫은 곳에서는 없는 주소와 같은 404 다. 로그인 화면으로 옮기지 않는다.
  */
 class PageEditor extends Common
@@ -80,7 +81,7 @@ class PageEditor extends Common
             if(!in_array(strtolower($class), $controllers, true)) continue;
             $this->routes[$class] = $route;
             foreach (is_array($route['methods'] ?? null) ? $route['methods'] : [] as $method => $item) {
-                if(is_array($item['widgets'] ?? null)) $screens["{$class}/{$method}"] = $item;
+                if(is_array($item['widgets'] ?? null) && $this->canEditScreen($item)) $screens["{$class}/{$method}"] = $item;
             }
         }
         return $screens;
@@ -97,20 +98,31 @@ class PageEditor extends Common
     private function viewScreens(): void
     {
         $this->load->model('Model_Page_Draft');
+        $isPublish = page_editor_mode() === 'publish';
+        if($isPublish) $this->load->model('Model_Page_Publish');
         $list = [];
         foreach ($this->screens as $screen => $config) {
             [$class, $method] = explode('/', $screen);
             $row = $this->Model_Page_Draft->findScreen(self::PLATFORM, $class, $method);
-            $list[] = ['title' => $this->getScreenTitle($screen), 'path' => $this->getScreenPath($screen), 'href' => $this->href.'?'.http_build_query(['class' => $class, 'method' => $method]), 'saved' => $row ? ($row->updated_dt ?? $row->created_dt) : null];
+            $list[] = ['title' => $this->getScreenTitle($screen), 'path' => $this->getScreenPath($screen), 'href' => $this->href.'?'.http_build_query(['class' => $class, 'method' => $method]), 'saved' => $row ? ($row->updated_dt ?? $row->created_dt) : null,
+                'published' => $isPublish ? $this->Model_Page_Publish->findLatest(['platform' => self::PLATFORM, 'class' => $class, 'method' => $method])->created_dt ?? null : null];
         }
         $row = $this->Model_Page_Draft->findScreen(...array_values(Site_draft::PLACE));
         $site = ['href' => $this->href.'?'.http_build_query(['class' => Site_draft::NAME]), 'saved' => $row ? ($row->updated_dt ?? $row->created_dt) : null];
-        $this->viewApp(['subPage' => 'builder/editor/screens', 'screens' => $list, 'site' => count($this->findPreviewScreens()) ? $site : null, 'text' => $this->lang->line('editor')]);
+        $this->viewApp(['subPage' => 'builder/editor/screens', 'screens' => $list, 'site' => $this->canEditSite() && count($this->findPreviewScreens()) ? $site : null, 'text' => $this->getText()]);
+    }
+
+    /** 틀에 쓰는 문구. 고객사 단계에서 다른 것은 묶음 publish 가 덮는다 (JS 도 같다) */
+    private function getText(): array
+    {
+        $text = $this->lang->line('editor');
+        return page_editor_mode() === 'publish' ? array_merge($text, $text['publish']) : $text;
     }
 
     private function viewEditor(): void
     {
         [$class, $method] = explode('/', $this->screen);
+        $isPublish = page_editor_mode() === 'publish';
         $this->viewEditorFrame([
             'class' => $class,
             'method' => $method,
@@ -118,8 +130,8 @@ class PageEditor extends Common
             'sample' => $this->getPreviewSample($this->screens[$this->screen]),
             'isPublic' => $this->isShownWithoutDraft($this->screens[$this->screen]),
             'blocks' => $this->getBlockDefinitions(),
-            'fields' => $this->getScreenFields(),
-        ], [], ['screenTitle' => $this->getScreenTitle($this->screen), 'screenPath' => $this->getScreenPath($this->screen)]);
+            'fields' => $isPublish ? ['seo' => [], 'section' => []] : $this->getScreenFields(),
+        ] + ($isPublish ? ['publishes' => base_url('api/pagePublishes')] : []), $isPublish ? ['EditorPublish'] : [], ['isPublish' => $isPublish, 'screenTitle' => $this->getScreenTitle($this->screen), 'screenPath' => $this->getScreenPath($this->screen)]);
     }
 
     /** 첫 저장 전에 파일 화면을 띄울지. 편집자가 방문자와 다르게 보는 화면(비로그인 전용 등)은 띄우지 않는다. 시스템 관리자만 여는 화면(page_create 가 만든 것)의 방문자는 편집자다 */
@@ -145,13 +157,14 @@ class PageEditor extends Common
             'image' => ['max_bytes' => Page_image::maxBytes($upload), 'extensions' => Page_image::extensions($upload)],
             'site' => rtrim(base_url(), '/'),
         ] + $info + [
-            'choices' => ['pages' => $this->getLinkPages(), 'resources' => (object)$this->getPublicResources()],
+            // 고객사 단계는 아직 링크와 자료를 바꾸지 않는다 (V10). 쓰지 않는 주소와 자료의 이름은 보내지 않는다
+            'choices' => page_editor_mode() === 'publish' ? ['pages' => [], 'resources' => (object)[]] : ['pages' => $this->getLinkPages(), 'resources' => (object)$this->getPublicResources()],
         ]]);
         $this->addCSS[] = base_url('public/assets/builder/css/editor.css');
         $this->addJS['tail'][] = base_url('public/assets/builder/vendor/libs/quill/quill.js');
         foreach (['EditorDraft', 'EditorTree', 'EditorPreview', 'EditorDrag', 'EditorImage', 'EditorList', 'EditorRichText', 'EditorLink', 'EditorData', 'EditorPanel', ...$scripts] as $name) $this->addJS['tail'][] = base_url("public/assets/builder/js/editor/{$name}.js");
 
-        $this->viewApp(['subPage' => 'builder/editor/index', 'text' => $this->lang->line('editor')] + $data);
+        $this->viewApp(['subPage' => 'builder/editor/index', 'text' => $this->getText()] + $data);
     }
 
     /** 화면의 제목, 없으면 메뉴가 부르는 이름. 어느 화면인지는 옆의 주소로 안다 */
@@ -168,10 +181,12 @@ class PageEditor extends Common
     /**
      * 편집기가 쓰는 블록 정의 [이름 => {title, description, props, labels, controls, sample}].
      * 정의에 controls 가 있는 블록만 넣을 수 있고, 그 블록만 sample(처음 값)이 있다.
+     * 고객사 단계는 블록을 넣지 않으므로 sample 이 없고, props 는 덮어쓸 수 있는 칸만 보낸다
      */
     private function getBlockDefinitions(): array
     {
         $files = Resource_checker::readDefinitionFiles(Resource_checker::componentDirs(self::PLATFORM));
+        $checker = page_editor_mode() === 'publish' ? new Resource_checker($files, [], self::PLATFORM) : null;
         $labels = $this->getBlockLabels();
         $list = [];
         // 블록 패널의 차례는 이름을 적은 차례다. 이름이 없는 블록은 그 뒤에 온다
@@ -179,13 +194,14 @@ class PageEditor extends Common
             if(strpos($name, 'block.') !== 0 || $name === 'block._base') continue;
             $label = $labels[$name] ?? [];
             $controls = $item['controls'] ?? null;
+            $props = array_merge($files[$item['extends'] ?? '']['props'] ?? [], $item['props'] ?? []);
             $list[$name] = [
                 'title' => $label['title'] ?? $item['title'] ?? $name,
                 'description' => $label['description'] ?? $item['description'] ?? '',
-                'props' => array_merge($files[$item['extends'] ?? '']['props'] ?? [], $item['props'] ?? []),
+                'props' => $checker === null ? $props : (object)array_filter($props, [$checker, 'isOverridable']),
                 'labels' => $label['props'] ?? [],
                 'controls' => $controls,
-                'sample' => $controls !== null && get_block_definition_error($item, self::PLATFORM) === '' ? array_merge($controls['sample'] ?? [], $label['sample'] ?? []) : null,
+                'sample' => $checker === null && $controls !== null && get_block_definition_error($item, self::PLATFORM) === '' ? array_merge($controls['sample'] ?? [], $label['sample'] ?? []) : null,
             ];
         }
         return $list;

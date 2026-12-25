@@ -108,3 +108,7 @@ $config['admin_nav_menu'] = [
         'isAuth' => false,
     ],
 ];
+
+// 시각 빌더의 고객사 단계(.env PAGE_EDITOR=publish)에서만 권한을 주는 메뉴가 된다. 닫힌 곳에는 이름도 없다 (controllers/admin/Common.php setupPlatformMenu).
+// 메뉴가 이미 저장된 DB 에는 메뉴 관리의 "설정에서 빠진 메뉴 가져오기" 나 docs/migrations/2026-12-25-page-editor-menu.sql 로 넣는다
+if(page_editor_mode() === 'publish') $config['admin_nav_menu'][] = ['icon' => 'ri-layout-4-line', 'title' => 'Page Editor', 'class' => 'pageEditor'];

@@ -412,12 +412,14 @@ if ( ! function_exists('web_auth_enabled'))
 if ( ! function_exists('page_editor_mode'))
 {
     /**
-     * 시각 빌더를 여는 단계 (.env PAGE_EDITOR, docs/builder/v6-visual-builder.md 3-5): 'file' 개발자 단계, '' 닫힘.
-     * 'publish'(고객사 단계)는 V9 에서 받는다. 모르는 값은 닫힘이고, 운영에서는 'file' 도 닫힌다
+     * 시각 빌더를 여는 단계 (.env PAGE_EDITOR, docs/builder/v6-visual-builder.md 3-5): 'file' 개발자 단계, 'publish' 고객사 단계, '' 닫힘.
+     * 모르는 값은 닫힘이고, 운영에서는 'file' 도 닫힌다. 게시한 값은 'publish' 일 때만 화면에 나온다
      */
     function page_editor_mode(): string
     {
-        return ENVIRONMENT !== 'production' && getenv('PAGE_EDITOR') === 'file' ? 'file' : '';
+        $mode = getenv('PAGE_EDITOR');
+        if($mode === 'publish') return 'publish';
+        return ENVIRONMENT !== 'production' && $mode === 'file' ? 'file' : '';
     }
 }
 
@@ -509,8 +511,15 @@ if ( ! function_exists('is_admin_screen_grade'))
     function is_admin_screen_grade(string $userCd): bool
     {
         $CI =& get_instance();
-        $CI->config->load('extra/admin/admin_base_config', true, true);
-        $config = $CI->config->item('extra/admin/admin_base_config') ?: [];
+        $name = 'extra/admin/admin_base_config';
+        if ($CI->config->item($name) === null) {
+            // CI 는 한 번 읽은 파일을 다시 읽지 않는다. 관리자 화면이 자기 설정을 읽기 전에 불러도, 읽은 뒤에 불러도 되게 읽은 표시를 남기지 않는다
+            $loaded = $CI->config->is_loaded;
+            $CI->config->is_loaded = [];
+            $CI->config->load($name, true, true);
+            $CI->config->is_loaded = $loaded;
+        }
+        $config = $CI->config->item($name) ?: [];
         return in_array($userCd, $config['platform_config']['allowedUserCds'] ?? ['USR000', 'USR001', 'USR002'], true);
     }
 }

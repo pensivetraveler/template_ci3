@@ -13,13 +13,19 @@ require_once APPPATH.'traits/PageEditorApiTrait.php';
  */
 class PageImages extends Common
 {
-    use PageEditorApiTrait;
+    use PageEditorApiTrait { canEditRequest as private canEditScreenRequest; }
 
     private const PLATFORM = 'web';
     private const LOCATION = 'image';
     private const PAGE_SIZE = 24;
 
     protected array $permissionFlags = [];
+
+    /** 고객사 단계는 아직 이미지를 바꾸지 않는다(V10 에서 연다). 쓰지 않는 올리기를 운영에 열어 두지 않는다 */
+    protected function canEditRequest(): bool
+    {
+        return page_editor_mode() !== 'publish' && $this->canEditScreenRequest();
+    }
 
     public function _remap($object_called, $arguments = [])
     {

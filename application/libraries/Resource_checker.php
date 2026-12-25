@@ -321,13 +321,19 @@ class Resource_checker
         return $this->issues;
     }
 
+    /** 블록의 칸 정의. 물려받은 것까지. 모르는 블록이면 [] */
+    public function getBlockProps($component): array
+    {
+        return is_string($component) ? ($this->resolve(['type' => 'object', 'extends' => $component])['props'] ?? []) : [];
+    }
+
     /**
      * 덮어쓰기 층(Resource_loader::applyOverrides)의 settings 가운데 쓸 수 없는 키: [키 => 이유]
      * overridable 로 적힌 단순 값만 받는다. 구조 값이나 다른 설정을 가리키는 prop 은 overridable 이어도 받지 않는다(권한·데이터 출처가 바뀐다).
      */
     public function checkWidgetOverride($component, array $settings): array
     {
-        $props = is_string($component) ? ($this->resolve(['type' => 'object', 'extends' => $component])['props'] ?? []) : [];
+        $props = $this->getBlockProps($component);
         $rejected = [];
         foreach ($settings as $key => $value) {
             if(!isset($props[$key])) {
@@ -344,7 +350,20 @@ class Resource_checker
         return $rejected;
     }
 
-    protected function isOverridable(array $prop): bool
+    /** 블록 하나 안의 칸끼리 맞지 않는 것. 값마다 보는 checkWidgetOverride 로는 알 수 없다 (링크가 있는 이미지의 빈 설명 등) */
+    public function findBlockProblems(array $widget): array
+    {
+        $this->issues = [];
+        $this->context = [];
+        $settings = is_array($widget['settings'] ?? null) ? $widget['settings'] : [];
+        $component = is_string($widget['component'] ?? null) ? $widget['component'] : '';
+        $this->checkImageAlt($component, $settings, '');
+        $this->checkPublicBlock($component, $settings, '');
+        return array_map(function (array $issue): string { return "{$issue['path']}: {$issue['message']}"; }, array_values(array_filter($this->issues, function (array $issue): bool { return $issue['level'] === 'error'; })));
+    }
+
+    /** 덮어쓰기로 바꿀 수 있는 칸인지. 시각 빌더의 고객사 단계도 이 칸만 보인다 */
+    public function isOverridable(array $prop): bool
     {
         if(empty($prop['overridable']) || !empty($prop['structure'])) return false;
         if(!in_array($prop['type'] ?? 'mixed', ['string', 'lang', 'int', 'bool'], true)) return false;

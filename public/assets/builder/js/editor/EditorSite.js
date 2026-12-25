@@ -332,4 +332,4 @@ class EditorSitePanel extends EditorPanel {
 }
 
 // 끌어 옮길 블록이 없다
-common.EDITOR_PARTS = { Draft: EditorSiteDraft, Tree: EditorSiteTree, Preview: EditorSitePreview, Panel: EditorSitePanel, Drag: null };
+common.EDITOR_PARTS = { Draft: EditorSiteDraft, Tree: EditorSiteTree, Preview: EditorSitePreview, Panel: EditorSitePanel, Drag: null, texts: 'site' };

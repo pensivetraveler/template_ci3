@@ -13,6 +13,12 @@ class EditorTree {
             if(item) this.select(this.read(item), true);
         });
         root.addEventListener('keydown', (event) => this.pressKey(event));
+        this.addTools(tools, adder);
+    }
+
+    /** 옮기기·지우기 버튼과 넣을 블록 */
+    addTools(tools, adder) {
+        const { draft, text } = this;
         this.tools = Object.fromEntries(['up', 'down', 'duplicate', 'remove'].map((name) => [name, tools.querySelector(`[data-editor="${name}"]`)]));
         // 버튼으로 옮기면 초점은 버튼에 남아 이어서 누를 수 있다
         this.tools.up.addEventListener('click', () => this.move(-1));
@@ -128,6 +134,10 @@ class EditorTree {
         this.root.parentElement.scrollTop = top;
         if(hadFocus) this.focus();
 
+        this.showTools();
+    }
+
+    showTools() {
         const { type } = this.selection;
         // disabled 로 막으면 누르던 버튼에서 초점이 사라진다
         Object.entries({ up: type !== 'screen', down: type !== 'screen', remove: type !== 'screen', duplicate: type === 'widget' })

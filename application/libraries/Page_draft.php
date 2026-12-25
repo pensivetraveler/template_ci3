@@ -114,6 +114,8 @@ class Page_draft
     public static function check(array $screen, array $config, string $flag, string $class, string $method): array
     {
         $config['route_config'][$class]['methods'][$method] = array_merge($config['route_config'][$class]['methods'][$method], $screen);
+        // 초안의 모양에는 언제나 seo 가 있지만 관리자 화면의 설정에는 없다. 빈 것은 적지 않은 것이다
+        if($screen['seo'] === [] && !in_array($flag, Resource_checker::ACCESS_PLATFORMS, true)) unset($config['route_config'][$class]['methods'][$method]['seo']);
 
         $prefix = "{$class}.methods.{$method}.";
         $issues = [];
@@ -125,14 +127,23 @@ class Page_draft
         return $issues;
     }
 
-    /** 저장할 JSON: 초안과, 쓴 블록의 정의 버전(versions, 문서 3-8) */
-    public static function encode(array $screen, string $flag): string
+    /**
+     * 저장할 JSON: 초안과, 쓴 블록의 정의 버전(versions, 문서 3-8)
+     * @param array $more 함께 적을 것 (고객사 단계의 overrides, Page_publish)
+     */
+    public static function encode(array $screen, string $flag, array $more = []): string
+    {
+        return self::toJson(self::keepObjects($screen) + ['versions' => (object)self::getVersions(array_column($screen['widgets'], 'component'), $flag)] + $more);
+    }
+
+    /** 블록 정의의 지금 버전 [이름 => 버전] */
+    public static function getVersions(array $names, string $flag): array
     {
         $versions = [];
         $definitions = Resource_checker::readDefinitionFiles(Resource_checker::componentDirs($flag));
-        foreach (array_column($screen['widgets'], 'component') as $name) $versions[$name] = $definitions[$name]['version'] ?? 1;
+        foreach ($names as $name) $versions[$name] = $definitions[$name]['version'] ?? 1;
         ksort($versions, SORT_STRING);
-        return self::toJson(self::keepObjects($screen) + ['versions' => (object)$versions]);
+        return $versions;
     }
 
     /** encode 한 JSON → 초안. 읽을 수 없으면 null */
