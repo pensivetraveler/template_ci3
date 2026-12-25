@@ -275,7 +275,8 @@ if (document.getElementById('layout-menu')) {
     }
 
     i18nList.forEach(function (item) {
-      item.innerHTML = i18next.t(item.dataset.i18n);
+      // 메뉴 이름은 DB(메뉴 관리) 값이고 번역이 없으면 그대로 돌아온다 → HTML 로 넣지 않는다 (빌더-282, 저장형 XSS)
+      item.textContent = i18next.t(item.dataset.i18n);
     });
   }
 

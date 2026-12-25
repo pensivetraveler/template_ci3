@@ -723,6 +723,19 @@ function setColorisValue(selector, color) {
     input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
+/**
+ * data-change-after 값을 읽는다: JSON, 또는 " 를 ' 로 바꿔 적은 예전 형식({'callback':'fn'}). 읽을 수 없으면 null
+ */
+function parseChangeAfter(node) {
+    const raw = node.dataset.changeAfter;
+    if (!raw) return null;
+    for (const text of [raw, raw.replace(/'/g, '"')]) {
+        try { return JSON.parse(text); } catch (e) {}
+    }
+    console.warn('data-change-after 를 읽을 수 없음', raw);
+    return null;
+}
+
 function initSelectpicker(scope) {
     const $scope = scope ? $(scope) : $(document);
 
@@ -733,16 +746,13 @@ function initSelectpicker(scope) {
     $selects.each(function () {
         const $select = $(this);
 
-        if(this.dataset.changeAfter){
-            const changeAfter = JSON.parse(this.dataset.changeAfter.replace(/'/g, '"'));
-
-            if(window[changeAfter.callback]) {
-                $select
-                    .off('changed.bs.select.formSelectpicker')
-                    .on('changed.bs.select.formSelectpicker', () => {
-                        window[changeAfter.callback](this, changeAfter.params??{})
-                    });
-            }
+        const changeAfter = parseChangeAfter(this);
+        if(changeAfter && window[changeAfter.callback]) {
+            $select
+                .off('changed.bs.select.formSelectpicker')
+                .on('changed.bs.select.formSelectpicker', () => {
+                    window[changeAfter.callback](this, changeAfter.params??{})
+                });
         }
 
         if ($select.data('selectpicker')) return;

@@ -397,7 +397,7 @@ function readyFrmInputs(form, mode = null, fields = []) {
     BuilderForm.of(form).mode = mode;
 
     form.querySelectorAll('[data-view-mod]').forEach((node) => {
-        // '' 이면 전체 노출, 배열 설정은 PHP 에서 "['add','edit']" 형태의 문자열로 출력됨
+        // '' 이면 전체 노출, 배열 설정은 PHP 에서 JSON 문자열로 출력됨 (예전에는 "['add','edit']")
         const viewMod = node.getAttribute('data-view-mod').trim();
         if(!viewMod) return;
         const modList = viewMod.startsWith('[')
@@ -1124,11 +1124,9 @@ function initSelect2(node, addOption = {}) {
 
     const onHandler = {
         change(e) {
-            if (node.dataset.changeAfter) {
-                const changeAfter = JSON.parse(node.dataset.changeAfter.replace(/'/g, '"'));
-                if (window[changeAfter.callback]) {
-                    window[changeAfter.callback](node, changeAfter.params ?? {});
-                }
+            const changeAfter = parseChangeAfter(node); // app-page-utils.js
+            if (changeAfter && window[changeAfter.callback]) {
+                window[changeAfter.callback](node, changeAfter.params ?? {});
             }
         },
         'select2:select'(e) {
@@ -1187,6 +1185,10 @@ function setDynamicSelectOptions(selector, params) {
         url = common.BASE_URI.replace(/\/+$/, '') + '/' + String(params.add_uri).replace(/^\/+/, '');
     }else{
         url = BuilderWidgets.contextOf(node).API_URI + '/options';
+    }
+    if(!isSafeUrl(url)) {
+        console.error(`${params.target} 옵션 주소를 쓸 수 없음`, url);
+        return;
     }
 
     // 2) AJAX로 method 리스트를 가져온다
