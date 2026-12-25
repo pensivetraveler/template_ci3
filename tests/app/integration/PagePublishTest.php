@@ -309,16 +309,16 @@ class PagePublishTest extends ApiTestCase
     public function testDiscardingValuesThatAreNotShown(): void
     {
         $value = ['value' => '옛 값', 'base' => null];
-        self::insert(json_encode(['widgets' => ['gone001' => ['title' => $value], 'text001' => ['level' => ['value' => 'h9', 'base' => null]], 'butt001' => ['url' => $value]]]));
+        self::insert(json_encode(['widgets' => ['gone001' => ['title' => $value], 'text001' => ['level' => ['value' => 'h9', 'base' => null]], 'butt001' => ['name' => $value]]]));
         $editor = $this->editor();
         $opened = $this->open($editor);
-        $this->assertSame(['title' => 'gone', 'level' => 'invalid', 'url' => 'closed'], self::driftTypes($opened));
+        $this->assertSame(['title' => 'gone', 'level' => 'invalid', 'name' => 'closed'], self::driftTypes($opened));
         $draft = $this->save($editor, ['title' => '고침']);
         $this->assertCount(3, $draft['drift'], '다른 값을 고쳐도 저절로 지워지지 않는다');
-        foreach ([['gone001', 'title'], ['text001', 'level'], ['butt001', 'url']] as [$id, $name]) {
+        foreach ([['gone001', 'title'], ['text001', 'level'], ['butt001', 'name']] as [$id, $name]) {
             $this->assertSame([422, 'choice.action'], [($response = self::choose($editor, $draft, $id, $name, 'keep'))->status, $response->json['errors'][0]['param']]);
         }
-        foreach ([['gone001', 'title', 2], ['text001', 'level', 1], ['butt001', 'url', 0]] as [$id, $name, $left]) {
+        foreach ([['gone001', 'title', 2], ['text001', 'level', 1], ['butt001', 'name', 0]] as [$id, $name, $left]) {
             $draft = $this->ok(self::choose($editor, $draft, $id, $name, 'discard'));
             $this->assertCount($left, $draft['drift']);
         }
@@ -422,7 +422,7 @@ class PagePublishTest extends ApiTestCase
 
         // 모든 상황. 마지막 행만 보고, 표의 글자가 터미널을 바꾸거나 줄을 꾸며 내지 못한다
         $evil = "\e[31m빨강\u{202E}\u{9b}\nOK: nothing to review";
-        self::insert(json_encode(['widgets' => ["gone\e[2J\n" => ['title' => ['value' => $evil, 'base' => null]], 'text001' => ['level' => ['value' => $evil, 'base' => null]], 'butt001' => ["url" => ['value' => '/b', 'base' => '/about']]]]));
+        self::insert(json_encode(['widgets' => ["gone\e[2J\n" => ['title' => ['value' => $evil, 'base' => null]], 'text001' => ['level' => ['value' => $evil, 'base' => null]], 'butt001' => ['name' => ['value' => '/b', 'base' => '/about']]]]));
         self::insert('{', 'other');
         self::insert(json_encode(['widgets' => ['text001' => ['title' => ['value' => 'x', 'base' => null]]]]), 'removed');
         [$code, $output] = $run();

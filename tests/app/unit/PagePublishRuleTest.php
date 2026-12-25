@@ -169,7 +169,7 @@ class PagePublishRuleTest extends TestCase
         $this->assertSame([[], ['level']], [$errors, array_keys($next['t000001'])]);
         $this->assertSame('개발자', self::merge($next, $file)['widgets'][0]['settings']['title']);
         $this->assertSame(['t000001', 'text-4'], array_keys(self::resolve($overrides, 'gone001', 'title', 'discard', $file)[0]), '빈 블록은 남지 않는다');
-        $this->assertSame([[], []], self::resolve(['1234567' => ['url' => ['value' => '/b', 'base' => '/a']]], '1234567', 'url', 'discard'), '숫자로 된 id');
+        $this->assertSame([[], []], self::resolve(['1234567' => ['name' => ['value' => '/b', 'base' => '/a']]], '1234567', 'name', 'discard'), '숫자로 된 id');
 
         // 나오지 않거나 어디에 나올지 모르는 값은 유지할 수 없다
         foreach ([['t000001', 'level'], ['gone001', 'title'], ['text-4', 'title']] as [$id, $name]) $this->assertSame([$overrides, ['choice.action']], self::resolve($overrides, $id, $name, 'keep', $file), $id);
