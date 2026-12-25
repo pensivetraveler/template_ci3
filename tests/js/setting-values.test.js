@@ -1,0 +1,100 @@
+// 화면 스크립트 중 설정·DB 값을 읽는 함수만 꺼내 브라우저 없이 확인한다 (npm run test:js, 빌더-282)
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const acorn = require('acorn');
+
+const js = path.join(__dirname, '../../public/assets');
+
+// 파일 안(중첩 포함)에서 이름이 같은 함수 선언을 찾아 context 에서 실행할 수 있게 한다
+function load(file, name, context) {
+    const code = readFileSync(path.join(js, file), 'utf8');
+    const find = (node) => {
+        if (!node || typeof node !== 'object') return null;
+        if (node.type === 'FunctionDeclaration' && node.id.name === name) return node;
+        for (const child of Object.values(node)) {
+            const found = find(child);
+            if (found) return found;
+        }
+        return null;
+    };
+    const node = find(acorn.parse(code, { ecmaVersion: 2022 }));
+    assert.ok(node, `${file} 에 ${name} 이 없음`);
+    vm.runInContext(code.slice(node.start, node.end), context);
+    return context[name];
+}
+
+const context = () => vm.createContext({ console: { warn() {}, error() {}, log() {} } });
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+test('change_after 는 JSON 과 예전 작은따옴표 형식을 모두 읽는다', () => {
+    const parse = load('builder/js/app-page-utils.js', 'parseChangeAfter', context());
+    const read = (changeAfter) => plain(parse({ dataset: { changeAfter } }));
+    const value = { callback: 'fn', params: { target: `it's "x"` } };
+    assert.deepEqual(read(JSON.stringify(value)), value);
+    assert.deepEqual(read(`{'callback':'fn','params':{'target':'grade_cd'}}`), { callback: 'fn', params: { target: 'grade_cd' } });
+    assert.equal(read('{broken'), null);
+    assert.equal(read(undefined), null);
+});
+
+test('select2 change 가 따옴표가 든 params 를 콜백에 넘긴다', () => {
+    const handlers = {};
+    const chain = { data() {}, attr() {}, parent() {}, wrap: () => chain, select2: () => chain, off: () => chain,
+        on(name, handler) { handlers[name] = handler; return chain; } };
+    const ctx = context();
+    let received;
+    Object.assign(ctx, { window: { fn: (node, params) => { received = params; } }, $: () => chain, appPlugins: { form: {} }, setSelectEmptyOption() {}, focusSelect2() {} });
+    load('builder/js/app-page-utils.js', 'parseChangeAfter', ctx);
+    const init = load('builder/js/app-page-form.js', 'initSelect2', ctx);
+    init({ name: 'a', dataset: { changeAfter: JSON.stringify({ callback: 'fn', params: { target: "it's" } }) } });
+    handlers['change.formSelect2']();
+    assert.deepEqual(plain(received), { target: "it's" });
+});
+
+test('이동·요청 주소는 스크립트 스킴을 막는다', () => {
+    const ctx = context();
+    load('base/js/actions.js', 'isSafeUrl', ctx);
+    const isSafeListUrl = load('builder/js/app-page-list.js', 'isSafeListUrl', ctx);
+    for (const url of ['javascript:alert(1)', ' JavaScript:alert(1)', 'java\tscript:alert(1)', '\u0001 javascript:alert(1)', 'data:text/html,x', null]) {
+        assert.equal(isSafeListUrl(url), false, JSON.stringify(url));
+    }
+    for (const url of ['/admin', 'admin/a?x=javascript:1', 'https://example.com', 'mailto:a@b.c', '#']) {
+        assert.equal(isSafeListUrl(url), true, url);
+    }
+});
+
+test('data-action go 는 스크립트 주소로 이동하지 않는다', () => {
+    const ctx = context();
+    Object.assign(ctx, { window: {}, location: { href: 'before' }, document: { addEventListener() {} } });
+    vm.runInContext(readFileSync(path.join(js, 'base/js/actions.js'), 'utf8'), ctx);
+    ctx.window.pageActions.go({ dataset: { href: 'javascript:alert(1)' } });
+    assert.equal(ctx.location.href, 'before');
+    ctx.window.pageActions.go({ dataset: { href: '/admin' } });
+    assert.equal(ctx.location.href, '/admin');
+});
+
+test('setDynamicSelectOptions 는 스크립트 주소로 요청하지 않는다', () => {
+    const ctx = context();
+    const urls = [];
+    const request = { done: () => request, fail: () => request };
+    Object.assign(ctx, { document: { querySelector: () => ({ value: '1', dataset: { formField: 'a' } }) }, BuilderWidgets: { contextOf: () => ({ API_URI: '/api' }) },
+        $: { ajax: (options) => { urls.push(options.url); return request; } } });
+    load('base/js/actions.js', 'isSafeUrl', ctx);
+    const run = load('builder/js/app-page-form.js', 'setDynamicSelectOptions', ctx);
+    run('#a', { target: '#b', url: 'javascript:alert(1)' });
+    run('#a', { target: '#b', url: '/x' });
+    run('#a', { target: '#b' });
+    assert.deepEqual(urls, ['/x', '/api/options']);
+});
+
+test('메뉴 이름(DB 값)을 HTML 로 넣지 않는다', () => {
+    const title = '<img src=x onerror=alert(1)>';
+    const item = { dataset: { i18n: title } };
+    const ctx = context();
+    Object.assign(ctx, { i18next: { language: 'en', t: (key) => key }, document: { querySelectorAll: () => [item], querySelector: () => null } });
+    load('builder/js/main.js', 'localize', ctx)();
+    assert.equal(item.innerHTML, undefined);
+    assert.equal(item.textContent, title);
+});

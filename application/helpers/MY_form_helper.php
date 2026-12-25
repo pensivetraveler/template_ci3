@@ -215,6 +215,54 @@ if (!function_exists('generate_api_key')) {
 }
 
 /**
+ * CI3 원본은 value 만 이스케이프해, 라벨·placeholder·data-* 값에 " 가 있으면 속성이 끊기고 뒤 글자가 속성으로 끼어든다 (빌더-282).
+ * 모든 속성 값을 이스케이프한다. 이미 이스케이프된 값(&amp; &quot;)은 그대로 둔다 (두 번째 인자 FALSE). 나머지 동작은 CI3 3.1 원본과 같다.
+ * 시스템 form_helper 보다 먼저 불러와지므로 form_input·form_label 등이 모두 이 정의를 쓴다.
+ */
+if ( ! function_exists('_parse_form_attributes'))
+{
+    function _parse_form_attributes($attributes, $default)
+    {
+        if (is_array($attributes)) {
+            foreach ($default as $key => $val) {
+                if (isset($attributes[$key])) {
+                    $default[$key] = $attributes[$key];
+                    unset($attributes[$key]);
+                }
+            }
+            if (count($attributes) > 0) $default = array_merge($default, $attributes);
+        }
+
+        $att = '';
+        foreach ($default as $key => $val) {
+            if ($key === 'name' && ! strlen($default['name'])) continue;
+            // value 는 원본처럼 늘 이스케이프한다 (입력 값 '&amp;' 도 글자 그대로 보이게)
+            $att .= $key.'="'.html_escape($val, $key === 'value').'" ';
+        }
+
+        return $att;
+    }
+}
+
+if ( ! function_exists('_attributes_to_string'))
+{
+    function _attributes_to_string($attributes)
+    {
+        if (empty($attributes)) return '';
+        if (is_object($attributes)) $attributes = (array) $attributes;
+        if (is_string($attributes)) return ' '.$attributes;
+        if ( ! is_array($attributes)) return FALSE;
+
+        $atts = '';
+        foreach ($attributes as $key => $val) {
+            $atts .= ' '.$key.'="'.html_escape($val, FALSE).'"';
+        }
+
+        return $atts;
+    }
+}
+
+/**
  * CI3 form_dropdown 은 option value 만 이스케이프하고 보이는 글자(·optgroup 이름)는 그대로 낸다.
  * 선택지는 DB 값(회원 이름·회사명·코드명 등)에서 오므로 글자도 이스케이프한다 (v3.0 감사 영역 4, 저장형 XSS).
  * 시스템 form_helper 보다 먼저 불러와지므로 이 정의가 쓰인다. 나머지 동작은 CI3 3.1 원본과 같다.
