@@ -218,6 +218,7 @@ class Auth extends Common
     {
         // 설정한 프로젝트의 공개 경로에서만 받는다. 관리자 경로로는 가입하지 않는다
         $userCd = $this->config->item('signup_user_cd');
+        if(!$userCd && getenv('SIGNUP_USER_CD')) log_message('error', 'SIGNUP_USER_CD is an administrator grade - signup is closed');
         if(!$userCd || in_array($this->flag, $this->permissionFlags, true)) show_404();
 
         $this->validateAuthForm('form_signup_config', 'signup');
@@ -415,6 +416,7 @@ class Auth extends Common
         // 이전 비밀번호로 만든 자동 로그인·API 토큰은 쓰지 못하게 한다
         $this->db->where('user_id', $row->user_id)->delete($this->Model_User_Autologin->table);
         $this->db->where('user_id', $row->user_id)->delete($this->Model_User_Token->table);
+        $this->failOnQueryError();
 
         $this->response([
             'code' => DATA_EDITED,
@@ -423,6 +425,12 @@ class Auth extends Common
                 'redirect_to' => base_url($this->flag.'/auth/login'),
             ],
         ]);
+    }
+
+    /** 이 요청의 쿼리가 하나라도 실패했으면 500 — 요청 전체가 롤백된다. 옛 로그인 수단을 지우지 못한 채 비밀번호만 바뀌지 않게 한다 */
+    private function failOnQueryError(): void
+    {
+        if($this->db->trans_status() === false) $this->response(['code' => INTERNAL_SERVER_ERROR]);
     }
 
     public function withdraw_post()
@@ -437,6 +445,7 @@ class Auth extends Common
         $this->Model_User_Autologin->delData([
             'user_id' => $this->session->userdata('user_id'),
         ]);
+        $this->failOnQueryError();
 
         $this->destroyUserData();
 
