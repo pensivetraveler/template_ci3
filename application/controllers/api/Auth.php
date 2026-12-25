@@ -219,6 +219,7 @@ class Auth extends Common
     {
         // 설정한 프로젝트의 공개 경로에서만 받는다. 관리자 경로로는 가입하지 않는다
         $userCd = $this->config->item('signup_user_cd');
+        if(!$userCd && getenv('SIGNUP_USER_CD')) log_message('error', 'SIGNUP_USER_CD is an administrator grade - signup is closed');
         if(!$userCd || in_array($this->flag, $this->permissionFlags, true)) show_404();
 
         $this->validateAuthForm('form_signup_config', 'signup');
@@ -353,15 +354,21 @@ class Auth extends Common
 
         if($user && !$this->isPasswordResetCoolingDown($user->user_id)) {
             $token = $this->createPasswordResetToken($user->user_id, 1800);
-            $this->sendEmail([
-                'to' => $user->email,
-                'subject' => '비밀번호 재설정 안내',
-                'template' => 'password_reset',
-                'doc_id' => $user->user_id,
-                'no_bcc' => true,
-                'link' => rtrim(getenv('APP_URL'), '/').'/'.$path.'?token='.$token,
-                'minutes' => 30,
-            ]);
+            // 토큰을 저장한 뒤에 보낸다. 저장하지 못했으면 쓸 수 없는 링크를 보내지 않되, 계정이 있다는 것이 드러나지 않게 응답은 같다 (빌더-234 감사)
+            $isSaved = $this->db->trans_status() !== false;
+            if($this->finishRequestTransaction($isSaved ? RestController::HTTP_OK : RestController::HTTP_INTERNAL_SERVER_ERROR) && $isSaved) {
+                $this->sendEmail([
+                    'to' => $user->email,
+                    'subject' => '비밀번호 재설정 안내',
+                    'template' => 'password_reset',
+                    'doc_id' => $user->user_id,
+                    'no_bcc' => true,
+                    'link' => rtrim(getenv('APP_URL'), '/').'/'.$path.'?token='.$token,
+                    'minutes' => 30,
+                ]);
+            }else{
+                log_message('error', 'password reset token was not saved - mail is not sent');
+            }
         }
         $this->response([
             'code' => DATA_PROCESSED,
@@ -420,6 +427,7 @@ class Auth extends Common
         // 이전 비밀번호로 만든 자동 로그인·API 토큰은 쓰지 못하게 한다
         $this->db->where('user_id', $row->user_id)->delete($this->Model_User_Autologin->table);
         $this->db->where('user_id', $row->user_id)->delete($this->Model_User_Token->table);
+        $this->failOnQueryError();
 
         $this->response([
             'code' => DATA_EDITED,
@@ -428,6 +436,12 @@ class Auth extends Common
                 'redirect_to' => base_url($this->flag.'/auth/login'),
             ],
         ]);
+    }
+
+    /** 이 요청의 쿼리가 하나라도 실패했으면 500 — 요청 전체가 롤백된다. 옛 로그인 수단을 지우지 못한 채 비밀번호만 바뀌지 않게 한다 */
+    private function failOnQueryError(): void
+    {
+        if($this->db->trans_status() === false) $this->response(['code' => INTERNAL_SERVER_ERROR]);
     }
 
     public function withdraw_post()
@@ -444,6 +458,7 @@ class Auth extends Common
         ]);
 
         $this->destroyUserData();
+        $this->failOnQueryError();
 
         $this->response([
             'code' => DATA_PROCESSED,

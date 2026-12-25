@@ -116,6 +116,63 @@ class PasswordFindTest extends ApiTestCase
         $this->login($id, $new);
     }
 
+    /** 검사한 비밀번호와 저장한 비밀번호가 같다: 앞뒤 공백은 다듬지 않고 거부한다 (빌더-209) */
+    public function testResetRejectsPasswordWithSpaces(): void
+    {
+        $this->setUserCfg(['PASSWORD_FIND_MODE' => 'reset']);
+        [$id] = self::makeUser('USR001');
+        $token = $this->mailedToken($id);
+        $new = 'Nn9!resetOne';
+        foreach ([[" $new ", " $new "], [" $new", $new], [$new, "$new "]] as [$password, $confirm]) {
+            $response = (new ApiClient())->request('POST', self::RESET, ['token' => $token, 'password' => $password, 'password_confirm' => $confirm]);
+            $this->assertSame(422, $response->status, $response->body);
+            $this->assertNoPlainPassword($new, $response);
+            TestDb::exec('DELETE FROM tbl_user_limits');
+        }
+        $this->login($id);
+        $this->assertSame(200, (new ApiClient())->request('POST', self::RESET, ['token' => $token, 'password' => $new, 'password_confirm' => $new])->status);
+    }
+
+    /** 옛 로그인 수단을 지우지 못하면 비밀번호도 바뀌지 않고 링크도 남는다 (빌더-209) */
+    public function testResetRollsBackWhenOldLoginRemains(): void
+    {
+        $this->setUserCfg(['PASSWORD_FIND_MODE' => 'reset']);
+        foreach (['tbl_user_token', 'tbl_user_autologin'] as $table) {
+            [$id, $userId] = self::makeUser('USR001');
+            $this->login($id);
+            TestDb::exec("INSERT INTO tbl_user_autologin (user_id, aul_key, aul_ip, aul_datetime) VALUES ($userId, '".hash('sha256', $id)."', '127.0.0.1', NOW())");
+            $token = $this->mailedToken($id);
+            $before = TestDb::value("SELECT password FROM tbl_user WHERE user_id = $userId");
+            $new = 'Nn9!resetOne';
+            TestDb::exec("CREATE TRIGGER test_keep_login BEFORE DELETE ON $table FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test'");
+            try {
+                $this->assertSame(500, (new ApiClient())->request('POST', self::RESET, ['token' => $token, 'password' => $new, 'password_confirm' => $new])->status, $table);
+            } finally {
+                TestDb::exec('DROP TRIGGER test_keep_login');
+            }
+            $this->assertSame($before, TestDb::value("SELECT password FROM tbl_user WHERE user_id = $userId"), $table);
+            $this->assertSame(200, (new ApiClient())->request('POST', self::RESET, ['token' => $token, 'password' => $new, 'password_confirm' => $new])->status, $table);
+        }
+    }
+
+    /** 탈퇴 중 토큰을 지우지 못하면 탈퇴도 되돌린다 (빌더-234 감사) */
+    public function testWithdrawRollsBackWhenTokenRemains(): void
+    {
+        foreach (['tbl_user_token', 'tbl_user_autologin'] as $table) {
+            [$id, $userId] = self::makeUser('USR001');
+            $client = $this->login($id);
+            TestDb::exec("INSERT INTO tbl_user_autologin (user_id, aul_key, aul_ip, aul_datetime) VALUES ($userId, '".hash('sha256', $id)."', '127.0.0.1', NOW())");
+            TestDb::exec("CREATE TRIGGER test_keep_login BEFORE DELETE ON $table FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test'");
+            try {
+                $this->assertSame(500, $client->request('POST', '/admin/api/auth/withdraw')->status, $table);
+            } finally {
+                TestDb::exec('DROP TRIGGER test_keep_login');
+            }
+            $this->assertSame('N', TestDb::value("SELECT withdraw_yn FROM tbl_user WHERE user_id = $userId"), $table);
+            $this->assertSame(200, $client->request('POST', '/admin/api/auth/passwordCheck', ['password' => self::PASSWORD])->status, $table.' 로그인 유지');
+        }
+    }
+
     public function testExpiredTokenIsRejected(): void
     {
         $this->setUserCfg(['PASSWORD_FIND_MODE' => 'reset']);

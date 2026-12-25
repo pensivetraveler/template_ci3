@@ -47,6 +47,11 @@ class Setup extends Common
                 'code' => BAD_REQUEST,
                 'msg' => '비밀번호를 입력해 주세요.',
             ]);
+        }elseif($this->input->post('password') !== trim($this->input->post('password'))) {
+            $this->response([
+                'code' => BAD_REQUEST,
+                'msg' => '비밀번호 앞뒤에 공백을 넣을 수 없습니다.',
+            ]);
         }else{
             $columns = $this->getSystemUserColumn();
 
@@ -64,7 +69,7 @@ class Setup extends Common
             if($this->input->post('redirect_to'))
                 $redirectTo = base_url($this->input->post('redirect_to'));
 
-            $this->Model_User->addData($set);
+            if($this->Model_User->addData($set) === false) $this->response(['code' => INTERNAL_SERVER_ERROR]);
 
             $this->response([
                 'code' => DATA_CREATED,

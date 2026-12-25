@@ -50,6 +50,16 @@ trait BuilderApiCrudTrait
                     break;
                 case 'password' :
                     // 빈칸만 온 값도 빈 값(바꾸지 않음)으로 본다 — 빈칸의 해시가 저장돼 로그인할 수 없게 됐다 (빌더-276)
+                    // 폼 검사는 다듬은 값을 보고 여기서는 보낸 그대로 저장하므로, 앞뒤 공백이 든 값은 거부한다 (빌더-209)
+                    if($data[$field] && $value !== trim($value)) {
+                        $label = array_column($this->formConfig, 'label', 'field')[$field] ?? 'lang:user.password';
+                        $this->responseError([
+                            'location' => __METHOD__,
+                            'param' => $field,
+                            'type' => 'strong_password',
+                            'msg' => $this->form_validation->get_error_msg('strong_password_space', $label),
+                        ], [], RestController::HTTP_UNPROCESSABLE_ENTITY);
+                    }
                     if($data[$field]) {
                         $data[$field] = create_hash($value);
                     }else{

@@ -105,11 +105,16 @@ trait BuilderApiFileTrait
         return false;
     }
 
+    /**
+     * 폼에서 저장된 반복 줄 삭제: PATCH /{엔티티}/deleteRepeater/{행 id}, 본문은 그 줄의 칸.
+     * 줄을 어디에 저장했는지는 엔티티만 알므로 엔티티가 다시 정의한다. 정의하지 않았으면 지웠다고 답하지 않는다 (빌더-239)
+     */
     public function deleteRepeater_patch($key = 0)
     {
         $this->response([
-            'code' => DATA_DELETED,
-        ]);
+            'code' => BAD_REQUEST,
+            'msg' => '이 화면은 저장된 줄의 삭제를 지원하지 않아 지우지 못했습니다.',
+        ], RestController::HTTP_BAD_REQUEST);
     }
 
     /**

@@ -105,10 +105,16 @@ class MY_Model extends CI_Model
             if ($returnBool === false){
                 $result = ($insert)?$this->db->insert_id():$this->db->affected_rows();
             }
-            $this->db->trans_commit();
+            if ($this->isCommitFailed()) $result = false;
         }
 
         return $result;
+    }
+
+    /** 커밋한다. 실패하면 true. 요청 트랜잭션 안에서는 실제 커밋이 아니라 늘 false 다 (MY_Controller_API::finishRequestTransaction) */
+    private function isCommitFailed(): bool
+    {
+        return $this->db->trans_commit() === false && $this->db->trans_enabled;
     }
 
     /*
@@ -285,7 +291,7 @@ class MY_Model extends CI_Model
             {
                 $result = ($insert)?$this->db->insert_id():$this->db->affected_rows();
             }
-            $this->db->trans_commit();
+            if ($this->isCommitFailed()) $result = false;
         }
 
         return $result;

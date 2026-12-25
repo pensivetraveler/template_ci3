@@ -167,15 +167,17 @@ class MY_Controller_API extends RestController
     }
 
     /**
-     * 주소·Origin·Host 값을 비교용 "호스트[:포트]" 로 (기본 포트 80·443 은 뺌). 호스트가 없으면 빈 문자열 (Origin: null 은 호스트 "null" 로 읽혀 어느 값과도 맞지 않음)
+     * 주소·Origin·Host 값을 비교용 "호스트[:포트]" 로. 그 스킴의 기본 포트만 뺀다 — https://사이트:80 은 https://사이트 와 다른 출처다. 스킴이 없는 Host 헤더는 80·443 을 모두 뺀다(프록시 뒤에서는 스킴을 알 수 없다). 호스트가 없으면 빈 문자열 (Origin: null 은 호스트 "null" 로 읽혀 어느 값과도 맞지 않음)
      */
     protected static function originHost(string $value): string
     {
         $value = trim($value);
         if($value === '') return '';
-        $parts = parse_url(strpos($value, '://') === false ? 'http://'.$value : $value);
+        $hasScheme = strpos($value, '://') !== false;
+        $parts = parse_url($hasScheme ? $value : 'http://'.$value);
         if(!is_array($parts) || empty($parts['host'])) return '';
-        $port = isset($parts['port']) && !in_array((int)$parts['port'], [80, 443], true) ? ':'.$parts['port'] : '';
+        $defaults = !$hasScheme ? [80, 443] : (strtolower($parts['scheme']) === 'https' ? [443] : [80]);
+        $port = isset($parts['port']) && !in_array((int)$parts['port'], $defaults, true) ? ':'.$parts['port'] : '';
         return strtolower($parts['host']).$port;
     }
 
@@ -349,35 +351,89 @@ class MY_Controller_API extends RestController
      */
     protected bool $requestTransactionOpen = false;
 
+    /** 커밋한 뒤에 할 일 (afterCommit) */
+    private array $afterCommitTasks = [];
+
     protected function beginRequestTransaction(): void
     {
         if($this->requestTransactionOpen) return;
-        $this->db->trans_begin();
-        $this->requestTransactionOpen = true;
+        $this->requestTransactionOpen = $this->db->trans_begin();
     }
 
     /**
      * 응답 직전에 바깥 트랜잭션을 끝낸다: 2xx·3xx 커밋, 그 밖 롤백.
      * 모델의 트랜잭션(MY_Model::addDataPDO 등)은 그 안에 중첩되어 실제 커밋·롤백은 여기서만 일어난다.
      * 응답 없이 끝나면(show_error·치명적 오류) 커밋하지 않은 트랜잭션은 DB 연결이 닫힐 때 롤백된다.
+     * @return bool 커밋이 실패했으면 false. 파일을 지우는 것처럼 되돌릴 수 없는 일은 true 일 때만 한다
      */
-    protected function finishRequestTransaction(int $httpCode): void
+    protected function finishRequestTransaction(int $httpCode): bool
     {
-        if(!$this->requestTransactionOpen) return;
+        if(!$this->requestTransactionOpen) return true;
         $this->requestTransactionOpen = false;
+        $tasks = $this->afterCommitTasks;
+        $this->afterCommitTasks = [];
 
         if($httpCode >= 200 && $httpCode < 400) {
-            $this->db->trans_commit();
-        }else{
-            $this->db->trans_rollback();
+            // 연결이 끊겨 실패하면 반영됐는지 알 수 없으므로 뒤의 일은 하지 않는다 (파일도 남긴다)
+            if($this->db->trans_commit() === false) {
+                $this->db->trans_rollback();
+                return false;
+            }
+            if(count($tasks)) $this->runAfterCommitTasks($tasks);
+            return true;
         }
+        $this->db->trans_rollback();
+        return true;
+    }
+
+    /**
+     * 되돌릴 수 없는 일(파일 삭제·공용 캐시·세션 정리)을 커밋한 뒤로 미룬다. 롤백하거나 커밋이 실패하면 하지 않는다 (빌더-234).
+     * 미룬 일은 응답을 내보내기 직전에 돌고, 거기서 난 오류는 로그만 남긴다. 그 안에서 response() 를 부르지 않는다
+     */
+    protected function afterCommit(callable $task): void
+    {
+        if($this->requestTransactionOpen) $this->afterCommitTasks[] = $task;
+        else parent::afterCommit($task);
+    }
+
+    private function runAfterCommitTasks(array $tasks): void
+    {
+        // 이미 저장된 요청이 DB 오류 화면(db_debug)으로 끝나지 않게 한다
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+        foreach ($tasks as $task) {
+            try {
+                $task();
+            } catch (Throwable $e) {
+                log_message('error', 'after commit task failed - '.get_class($e).' '.basename($e->getFile()).':'.$e->getLine());
+            }
+        }
+        $this->db->db_debug = $debug;
+    }
+
+    /** 먼저 지우면 되돌린 행이 없는 파일을 가리킨다 (빌더-234) */
+    protected function deleteStoredFile(string $path): void
+    {
+        if(!$this->requestTransactionOpen) {
+            parent::deleteStoredFile($path);
+            return;
+        }
+        $this->afterCommit(function () use ($path) {
+            $this->load->library('storage');
+            if(!$this->storage->delete($this->storage->keyFromUri($path))) log_message('error', "file was not deleted: {$path}");
+        });
     }
 
     public function response($data = null, $http_code = null, $exit = true)
     {
         // code 없이 부르면 floor(0/10)=0 → RestController 가 200으로 바꾸므로 500으로 응답한다
         if($http_code === null) $http_code = empty($data['code']) ? RestController::HTTP_INTERNAL_SERVER_ERROR : floor((int)$data['code']/10);
-        $this->finishRequestTransaction((int)$http_code);
+        if(!$this->finishRequestTransaction((int)$http_code)) {
+            // 저장되지 않았는데 성공으로 답하지 않는다 (빌더-234)
+            log_message('error', "{$this->router->class}/{$this->router->method}: request transaction commit failed");
+            $data = ['code' => INTERNAL_SERVER_ERROR];
+            $http_code = RestController::HTTP_INTERNAL_SERVER_ERROR;
+        }
         $response = $this->setResponseData($data, $http_code);
         RestController::response($response, $http_code);
 
