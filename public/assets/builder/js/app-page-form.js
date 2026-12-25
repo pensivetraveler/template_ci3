@@ -164,7 +164,7 @@ function preparePlugins(form) {
                         showSwalAlert({
                             type: 'delete',
                             callback: deleteRepeater,
-                            params: {repeater, deleteElement},
+                            params: [repeater, deleteElement],
                         })
                     }
                 },
@@ -1542,7 +1542,7 @@ function removeManualRepeaterRow(row) {
     showSwalAlert({
         type: 'delete',
         callback: deleteRepeater,
-        params: {repeater: row, deleteElement: removeRow},
+        params: [row, removeRow],
     });
 }
 
