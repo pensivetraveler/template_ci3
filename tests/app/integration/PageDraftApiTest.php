@@ -169,7 +169,7 @@ class PageDraftApiTest extends ApiTestCase
     public function testClosedByDefaultAndInProduction(): void
     {
         $admin = $this->systemAdmin();
-        foreach (['', 'publish', 'FILE', 'true', '1', 'file,publish'] as $value) {
+        foreach (['', 'PUBLISH', 'FILE', 'true', '1', 'file,publish'] as $value) {
             foreach (['GET', 'PUT', 'DELETE'] as $method) $this->assertSame(404, self::call($admin, $method, self::ABOUT, [], null, ['PAGE_EDITOR' => $value])->status, "$value $method");
         }
         $this->assertSame(self::devMode() ? 200 : 404, self::call($admin, 'GET')->status);

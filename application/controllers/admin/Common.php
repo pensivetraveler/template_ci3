@@ -51,14 +51,33 @@ class Common extends MY_Builder_WEB
     }
 
     /**
-     * 화면 편집기 메뉴는 편집할 수 있는 사람에게만, 표시할 때만 더한다(컨트롤러 PageEditor, 빌더-220).
-     * 메뉴 설정·tbl_menu·캐시에 넣지 않으므로 편집기를 닫으면 남는 것이 없다. 권한을 주는 메뉴는 고객사 단계(V9)
+     * 화면 편집기 메뉴는 편집할 수 있는 사람에게만 보인다(컨트롤러 PageEditor, 빌더-220).
+     * 고객사 단계(PAGE_EDITOR=publish)에서는 권한을 주는 메뉴가 tbl_menu 에 있다(admin_nav_config). 편집기를 닫으면 행이 남아도 보이지 않는다.
+     * 메뉴에 없으면(개발자 단계, 메뉴를 아직 넣지 않은 DB) 표시할 때만 더한다
      */
     protected function setupPlatformMenu(): array
     {
         $menuList = parent::setupPlatformMenu();
-        if(!$this->isLoggedIn || !$this->canEditPage('web', 'home', 'index')) return $menuList;
-        return array_merge($menuList, $this->setMenuAttributes($this->fillMenuConf([['icon' => 'ri-layout-4-line', 'title' => 'Page Editor', 'class' => 'pageEditor', 'isSuper' => true]])));
+        $canEdit = $this->isLoggedIn && $this->canEditPage('web', 'home', 'index');
+        if($canEdit && $this->hasClassMenu($menuList, 'pageEditor')) return $menuList;
+        $menuList = $this->dropClassMenu($menuList, 'pageEditor');
+        if(!$canEdit) return $menuList;
+
+        [$item] = $this->setMenuAttributes($this->fillMenuConf([['icon' => 'ri-layout-4-line', 'title' => 'Page Editor', 'class' => 'pageEditor']]));
+        // 권한은 canEditPage 가 보았다. 지금 메뉴가 없으면 시스템 관리자가 아닌 사람을 돌려보낸다(setupPlatformPage)
+        $this->setCurrentMenu($item);
+        return array_merge($menuList, [$item]);
+    }
+
+    private function dropClassMenu(array $menuList, string $class): array
+    {
+        $list = [];
+        foreach ($menuList as $item) {
+            if(strcasecmp($item['class'] ?? '', $class) === 0) continue;
+            if(!empty($item['subMenu'])) $item['subMenu'] = $this->dropClassMenu($item['subMenu'], $class);
+            $list[] = $item;
+        }
+        return $list;
     }
 
     protected function viewApp($data = [])

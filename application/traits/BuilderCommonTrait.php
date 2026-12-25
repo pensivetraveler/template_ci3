@@ -70,12 +70,12 @@ trait BuilderCommonTrait
         $this->resourceLoader->loadMergedResources($this->flag);
         // 읽은 값 정리: 예전 칸 mode add·edit → create·update, id 없는 widget 에 위치 id (설정 파일은 그대로, resource_check 가 경고)
         $this->resourceLoader->normalizeConfigs();
-        // 파일 설정 위에 덮어쓰기 (꺼져 있음)
+        // 파일 설정 위에 덮어쓰기 (기본은 공급자 없음. 사용자 페이지의 게시한 값은 화면을 안 뒤에 덮는다 - BuilderWebDraftTrait)
         $this->resourceLoader->applyOverrides($this->flag, $this->resourceOverrideProvider());
     }
 
     /**
-     * 화면 블록 설정을 파일 위에 덮을 공급자. 기본은 없음 — v6 에서 채울 자리다 (docs/builder/resources.md 8장).
+     * 화면 블록 설정을 파일 위에 덮을 공급자. 기본은 없음 — 플랫폼 전체를 요청마다 덮는 프로젝트가 채울 자리다 (docs/builder/resources.md 8장).
      */
     protected function resourceOverrideProvider(): ?Resource_override_provider
     {
@@ -84,17 +84,45 @@ trait BuilderCommonTrait
 
     /**
      * 시각 빌더로 이 화면을 고칠 수 있는지. 초안 API·미리보기·게시가 모두 이 함수로 본다 (docs/builder/v6-visual-builder.md 4장).
-     * 개발자 단계(PAGE_EDITOR=file)는 사용자 페이지를 시스템 관리자만. 화면마다 다른 권한은 고객사 단계(V9)에서 $class·$method 로 본다.
-     * 설정을 읽기 전에도 부른다
+     * 개발자 단계(PAGE_EDITOR=file)는 사용자 페이지를 시스템 관리자만, 고객사 단계(publish)는 관리자 메뉴 "페이지 편집"의 수정 권한이 있는 관리자도.
+     * 설정을 읽기 전에도 부른다. 화면 설정을 읽은 뒤에는 canEditScreen 도 본다
      */
     protected function canEditPage(string $platform, string $class, string $method): bool
     {
-        return $platform === 'web' && $class !== '' && $method !== '' && $this->canEditSite();
+        if($platform !== 'web' || $class === '' || $method === '') return false;
+        return page_editor_mode() === 'publish' ? $this->hasPageEditorAuth() : $this->canEditSite();
     }
 
     /**
-     * 시각 빌더로 사이트 공통 모양(토큰, 위 메뉴·바닥글)을 고칠 수 있는지. 화면마다의 판정(canEditPage)도 이 조건을 지난다 —
-     * 편집기를 연 환경과 시스템 관리자라는 조건은 여기 한곳에만 적는다
+     * 여는 등급을 정한 화면은 그 등급과 시스템 관리자만 고친다. page_create 가 만든 아직 열지 않은 화면(USR000)이
+     * 고객사의 편집 목록과 초안으로 새지 않게 한다
+     * @param array $config 화면의 메서드 설정
+     */
+    protected function canEditScreen(array $config): bool
+    {
+        $userCd = $this->session->userdata('user_cd');
+        return $userCd === 'USR000' || !is_array($config['access'] ?? null) || in_array($userCd, $config['access'], true);
+    }
+
+    /**
+     * 고객사 단계의 편집 권한. 시스템 관리자, 또는 관리자 화면에 들어갈 수 있는 등급이고 메뉴 "페이지 편집"이 보이며 수정(U)이 켜진 사람.
+     * 사용자 페이지와 API 에는 관리자 메뉴가 없으므로 표를 바로 읽는다. 메뉴의 "권한 확인 안 함"은 여기서는 듣지 않고,
+     * 권한 자료를 쓰지 않는 설정(CACHING_MENU=false)이면 시스템 관리자만이다
+     */
+    private function hasPageEditorAuth(): bool
+    {
+        $userCd = (string)$this->session->userdata('user_cd');
+        if($userCd === '' || !is_admin_screen_grade($userCd) || !$this->isSessionTokenCurrent()) return false;
+        if($userCd === 'USR000') return true;
+        if(!env('CACHING_MENU')) return false;
+
+        $this->load->model('Model_Menu_Auth');
+        return $this->Model_Menu_Auth->canUpdate('pageEditor', 'index', $userCd);
+    }
+
+    /**
+     * 시각 빌더로 사이트 공통 모양(토큰, 위 메뉴·바닥글)을 고칠 수 있는지. 개발자 단계의 시스템 관리자만이다.
+     * 개발자 단계의 화면 판정(canEditPage)도 이 조건을 지난다
      */
     protected function canEditSite(): bool
     {
@@ -398,8 +426,8 @@ trait BuilderCommonTrait
         foreach (glob(APPPATH . 'controllers/' . $this->flag . '/[!.]*.php') as $filePath)
         {
             $className = basename($filePath, '.php');
-            // PageEditor 는 메뉴로 여는 화면이 아니고, 편집기를 닫은 곳에서는 이름도 보이지 않아야 한다
-            if(in_array($className, ['Common', 'PageEditor'], true)) continue;
+            // PageEditor 는 고객사 단계에서만 메뉴로 여는 화면이고, 편집기를 닫은 곳에서는 이름도 보이지 않아야 한다
+            if($className === 'Common' || ($className === 'PageEditor' && page_editor_mode() !== 'publish')) continue;
             // 파일명에서 .php 제거
             $classes[lcfirst($className)] = $className;
         }

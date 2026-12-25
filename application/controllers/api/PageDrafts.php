@@ -4,6 +4,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 require_once __DIR__.'/Common.php';
 require_once APPPATH.'libraries/Page_applier.php';
 require_once APPPATH.'libraries/Page_draft.php';
+require_once APPPATH.'libraries/Page_publish.php';
 require_once APPPATH.'traits/PageEditorApiTrait.php';
 
 /**
@@ -11,8 +12,10 @@ require_once APPPATH.'traits/PageEditorApiTrait.php';
  *  - GET    열기. 초안이 없으면 파일 값(draft_id null, row_version 0). 아무것도 저장하지 않는다
  *  - PUT    저장. JSON {draft_id, row_version, base_hash, screen: {seo, sections, widgets}}
  *  - DELETE 버리기. &draft_id=&row_version=
+ * 고객사 단계(PAGE_EDITOR=publish)에서는 블록의 overridable 인 값만 받고, 답의 screen 은 언제나 지금 파일 위에 고친 값을 덮은 것이다(Page_publish).
+ * 첫 저장에는 연 화면의 게시 번호 published_id 도 보낸다
  * 편집 권한과 요청이 온 곳은 PageEditorApiTrait 가 본다.
- * 빌더의 나머지 엔드포인트(복제·내보내기 등)는 열지 않는다. 사이트 공통 모양의 초안(SiteDrafts)이 이 클래스를 이어 쓴다: 다른 것은 protected 함수뿐이다
+ * 빌더의 나머지 엔드포인트(복제·내보내기 등)는 열지 않는다. 사이트 공통 모양의 초안(SiteDrafts)과 게시(PagePublishes)가 이 클래스를 이어 쓴다
  */
 class PageDrafts extends Common
 {
@@ -32,6 +35,7 @@ class PageDrafts extends Common
         parent::__construct();
 
         $this->load->model('Model_Page_Draft', 'Model');
+        if($this->isPublishStage()) $this->load->model('Model_Page_Publish');
     }
 
     public function _remap($object_called, $arguments = [])
@@ -54,7 +58,7 @@ class PageDrafts extends Common
     {
         $config = ($this->config->item('route_config') ?: [])[$key['class']]['methods'][$key['method']] ?? null;
         $controllers = array_map(function ($file) { return strtolower(basename($file, '.php')); }, glob(APPPATH.'controllers/'.self::PLATFORM.'/[!.]*.php') ?: []);
-        if(!is_array($config) || !in_array(strtolower($key['class']), $controllers, true)) show_404();
+        if(!is_array($config) || !in_array(strtolower($key['class']), $controllers, true) || !$this->canEditScreen($config)) show_404();
         if(!is_array($config['widgets'] ?? null)) $this->refuse([['path' => 'widgets', 'message' => 'this screen has no widgets - it cannot be edited']], 'no_widgets');
         return $config;
     }
@@ -71,6 +75,7 @@ class PageDrafts extends Common
         $key = $this->screenKey();
         $config = $this->getScreenConfig($key);
         $body = $this->readBody();
+        if($this->isPublishStage()) $this->saveOverrides($key, $config, $body);
 
         [$screen, $issues] = $this->readScreen($body['screen'], $key, $config);
         $errors = $this->pickIssues($issues, 'error');
@@ -94,6 +99,84 @@ class PageDrafts extends Common
         if(!$isSaved) $this->refuseConflict();
 
         $this->sendDraft($key, $config, $this->Model->findScreen(...array_values($key)), DATA_EDITED, $this->pickIssues($issues, 'warning'));
+    }
+
+    /** 고객사 단계인지. 사이트 공통 모양에는 고객사 단계가 없다(canEditSite) */
+    private function isPublishStage(): bool
+    {
+        return page_editor_mode() === 'publish';
+    }
+
+    /** 고객사 단계의 저장. 화면을 통째로 받지만 파일과 다른 값만 남기고, 바꿀 수 없는 것이 다르면 저장하지 않는다 */
+    private function saveOverrides(array $key, array $config, array $body): void
+    {
+        $file = $this->readFile($config);
+        $this->checkFileHash($body['base_hash'], $config);
+        $row = $this->Model->findScreen(...array_values($key));
+        $isFirst = $body['draft_id'] === null;
+        if($isFirst) {
+            if($row) $this->refuseConflict();
+            $latest = $this->Model_Page_Publish->findLatest($key);
+            $this->checkPublished($latest, $body['published_id']);
+            $previous = $this->readPublished($latest);
+        }else{
+            if(!$row || [(int)$row->draft_id, (int)$row->row_version] !== [$body['draft_id'], $body['row_version']]) $this->refuseConflict();
+            $previous = $this->readDraftOverrides($row);
+        }
+
+        $errors = Page_draft::refuse($body['screen']);
+        if(count($errors)) $this->refuse($errors);
+        $checker = new Resource_checker(null, null, self::PLATFORM);
+        [$overrides, $errors] = Page_publish::fromScreen($file, Page_draft::clean($body['screen']), $previous, $checker);
+        if(count($errors)) $this->refuse($errors);
+
+        $screen = Page_publish::merge($file, $overrides, $checker);
+        $errors = $this->findNewErrors($screen, $file, $key);
+        if(count($errors)) $this->refuse($errors);
+        $doc = Page_publish::encodeDraft($screen, $overrides);
+        if(strlen($doc) > Page_draft::MAX_BYTES) $this->refuseSize();
+
+        $userId = (int)$this->session->userdata('user_id');
+        $hash = $this->getFileHash($config);
+        $isSaved = $isFirst ? $this->Model->insertDraft($key, $doc, $hash, $userId) : $this->Model->updateDraft($key, $body['draft_id'], $body['row_version'], $doc, $userId, $hash);
+        if(!$isSaved) $this->refuseConflict();
+        $this->sendDraft($key, $config, $this->Model->findScreen(...array_values($key)), DATA_EDITED);
+    }
+
+    /** 파일에 원래 있던 문제가 아니라 고친 값에서 나온 오류. 개발자의 설정 문제로 고객사의 저장이 막히지 않게 한다 */
+    protected function findNewErrors(array $screen, array $file, array $key): array
+    {
+        $check = function (array $value) use ($key): array {
+            return $this->pickIssues(Page_draft::check($value, $this->config->config, self::PLATFORM, $key['class'], $key['method']), 'error');
+        };
+        $old = $check($file);
+        return array_values(array_filter($check($screen), function (array $error) use ($old): bool { return !in_array($error, $old, true); }));
+    }
+
+    /** 고치는 동안 배포로 파일이 바뀌었으면 받지 않는다. 옛 파일의 값이 고객사가 고친 값으로 남는다 */
+    protected function checkFileHash($hash, array $config): void
+    {
+        if($hash !== $this->getFileHash($config)) $this->refuse([['path' => 'base_hash', 'message' => 'the file changed after the screen was opened']], 'file_changed', RestController::HTTP_CONFLICT);
+    }
+
+    /** 연 뒤에 다른 사람이 게시하거나 되돌렸으면 받지 않는다 */
+    protected function checkPublished(?object $latest, $publishedId): void
+    {
+        if(($latest ? (int)$latest->publish_id : 0) !== $publishedId) $this->refuse([['path' => 'published_id', 'message' => 'someone else published this screen']], 'published', RestController::HTTP_CONFLICT);
+    }
+
+    /** 게시한 값. 읽을 수 없는 행은 그릴 때처럼 없는 것으로 본다 */
+    protected function readPublished(?object $latest): array
+    {
+        return $latest ? Page_publish::decode($latest->doc) ?? [] : [];
+    }
+
+    /** 고객사 단계에서 저장한 초안의 값. 개발자 단계의 초안(운영으로 옮긴 DB 에 남은 것)은 블록이 다를 수 있어 이어 쓰지 않는다 */
+    protected function readDraftOverrides(object $row): array
+    {
+        $overrides = Page_publish::decodeDraft($row->doc);
+        if($overrides === null) $this->refuse([['path' => 'draft_id', 'message' => 'this draft was made in the developer stage - discard it first']], 'other_stage', RestController::HTTP_CONFLICT);
+        return $overrides;
     }
 
     /** 받은 화면을 정화하고 검사한다: [화면, 문제 목록]. 내용을 볼 수 없는 것은 여기서 거절한다 */
@@ -160,8 +243,20 @@ class PageDrafts extends Common
         $this->response(['code' => DATA_DELETED]);
     }
 
-    /** 저장 요청의 본문. draft_id 가 null 이면 첫 저장이다 */
+    /** 저장 요청의 본문 */
     private function readBody(): array
+    {
+        $body = $this->readJson(array_merge(['draft_id', 'row_version', 'base_hash', 'screen'], $this->isPublishStage() ? ['published_id'] : []));
+        $errors = $this->findDraftErrors($body);
+        if(($body['draft_id'] === null || $this->isPublishStage()) && !is_string($body['base_hash'])) $errors[] = ['path' => 'base_hash', 'message' => 'must be the base_hash of the opened screen'];
+        if($this->isPublishStage() && $body['draft_id'] === null && !is_int($body['published_id'])) $errors[] = ['path' => 'published_id', 'message' => 'must be the published_id of the opened screen'];
+        if(!is_array($body['screen'])) $errors[] = ['path' => 'screen', 'message' => 'must be an object'];
+        if(count($errors)) $this->refuse($errors);
+        return $body;
+    }
+
+    /** 요청의 JSON 본문. 모르는 키는 거절하고 빠진 키는 null 로 채운다 */
+    protected function readJson(array $names): array
     {
         $raw = (string)$this->input->raw_input_stream;
         if(strlen($raw) > Page_draft::MAX_BYTES) $this->refuseSize();
@@ -170,21 +265,27 @@ class PageDrafts extends Common
         if(!is_array($body)) $this->refuse([['path' => '', 'message' => 'the body must be a JSON object']]);
 
         $errors = [];
-        foreach (array_diff(array_map('strval', array_keys($body)), ['draft_id', 'row_version', 'base_hash', 'screen']) as $name) $errors[] = ['path' => $name, 'message' => 'unknown key'];
-        $body += ['draft_id' => null, 'row_version' => 0, 'base_hash' => null, 'screen' => null];
+        foreach (array_diff(array_map('strval', array_keys($body)), $names) as $name) $errors[] = ['path' => $name, 'message' => 'unknown key'];
+        if(count($errors)) $this->refuse($errors);
+        return $body + array_fill_keys($names, null);
+    }
+
+    /** 초안의 번호와 판. 번호가 null 이면 첫 저장이다 */
+    protected function findDraftErrors(array $body): array
+    {
+        $errors = [];
+        $body['row_version'] = $body['row_version'] ?? 0;
         $isFirst = $body['draft_id'] === null;
         if(!$isFirst && (!is_int($body['draft_id']) || $body['draft_id'] < 1)) $errors[] = ['path' => 'draft_id', 'message' => 'must be a positive integer, or null for the first save'];
         if(!is_int($body['row_version']) || ($isFirst ? $body['row_version'] !== 0 : $body['row_version'] < 1)) $errors[] = ['path' => 'row_version', 'message' => 'must be the row_version of the opened draft'];
-        if($isFirst && !is_string($body['base_hash'])) $errors[] = ['path' => 'base_hash', 'message' => 'required for the first save'];
-        if(!is_array($body['screen'])) $errors[] = ['path' => 'screen', 'message' => 'must be an object'];
-        if(count($errors)) $this->refuse($errors);
-        return $body;
+        return $errors;
     }
 
     /** file_hash 가 base_hash 와 다르면 편집을 시작한 뒤 파일이 바뀐 것이다. 이 초안을 적용해서 바뀐 것이면 is_applied */
-    private function sendDraft(array $key, array $config, ?object $row, int $code, array $warnings = []): void
+    protected function sendDraft(array $key, array $config, ?object $row, int $code, array $warnings = []): void
     {
         $fileHash = $this->getFileHash($config);
+        if($this->isPublishStage()) $this->sendOverrides($key, $config, $row, $code);
         $screen = $this->describeScreen($config, $row, $warnings);
         if($screen === null) $this->response(['code' => INTERNAL_SERVER_ERROR]);
 
@@ -198,6 +299,31 @@ class PageDrafts extends Common
         ] + $screen]);
     }
 
+    /**
+     * 고객사 단계의 답. 화면은 지금 파일에서 다시 만들므로 base_hash 는 언제나 지금 파일의 것이다.
+     * 개발자 단계의 초안이 남아 있으면 is_other_stage 이고, 버려야 고칠 수 있다
+     */
+    private function sendOverrides(array $key, array $config, ?object $row, int $code): void
+    {
+        $latest = $this->Model_Page_Publish->findLatest($key);
+        $draft = $row ? Page_publish::decodeDraft($row->doc) : null;
+        $screen = Page_publish::merge($this->readFile($config), $draft ?? $this->readPublished($latest), new Resource_checker(null, null, self::PLATFORM));
+        $hash = $this->getFileHash($config);
+        $this->response(['code' => $code, 'data' => $key + [
+            'draft_id' => $row ? (int)$row->draft_id : null,
+            'row_version' => $row ? (int)$row->row_version : 0,
+            'base_hash' => $hash,
+            'file_hash' => $hash,
+            'is_applied' => false,
+            'is_other_stage' => $row !== null && $draft === null,
+            'saved_dt' => $row ? ($row->updated_dt ?? $row->created_dt) : null,
+            'published_id' => $latest ? (int)$latest->publish_id : 0,
+            'published_dt' => $latest->created_dt ?? null,
+            'screen' => Page_draft::keepObjects($screen),
+            'warnings' => [],
+        ]]);
+    }
+
     protected function pickIssues(array $issues, string $level): array
     {
         $picked = [];
@@ -205,12 +331,12 @@ class PageDrafts extends Common
         return $picked;
     }
 
-    private function refuseSize(): void
+    protected function refuseSize(): void
     {
         $this->refuse([['path' => '', 'message' => 'no more than '.Page_draft::MAX_BYTES.' bytes']], 'too_large', RestController::HTTP_REQUEST_ENTITY_TOO_LARGE);
     }
 
-    private function refuseConflict(): void
+    protected function refuseConflict(): void
     {
         $this->refuse([['path' => 'row_version', 'message' => 'someone else changed this draft']], 'conflict', RestController::HTTP_CONFLICT);
     }

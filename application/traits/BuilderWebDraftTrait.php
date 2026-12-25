@@ -2,6 +2,7 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 require_once APPPATH.'libraries/Page_draft.php';
+require_once APPPATH.'libraries/Page_publish.php';
 require_once APPPATH.'libraries/Site_draft.php';
 
 /**
@@ -12,7 +13,8 @@ require_once APPPATH.'libraries/Site_draft.php';
  * - 편집자가 아니라 그 화면의 방문자가 볼 것만 그린다. 그릴 수 없는 블록은 빼지 않고 자리 표시(data-draft-notice)를 낸다
  * - ?site_draft={번호} 는 파일의 화면을 사이트 공통 모양의 초안(Site_draft: 토큰, 위 메뉴·바닥글)으로 그린다. 규칙은 같고, 둘을 함께 적으면 404.
  *   두 초안은 표의 자리(class)가 달라 번호를 바꿔 열 수 없다. 초안의 토큰·메뉴는 이 요청의 설정에만 들어가고 파일이나 캐시에 남지 않는다
- * - draft 가 없는 요청은 초안 표를 읽지 않고 이 trait 의 함수는 모두 바탕 함수를 부르기만 한다
+ * - draft 가 없는 요청은 초안 표를 읽지 않는다. 고객사 단계(PAGE_EDITOR=publish)면 게시 표에서 연 화면의 마지막 행 하나만 읽어 파일 값 위에 덮는다
+ *   (applyPublished). 그 밖에는 이 trait 의 함수가 모두 바탕 함수를 부르기만 한다
  */
 trait BuilderWebDraftTrait
 {
@@ -30,7 +32,33 @@ trait BuilderWebDraftTrait
         parent::setRouteConfig();
         // 첫 주소(/)는 쿼리를 그대로 붙여 첫 화면으로 옮긴다
         $ids = array_filter(['draft' => $this->input->get('draft'), 'site_draft' => $this->input->get('site_draft')], function ($id): bool { return $id !== null; });
-        if(count($ids) && $this->router->class !== 'common') $this->applyDraft($ids);
+        if($this->router->class === 'common') return;
+        if(count($ids)) $this->applyDraft($ids);
+        elseif(page_editor_mode() === 'publish') $this->applyPublished();
+    }
+
+    /**
+     * 고객사가 게시한 값을 이 요청의 설정에 덮는다 (libraries/Page_publish.php, docs/builder/resources.md 8장). 화면과 fragment 가 함께 지난다.
+     * 표가 없거나(migration 전) 읽을 수 없으면 파일 값으로 그린다. 값마다의 검사는 층(Resource_loader::applyOverrides)이 한다
+     */
+    private function applyPublished(): void
+    {
+        if(empty($this->routeConfig)) return;
+        $class = $this->resourceLoader->routeKey($this->router->class);
+        $method = $this->blockScreenMethod();
+        if(!is_array($this->routeConfig['methods'][$method]['widgets'] ?? null)) return;
+
+        $this->load->model('Model_Page_Publish');
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+        $row = $this->Model_Page_Publish->findLatest(['platform' => 'web', 'class' => $class, 'method' => $method]);
+        $this->db->db_debug = $debug;
+        $overrides = $row ? Page_publish::decode($row->doc) : [];
+        if($overrides === null) log_message('error', "published row {$row->publish_id} of '{$class}/{$method}' cannot be read - the file is shown");
+        if(!$overrides) return;
+
+        $this->resourceLoader->applyOverrides('web', new Page_publish($class, $method, $overrides));
+        $this->routeConfig['methods'][$method]['widgets'] = $this->config->item('route_config')[$class]['methods'][$method]['widgets'];
     }
 
     /** @param array $ids 요청 값 ['draft' | 'site_draft' => 번호] */
@@ -48,7 +76,7 @@ trait BuilderWebDraftTrait
         $id = current($ids);
         // 편집기로 열 수 있는 화면만 (초안 API 와 같음)
         $config = $this->routeConfig['methods'][$method] ?? null;
-        if(!is_array($config) || !is_array($config['widgets'] ?? null)) $this->denyUnknownScreen();
+        if(!is_array($config) || !is_array($config['widgets'] ?? null) || !$this->canEditScreen($config)) $this->denyUnknownScreen();
         if(!is_string($id) || !preg_match('/^[1-9][0-9]{0,9}$/D', $id)) $this->denyUnknownScreen();
 
         $this->load->model('Model_Page_Draft');
@@ -56,7 +84,7 @@ trait BuilderWebDraftTrait
             $screen = $this->applySiteDraft((int)$id) ? Page_draft::fromMethod($config) : null;
         }else{
             $row = $this->Model_Page_Draft->findDraft((int)$id, 'web', $class, $method);
-            $screen = $row ? Page_draft::decode($row->doc) : null;
+            $screen = $row ? $this->readPageDraft($row, $config) : null;
         }
         if($screen === null) $this->denyUnknownScreen();
 
@@ -73,6 +101,14 @@ trait BuilderWebDraftTrait
         $this->routeConfig['methods'][$method] = array_merge($config, $screen);
         // 클래스 주소를 기준 메서드로 옮기면 draft 가 떨어져 파일 화면이 나온다 → 그 자리에서 그린다
         $this->routeConfig['properties']['noIndex'] = false;
+    }
+
+    /** 저장된 초안의 화면. 고객사 단계에서는 저장한 뒤에 배포된 파일이 보이도록 고친 값만 꺼내 지금 파일에 덮는다. 읽을 수 없으면 null */
+    private function readPageDraft(object $row, array $config): ?array
+    {
+        if(page_editor_mode() !== 'publish') return Page_draft::decode($row->doc);
+        $overrides = Page_publish::decodeDraft($row->doc);
+        return $overrides === null ? null : Page_publish::merge(Page_draft::fromMethod($config), $overrides, new Resource_checker(null, null, 'web'));
     }
 
     /** 사이트 초안을 이 요청의 설정에 넣는다. 그 뒤는 파일의 값과 같은 코드가 다시 확인하며 그린다. 없는 번호면 false */

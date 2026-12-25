@@ -2,14 +2,14 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 /**
- * 파일 설정 위에 덮을 값을 돌려주는 공급자 (v6 "파일 원본 + DB 덮어쓰기" 자리, 빌더-180, docs/builder/resources.md 8장).
- * 템플릿에는 구현이 없다. BuilderCommonTrait::resourceOverrideProvider() 가 돌려주는 것을 쓴다.
+ * 파일 설정 위에 덮을 값을 돌려주는 공급자 ("파일 원본 + DB 덮어쓰기", 빌더-180, docs/builder/resources.md 8장).
+ * 사용자 페이지의 게시한 값은 Page_publish 가 그 화면 하나의 것만 준다. 플랫폼 전체는 BuilderCommonTrait::resourceOverrideProvider() 가 자리다.
  */
 interface Resource_override_provider
 {
     /**
-     * 이 플랫폼의 덮어쓰기 전부: [클래스 => [메서드 => [widget id => [settings 키 => 값]]]]. 없으면 [].
-     * 요청마다 한 번 부른다. 값은 믿지 않고 로더가 검사한다.
+     * 이 플랫폼에서 덮을 것: [클래스 => [메서드 => [widget id => [settings 키 => 값]]]]. 없으면 [].
+     * applyOverrides() 마다 한 번 부른다. 값은 믿지 않고 로더가 검사한다.
      */
     public function overrides(string $flag): array;
 }
@@ -414,7 +414,7 @@ class Resource_loader
     }
 
     /* --------------------------------------------------------------- */
-    /* 덮어쓰기 층 (v4 8단계, 빌더-180) — 지금은 자리만 있고 꺼져 있다       */
+    /* 덮어쓰기 층 (v4 8단계, 빌더-180). 고객사 단계의 게시한 값이 쓴다       */
     /* --------------------------------------------------------------- */
 
     /** 이번 요청에서 버린 덮어쓰기와 이유 (error 로그에도 남긴다) */
@@ -450,19 +450,31 @@ class Resource_loader
                         continue;
                     }
 
-                    $widget = $routes[$key]['methods'][$method]['widgets'][$index];
-                    $rejected = $checker->checkWidgetOverride($widget['component'] ?? '', $settings);
+                    [$widget, $rejected] = self::overrideWidget($routes[$key]['methods'][$method]['widgets'][$index], $settings, $checker);
                     foreach ($rejected as $name => $reason) $this->skipOverride("{$path}.{$name}", $reason);
-
-                    $settings = array_diff_key($settings, $rejected);
-                    if(count($settings)) {
-                        $fileSettings = is_array($widget['settings'] ?? null) ? $widget['settings'] : [];
-                        $routes[$key]['methods'][$method]['widgets'][$index]['settings'] = array_merge($fileSettings, $settings);
-                    }
+                    $routes[$key]['methods'][$method]['widgets'][$index] = $widget;
                 }
             }
         }
         $this->CI->config->set_item('route_config', $routes);
+    }
+
+    /**
+     * 블록 하나에 덮는다: [블록, 버린 것 [키 => 까닭]]. 틀린 값은 그 키만 버리고, 덮은 값끼리 맞지 않게 되면 이 블록의 것을 모두 버린다.
+     * 시각 빌더의 게시(Page_publish)도 이것으로 합친다
+     */
+    public static function overrideWidget(array $widget, array $settings, Resource_checker $checker): array
+    {
+        $rejected = $checker->checkWidgetOverride($widget['component'] ?? '', $settings);
+        $settings = array_diff_key($settings, $rejected);
+        if(!count($settings)) return [$widget, $rejected];
+
+        $merged = $widget;
+        $merged['settings'] = array_merge(is_array($widget['settings'] ?? null) ? $widget['settings'] : [], $settings);
+        // 파일에 원래 있던 문제는 덮은 값의 탓이 아니다
+        $problems = array_diff($checker->findBlockProblems($merged), $checker->findBlockProblems($widget));
+        if(count($problems)) return [$widget, $rejected + array_fill_keys(array_keys($settings), implode(', ', $problems))];
+        return [$merged, $rejected];
     }
 
     protected function findWidgetIndex($widgets, string $id): ?int

@@ -16,4 +16,13 @@ class Model_Menu_Auth extends Model_Common
     public array   $fileList = [];
 
     public bool $isCreatedDt = true;
+
+    /** 이 등급에 보이는 메뉴이고 수정(U) 자리가 켜져 있는지. 관리자 메뉴가 없는 플랫폼(web)에서 볼 때 쓴다. 쓰지 않는 메뉴와 시스템 관리자 전용 메뉴는 아니다 */
+    public function canUpdate(string $class, string $method, string $grade): bool
+    {
+        $row = $this->db->select('a.menu_id')->from("{$this->table} a")->join('menu m', 'm.menu_id = a.menu_id')
+            ->where(['a.grade_cd' => $grade, 'a.is_show' => 1, 'SUBSTRING(a.menu_auth, 3, 1) =' => '1', 'm.class' => $class, 'm.is_use' => 1, 'm.is_super' => 0])
+            ->where_in('m.method', ['', $method])->limit(1)->get();
+        return $row !== false && $row->num_rows() > 0;
+    }
 }

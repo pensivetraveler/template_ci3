@@ -104,6 +104,7 @@ $config['api_method_config'] = [
     // 시각 빌더의 화면 초안: 편집 권한이 없으면 비로그인도 401 이 아니라 404 가 되게 인증은 컨트롤러가 본다(canEditPage).
     // 초안은 요청 로그에 남기지 않는다
     'pageDrafts' => ['*' => ['*' => ['auth' => 'none', 'key' => false, 'log' => false]]],
+    'pagePublishes' => ['*' => ['*' => ['auth' => 'none', 'key' => false, 'log' => false]]],
     'siteDrafts' => ['*' => ['*' => ['auth' => 'none', 'key' => false, 'log' => false]]],
     'pageImages' => ['*' => ['*' => ['auth' => 'none', 'key' => false, 'log' => false]]],
 

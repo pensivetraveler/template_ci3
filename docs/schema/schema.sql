@@ -452,6 +452,19 @@ CREATE TABLE `tbl_page_draft` (
   UNIQUE KEY `uk_page_draft_screen` (`platform`,`class`,`method`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE `tbl_page_publish` (
+  `publish_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT 'auto_increment',
+  `platform` varchar(20) NOT NULL COMMENT '화면이 속한 플랫폼 (web)',
+  `class` varchar(64) NOT NULL COMMENT 'route_config 의 클래스',
+  `method` varchar(64) NOT NULL COMMENT 'route_config 의 메서드',
+  `doc` mediumtext DEFAULT NULL COMMENT '덮어쓴 값 JSON (widgets, versions). NULL 이면 파일 그대로',
+  `memo` varchar(255) DEFAULT NULL COMMENT '게시할 때 적은 메모',
+  `created_dt` datetime NOT NULL DEFAULT current_timestamp() COMMENT '생성일시',
+  `created_id` bigint(20) unsigned NOT NULL COMMENT '생성자 (tbl_user.user_id)',
+  PRIMARY KEY (`publish_id`),
+  KEY `idx_page_publish_screen` (`platform`,`class`,`method`,`publish_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE `tbl_product` (
   `product_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT 'auto_increment',
   `category_id` bigint(20) unsigned DEFAULT NULL COMMENT '분류 (tbl_category.category_id)',
