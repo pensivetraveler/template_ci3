@@ -163,6 +163,30 @@ class CommitFailureTest extends ApiTestCase
         }
     }
 
+    /** 모델이 돌려준 false 를 컨트롤러가 보지 않아도, 실패한 쿼리를 빼고 나머지만 저장하지 않는다 (v3.4 감사) */
+    public function testFailedQueryIsNotPartlySaved(): void
+    {
+        $menus = [];
+        foreach (['가', '나'] as $title) {
+            TestDb::exec("INSERT INTO tbl_menu (parent_id, code, title, class, method, depth, srt, is_sub_menu, is_login, is_auth, is_super, is_use, base_auth) VALUES (0, '', '$title', 'tmpmenu', 'index', 1, 99, 0, 1, 1, 0, 1, '111111')");
+            $menus[] = (int)TestDb::conn()->insert_id;
+        }
+        $before = @file_get_contents(APPPATH.'cache/menu_done');
+        TestDb::exec("CREATE TRIGGER trg_commit_test BEFORE UPDATE ON tbl_menu FOR EACH ROW IF OLD.menu_id = {$menus[1]} THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test'; END IF");
+        try {
+            $data = array_map(function ($menu) {
+                return ['menu_id' => $menu, 'parent_id' => 0, 'depth' => 1, 'srt' => 98];
+            }, $menus);
+            $response = $this->systemAdmin()->request('POST', '/admin/api/menuList/saveAll', $data, [], ['Content-Type: application/json']);
+            $this->assertSame(500, $response->status, $response->body);
+            $this->assertSame('99', (string)TestDb::value("SELECT srt FROM tbl_menu WHERE menu_id = {$menus[0]}"));
+            $this->assertSame($before, @file_get_contents(APPPATH.'cache/menu_done'));
+        } finally {
+            TestDb::exec('DROP TRIGGER trg_commit_test');
+            TestDb::exec('DELETE FROM tbl_menu WHERE menu_id IN ('.implode(',', $menus).')');
+        }
+    }
+
     /** 저장되지 않은 메뉴와 "로그를 지웠다" 는 표시를 공용 캐시에 남기지 않는다 */
     public function testCacheIsWrittenOnlyAfterCommit(): void
     {

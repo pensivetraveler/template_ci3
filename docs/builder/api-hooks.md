@@ -373,7 +373,7 @@ remove($key, $data, $bool=true)
 | `POST {api}/validateExcel`, `POST {api}/uploadExcel` | 엑셀 가져오기 → [view-excel.md](view-excel.md) |
 | `PATCH {api}/deleteFile/{id}?type=` (body `file_id`) | 그 행의 파일 칸에 있는 파일만 `delFileData()`로 파일 행과 스토리지 삭제. 별도 표 첨부는 엔티티의 `deleteOtherFile()`. 데이터 범위·`$checkOwner` 검사 대상 |
 | `PATCH {api}/reorder/{id}?type=` (body `file_ids`) | 첨부 순서. 저장은 엔티티의 `reorderFiles()`(예: Articles). 데이터 범위·`$checkOwner` 검사 대상 |
-| `PATCH {api}/deleteRepeater/{id}` | 폼의 저장된 반복 줄 삭제(본문은 그 줄의 칸). 엔티티에서 구현한다. 구현하지 않으면 400 |
+| `PATCH {api}/deleteRepeater/{id}` | 폼의 저장된 반복 줄 삭제(본문은 그 줄의 칸). 엔티티에서 구현한다. 구현하지 않으면 400. 데이터 범위는 주소의 행만 보므로, 본문의 줄이 그 행에 속하는지(줄 식별자와 행 식별자를 함께 조건으로) 확인하고 지운다. `$checkOwner` 엔티티는 `checkOwnerTarget()` 도 부른다 |
 
 엔티티 전용 엔드포인트는 `{name}_{http}` 메서드를 추가하면 된다(`MenuList::saveAll_post`, `Logs::userAccess_get`).
 
@@ -819,7 +819,7 @@ API의 `formConfig`도 화면과 같은 `BuilderColumnsTrait::setFormColumn()`�
 쓰기 요청(POST·PUT·PATCH·DELETE)은 한 트랜잭션으로 묶인다.
 
 - 시작: RestController가 인증·요청 제한·요청 로그(`rest_logs`)를 마친 뒤 `beforeControllerMethod()`에서 연다(`MY_Builder_API::$useRequestTransaction`, 기본 true). 로그·제한 카운터는 트랜잭션 밖이라 실패 응답에도 남는다.
-- 끝: `MY_Controller_API::response()`가 응답 직전 `finishRequestTransaction()` — 2xx·3xx 커밋, 그 밖 롤백. 커밋이 실패하면 응답을 버리고 500(`code` 5000)으로 답한다. 직접 부를 때는 돌려주는 값을 본다(false 면 저장되지 않음). 모델 트랜잭션(`MY_Model::addDataPDO` 등)은 그 안에 중첩된다(CI3 트랜잭션 깊이).
+- 끝: `MY_Controller_API::response()`가 응답 직전 `finishRequestTransaction()` — 2xx·3xx 커밋, 그 밖 롤백. 쿼리가 하나라도 실패했으면 2xx 라도 롤백한다(사용자 로그처럼 곁가지 쿼리도 같다). 그때와 커밋이 실패했을 때는 응답을 버리고 500(`code` 5000)으로 답한다. 직접 부를 때는 돌려주는 값을 본다(false 면 저장되지 않음). 모델 트랜잭션(`MY_Model::addDataPDO` 등)은 그 안에 중첩된다(CI3 트랜잭션 깊이).
 - 응답 없이 끝나면(`show_error`, 치명적 오류) 커밋하지 않은 트랜잭션은 DB 연결이 닫힐 때 롤백된다.
 - 빼는 곳: `$noTransactionEndpoints`(기본 `['reset']` — 표를 비우는 초기화), `Setup`(`$useRequestTransaction = false`, DDL). truncate·DDL은 MySQL이 그 자리에서 커밋하므로 묶이지 않는다.
 - 되돌릴 수 없는 일(공용 캐시 쓰기, 세션·쿠키 정리, 파일 삭제)은 `$this->afterCommit(function () { … })`로 커밋한 뒤로 미룬다. 롤백하거나 커밋이 실패하면 하지 않고, 요청 트랜잭션이 없으면 바로 한다. 그 안의 오류는 로그만 남기고 응답은 그대로다. 그 안에서 `response()`를 부르지 않는다. `destroyUserData()`·`MenuList::cachingMenu()`·`delFileData()`가 쓴다. 메일처럼 저장된 것을 확인하고 이어서 할 일은 `finishRequestTransaction(200)`이 true 인지 보고 한다(`Auth::requestPasswordReset`).
