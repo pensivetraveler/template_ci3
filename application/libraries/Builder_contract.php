@@ -18,7 +18,8 @@ class Builder_contract
     public const CALLABLE_NAMES = [
         'rules' => 'rules', 'functions' => 'option_functions', 'model_methods' => 'model_methods', 'controller_methods' => 'controller_methods',
         'tables' => 'option_tables', 'models' => 'option_models', 'web_models' => 'web_option_models', 'public_models' => 'public_models',
-        'rule_columns' => 'rule_columns', 'onclick_kinds' => 'onclick_kinds', 'screen_functions' => 'screen_functions',
+        'rule_columns' => 'rule_columns', 'read_apis' => 'read_apis', 'onclick_kinds' => 'onclick_kinds', 'onchange_functions' => 'onchange_functions',
+        'screen_functions' => 'screen_functions',
     ];
 
     /** @return array {contract, hash, schemas, components: {builder, 플랫폼…}, names, project}. hash 는 나머지 전부를 Page_draft::hashValue 규칙으로 */

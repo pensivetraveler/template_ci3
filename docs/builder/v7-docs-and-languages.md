@@ -320,7 +320,7 @@ php index.php module/cli contract_export > builder-contract.json
 
 | 파일 | 항목 | 읽는 방법 |
 |---|---|---|
-| `check.json` | 254 (규칙 108) | `contract_export` 의 `components.builder` + `components[platform]` 에 항목의 `components` 를 더해 검사기를 만들고 `config` 를 본다. `resource` 가 있는 항목은 리소스 하나(`class`)를 본다. `expect` 가 비면 좋은 예다 |
+| `check.json` | 270 (규칙 115) | `contract_export` 의 `components.builder` + `components[platform]` 에 항목의 `components` 를 더해 검사기를 만들고 `config` 를 본다. `resource` 가 있는 항목은 리소스 하나(`class`)를 본다. `expect` 가 비면 좋은 예다 |
 | `draft.json` | 좋은 것 3, 나쁜 것 34, 해시 5 | `good` 은 문제가 없고, `bad` 는 `errors` 의 자리를 꼭 알린다(더 있어도 된다). `hash` 는 화면의 `base_hash` |
 | `access.json` | 16 | `route` 의 `method` 화면이 방문자마다 열리는지. `anonymous` 는 비로그인, 나머지는 등급 코드 |
 | `rules.json` | 62 (규칙 18) | 칸 `a` 에 `rules` 를 건다. `data` 의 다른 키는 규칙이 없는 같은 폼의 칸이다. `value` 는 규칙이 바꾼 뒤의 값 |

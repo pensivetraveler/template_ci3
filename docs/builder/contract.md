@@ -126,6 +126,7 @@ PHP 코드를 읽지 않고 같은 결과를 내는 데 필요한 것만 적는�
 | `key_pattern` | error | 키가 정규식에 맞지 않는다 | |
 | `deny_key_pattern` | error | 받지 않는 키 | |
 | `builder_attribute` | warning | `deny_key_pattern` 이 있는 객체의 키가 `^data-(?:option-\|change-after$\|onchange$\|cell-click$)` 에 맞는다(대소문자를 가리지 않는다). 빌더가 만드는 속성이고, 화면이 부를 함수 이름이 든다 | 그 키 |
+| `address_attribute` | warning | 같은 객체의 키가 `^(?:data-(?:action\|href)\|(?:form)?action\|formmethod\|(?:xlink:)?href\|src\|srcset\|srcdoc\|ping\|poster\|background)$` 에 맞는다(대소문자를 가리지 않는다). 누르면 요청을 보내거나 주소를 연다 | 그 키 |
 | `string_list` | error | 목록이나 나눠 적은 문자열의 한 조각이 틀렸다 | 목록은 `…[n]`, 문자열은 번호 없음 |
 | `field_name` | error | 칸 이름의 모양 | |
 | `string_ref` | error·warning | 문자열로 적은 값이 그 정의에 맞지 않는다. 그 정의에 `callable` 이 있으면 목록도 본다(warning) | |
@@ -169,12 +170,17 @@ PHP 코드를 읽지 않고 같은 결과를 내는 데 필요한 것만 적는�
 | `option_source` | warning | 선택지와 레코드 고르기 칸이 읽는 표·모델이 목록에 없다(아래) | `….option_data.table`, `….option_data.model`, `….picker.model` |
 | `option_params` | warning | 선택지의 조건·칸이 SQL 이 되거나 닫힌 칸이다(아래) | `….params`, `….params.{키}`, `….render.{키}`, `….select.{키}` |
 | `rule_target` | warning | DB 를 읽는 규칙의 인자가 아래 모양이 아니거나, 그 `표.칸` 이 `rule_columns` 에 없다 | |
-| `callable` | warning | schema 의 `callable` 목록에 없는 이름. 목록이 `onclick_kinds` 면 `screen_functions` 에 있어도 된다 | |
+| `callable` | warning | schema 의 `callable` 목록에 없는 이름. 목록이 `onclick_kinds`·`onchange_functions` 면 `screen_functions` 에 있어도 된다 | |
+| `option_request` | warning | `option_type` 이 `api` 인 선택지의 `method` 가 비어 있지도 `get` 도 아니다(대소문자를 가리지 않는다) | `….option_data.method` |
+| `request_address` | warning | 화면이 저절로 부르는 주소가 아래의 모양이 아니다 | `….option_data.url`, `….params.url`, `….params.add_uri` |
+| `link_address` | warning | 키 `href`·`sample_file` 의 값이 아래의 링크가 아니다 | |
+| `change_after_quote` | warning | `change_after` 안 어디에든 `'` 가 있다. 화면이 `"` 로 바꿔 읽는다 | `….change_after` |
+| `html_text` | warning | 이스케이프 없이 그려지는 글자에 받지 않는 태그나 `"` 가 있다(아래) | |
 | `access_missing` | warning | `access_platforms` 의 화면에 `access` 가 없다 | `….access` |
 | `access_empty` | error | `access` 가 빈 목록이다 | |
 | `access_platform` | error | 다른 플랫폼의 화면에 `access`·`seo` 가 있다 | 그 키 |
 
-목록의 이름은 계약의 `project` 에 있고, `rules` 말고는 대소문자를 가리지 않는다. 3-3 의 warning 은 개발자가 적은 설정에서는 동작한다. 바깥에서 받은 JSON 을 적용하는 쪽은 `option_callable`·`option_source`·`option_params`·`rule_target`·`callable`·`builder_attribute`·`public_model_listed`·`rule_name` 이 하나라도 있으면 거부한다.
+목록의 이름은 계약의 `project` 에 있고, `rules` 말고는 대소문자를 가리지 않는다. 3-3 의 warning 은 개발자가 적은 설정에서는 동작한다. 바깥에서 받은 JSON 을 적용하는 쪽은 `option_callable`·`option_source`·`option_params`·`rule_target`·`callable`·`builder_attribute`·`address_attribute`·`option_request`·`request_address`·`link_address`·`change_after_quote`·`html_text`·`block_api`·`public_model_listed`·`rule_name` 이 하나라도 있으면 거부한다.
 
 **`option_source`**: `option_type` 이 `db` 면 `table` 을 `option_tables` 에서, `model` 이면 `model` 을 `option_models` 에서 찾는다. `access_platforms` 의 화면이면 `option_models` 대신 `web_option_models` 다. 모델 목록의 항목은 세 모양이다: `모델`, `모델::메서드`(그 `method` 로만), `모델::메서드@설정`(그 설정 이름에서만). `picker.model` 은 첫 모양만 맞는다.
 
@@ -193,6 +199,27 @@ check_conditions        ^(\w+\.\w+)\|[\w.]*\|[^|]*$
 required_if_empty_data  ^(\w+\.\w+)\.\w+$
 required_if_empty_file  ^[^|]*\|(\w+\.\w+)\.\w+$
 max_files               ^[^|]*\|(\w+\.\w+)\.\w+$
+```
+
+**`request_address`**: 비어 있으면 받는다. 대소문자를 가리고 문자열 전체가 맞아야 한다. `{플랫폼}` 은 검사하는 플랫폼이다.
+
+```
+option_data.url (option_type api)    ^/*api/[A-Za-z][A-Za-z0-9_]*(?:/options)?$
+params.add_uri                       ^/*api/[A-Za-z][A-Za-z0-9_]*(?:/options)?$
+params.url                           ^/(?:{플랫폼}/)?api/[A-Za-z][A-Za-z0-9_]*(?:/options)?$
+```
+
+`params` 는 `option_type` 이 `script` 인 선택지의 `option_data.params` 와, schema 에 `params` 와 함께 `callback`·`kind`·`action` 가운데 하나가 있는 객체의 `params` 다.
+
+**`link_address`**: 비어 있으면 받는다. `"` 가 없고, `url_ref` 의 `link` 가 받는 주소이거나 `:` 이 없고 앞에 `/` 를 붙이면 받는 주소여야 한다.
+
+**`html_text`**: 폼·목록·검색·상세처럼 route·메뉴·공개 데이터·블록이 아닌 설정에서 schema 를 따라 본 문자열(`rules` 는 빼고)과, `action`·`params` 가 있는 객체(버튼)의 `text` 를 본다.
+
+- 아래 식이 맞으면 안 된다(대소문자를 가리지 않는다). 속성 없는 꾸밈 태그만 받는다.
+- `"` 도 안 된다. 위치에 `.form_attributes.` 가 있거나 위치가 `.form_text`·`.line`·`.text` 로 끝나면 받는다.
+
+```
+<(?!/?(?:br|b|strong|em|i|u|small|p|span|ul|ol|li) ?/?>)[a-z/!?]
 ```
 
 ### 3-4. 테마·사이트 메뉴·편집기 정의
@@ -292,6 +319,7 @@ password|email|passwd|token|secret|api_?key
 | `log_method` | error | `block.log-list` 의 리소스에 로그 목록이 없거나 `method` 가 로그 목록이 아니다 | `method` |
 | `excel_method` | error | `block.excel-import` 도 같다. 엑셀 메서드는 이름이 `excel` 이거나 `category: excel` | `method` |
 | `comment_api` | error | 댓글을 보이는데 `commentApi` 가 없거나 `comments` 이고, 리소스의 식별자가 `article_id` 가 아니다. 식별자를 알 수 없거나 리소스의 메서드에 `commentApi` 가 있으면 보지 않는다 | `commentApi` |
+| `block_api` | warning | `api` 에 `/` 가 있다. API 이름 하나만 받는다. 데이터 블록은 `data_api` 가 본다 | `api` |
 | `source_ref` | error | `클래스/메서드[/블록 id]` 의 클래스·메서드·블록이 없거나 이 플랫폼에서 쓸 수 없다(아래) | `source` |
 | `source_list` | error | 고르는 곳(`mode: pick`, 칸의 `picker`)의 블록이 `block.list` 가 아니다 | `source` |
 | `trigger_reload` | error | `reload` 가 그 화면의 `block.list` 가 아니다 | `reload` |
