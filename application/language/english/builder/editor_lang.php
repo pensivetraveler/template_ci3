@@ -70,6 +70,7 @@ $lang['editor'] = [
     'link_direct' => 'Write the address',
     'link_direct_help' => 'An address starting with / is on this site. #name is a place on the same page.',
     'link_now' => 'The current address ({url}) stays until you pick or write another.',
+    'closed' => '(closed)',
     'access_guest' => 'only when signed out',
     'access_member' => 'members only',
     'access_grade' => 'certain grades only',

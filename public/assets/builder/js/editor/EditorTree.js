@@ -4,8 +4,8 @@
  * 고른 것 selection 은 {type: 'screen'|'section'|'widget', id}
  */
 class EditorTree {
-    constructor({ root, tools, adder, draft, text, announce, onSelect, onEnter }) {
-        Object.assign(this, { root, draft, text, announce, onSelect, onEnter });
+    constructor({ root, tools, adder, draft, text, announce, resources = {}, onSelect, onEnter }) {
+        Object.assign(this, { root, draft, text, announce, resources, onSelect, onEnter });
         this.selection = { type: 'screen', id: '' };
 
         root.addEventListener('click', (event) => {
@@ -50,11 +50,11 @@ class EditorTree {
         return this.draft.blocks[component]?.title ?? component;
     }
 
-    /** 블록에 적힌 글의 앞부분. HTML 은 글자만 꺼낸다(DOMParser 는 스크립트를 돌리지 않는다) */
+    /** 블록에 적힌 글의 앞부분. 글 없이 등록된 자료를 잇는 블록은 그 자료의 이름. HTML 은 글자만 꺼낸다(DOMParser 는 스크립트를 돌리지 않는다) */
     getText({ settings }) {
-        const { title, text, alt, label, html, items } = settings ?? {};
+        const { title, text, alt, label, html, items, resource } = settings ?? {};
         const plain = [title, text, alt, label, items?.[0]?.title].find((value) => typeof value === 'string' && value.trim() !== '')
-            ?? (typeof html === 'string' ? new DOMParser().parseFromString(html, 'text/html').body.textContent : '');
+            ?? (typeof html === 'string' ? new DOMParser().parseFromString(html, 'text/html').body.textContent : this.resources[resource]?.title ?? '');
         return plain.replace(/\s+/g, ' ').trim().slice(0, 40);
     }
 

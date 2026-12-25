@@ -14,7 +14,9 @@ trait PageEditorChoiceTrait
 {
     /**
      * 방문자가 주소만으로 여는 페이지 [{path, title, access, alias?}].
-     * 번호가 있어야 열리는 화면(/board/article/12)은 넣지 않는다: 어느 번호인지는 고를 수 없어 주소를 직접 적는다
+     * 번호가 있어야 열리는 화면(/board/article/12)은 넣지 않는다: 어느 번호인지는 고를 수 없어 주소를 직접 적는다.
+     * 개발자 단계에서는 아직 방문자에게 닫힌 화면도 이름에 '(닫힘)' 을 붙여 넣는다(access 는 closed). 새 화면은 닫힌 채로 만들어 서로 잇기 때문이다.
+     * 고객사 단계에서는 닫힌 화면의 이름과 주소를 보내지 않는다
      */
     private function getLinkPages(): array
     {
@@ -22,10 +24,10 @@ trait PageEditorChoiceTrait
         $pages = [];
         foreach ($this->routes as $class => $route) {
             foreach (array_keys($route['methods'] ?? []) as $method) {
-                $access = $this->getVisitorAccess($route, $method);
+                $access = $this->getVisitorAccess($route, $method) ?: $this->getClosedAccess();
                 if($access === '' || !$this->isOpenScreen($class, $method, $route['methods'][$method]) || $this->needsKey($class, $method, $route['methods'][$method])) continue;
                 $path = $this->getScreenPath("{$class}/{$method}");
-                $page = ['path' => $path, 'title' => $names[$path] ?? $this->getPageTitle($route['methods'][$method], $path), 'access' => $access];
+                $page = ['path' => $path, 'title' => $this->markClosed($names[$path] ?? $this->getPageTitle($route['methods'][$method], $path), $access), 'access' => $access];
                 // 첫 페이지는 / 로도 연다
                 if($path === '/home') $page['alias'] = '/';
                 $pages[] = $page;
@@ -40,6 +42,17 @@ trait PageEditorChoiceTrait
         $access = get_route_access($route, $method);
         if(is_string($access)) return $access;
         return count(array_diff($access, ['USR000', 'USR001', 'USR002'])) ? 'grade' : '';
+    }
+
+    /** 방문자가 못 여는 화면을 목록에 넣을 때의 access. 넣지 않는 단계(고객사)면 '' */
+    private function getClosedAccess(): string
+    {
+        return page_editor_mode() === 'file' ? 'closed' : '';
+    }
+
+    private function markClosed(string $title, string $access): string
+    {
+        return $access === 'closed' ? $title.' '.$this->lang->line('editor')['closed'] : $title;
     }
 
     /** 컨트롤러를 불러 볼 수 없어(관리자와 클래스 이름이 겹친다) 파일의 글로 본다 */
@@ -136,13 +149,36 @@ trait PageEditorChoiceTrait
         return null;
     }
 
-    /** 자료의 이름(번호 칸의 번역). 없으면 리소스 이름 */
+    /** 자료의 이름(번호 칸의 번역). 없으면 관리자 메뉴의 이름, 그것도 없으면 리소스 이름 */
     private function getResourceName(array $sections, string $name): string
     {
         $model = $sections[$name]['model'] ?? '';
         if(!is_string($model) || !preg_match('/^Model_\w+$/D', $model) || !is_file(APPPATH."models/{$model}.php")) return $name;
         $this->load->model($model);
-        return $this->translate('lang:'.strtolower(substr($model, strlen('Model_'))).'.'.$this->{$model}->identifier) ?: $name;
+        return $this->translate('lang:'.strtolower(substr($model, strlen('Model_'))).'.'.$this->{$model}->identifier) ?: $this->findAdminTitle($this->config->item('admin_nav_menu') ?: [], $name) ?: $name;
+    }
+
+    /** 같은 이름의 관리자 메뉴(nav.title). resource_create 로 만든 자료는 언어 파일에 줄이 없다. 없으면 '' */
+    private function findAdminTitle(array $menus, string $name): string
+    {
+        foreach ($menus as $menu) {
+            if(strcasecmp((string)($menu['class'] ?? ''), $name) === 0 && is_string($menu['title'] ?? null) && $menu['title'] !== '') return (string)__('nav.'.$menu['title']);
+            $title = is_array($menu['subMenu'] ?? null) ? $this->findAdminTitle($menu['subMenu'], $name) : '';
+            if($title !== '') return $title;
+        }
+        return '';
+    }
+
+    /** 같은 이름의 관리자 설정(form, 없으면 list)에 적은 칸의 이름. 없으면 '' */
+    private function findAdminLabel(string $name, string $field): string
+    {
+        foreach (['form', 'list'] as $kind) {
+            foreach ($this->config->item($kind.'_'.builder_config_name($name).'_config') ?: [] as $item) {
+                $label = is_array($item) && ($item['field'] ?? '') === $field ? $this->translate($item['label'] ?? '') : '';
+                if($label !== '') return $label;
+            }
+        }
+        return '';
     }
 
     private function readController(string $class): string
@@ -192,15 +228,16 @@ trait PageEditorChoiceTrait
             $this->load->model($model);
             $key = $this->{$model}->identifier;
             $group = strtolower(substr($model, strlen('Model_')));
+            $title = $this->getResourceName([$name => $section], $name);
             $fields = [];
             foreach (array_values($section['fields']) as $field) {
                 // 다른 표의 번호(board_id)는 그 표의 이름으로
                 $owners = array_unique([$group, 'common', preg_replace('/_id$/', '', $field)]);
-                $label = current(array_filter(array_map(function ($owner) use ($field) { return $this->translate("lang:{$owner}.{$field}"); }, $owners))) ?: $field;
+                $label = current(array_filter(array_map(function ($owner) use ($field) { return $this->translate("lang:{$owner}.{$field}"); }, $owners))) ?: ($field === $key ? $title : $this->findAdminLabel($name, $field)) ?: $field;
                 $fields[] = ['name' => $field, 'label' => $field === $key ? str_replace('{name}', $label, $this->lang->line('editor')['source_key']) : $label];
             }
             $list[$name] = [
-                'title' => $this->getResourceName([$name => $section], $name),
+                'title' => $title,
                 'fields' => $fields,
                 'key' => in_array($key, $section['fields'], true) ? $key : '',
                 'links' => $this->getRecordPages($name),
@@ -234,11 +271,12 @@ trait PageEditorChoiceTrait
         $pages = [];
         foreach ($this->screens as $screen => $config) {
             [$class, $method] = explode('/', $screen);
-            if($this->getVisitorAccess($this->routes[$class], $method) === '') continue;
+            $access = $this->getVisitorAccess($this->routes[$class], $method) ?: $this->getClosedAccess();
+            if($access === '') continue;
             foreach ($config['widgets'] as $widget) {
                 if(($widget['component'] ?? '') !== 'block.record' || ($widget['settings']['resource'] ?? '') !== $resource) continue;
                 $path = $this->getScreenPath($screen);
-                $pages[$path] = ['path' => $path, 'title' => $this->getPageTitle($config, $path)];
+                $pages[$path] = ['path' => $path, 'title' => $this->markClosed($this->getPageTitle($config, $path), $access)];
             }
         }
         return array_values($pages);

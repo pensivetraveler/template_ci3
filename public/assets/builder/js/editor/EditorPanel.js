@@ -546,7 +546,7 @@ function startPageEditor() {
     const images = new EditorImage({ info, text, announce, root });
     const preview = new Preview({ frame: get('frame'), note: get('preview-note'), info, text, onPick: (selection) => pick(selection), onReload: () => preview.show(draft.info.draft_id), onDraw: () => drag?.watchPreview() });
     const tree = new Tree({
-        root: get('tree'), tools: root, adder: get('add'), draft, text, announce,
+        root: get('tree'), tools: root, adder: get('add'), draft, text, announce, resources: info.choices?.resources,
         onSelect: (selection) => {
             tree.render(draft.problem?.fields);
             panel.show(selection);

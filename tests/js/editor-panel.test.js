@@ -80,7 +80,7 @@ const BLOCKS = {
     'block.record': { title: '자료 한 건', description: '', props: { level: { type: 'string', enum: ['h1', 'h2'] } }, labels: [], controls: null, sample: null },
 };
 
-async function open(widgets, sections = []) {
+async function open(widgets, sections = [], resources = undefined) {
     const draft = new EditorDraft({ request: async () => ({ status: 200, data: { draft_id: null, row_version: 0, screen: { seo: {}, sections, widgets } }, errors: [] }), blocks: BLOCKS, ...never });
     await draft.open();
     const tools = { querySelector: () => new Node('button') };
@@ -88,7 +88,7 @@ async function open(widgets, sections = []) {
     const root = new Node('ul');
     pane.append(root);
     const adder = new Node('div');
-    const tree = new EditorTree({ root, tools, adder, draft, text: TEXT, announce() {}, onSelect() {}, onEnter() {} });
+    const tree = new EditorTree({ root, tools, adder, draft, text: TEXT, announce() {}, resources, onSelect() {}, onEnter() {} });
     tree.focus = () => {};
     const images = new EditorImage({ info: { image: { extensions: ['png'] } }, text: TEXT, announce() {} });
     const panel = new EditorPanel({ images, root: new Node('div'), title: new Node('h2'), draft, fields: { seo: {}, section: {} }, text: TEXT, getName: (item) => tree.getName(item) });
@@ -203,6 +203,14 @@ test('스위치를 기본값으로 돌리면 적지 않은 것으로 둔다', as
     assert.strictEqual(settings().new_tab, true);
     type('new_tab', false);
     assert.strictEqual('new_tab' in settings(), false);
+});
+
+test('글 없이 등록된 자료를 잇는 블록은 구조에서 자료의 이름으로 부른다', async () => {
+    const widgets = [{ resource: 'lessons' }, { resource: 'lessons', title: '이번 달' }, { resource: 'gone' }].map((settings, n) => ({ id: `r${n}`, component: 'block.record', settings }));
+    const names = ({ tree }) => widgets.map(({ id }) => tree.getName({ type: 'widget', id }));
+    assert.deepStrictEqual(names(await open(widgets, [], { lessons: { title: '강좌' } })), ['자료 한 건: 강좌', '자료 한 건: 이번 달', '자료 한 건: 제목 없음']);
+    // 고객사 단계에는 자료의 이름이 오지 않는다
+    assert.strictEqual(names(await open(widgets))[0], '자료 한 건: 제목 없음');
 });
 
 test('controls 가 없는 블록: 넣을 수 없고, 이미 있으면 이름과 값을 보인다', async () => {

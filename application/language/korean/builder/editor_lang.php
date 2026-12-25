@@ -70,6 +70,7 @@ $lang['editor'] = [
     'link_direct' => '직접 적기',
     'link_direct_help' => '/ 로 시작하면 이 사이트의 주소, #이름 은 같은 페이지 안의 자리입니다.',
     'link_now' => '고르거나 적기 전까지는 지금 주소({url})가 그대로입니다.',
+    'closed' => '(닫힘)',
     'access_guest' => '로그인하지 않은 사람만',
     'access_member' => '로그인한 사람만',
     'access_grade' => '정한 등급만',

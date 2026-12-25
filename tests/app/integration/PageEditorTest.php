@@ -123,7 +123,7 @@ class PageEditorTest extends ApiTestCase
     /** 편집 화면이 받는 블록 정의 */
     private static function blocks(ApiClient $admin): array
     {
-        self::assertSame(1, preg_match('~"blocks":(\{.*?\}),"fields"~s', self::get($admin, self::EDITOR)->body, $m));
+        self::assertSame(1, preg_match('~"blocks":(\{.*?\}),"fields":\{"seo"~s', self::get($admin, self::EDITOR)->body, $m));
         return json_decode($m[1], true);
     }
 
@@ -167,8 +167,8 @@ class PageEditorTest extends ApiTestCase
 
         $admin = $this->systemAdmin();
         $pages = array_column(self::choices($admin, ['WEB_AUTH_API' => 'false'])['pages'], null, 'path');
-        $this->assertSame(['/demopage' => 'public', '/demopage/member' => 'member', '/demopage/grade' => 'grade'], array_column(array_filter($pages, function ($page) { return strpos($page['path'], '/demopage') === 0; }), 'access', 'path'));
-        $this->assertSame(['시험 화면', '홈', '/'], [$pages['/demopage']['title'], $pages['/home']['title'], $pages['/home']['alias']]);
+        $this->assertSame(['/demopage' => 'public', '/demopage/member' => 'member', '/demopage/grade' => 'grade', '/demopage/admin' => 'closed', '/demopage/nobody' => 'closed'], array_column(array_filter($pages, function ($page) { return strpos($page['path'], '/demopage') === 0; }), 'access', 'path'));
+        $this->assertSame(['시험 화면', '/demopage/admin (닫힘)', '홈', '/'], [$pages['/demopage']['title'], $pages['/demopage/admin']['title'], $pages['/home']['title'], $pages['/home']['alias']]);
         // 번호가 있어야 열리는 화면과, 로그인을 쓰지 않을 때의 로그인·내 정보 화면은 없다
         $this->assertSame([], preg_grep('~^/(board|auth|myinfo)~', array_keys($pages)));
 
@@ -197,6 +197,43 @@ class PageEditorTest extends ApiTestCase
             TestDb::exec('RENAME TABLE tbl_product_image_off TO tbl_product_image');
         }
         $this->assertSame([], array_values(array_intersect(['/shop', '/cart', '/order', '/orders'], $paths)));
+    }
+
+    /** 닫힌 화면은 개발자 단계에서만 고를 수 있다. 고객사 단계에는 이름도 주소도 보내지 않는다 */
+    public function testClosedPagesAreOnlyForDevelopers(): void
+    {
+        $record = function (string $title): array { return ['category' => 'blank', 'access' => ['USR000'], 'seo' => ['title' => $title], 'widgets' => [['id' => 'a', 'component' => 'block.record', 'settings' => ['resource' => 'articles', 'bind' => ['title' => 'subject']]]]]; };
+        self::makeDemo('demoshut', ['route' => ['category' => 'page', 'type' => 'page', 'subtype' => 'base', 'methods' => ['index' => ['category' => 'blank', 'access' => ['USR000'], 'seo' => ['title' => '비밀 화면'], 'widgets' => []], 'item' => $record('비밀 한 건')]]], 'public function index() {}', 'web');
+        $admin = $this->systemAdmin();
+        if (self::devMode()) {
+            $choices = self::choices($admin);
+            $pages = array_column($choices['pages'], null, 'path');
+            $this->assertSame(['path' => '/demoshut', 'title' => '비밀 화면 (닫힘)', 'access' => 'closed'], $pages['/demoshut']);
+            $this->assertContains(['path' => '/demoshut/item', 'title' => '비밀 한 건 (닫힘)'], $choices['resources']['articles']['links']);
+        }
+        $choices = self::choices($admin, ['PAGE_EDITOR' => 'publish']);
+        $this->assertContains('/home', array_column($choices['pages'], 'path'));
+        foreach (['demoshut', '비밀', 'closed', '닫힘'] as $text) $this->assertStringNotContainsString(trim(json_encode($text), '"'), $choices['json']);
+        $this->assertStringNotContainsString('비밀', $choices['json']);
+    }
+
+    /** 언어 줄이 없는 자료는 관리자 설정의 이름으로 부른다 (resource_create 로 만든 것) */
+    public function testNamesComeFromTheAdminConfig(): void
+    {
+        self::needsOpenEditor();
+        $public = ['model' => 'Model_Demo_Lesson', 'where' => ['open_yn' => 'Y'], 'fields' => ['article_id', 'subject', 'open_yn', 'view_count', 'link']];
+        self::writeDemo('models/Model_Demo_Lesson.php', "<?php\nrequire_once APPPATH.'models/Model_Article.php';\nclass Model_Demo_Lesson extends Model_Article {}\n");
+        self::makeDemo('demoLesson', ['public' => $public], '', 'web');
+        self::makeDemo('demoLesson', [
+            'nav' => ['title' => '강좌 관리', 'icon' => 'ri-book-line'],
+            'form' => [['field' => 'subject', 'label' => '강좌명'], ['field' => 'open_yn', 'label' => 'lang:no.such_line']],
+            'list' => [['field' => 'open_yn', 'label' => '공개 여부'], ['field' => 'article_id', 'label' => '순번']],
+        ]);
+        $lesson = self::choices($this->systemAdmin())['resources']['demoLesson'];
+        $this->assertSame('강좌 관리', $lesson['title']);
+        $labels = array_column($lesson['fields'], 'label', 'name');
+        // 언어 줄이 있는 칸은 그 이름이 먼저다
+        $this->assertSame(['게시글 번호', '강좌명', '공개 여부', 'view_count'], [$labels['article_id'], $labels['subject'], $labels['open_yn'], $labels['view_count']]);
     }
 
     /** 목록과 위 막대의 이름. 번역 이름('lang:…')이나 class/method 를 그대로 보이지 않는다 */
