@@ -184,6 +184,23 @@ class CommitFailureTest extends ApiTestCase
         }
     }
 
+    /** 로그인할 때 옛 해시를 바꾸는 것은 곁가지다. 못 바꿔도 로그인된다 (v3.4 재감사) */
+    public function testLoginWorksWhenPasswordUpgradeFails(): void
+    {
+        [$id, $userId] = self::makeUser('USR001');
+        $old = password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 5]);
+        TestDb::exec("UPDATE tbl_user SET password = '$old' WHERE user_id = $userId");
+        TestDb::exec("CREATE TRIGGER trg_commit_test BEFORE UPDATE ON tbl_user FOR EACH ROW IF NOT (OLD.password <=> NEW.password) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test'; END IF");
+        try {
+            $this->assertSame(200, $this->login($id)->request('POST', '/admin/api/auth/passwordCheck', ['password' => self::PASSWORD])->status);
+            $this->assertSame($old, TestDb::value("SELECT password FROM tbl_user WHERE user_id = $userId"));
+        } finally {
+            TestDb::exec('DROP TRIGGER trg_commit_test');
+        }
+        $this->assertSame(200, $this->login($id)->request('POST', '/admin/api/auth/passwordCheck', ['password' => self::PASSWORD])->status);
+        $this->assertNotSame($old, TestDb::value("SELECT password FROM tbl_user WHERE user_id = $userId"));
+    }
+
     /** 저장되지 않은 메뉴와 "로그를 지웠다" 는 표시를 공용 캐시에 남기지 않는다 */
     public function testCacheIsWrittenOnlyAfterCommit(): void
     {

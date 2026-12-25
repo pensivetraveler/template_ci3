@@ -119,11 +119,14 @@ class Auth extends Common
 
         if($userData->withdraw_yn === 'Y') $this->response(['code' => WITHDRWAN_USER]);
 
-        // 해시 모드인데 암호화 값으로 남은 계정은 로그인할 때 해시로 바꿔 저장 (일괄 전환 없이 차례로 옮겨짐)
+        // 해시 모드인데 암호화 값으로 남은 계정은 로그인할 때 해시로 바꿔 저장 (일괄 전환 없이 차례로 옮겨짐).
+        // 바꾸지 못해도 로그인은 되도록 커밋한 뒤에 한다 — 요청 트랜잭션 안에서 실패하면 로그인 전체가 500 이 된다
         if(password_needs_upgrade($userData->password)) {
-            if($this->Model->modData(['password' => create_hash($password)], ['user_id' => $userData->user_id]) === false) {
-                log_message('error', 'login password upgrade failed : user_id '.$userData->user_id);
-            }
+            $this->afterCommit(function () use ($password, $userData) {
+                if($this->Model->modData(['password' => create_hash($password)], ['user_id' => $userData->user_id]) === false) {
+                    log_message('error', 'login password upgrade failed : user_id '.$userData->user_id);
+                }
+            });
         }
 
         // 이 브라우저의 이전 자동 로그인 행·만료 행 정리 (다시 로그인할 때마다 새 행만 쌓이던 문제)
