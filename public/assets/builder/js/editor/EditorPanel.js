@@ -626,6 +626,8 @@ function startPageEditor() {
         }else if(draft.info.draft_id !== null && draft.info.file_hash !== draft.info.base_hash) {
             const isApplied = draft.info.is_applied;
             showNotice(isApplied ? 'applied' : 'file', isApplied ? text.applied_note : text.file_changed_note, []);
+        }else if(draft.info.drift?.length) {
+            showNotice('drift', fill('drift_note', { n: draft.info.drift.length }), [['drift_open', run.drift]]);
         }else if(draft.info.warnings.length) {
             showNotice('warnings', fill('warnings', { n: draft.info.warnings.length }), [], 'warning', draft.info.warnings.map((warning) => panel.explainWarning(warning)));
         }else{
@@ -693,7 +695,7 @@ function startPageEditor() {
         discard: () => ask('discard', [['discard', discardDraft, 'btn-danger']]),
         // 명령은 저장된 초안을 읽는다. 파일을 쓰는 것은 명령뿐이고 여기서는 보여 주기만 한다
         apply: () => (draft.info.draft_id === null ? ask('apply_none', []) : ask('apply', [['download', downloadJson, 'btn-primary', true]])),
-        ...makeActions({ draft, info, text, fill, get, ask, request, showNotice, makeButton, goToField }),
+        ...makeActions({ draft, info, text, fill, get, ask, request, showNotice, makeButton, goToField, getName: (selection) => tree.getName(selection) }),
     };
     // 단계마다 있는 버튼이 다르다
     Object.entries(run).filter(([name]) => button(name)).forEach(([name, action]) => button(name).addEventListener('click', () => {

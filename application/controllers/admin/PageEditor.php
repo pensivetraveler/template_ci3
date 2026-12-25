@@ -4,6 +4,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 require_once __DIR__.'/Common.php';
 require_once APPPATH.'libraries/Resource_checker.php';
 require_once APPPATH.'libraries/Page_image.php';
+require_once APPPATH.'libraries/Page_publish.php';
 require_once APPPATH.'traits/PageEditorChoiceTrait.php';
 require_once APPPATH.'traits/PageEditorSiteTrait.php';
 
@@ -100,16 +101,25 @@ class PageEditor extends Common
         $this->load->model('Model_Page_Draft');
         $isPublish = page_editor_mode() === 'publish';
         if($isPublish) $this->load->model('Model_Page_Publish');
+        $checker = $isPublish ? new Resource_checker(null, null, self::PLATFORM) : null;
         $list = [];
         foreach ($this->screens as $screen => $config) {
             [$class, $method] = explode('/', $screen);
             $row = $this->Model_Page_Draft->findScreen(self::PLATFORM, $class, $method);
+            $latest = $isPublish ? $this->Model_Page_Publish->findLatest(['platform' => self::PLATFORM, 'class' => $class, 'method' => $method]) : null;
             $list[] = ['title' => $this->getScreenTitle($screen), 'path' => $this->getScreenPath($screen), 'href' => $this->href.'?'.http_build_query(['class' => $class, 'method' => $method]), 'saved' => $row ? ($row->updated_dt ?? $row->created_dt) : null,
-                'published' => $isPublish ? $this->Model_Page_Publish->findLatest(['platform' => self::PLATFORM, 'class' => $class, 'method' => $method])->created_dt ?? null : null];
+                'published' => $latest->created_dt ?? null, 'drift' => $isPublish ? $this->countDrift($config, $row, $latest, $checker) : 0];
         }
         $row = $this->Model_Page_Draft->findScreen(...array_values(Site_draft::PLACE));
         $site = ['href' => $this->href.'?'.http_build_query(['class' => Site_draft::NAME]), 'saved' => $row ? ($row->updated_dt ?? $row->created_dt) : null];
         $this->viewApp(['subPage' => 'builder/editor/screens', 'screens' => $list, 'site' => $this->canEditSite() && count($this->findPreviewScreens()) ? $site : null, 'text' => $this->getText()]);
+    }
+
+    /** 파일이 바뀌어 고를 값의 수. 편집 화면을 열면 보일 것(초안, 없으면 게시한 것)에서 센다 */
+    private function countDrift(array $config, ?object $draft, ?object $latest, Resource_checker $checker): int
+    {
+        $overrides = ($draft ? Page_publish::decodeDraft($draft->doc) : null) ?? ($latest ? Page_publish::decode($latest->doc) : null) ?? [];
+        return count(Page_publish::findDrift(Page_draft::fromMethod($config), $overrides, $checker, Resource_loader::findPositionIds(array_values($config['widgets']))));
     }
 
     /** 틀에 쓰는 문구. 고객사 단계에서 다른 것은 묶음 publish 가 덮는다 (JS 도 같다) */

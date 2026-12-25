@@ -73,7 +73,7 @@ class PagePublishRuleTest extends TestCase
         $this->assertSame(['value' => '또', 'base' => '개발자'], self::pick(self::screen([0 => ['title' => '또']], $merged), $overrides, $file)[0]['t000001']['title']);
     }
 
-    /** 없어진 블록·칸의 값은 그리지 않지만 다음 게시에도 남는다 (고르는 화면은 V11) */
+    /** 없어진 블록·칸의 값은 그리지 않지만 다음 게시에도 남는다. 버리는 것은 사람이 고른다(resolve) */
     public function testValuesThatNoLongerFitAreKeptButNotDrawn(): void
     {
         $previous = ['gone001' => ['title' => ['value' => 'x', 'base' => 'y']], 't000001' => ['old' => ['value' => 1, 'base' => 2], 'level' => ['value' => 'h9', 'base' => 'h1']]];
@@ -82,6 +82,95 @@ class PagePublishRuleTest extends TestCase
         $this->assertSame([], $errors);
         $previous['t000001']['title'] = ['value' => '고침', 'base' => '파일'];
         $this->assertSame($previous, $overrides);
+    }
+
+    private static function drift(array $overrides, array $file = self::FILE, array $positionIds = ['text-4']): array
+    {
+        return Page_publish::findDrift($file, $overrides, new Resource_checker(null, null, 'web'), $positionIds);
+    }
+
+    /** @return array [블록.칸 => type] */
+    private static function driftTypes(array $overrides, array $file = self::FILE, array $positionIds = ['text-4']): array
+    {
+        $list = self::drift($overrides, $file, $positionIds);
+        return array_combine(array_map(function ($item) { return "{$item['id']}.{$item['name']}"; }, $list), array_column($list, 'type'));
+    }
+
+    private static function resolve(array $overrides, string $id, string $name, string $action, array $file = self::FILE): array
+    {
+        [$next, $errors] = Page_publish::resolve($file, $overrides, ['id' => $id, 'name' => $name, 'action' => $action], new Resource_checker(null, null, 'web'), ['text-4']);
+        return [$next, array_column($errors, 'path')];
+    }
+
+    /** 문서 3-6 의 표 전부 */
+    public function testDriftOfEverySituation(): void
+    {
+        [$overrides] = self::pick(self::screen([0 => ['title' => '고객', 'align' => 'center'], 1 => ['text' => '눌러요']]));
+        $this->assertSame([], self::drift([]));
+        $this->assertSame([], self::drift($overrides), '파일이 그대로');
+        // 개발자가 다른 값만 고침
+        $this->assertSame([], self::drift($overrides, self::screen([0 => ['html' => '<p>새 글</p>', 'level' => 'h2'], 1 => ['url' => '/b']])));
+        // 같은 값을 개발자도 고침: 바꿈, 지움, 없던 칸을 적음
+        $this->assertSame([['id' => 't000001', 'name' => 'title', 'type' => 'changed', 'value' => '고객', 'base' => '파일', 'file' => '개발자', 'message' => '']], self::drift($overrides, self::screen([0 => ['title' => '개발자']])));
+        $this->assertSame(['t000001.title' => 'changed', '1234567.text' => 'changed'], self::driftTypes($overrides, self::screen([0 => ['title' => null], 1 => ['text' => '클릭']])));
+        $this->assertSame(['t000001.align' => 'changed'], self::driftTypes($overrides, self::screen([0 => ['align' => 'end']])));
+        // 블록이 사라짐, 화면의 블록이 모두 사라짐
+        $file = self::FILE;
+        array_splice($file['widgets'], 0, 2);
+        $this->assertSame(['t000001.title' => 'gone', 't000001.align' => 'gone', '1234567.text' => 'gone'], self::driftTypes($overrides, $file));
+        $this->assertSame(['gone', 'gone', 'gone'], array_values(self::driftTypes($overrides, ['widgets' => []] + self::FILE)));
+        // 지금 정의에 맞지 않음, 없어진 칸, 바꿀 수 없게 된 칸, 개발자가 다른 블록으로 바꿈
+        $wrong = ['t000001' => ['level' => ['value' => 'h9', 'base' => 'h1'], 'old' => ['value' => 1, 'base' => 1], 'resource' => ['value' => 'users', 'base' => null]], '1234567' => ['url' => ['value' => '/b', 'base' => '/a']]];
+        $this->assertSame(['t000001.level' => 'invalid', 't000001.old' => 'closed', 't000001.resource' => 'closed', '1234567.url' => 'closed'], self::driftTypes($wrong));
+        $this->assertNotSame('', self::drift($wrong)[0]['message']);
+        // id 가 순서로 붙은 것이 됨. 파일에 적힌 같은 글자의 id 는 아니다
+        $position = ['text-4' => ['title' => ['value' => '고객', 'base' => '이름 없는 블록']]];
+        $this->assertSame(['text-4.title' => 'position'], self::driftTypes($position));
+        $this->assertSame([], self::driftTypes($position, self::FILE, []));
+    }
+
+    /** 링크가 있는 이미지의 빈 설명: 값 하나씩은 맞지만 개발자가 링크를 더해 블록이 틀리게 됐다 */
+    public function testDriftWhenTheBlockWouldBreak(): void
+    {
+        $alt = ['i000001' => ['alt' => ['value' => '', 'base' => '사진']]];
+        $this->assertSame(['i000001.alt' => 'invalid'], self::driftTypes($alt));
+        $this->assertSame([], self::driftTypes($alt, self::screen([2 => ['link' => null]])));
+    }
+
+    /** 개발자가 고객사 값을 파일에 옮겨 적었으면 고를 것이 없다. HTML 은 정화한 것과 견준다 */
+    public function testNoDriftWhenTheFileTookTheValue(): void
+    {
+        $overrides = ['t000001' => ['title' => ['value' => '고객', 'base' => '파일'], 'html' => ['value' => '<p>고객</p>', 'base' => '<p>글</p>']]];
+        $this->assertSame([], self::driftTypes($overrides, self::screen([0 => ['title' => '고객', 'html' => '<p onclick="x">고객</p>']])));
+        $this->assertSame(['t000001.html' => 'changed'], self::driftTypes($overrides, self::screen([0 => ['title' => '고객', 'html' => '<p>개발자</p>']])));
+    }
+
+    public function testResolve(): void
+    {
+        $overrides = ['t000001' => ['title' => ['value' => '고객', 'base' => '파일'], 'level' => ['value' => 'h9', 'base' => 'h1']], 'gone001' => ['title' => ['value' => 'x', 'base' => 'y']], 'text-4' => ['title' => ['value' => 'z', 'base' => null]]];
+        $file = self::screen([0 => ['title' => '개발자']]);
+
+        // 유지: 값은 그대로, base 는 지금 파일 값. 같은 알림은 끝나고 다음에 또 바뀌면 다시 알린다
+        [$kept, $errors] = self::resolve($overrides, 't000001', 'title', 'keep', $file);
+        $this->assertSame([[], ['value' => '고객', 'base' => '개발자']], [$errors, $kept['t000001']['title']]);
+        $this->assertSame(array_diff_key($overrides, ['t000001' => 1]), array_diff_key($kept, ['t000001' => 1]));
+        $this->assertArrayNotHasKey('t000001.title', self::driftTypes($kept, $file));
+        $this->assertSame('changed', self::driftTypes($kept, self::screen([0 => ['title' => '또 바꿈']]))['t000001.title']);
+
+        // 버리기: 그 값 하나만
+        [$next, $errors] = self::resolve($overrides, 't000001', 'title', 'discard', $file);
+        $this->assertSame([[], ['level']], [$errors, array_keys($next['t000001'])]);
+        $this->assertSame('개발자', self::merge($next, $file)['widgets'][0]['settings']['title']);
+        $this->assertSame(['t000001', 'text-4'], array_keys(self::resolve($overrides, 'gone001', 'title', 'discard', $file)[0]), '빈 블록은 남지 않는다');
+        $this->assertSame([[], []], self::resolve(['1234567' => ['url' => ['value' => '/b', 'base' => '/a']]], '1234567', 'url', 'discard'), '숫자로 된 id');
+
+        // 나오지 않거나 어디에 나올지 모르는 값은 유지할 수 없다
+        foreach ([['t000001', 'level'], ['gone001', 'title'], ['text-4', 'title']] as [$id, $name]) $this->assertSame([$overrides, ['choice.action']], self::resolve($overrides, $id, $name, 'keep', $file), $id);
+        // 어긋나지 않은 값, 고치지 않은 값, 없는 블록
+        foreach (['keep', 'discard'] as $action) {
+            $this->assertSame([$kept, ['choice']], self::resolve($kept, 't000001', 'title', $action, $file));
+            foreach ([['t000001', 'html'], ['t000001', 'resource'], ['nothing', 'title']] as [$id, $name]) $this->assertSame([$overrides, ['choice']], self::resolve($overrides, $id, $name, $action, $file));
+        }
     }
 
     public function testClearedValues(): void

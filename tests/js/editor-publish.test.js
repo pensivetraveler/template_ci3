@@ -4,9 +4,9 @@
  */
 const test = require('node:test');
 const assert = require('node:assert');
-const { Node, load, plain } = require('./support/editor-dom');
+const { Node, document, load, plain } = require('./support/editor-dom');
 
-const { Draft, Tree, Panel } = load('EditorDraft', 'EditorTree', 'EditorList', 'EditorLink', 'EditorPanel', 'EditorPublish');
+const { Draft, Tree, Panel, makeActions } = load('EditorDraft', 'EditorTree', 'EditorList', 'EditorLink', 'EditorPanel', 'EditorPublish');
 
 const TEXT = new Proxy({ groups: { content: '내용' }, advanced: '고급' }, { get: (target, name) => target[name] ?? `<${String(name)}>` });
 const BLOCKS = {
@@ -90,4 +90,88 @@ test('다른 사람이 먼저 게시했으면 멈추고 새로 읽을 때까지 
 test('개발자 단계의 초안이 남아 있으면 열자마자 잠긴다', async () => {
     const { draft } = await open({ draft_id: 9, row_version: 2, is_other_stage: true });
     assert.deepEqual([draft.problem.type, draft.isLocked], ['other_stage', true]);
+});
+
+/* 원본이 바뀐 값 */
+
+const DRIFT = [
+    { id: 'a', name: 'title', type: 'changed', value: '내 글', base: '글', file: '새 글', message: '' },
+    { id: 'a', name: 'align', type: 'invalid', value: 'x', base: null, file: null, message: 'wrong' },
+    { id: 'gone', name: 'title', type: 'gone', value: '<b>', base: null, file: null, message: '' },
+];
+const MINE = { ...SCREEN, widgets: [{ id: 'a', component: 'block.text', settings: { title: '내 글' } }, SCREEN.widgets[1]] };
+
+test('고른 것은 어느 값인지만 보내고, 새 원본을 고르면 되돌릴 수 있다', async () => {
+    const answer = (screen, drift) => ({ status: 200, data: { draft_id: 3, row_version: 1, base_hash: 'h', file_hash: 'h', published_id: 5, screen, drift }, errors: [] });
+    const { draft, sent, events } = await open({ screen: MINE, drift: DRIFT }, [answer(SCREEN, DRIFT.slice(1)), answer(SCREEN, DRIFT.slice(2))]);
+    assert.equal(draft.info.drift.length, 3);
+    assert.equal(await draft.choose({ id: 'a', name: 'title', action: 'discard' }), '');
+    assert.deepEqual(sent, [['PUT', { draft_id: null, row_version: 0, base_hash: 'h', published_id: 5, choice: { id: 'a', name: 'title', action: 'discard' } }]]);
+    assert.deepEqual([draft.info.drift.length, draft.info.draft_id, draft.widget('a').settings.title, draft.isDirty], [2, 3, '글', false]);
+    assert.ok(events.includes('saved'), '미리보기를 다시 그린다');
+    // 화면이 바뀌지 않은 버리기는 되돌리기에 넣지 않는다
+    assert.equal(await draft.choose({ id: 'a', name: 'align', action: 'discard' }), '');
+    assert.equal(draft.undoList.length, 1);
+    draft.undo();
+    assert.deepEqual([draft.widget('a').settings.title, draft.needsSave], ['내 글', true]);
+});
+
+test('다시 적을 수 없는 값을 버리면 그 값이 든 앞의 화면으로 되돌아가지 않는다', async () => {
+    const drift = [{ id: 'a', name: 'title', type: 'position', value: '내 글', base: null, file: '글', message: '' }];
+    const { draft } = await open({ screen: MINE, drift });
+    draft.setSetting('b', 'x', 1);
+    await draft.save();
+    draft.info.drift = drift;
+    draft.request = async () => ({ status: 200, data: { ...draft.info, screen: SCREEN, drift: [] }, errors: [] });
+    assert.equal(draft.undoList.length, 1);
+    assert.equal(await draft.choose({ id: 'a', name: 'title', action: 'discard' }), '');
+    assert.equal(draft.undo(), false);
+});
+
+test('치던 글을 먼저 저장하고, 저장하지 못하면 고르지 않는다', async () => {
+    const { draft, sent } = await open({ drift: DRIFT }, [undefined, { status: 409, errors: [{ type: 'file_changed' }] }]);
+    draft.setSetting('a', 'title', '고침');
+    assert.equal(await draft.choose({ id: 'gone', name: 'title', action: 'discard' }), 'stopped');
+    assert.deepEqual([sent.map(([, body]) => Object.keys(body).at(-1)), draft.problem.type], [['published_id', 'choice'], 'file_changed']);
+    assert.equal(await draft.choose({ id: 'gone', name: 'title', action: 'discard' }), 'stopped');
+    assert.equal(sent.length, 2, '잠긴 뒤에는 보내지 않는다');
+    for(const [status, reason] of [[404, 'denied'], [500, 'failed'], [422, 'invalid']]) {
+        const other = await open({ drift: DRIFT }, [{ status, errors: [{ type: 'x' }] }]);
+        assert.equal(await other.draft.choose({ id: 'gone', name: 'title', action: 'discard' }), reason);
+        assert.deepEqual([other.draft.problem, other.draft.info.drift.length], [null, 3]);
+    }
+});
+
+test('값마다 고를 수 있는 것만 버튼으로 보이고, 고르면 다음 것으로 초점이 간다', async () => {
+    const { draft } = await open({ screen: MINE, drift: DRIFT });
+    const nodes = { dialog: Object.assign(new Node('dialog'), { close() { this.isClosed = true; } }), 'dialog-buttons': new Node('div') };
+    nodes['dialog-buttons'].append(new Node('button'));
+    let shown = [];
+    const fields = [];
+    const { drift } = makeActions({
+        draft, info: { blocks: { ...BLOCKS, 'block.text': { ...BLOCKS['block.text'], labels: { title: { label: '제목' } } } } }, text: TEXT, get: (id) => nodes[id],
+        fill: (key, values) => `${key} ${JSON.stringify(values)}`, ask: (name, actions, option) => { shown = option.nodes; }, goToField: (field) => fields.push(plain(field)), getName: ({ id }) => `글 ${id}`,
+        makeButton: (name, run) => { const node = Object.assign(new Node('button'), { textContent: name }); node.addEventListener('click', run); return node; },
+    });
+    drift();
+    const [status, list] = shown;
+    const buttons = () => list.children.map((row) => row.all.filter((node) => node.tag === 'button').map((node) => node.textContent));
+    assert.deepEqual(plain(buttons()), [['drift_keep', 'drift_original'], ['go_to_field', 'drift_discard'], ['drift_discard']]);
+    assert.match(list.children[0].textContent, /글 a · 제목.*내 글.*새 글/);
+    assert.match(list.children[2].textContent, /<drift_gone_block> · 제목.*<b>/, '없어진 블록의 값도 글자로 보인다');
+
+    list.children[1].querySelector('button').click();
+    assert.deepEqual([nodes.dialog.isClosed, fields], [true, [{ kind: 'widget', id: 'a', prop: 'align' }]]);
+
+    const calls = [];
+    draft.choose = async (choice) => { calls.push(plain(choice)); draft.info.drift = draft.info.drift.slice(1); return ''; };
+    const press = async (index) => { list.children[0].all.filter((node) => node.tag === 'button')[index].click(); await new Promise((done) => { setTimeout(done); }); };
+    await press(0);
+    assert.deepEqual(calls, [{ id: 'a', name: 'title', action: 'keep' }]);
+    assert.equal(document.activeElement, list.children[0].querySelector('button'));
+    await press(1);
+    await press(0);
+    assert.equal(list.children.length, 0);
+    assert.match(status.textContent, /<drift_done>/);
+    assert.equal(document.activeElement, nodes['dialog-buttons'].children[0]);
 });

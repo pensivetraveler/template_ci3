@@ -148,3 +148,10 @@
 .editor-version .btn, .editor-version .badge { flex: none; }
 .editor-version .badge { color: #14482a !important; }
 .editor-dialog .btn[hidden] { display: none !important; }
+.editor-drift { padding: .75rem 0; border-top: 1px solid var(--bs-border-color); font-size: .875rem; }
+.editor-drift p { margin: .25rem 0 .5rem; }
+.editor-drift dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem .75rem; margin: 0 0 .5rem; }
+.editor-drift dt { font-weight: 500; }
+.editor-drift dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.editor-drift-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+.editor-drift-buttons .btn { text-transform: none; }

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__.'/../support/ApiTestCase.php';
 require_once __DIR__.'/../support/DemoResource.php';
+require_once __DIR__.'/../support/PageCli.php';
 require_once APPPATH.'libraries/Page_publish.php';
 
 /**
@@ -10,6 +11,7 @@ require_once APPPATH.'libraries/Page_publish.php';
 class PagePublishTest extends ApiTestCase
 {
     use DemoResource;
+    use PageCli;
 
     private const ENV = ['PAGE_EDITOR' => 'publish'];
     private const SCREEN = '?class=pubdemo&method=index';
@@ -210,6 +212,210 @@ class PagePublishTest extends ApiTestCase
         $this->ok(self::call($editor, 'POST', 'pagePublishes', self::publishBody($opened)), 201);
         $doc = json_decode(TestDb::value('SELECT doc FROM tbl_page_publish ORDER BY publish_id DESC LIMIT 1'), true);
         $this->assertSame('파일제목', $doc['widgets']['text001']['title']['base'], '고칠 때의 파일 값');
+    }
+
+    private static function choose(ApiClient $client, array $opened, string $id, string $name, string $action, array $more = []): ApiResponse
+    {
+        return self::call($client, 'PUT', 'pageDrafts', $more + array_intersect_key($opened, array_flip(['draft_id', 'row_version', 'base_hash', 'published_id'])) + ['choice' => ['id' => $id, 'name' => $name, 'action' => $action]]);
+    }
+
+    private static function driftTypes(array $opened): array
+    {
+        return array_column($opened['drift'], 'type', 'name');
+    }
+
+    private static function latestDoc(): ?array
+    {
+        return json_decode((string)TestDb::value('SELECT doc FROM tbl_page_publish ORDER BY publish_id DESC LIMIT 1'), true);
+    }
+
+    /** 배포로 같은 값이 바뀜 → 알림 → 유지·새 원본 → 게시해야 방문자에게 반영된다 */
+    public function testChoosingAfterDeploy(): void
+    {
+        $editor = $this->editor();
+        $published = $this->publish($editor, ['title' => '고객제목', 'align' => 'center']);
+        $this->assertSame([], $published['drift']);
+        self::deploy('개발자제목');
+        $opened = $this->open($editor);
+        $this->assertSame([['id' => 'text001', 'name' => 'title', 'type' => 'changed', 'value' => '고객제목', 'base' => '파일제목', 'file' => '개발자제목', 'message' => '']], $opened['drift']);
+        $this->assertSame([0, 1], self::counts(), '여는 것만으로는 아무것도 저장하지 않는다');
+        $badge = '확인할 값 1개';
+        $list = function () use ($editor): string { return self::page('/admin/pageEditor', self::ENV, $editor)->body; };
+        $this->assertSame(1, substr_count($list(), $badge));
+
+        // 유지
+        $kept = $this->ok(self::choose($editor, $opened, 'text001', 'title', 'keep'));
+        $this->assertSame([[], '고객제목', $published['published_id']], [$kept['drift'], $kept['screen']['widgets'][0]['settings']['title'], $kept['published_id']]);
+        $this->assertStringNotContainsString($badge, $list());
+        $this->assertSame('파일제목', self::latestDoc()['widgets']['text001']['title']['base'], '게시하기 전에는 초안에만');
+        $this->assertSame(422, self::choose($editor, $kept, 'text001', 'title', 'keep')->status, '이미 고른 값');
+        $this->ok(self::call($editor, 'POST', 'pagePublishes', self::publishBody($kept)), 201);
+        $this->assertSame(['value' => '고객제목', 'base' => '개발자제목'], self::latestDoc()['widgets']['text001']['title']);
+        $this->assertSame([], $this->open($editor)['drift'], '다시 열어도 나오지 않는다');
+        $this->assertShows('고객제목');
+
+        // 새 원본. 초안이 있는 채로 또 배포했다
+        $draft = $this->save($editor, ['html' => '<p>고객글</p>']);
+        self::deploy('둘째배포');
+        $this->assertSame([409, 'file_changed'], [($response = self::choose($editor, $draft, 'text001', 'title', 'discard'))->status, $response->json['errors'][0]['type']]);
+        $opened = $this->open($editor);
+        $this->assertSame(['title' => 'changed'], self::driftTypes($opened));
+        $next = $this->ok(self::choose($editor, $opened, 'text001', 'title', 'discard'));
+        $this->assertSame([[], '둘째배포', 'center', '<p>고객글</p>'], [$next['drift'], ...array_values(array_replace(['title' => 0, 'align' => 0, 'html' => 0], array_intersect_key($next['screen']['widgets'][0]['settings'], ['title' => 0, 'align' => 0, 'html' => 0])))]);
+        $this->assertShows('고객제목');
+        $this->ok(self::call($editor, 'POST', 'pagePublishes', self::publishBody($next)), 201);
+        $this->assertShows('둘째배포');
+        $this->assertSame(['align', 'html'], array_keys(self::latestDoc()['widgets']['text001']));
+    }
+
+    /** 나오지 않는 값은 버릴 때까지 남고, 하나씩 버린다. 모두 버리면 파일 그대로를 게시한 것이 된다 */
+    public function testDiscardingValuesThatAreNotShown(): void
+    {
+        $value = ['value' => '옛 값', 'base' => null];
+        self::insert(json_encode(['widgets' => ['gone001' => ['title' => $value], 'text001' => ['level' => ['value' => 'h9', 'base' => null]], 'butt001' => ['url' => $value]]]));
+        $editor = $this->editor();
+        $opened = $this->open($editor);
+        $this->assertSame(['title' => 'gone', 'level' => 'invalid', 'url' => 'closed'], self::driftTypes($opened));
+        $draft = $this->save($editor, ['title' => '고침']);
+        $this->assertCount(3, $draft['drift'], '다른 값을 고쳐도 저절로 지워지지 않는다');
+        foreach ([['gone001', 'title'], ['text001', 'level'], ['butt001', 'url']] as [$id, $name]) {
+            $this->assertSame([422, 'choice.action'], [($response = self::choose($editor, $draft, $id, $name, 'keep'))->status, $response->json['errors'][0]['param']]);
+        }
+        foreach ([['gone001', 'title', 2], ['text001', 'level', 1], ['butt001', 'url', 0]] as [$id, $name, $left]) {
+            $draft = $this->ok(self::choose($editor, $draft, $id, $name, 'discard'));
+            $this->assertCount($left, $draft['drift']);
+        }
+        $draft = $this->ok(self::call($editor, 'PUT', 'pageDrafts', self::body($draft, ['title' => '파일제목'])));
+        $this->ok(self::call($editor, 'POST', 'pagePublishes', self::publishBody($draft)), 201);
+        $this->assertNull(self::latestDoc());
+    }
+
+    /** 파일에 적었던 id 를 지웠는데 순서로 붙은 id 와 글자가 같다 */
+    public function testIdRemovedFromTheFile(): void
+    {
+        $file = APPPATH.'config/extra/web/resources/pubdemo.php';
+        $write = function (array $id) use ($file): void {
+            $config = include $file;
+            $config['route']['methods']['index']['widgets'][0] = $id + ['component' => 'block.text', 'settings' => ['title' => '파일제목']];
+            file_put_contents($file, "<?php\nreturn ".var_export($config, true).";\n");
+        };
+        $write(['id' => 'text-1']);
+        $editor = $this->editor();
+        $this->assertSame([], $this->publish($editor, ['title' => '고객제목'])['drift']);
+        $write([]);
+        $opened = $this->open($editor);
+        $this->assertSame(['title' => 'position'], self::driftTypes($opened));
+        $this->assertShows('고객제목');
+        $this->assertStringContainsString('확인할 값 1개', self::page('/admin/pageEditor', self::ENV, $editor)->body);
+        $this->assertSame(422, self::choose($editor, $opened, 'text-1', 'title', 'keep')->status);
+        $this->assertSame([], $this->ok(self::choose($editor, $opened, 'text-1', 'title', 'discard'))['drift']);
+    }
+
+    /** 브라우저는 어느 값을 어떻게 할지만 보낸다 */
+    public function testWrongChoicesAreRefused(): void
+    {
+        $editor = $this->editor();
+        $this->publish($editor, ['title' => '고객제목', 'align' => 'center']);
+        self::deploy('개발자제목');
+        $opened = $this->open($editor);
+        $refused = function (ApiResponse $response, string $name): void { $this->assertSame(422, $response->status, "$name {$response->body}"); };
+        // 어긋나지 않은 값, 고치지 않은 값, 바꿀 수 없는 칸, 없는 블록, 다른 화면에나 있을 이름
+        foreach ([['text001', 'align'], ['text001', 'html'], ['text001', 'resource'], ['butt001', 'url'], ['nothing', 'title'], ['', '']] as [$id, $name]) {
+            foreach (['keep', 'discard'] as $action) $refused(self::choose($editor, $opened, $id, $name, $action), "$id.$name $action");
+        }
+        $refused(self::choose($editor, $opened, 'text001', 'title', 'remove'), '모르는 동작');
+        $right = ['id' => 'text001', 'name' => 'title', 'action' => 'keep'];
+        foreach ([$right + ['base' => 'x'], $right + ['value' => 'x'], ['id' => 1] + $right, ['name' => ['title']] + $right, ['id' => 'text001'], [], 'keep', [$right]] as $choice) $refused(self::choose($editor, $opened, '', '', '', ['choice' => $choice]), json_encode($choice));
+        $refused(self::choose($editor, $opened, 'text001', 'title', 'keep', ['screen' => $opened['screen']]), '화면과 함께');
+        $refused(self::choose($editor, $opened, 'text001', 'title', 'keep', ['base_hash' => null]), '해시 없음');
+        $this->assertSame([0, 1], self::counts());
+        // 개발자 단계에는 없다
+        $admin = $this->systemAdmin();
+        $response = self::call($admin, 'PUT', 'pageDrafts', ['draft_id' => null, 'row_version' => 0, 'base_hash' => $opened['base_hash'], 'choice' => $right], self::SCREEN, ['PAGE_EDITOR' => 'file']);
+        $this->assertSame(self::devMode() ? 422 : 404, $response->status, $response->body);
+        $this->assertSame([0, 1], self::counts());
+    }
+
+    public function testChoosingIsGuardedLikeSaving(): void
+    {
+        $one = $this->editor();
+        $this->publish($one, ['title' => '고객제목']);
+        self::deploy('개발자제목');
+        $opened = $this->open($one);
+        $two = $this->login(self::makeUser(self::EDITOR)[0]);
+        $type = function (ApiResponse $response): array { return [$response->status, $response->json['errors'][0]['type'] ?? '']; };
+        foreach (['비로그인' => new ApiClient(), '회원' => $this->login(self::makeUser('USR010')[0]), '권한 없는 관리자' => $this->login(self::makeUser('USR002')[0])] as $name => $client) $this->assertSame(404, self::choose($client, $opened, 'text001', 'title', 'keep')->status, $name);
+        $body = array_intersect_key($opened, array_flip(['draft_id', 'row_version', 'base_hash', 'published_id'])) + ['choice' => ['id' => 'text001', 'name' => 'title', 'action' => 'keep']];
+        $this->assertSame(404, self::call($one, 'PUT', 'pageDrafts', $body, '?class=pubdemo&method=closed')->status);
+        foreach ([['Content-Type: application/json'], ['Origin: http://evil.example', 'Content-Type: application/json']] as $headers) $this->assertSame(403, self::call($one, 'PUT', 'pageDrafts', $body, self::SCREEN, self::ENV, $headers)->status);
+        $this->assertSame([409, 'published'], $type(self::choose($one, $opened, 'text001', 'title', 'keep', ['published_id' => 0])));
+        $this->assertSame([0, 1], self::counts());
+
+        $draft = $this->ok(self::choose($two, $opened, 'text001', 'title', 'discard'));
+        $this->assertSame([409, 'conflict'], $type(self::choose($one, $opened, 'text001', 'title', 'keep')), '다른 사람이 먼저 골랐다');
+        $this->assertSame([409, 'conflict'], $type(self::choose($one, ['row_version' => 9] + $draft, 'text001', 'title', 'keep')));
+    }
+
+    /** 배포한 뒤 부르는 명령. 읽기만 한다 */
+    public function testOverridesCommand(): void
+    {
+        $run = function (string $arguments = 'web', array $more = self::ENV): array { return self::cli("page_overrides $arguments", getenv('TEST_CI_ENV') ?: 'development', $more); };
+        [$code, $output] = $run();
+        $this->assertSame([0, true], [$code, strpos($output, 'OK: nothing to review (0 published screens)') !== false], $output);
+
+        $editor = $this->editor();
+        $this->publish($editor, ['title' => "고객제목", 'align' => 'center']);
+        $this->publish($editor, ['title' => '다른화면'], '', '?class=pubdemo&method=other');
+        $this->assertSame(0, $run()[0]);
+        self::deploy('개발자제목');
+        [$code, $output] = $run();
+        $this->assertSame(2, $code, $output);
+        $this->assertStringContainsString('pubdemo/index text001.title [changed]', $output);
+        $this->assertStringContainsString('published : "고객제목"', $output);
+        $this->assertStringContainsString('file      : "파일제목" -> "개발자제목"', $output);
+        $this->assertStringContainsString('1 to review in /admin/pageEditor (2 published screens)', $output);
+        $this->assertStringNotContainsString('PAGE_EDITOR is not publish', $output);
+        // 초안에서 고른 것은 아직 게시한 것이 아니다
+        $this->ok(self::choose($editor, $this->open($editor), 'text001', 'title', 'keep'));
+        $before = [TestDb::row('SELECT * FROM tbl_page_draft'), self::counts()];
+        $this->assertSame(2, $run()[0]);
+        $this->assertSame($before, [TestDb::row('SELECT * FROM tbl_page_draft'), self::counts()]);
+        [$code, $output] = $run('web', ['PAGE_EDITOR' => '']);
+        $this->assertSame([2, true], [$code, strpos($output, 'PAGE_EDITOR is not publish') !== false], $output);
+
+        // 모든 상황. 마지막 행만 보고, 표의 글자가 터미널을 바꾸거나 줄을 꾸며 내지 못한다
+        $evil = "\e[31m빨강\u{202E}\u{9b}\nOK: nothing to review";
+        self::insert(json_encode(['widgets' => ["gone\e[2J\n" => ['title' => ['value' => $evil, 'base' => null]], 'text001' => ['level' => ['value' => $evil, 'base' => null]], 'butt001' => ["url" => ['value' => '/b', 'base' => '/about']]]]));
+        self::insert('{', 'other');
+        self::insert(json_encode(['widgets' => ['text001' => ['title' => ['value' => 'x', 'base' => null]]]]), 'removed');
+        [$code, $output] = $run();
+        $this->assertSame(2, $code, $output);
+        foreach (['[gone]', '[invalid]', '[closed]', 'pubdemo/other [unreadable]', 'note : pubdemo/removed is no longer an editable page - 1 published', '4 to review'] as $text) $this->assertStringContainsString($text, $output);
+        $this->assertStringNotContainsString('[changed]', $output);
+        $this->assertDoesNotMatchRegularExpression('/[\x00-\x09\x0B-\x1F\x7F]|\x{202E}|\x{9B}/u', $output);
+        $this->assertSame(0, preg_match('/^OK/m', $output), $output);
+
+        // 없어진 화면만 남으면 멈추지 않는다. 고를 길이 없다
+        TestDb::exec("DELETE FROM tbl_page_publish WHERE method <> 'removed'");
+        [$code, $output] = $run();
+        $this->assertSame([0, true], [$code, strpos($output, 'no longer an editable page') !== false], $output);
+    }
+
+    /** 확인하지 못한 것은 "없음"(0)도 "있음"(2)도 아니다 */
+    public function testOverridesCommandThatCannotRead(): void
+    {
+        $env = getenv('TEST_CI_ENV') ?: 'development';
+        foreach (['', 'admin', 'x'] as $flag) $this->assertSame(1, self::cli("page_overrides $flag", $env, self::ENV)[0], $flag);
+        TestDb::exec('RENAME TABLE tbl_page_publish TO tbl_page_publish_away');
+        try {
+            [$code, $output] = self::cli('page_overrides web', $env, self::ENV);
+        } finally {
+            TestDb::exec('RENAME TABLE tbl_page_publish_away TO tbl_page_publish');
+        }
+        $this->assertSame([1, true], [$code, strpos($output, 'ERROR: the published values cannot be read') !== false], $output);
+        [$code, $output] = self::cli('page_overrides web', $env, self::ENV + ['DB_HOST' => '127.0.0.1', 'DB_PORT' => '1']);
+        $this->assertNotContains($code, [0, 2], $output);
+        $this->assertStringNotContainsString('nothing to review', $output);
     }
 
     public function testConflicts(): void

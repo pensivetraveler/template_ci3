@@ -413,6 +413,67 @@ class Cli extends Common
     }
 
     /* --------------------------------------------------------------- */
+    /* 고객사가 게시한 값 가운데 원본이 바뀐 것                             */
+    /*   php index.php module/cli page_overrides web                     */
+    /* --------------------------------------------------------------- */
+
+    /**
+     * 게시한 값 가운데 배포로 원본이 바뀌어 고객사가 고를 것을 보인다 (docs/builder/resources.md 14장). 읽기만 하고 운영에서도 돈다.
+     * 종료 코드: 0 없음, 2 있음, 그 밖(1 등)은 확인하지 못함(표가 없음, DB 에 연결하지 못함, 틀린 인자)
+     */
+    public function page_overrides($flag = '')
+    {
+        if($flag !== 'web') $this->cliFail('usage: php index.php module/cli page_overrides web');
+        $this->loadBuilderPlatform($flag);
+        $this->load->helper('builder/builder_api');
+        require_once APPPATH.'libraries/Page_publish.php';
+        require_once APPPATH.'libraries/Resource_applier.php';
+        try {
+            $this->load->model('Model_Page_Publish');
+            $this->db->db_debug = false;
+            $rows = $this->Model_Page_Publish->findAllLatest($flag);
+        } catch (Throwable $e) {
+            $this->cliFail('the published values cannot be read - check the database connection and docs/migrations/2026-12-25-page-publish.sql');
+        }
+
+        $explains = [
+            'gone' => 'the block is no longer in the file - not shown',
+            'closed' => 'this value can no longer be changed by the customer - visitors see the file',
+            'position' => 'the block has no id in the file any more - write the id back before moving blocks',
+            'invalid' => 'does not fit the block definition - visitors see the file',
+            'changed' => 'the file also changed - visitors see the published value',
+        ];
+        $checker = new Resource_checker(null, null, $flag);
+        $routes = $this->config->item('route_config') ?: [];
+        $count = 0;
+        echo "page_overrides {$flag}".PHP_EOL;
+        if(page_editor_mode() !== 'publish') echo '  note : PAGE_EDITOR is not publish - visitors see the files now, not the published values'.PHP_EOL;
+        foreach ($rows as $row) {
+            $screen = Resource_applier::printable("{$row->class}/{$row->method}");
+            $overrides = Page_publish::decode($row->doc);
+            $config = $routes[$row->class]['methods'][$row->method] ?? null;
+            if(!is_array($config['widgets'] ?? null)) {
+                // 편집기로 열 수 없어 고를 길이 없다. 세면 배포할 때마다 같은 것으로 멈춘다
+                if($overrides) echo "  note : {$screen} is no longer an editable page - ".Page_publish::count($overrides).' published values are not shown'.PHP_EOL;
+                continue;
+            }
+            if($overrides === null) {
+                $count++;
+                echo "  {$screen} [unreadable] publish_id {$row->publish_id} cannot be read - visitors see the file".PHP_EOL;
+                continue;
+            }
+            foreach (Page_publish::findDrift(Page_draft::fromMethod($config), $overrides, $checker, $this->resourceLoader->positionIds["{$row->class}/{$row->method}"] ?? []) as $item) {
+                $count++;
+                echo "  {$screen} ".Resource_applier::printable("{$item['id']}.{$item['name']}")." [{$item['type']}] {$explains[$item['type']]}".($item['message'] === '' ? '' : ' ('.Resource_applier::printable($item['message']).')').PHP_EOL;
+                echo '      published : '.Resource_applier::short($item['value']).PHP_EOL;
+                echo '      file      : '.Resource_applier::short($item['base']).' -> '.Resource_applier::short($item['file']).PHP_EOL;
+            }
+        }
+        echo ($count ? "{$count} to review in /admin/pageEditor" : 'OK: nothing to review').' ('.count($rows).' published screens)'.PHP_EOL;
+        if($count) exit(2);
+    }
+
+    /* --------------------------------------------------------------- */
     /* 새 사용자 페이지                                                   */
     /*   php index.php module/cli page_create web services 서비스        */
     /* --------------------------------------------------------------- */

@@ -651,14 +651,15 @@ class Resource_applier
         return self::printable($name);
     }
 
-    private static function short($value): string
+    /** 값을 한 줄로, 100자까지 */
+    public static function short($value): string
     {
         $text = self::printable((string)json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR));
         return mb_strlen($text) > 100 ? mb_substr($text, 0, 100).'...' : $text;
     }
 
     /** JSON 에서 온 글자가 터미널을 조작하거나 줄을 꾸며 내지 못하게 제어 문자·방향 문자를 바꾼다 */
-    private static function printable(string $text): string
+    public static function printable(string $text): string
     {
         return preg_replace('/[\p{C}\x{2028}\x{2029}]/u', '?', $text) ?? preg_replace('/[^\x20-\x7E]/', '?', $text);
     }

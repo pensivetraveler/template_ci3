@@ -18,6 +18,8 @@ class EditorPublishDraft extends EditorDraft {
         super.setInfo(data);
         this.info.published_id = data.published_id ?? 0;
         this.info.published_dt = data.published_dt ?? null;
+        // 원본이 바뀌어 고를 값 [{id, name, type, value, base, file, message}] (서버의 Page_publish::findDrift)
+        this.info.drift = data.drift ?? [];
     }
 
     makeBody(sent) {
@@ -37,13 +39,41 @@ class EditorPublishDraft extends EditorDraft {
                 this.onEvent('open');
                 return '';
             }
-            const type = response.errors?.[0]?.type;
-            if(response.status === 409) {
-                this.stop(this.constructor.LOCKS.includes(type) ? type : 'conflict');
-                return 'stopped';
+            return this.readRefusal(response);
+        });
+    }
+
+    readRefusal(response) {
+        const type = response.errors?.[0]?.type;
+        if(response.status === 409) {
+            this.stop(this.constructor.LOCKS.includes(type) ? type : 'conflict');
+            return 'stopped';
+        }
+        if(response.status === 422) return type === 'same' ? 'same' : 'invalid';
+        return [401, 404].includes(response.status) ? 'denied' : 'failed';
+    }
+
+    /**
+     * 원본이 바뀐 값 하나에 고른 것 {id, name, action: keep|discard} 을 초안에 저장한다. 끝났으면 '', 아니면 까닭.
+     * 새 원본을 고른 것은 되돌리기로 돌아간다. 화면에 나오지 않던 값을 버린 것은 초안을 버려야 돌아온다
+     */
+    async choose(choice) {
+        await this.save();
+        if(this.problem || this.needsSave) return 'stopped';
+        const type = this.info.drift.find((item) => item.id === choice.id && item.name === choice.name)?.type;
+        return this.runAlone(async () => {
+            const { draft_id, row_version, base_hash, published_id } = this.info;
+            const response = await this.request('PUT', { draft_id, row_version, base_hash, published_id, choice });
+            if(response.status !== 200 || !response.data) return this.readRefusal(response);
+            const before = this.screen;
+            this.accept(response.data, before);
+            if(!EditorDraft.isSame(before, this.screen)) {
+                // 이름표(id)가 없는 블록의 값은 다시 적을 수 없다. 그 값이 든 앞의 화면으로 돌아가면 저장되지 않는다
+                this.undoList = type === 'position' ? [] : [...this.undoList, before];
+                this.redoList = [];
+                this.lastGroup = null;
             }
-            if(response.status === 422) return type === 'same' ? 'same' : 'invalid';
-            return [401, 404].includes(response.status) ? 'denied' : 'failed';
+            return '';
         });
     }
 }
@@ -78,8 +108,8 @@ class EditorPublishPanel extends EditorPanel {
     }
 }
 
-/** 위 막대의 게시·이력. tools 는 startPageEditor() 가 주는 것 */
-function makePublishActions({ draft, info, text, fill, ask, request, showNotice, makeButton, goToField }) {
+/** 위 막대의 게시·이력과, 원본이 바뀐 값 고르기. tools 는 startPageEditor() 가 주는 것 */
+function makePublishActions({ draft, info, text, fill, get, ask, request, showNotice, makeButton, goToField, getName }) {
     const send = (method, body) => request(method, body, info.publishes);
     const make = (tag, className, content = '') => Object.assign(document.createElement(tag), { className, textContent: content });
 
@@ -169,7 +199,85 @@ function makePublishActions({ draft, info, text, fill, ask, request, showNotice,
         await load();
     }
 
-    return { publish, versions: showVersions };
+    /* 원본이 바뀐 값 */
+
+    const getLabels = (name, component) => {
+        // 지워진 블록은 무엇이었는지 모른다. 같은 이름의 칸을 가진 블록에서 이름을 빌린다
+        const block = component ? info.blocks[component] : Object.values(info.blocks).find(({ labels }) => labels?.[name]?.label);
+        return block?.labels?.[name] ?? {};
+    };
+
+    /** 값을 읽을 수 있는 글로. 본문은 꾸밈을 뺀 글만 보인다 */
+    function describe(value, { options }, isHtml) {
+        if(value === null) return text.drift_unset;
+        if(value === '') return text.drift_blank;
+        if(typeof value === 'boolean') return text[value ? 'drift_on' : 'drift_off'];
+        if(typeof value === 'object') return JSON.stringify(value);
+        return isHtml ? new DOMParser().parseFromString(value, 'text/html').body.textContent : options?.[value] ?? String(value);
+    }
+
+    function makeDrift(item, choose) {
+        const { id, name, type } = item;
+        const component = draft.widget(id)?.component;
+        const labels = getLabels(name, component);
+        const title = `${component ? getName({ type: 'widget', id }) : text.drift_gone_block} · ${labels.label ?? name}`;
+        const isHtml = info.blocks[component]?.controls?.inputs?.[name] === 'rich_text';
+        let [mine, original] = [item.value, item.file].map((value) => describe(value, labels, isHtml));
+        // 꾸밈만 다르면 글로는 구별되지 않는다
+        if(isHtml && mine === original) [mine, original] = [item.value, item.file];
+
+        const row = make('li', 'editor-drift');
+        const list = make('dl', '');
+        list.append(make('dt', '', text.drift_mine), make('dd', '', mine));
+        if(component) list.append(make('dt', '', text.drift_file), make('dd', '', original));
+        const buttons = make('div', 'editor-drift-buttons');
+        const add = (label, run) => {
+            const button = makeButton(label, run, 'btn-outline-primary');
+            button.setAttribute('aria-label', `${text[label]}: ${title}`);
+            buttons.append(button);
+        };
+        if(type === 'changed') add('drift_keep', () => choose(item, 'keep', title));
+        if(type === 'invalid') {
+            add('go_to_field', () => {
+                get('dialog').close();
+                goToField({ kind: 'widget', id, prop: name });
+            });
+        }
+        add(type === 'changed' ? 'drift_original' : 'drift_discard', () => choose(item, 'discard', title));
+        row.append(make('strong', '', title), make('p', '', text[`drift_${type}`]), list, buttons);
+        return row;
+    }
+
+    function showDrift() {
+        const status = make('p', 'form-text', '');
+        status.setAttribute('role', 'status');
+        const list = make('ul', 'editor-versions');
+        let isBusy = false;
+        const render = () => list.replaceChildren(...draft.info.drift.map((item) => makeDrift(item, choose)));
+        render();
+        ask('drift', [], { isClose: true, nodes: [status, list] });
+
+        async function choose({ id, name }, action, title) {
+            if(isBusy) return;
+            isBusy = true;
+            const index = draft.info.drift.findIndex((item) => item.id === id && item.name === name);
+            const reason = await draft.choose({ id, name, action });
+            isBusy = false;
+            // 까닭은 위의 알림이 보여 준다
+            if(reason === 'stopped') get('dialog').close();
+            if(reason) {
+                status.textContent = text[reason === 'denied' ? 'publish_denied' : 'drift_failed'];
+                return;
+            }
+            render();
+            const { drift } = draft.info;
+            status.textContent = `${fill(action === 'keep' ? 'drift_kept' : 'drift_discarded', { name: title })} ${drift.length ? fill('drift_left', { n: drift.length }) : text.drift_done}`;
+            // 누른 버튼이 사라졌다. 다음 것으로, 더 없으면 닫기로 간다
+            (list.children[Math.min(index, drift.length - 1)] ?? get('dialog-buttons')).querySelector('button').focus();
+        }
+    }
+
+    return { publish, versions: showVersions, drift: showDrift };
 }
 
 common.EDITOR_PARTS = { Draft: EditorPublishDraft, Tree: EditorPublishTree, Panel: EditorPublishPanel, Drag: null, makeActions: makePublishActions, texts: 'publish' };

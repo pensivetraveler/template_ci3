@@ -36,6 +36,13 @@ class Model_Page_Publish extends Model_Common
         return $this->readRow($this->db->query($sql.($isLocked ? ' FOR UPDATE' : '')));
     }
 
+    /** 플랫폼의 화면마다 지금 게시. 설정에서 사라진 화면의 것도 있다. 화면 요청에서는 쓰지 않는다(module/cli page_overrides) */
+    public function findAllLatest(string $platform): array
+    {
+        $table = $this->db->dbprefix($this->table);
+        return $this->needResult($this->db->query("SELECT p.* FROM {$table} p JOIN (SELECT MAX(publish_id) AS publish_id FROM {$table} WHERE platform = ? GROUP BY BINARY class, BINARY method) latest ON latest.publish_id = p.publish_id ORDER BY p.class, p.method", [$platform]))->result();
+    }
+
     /** 이 화면의 게시 하나. 다른 화면의 번호면 null */
     public function findVersion(array $screen, int $publishId): ?object
     {

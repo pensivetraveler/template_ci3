@@ -357,11 +357,9 @@ class Resource_loader
                 foreach (($route['methods'] ?? []) as $method => $methodConfig) {
                     if(empty($methodConfig['widgets']) || !is_array($methodConfig['widgets'])) continue;
                     $widgets = array_values($methodConfig['widgets']);
-                    $filled = self::fillWidgetIds($widgets);
-                    foreach ($widgets as $index => $widget) {
-                        if(is_array($widget) && !isset($widget['id'])) $this->positionIds["{$class}/{$method}"][] = $filled[$index]['id'];
-                    }
-                    $routes[$class]['methods'][$method]['widgets'] = $filled;
+                    $ids = self::findPositionIds($widgets);
+                    if(count($ids)) $this->positionIds["{$class}/{$method}"] = $ids;
+                    $routes[$class]['methods'][$method]['widgets'] = self::fillWidgetIds($widgets);
                 }
             }
             $config->set_item('route_config', $routes);
@@ -411,6 +409,15 @@ class Resource_loader
             $used[] = $widgets[$index]['id'] = $id;
         }
         return $widgets;
+    }
+
+    /** 파일에 적힌 widgets 가운데 id 가 없는 것에 fillWidgetIds() 가 붙일 id 들. 붙인 뒤에는 알 수 없다 */
+    public static function findPositionIds(array $widgets): array
+    {
+        $filled = self::fillWidgetIds($widgets);
+        $ids = [];
+        foreach ($widgets as $index => $widget) if(is_array($widget) && !isset($widget['id'])) $ids[] = $filled[$index]['id'];
+        return $ids;
     }
 
     /**
