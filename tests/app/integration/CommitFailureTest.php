@@ -201,6 +201,19 @@ class CommitFailureTest extends ApiTestCase
         $this->assertNotSame($old, TestDb::value("SELECT password FROM tbl_user WHERE user_id = $userId"));
     }
 
+    /** 로그인하는 사이에 바뀐 비밀번호를 옛 비밀번호의 새 해시로 덮지 않는다 (v3.4 재감사) */
+    public function testPasswordUpgradeKeepsPasswordChangedMeanwhile(): void
+    {
+        [$id, $userId] = self::makeUser('USR001', ['password' => password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 5])]);
+        TestDb::exec("CREATE TRIGGER trg_commit_test BEFORE INSERT ON tbl_user_token FOR EACH ROW UPDATE tbl_user SET password = 'changed' WHERE user_id = $userId");
+        try {
+            $this->login($id);
+        } finally {
+            TestDb::exec('DROP TRIGGER trg_commit_test');
+        }
+        $this->assertSame('changed', TestDb::value("SELECT password FROM tbl_user WHERE user_id = $userId"));
+    }
+
     /** 저장되지 않은 메뉴와 "로그를 지웠다" 는 표시를 공용 캐시에 남기지 않는다 */
     public function testCacheIsWrittenOnlyAfterCommit(): void
     {

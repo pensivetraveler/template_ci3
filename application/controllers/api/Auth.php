@@ -120,10 +120,11 @@ class Auth extends Common
         if($userData->withdraw_yn === 'Y') $this->response(['code' => WITHDRWAN_USER]);
 
         // 해시 모드인데 암호화 값으로 남은 계정은 로그인할 때 해시로 바꿔 저장 (일괄 전환 없이 차례로 옮겨짐).
-        // 바꾸지 못해도 로그인은 되도록 커밋한 뒤에 한다 — 요청 트랜잭션 안에서 실패하면 로그인 전체가 500 이 된다
+        // 바꾸지 못해도 로그인은 되도록 커밋한 뒤에 한다 — 요청 트랜잭션 안에서 실패하면 로그인 전체가 500 이 된다.
+        // 그사이 다른 요청이 비밀번호를 바꿨으면 옛 비밀번호로 덮지 않게, 확인한 값이 그대로일 때만 바꾼다
         if(password_needs_upgrade($userData->password)) {
             $this->afterCommit(function () use ($password, $userData) {
-                if($this->Model->modData(['password' => create_hash($password)], ['user_id' => $userData->user_id]) === false) {
+                if($this->Model->modData(['password' => create_hash($password)], ['user_id' => $userData->user_id, 'password' => $userData->password]) === false) {
                     log_message('error', 'login password upgrade failed : user_id '.$userData->user_id);
                 }
             });
