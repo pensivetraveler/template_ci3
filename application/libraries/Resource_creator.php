@@ -196,8 +196,8 @@ class Resource_creator
     private function controllerCode(string $flag, string $class, array $methods): string
     {
         $isPage = $flag === 'web' && !count(array_filter($methods, function ($config): bool { return ($config['category'] ?? '') !== 'blank'; }));
-        $name = ucfirst($class);
-        $body = $isPage ? '' : "    public function __construct()\n    {\n        parent::__construct();\n\n        \$this->titleList[] = '{$name}';\n"
+        // 제목은 화면을 그릴 때 메뉴에서 읽는다. JSON 의 글자(nav.title)를 코드에 적지 않는다
+        $body = $isPage ? '' : "    protected bool \$isMenuTitle = true;\n\n    public function __construct()\n    {\n        parent::__construct();\n\n"
             ."        \$this->addJsVars([\n            'API_URI' => \$this->apiUri.'{$class}',\n            'API_PARAMS' => [\n            ]\n        ]);\n    }\n";
         return Page_creator::controllerCode($flag, $class, $body);
     }

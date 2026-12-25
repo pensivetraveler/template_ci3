@@ -144,6 +144,38 @@ class ResourceCreateCliTest extends ApiTestCase
         $this->before = array_map(function (array $files): array { return array_values(array_diff($files, ['demoNew.php', 'DemoNew.php'])); }, $this->before);
     }
 
+    /** 화면의 제목은 메뉴 이름이다(경로 표시·폼 카드·엑셀 올리기). 이름은 컨트롤러에 적히지 않고 화면에서 이스케이프된다 */
+    public function testTitleComesFromTheMenu(): void
+    {
+        $resource = self::adminResource();
+        $resource['nav']['title'] = '계약 <b>관리';
+        $resource['route']['methods']['excel'] = ['category' => 'excel'];
+        [$code, $output] = self::create('admin', 'demoNew', $resource);
+        $this->assertSame(0, $code, $output);
+        $code = file_get_contents(APPPATH.'controllers/admin/DemoNew.php');
+        $this->assertStringNotContainsString('계약', $code);
+        $this->assertStringNotContainsString('titleList', $code);
+
+        $admin = $this->systemAdmin();
+        foreach (['list' => '', 'add' => '계약 &lt;b&gt;관리 등록</h5>', 'excel' => '계약 &lt;b&gt;관리 엑셀 업로드</h5>'] as $method => $heading) {
+            $page = self::get($admin, "/admin/demoNew/{$method}");
+            $this->assertSame(200, $page->status, $method);
+            preg_match('/<ol class="breadcrumb.*?<\/ol>/s', $page->body, $trail);
+            $this->assertStringContainsString("<a href='#' class='pe-2'>계약 &lt;b&gt;관리</a>", $trail[0] ?? '', $method);
+            $this->assertStringContainsString($heading, $page->body, $method);
+            $this->assertStringNotContainsString('계약 <b>', $page->body, $method);
+        }
+
+        // 메뉴가 없는 리소스는 클래스 이름, 제목을 적은 컨트롤러는 그 제목
+        unset($resource['nav']);
+        $this->assertSame(0, self::create('admin', 'demoOther', $resource)[0]);
+        $this->assertStringContainsString("class='pe-2'>DemoOther</a>", self::get($admin, '/admin/demoOther/list')->body);
+        self::makeDemo('demoOld', ['nav' => ['title' => '새 이름']] + self::adminResource());
+        $page = self::get($admin, '/admin/demoOld/list')->body;
+        $this->assertStringContainsString("class='pe-2'>Demo</a>", $page);
+        $this->assertStringNotContainsString("class='pe-2'>새 이름", $page);
+    }
+
     /** 문서의 보기는 그대로 만들 수 있다 */
     public function testDocumentExample(): void
     {

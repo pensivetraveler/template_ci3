@@ -6,6 +6,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  */
 trait BuilderWebPlatformTrait
 {
+    /** 화면의 제목(경로 표시·폼 카드·엑셀 올리기)으로 메뉴 이름을 쓴다. resource_create 가 만든 컨트롤러가 켜고, titleList 에 제목을 적는 컨트롤러는 켜지 않는다 */
+    protected bool $isMenuTitle = false;
+
     protected function setupPlatform()
     {
         $this->menuList = $this->setupPlatformMenu();
@@ -14,8 +17,26 @@ trait BuilderWebPlatformTrait
 
         $this->setupPlatformPage();
 
+        // 화면 함수가 titleList 에 '목록' 같은 이름을 더하기 전이다
+        if($this->isMenuTitle) $this->titleList[] = $this->getMenuTitle();
+
         // fragment 는 요청한 블록의 설정만 만든다 (viewFragment)
         if($this->fragment === null) $this->setJSVariables();
+    }
+
+    /** 이 화면을 가리키는 메뉴의 title. 뷰가 왼쪽 메뉴처럼 __('nav.'…) 로 읽는다. 그 메뉴가 없으면 기준 화면의 메뉴, 저장된 메뉴에 아직 없으면 설정의 메뉴, 그것도 없으면 클래스 이름 */
+    protected function getMenuTitle(): string
+    {
+        $class = $this->router->class;
+        $baseMethod = $this->routeConfig['properties']['baseMethod'];
+        $method = $this->router->method === 'index' ? $baseMethod : $this->router->method;
+        foreach ([$this->fullMenuList, $this->config->item("{$this->flag}_nav_menu") ?: []] as $menus) {
+            foreach ([$method, $baseMethod] as $name) {
+                $title = $this->findPageMenus($menus, $name, $baseMethod, $class)[0]['title'] ?? '';
+                if($title !== '') return $title;
+            }
+        }
+        return ucfirst($class);
     }
 
     protected function setupPlatformMenu(): array
