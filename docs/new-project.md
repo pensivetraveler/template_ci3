@@ -177,6 +177,6 @@ location ~ \.php$ {
 
 | 프로젝트 | 저장소 | 담당 세션 | 받는 방식 | 기반 커밋 (받은 날) |
 |---|---|---|---|---|
-| koreadesk (외주개발) | `~/Programming/Projects/koreadesk` | "koreadesk 외주 개발" | upstream merge | `69a657e` (2026-12-25, koreadesk `f9f8f42`, 운영 배포). 앞: `4fa20d2` (2026-12-24, `1d443bb`), `v3.3` (2026-12-11, `9a054bc`) |
-| bizsoft | bizsoft-mig | "프레임 관리 다운로드 버튼" 등 | diff 적용(`core: <이전>..<새>`) | `e467804` (2026-11-04, bizsoft-mig `158598a2` = `1f90a21..e467804`). 먼저 가져온 것: `8bffbd3` 중 common_helper·MY_Hooks·MY_Controller(bizsoft `0ce52cb8`), `a947d75` 와 같은 수정(bizsoft `30dba5b9`), `b254f19`(bizsoft-mig `1ee67159`), `b254f19..69a657e` 의 application(bizsoft-mig `792adc13`, 2026-12-25 개발 서버) |
+| koreadesk (외주개발) | `~/Programming/Projects/koreadesk` | "koreadesk 외주 개발" | upstream merge | `10117b5` (2026-12-25, koreadesk `a12c619`, 운영 배포). 앞: `69a657e` (2026-12-25, `f9f8f42`), `4fa20d2` (2026-12-24, `1d443bb`), `v3.3` (2026-12-11, `9a054bc`) |
+| bizsoft | bizsoft-mig | "프레임 관리 다운로드 버튼" 등 | diff 적용(`core: <이전>..<새>`) | `e467804` (2026-11-04, bizsoft-mig `158598a2` = `1f90a21..e467804`). 먼저 가져온 것: `8bffbd3` 중 common_helper·MY_Hooks·MY_Controller(bizsoft `0ce52cb8`), `a947d75` 와 같은 수정(bizsoft `30dba5b9`), `b254f19`(bizsoft-mig `1ee67159`), `b254f19..69a657e` 의 application(bizsoft-mig `792adc13`, 빌더-282 중 메뉴 이름 XSS 한 줄 `da2806ae`, 2026-12-25 개발 서버) |
 | histable-erp (판매 흐름 ERP, 자체 제품) | `~/Programming/Projects/histable-erp` (github pensivetraveler/histable-erp, 비공개) | "ecount 분석 ERP 구축 프로젝트 시작"(erp-bench) | upstream merge | `v3.3` = `8907bbb` (2026-12-10, histable-erp `6ca5c01`). 처음: `35827d3` (2026-12-03, 골격 `aab0151`·이름 바꿈 `a30db56`) |

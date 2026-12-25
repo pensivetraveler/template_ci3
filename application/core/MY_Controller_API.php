@@ -368,7 +368,8 @@ class MY_Controller_API extends RestController
      * 응답 직전에 바깥 트랜잭션을 끝낸다: 2xx·3xx 커밋, 그 밖 롤백.
      * 모델의 트랜잭션(MY_Model::addDataPDO 등)은 그 안에 중첩되어 실제 커밋·롤백은 여기서만 일어난다.
      * 응답 없이 끝나면(show_error·치명적 오류) 커밋하지 않은 트랜잭션은 DB 연결이 닫힐 때 롤백된다.
-     * @return bool 커밋이 실패했으면 false. 파일을 지우는 것처럼 되돌릴 수 없는 일은 true 일 때만 한다
+     * 쿼리가 하나라도 실패했으면 성공 응답이어도 롤백한다. CI 의 trans_commit() 은 실패한 쿼리를 보지 않고 나머지만 커밋한다 (v3.4 감사)
+     * @return bool 저장하지 못했으면 false. 파일을 지우는 것처럼 되돌릴 수 없는 일은 true 일 때만 한다
      */
     protected function finishRequestTransaction(int $httpCode): bool
     {
@@ -378,6 +379,10 @@ class MY_Controller_API extends RestController
         $this->afterCommitTasks = [];
 
         if($httpCode >= 200 && $httpCode < 400) {
+            if($this->db->trans_status() === false) {
+                $this->db->trans_rollback();
+                return false;
+            }
             // 연결이 끊겨 실패하면 반영됐는지 알 수 없으므로 뒤의 일은 하지 않는다 (파일도 남긴다)
             if($this->db->trans_commit() === false) {
                 $this->db->trans_rollback();
@@ -434,7 +439,7 @@ class MY_Controller_API extends RestController
         if($http_code === null) $http_code = empty($data['code']) ? RestController::HTTP_INTERNAL_SERVER_ERROR : floor((int)$data['code']/10);
         if(!$this->finishRequestTransaction((int)$http_code)) {
             // 저장되지 않았는데 성공으로 답하지 않는다 (빌더-234)
-            log_message('error', "{$this->router->class}/{$this->router->method}: request transaction commit failed");
+            log_message('error', "{$this->router->class}/{$this->router->method}: request was not saved (query or commit failed)");
             $data = ['code' => INTERNAL_SERVER_ERROR];
             $http_code = RestController::HTTP_INTERNAL_SERVER_ERROR;
         }
