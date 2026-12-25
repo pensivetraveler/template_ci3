@@ -283,7 +283,11 @@ class ResourceApplyWriteTest extends TestCase
         $folder = dirname(self::IMAGE);
         foreach ([
             [self::CONTROLLER, 'x', 'already exists'],
-            [APPPATH.'controllers/admin/DemoWrite.php', null, 'is not a config file'],
+            // 화면이 있는 플랫폼의 컨트롤러만 (resource_create 는 admin 에도 만든다)
+            [APPPATH.'controllers/admin/demoWrite.php', null, 'is not a config file'],
+            [APPPATH.'controllers/api/DemoWrite.php', null, 'is not a config file'],
+            [APPPATH.'controllers/module/DemoWrite.php', null, 'is not a config file'],
+            [APPPATH.'controllers/DemoWrite.php', null, 'is not a config file'],
             [APPPATH.'controllers/web/../admin/DemoWrite.php', null, 'is not a config file'],
             ["{$folder}/a.php", null, 'is not a config file'],
             ["{$folder}/a.svg", null, 'is not a config file'],
