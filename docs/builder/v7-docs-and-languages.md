@@ -326,7 +326,7 @@ php index.php module/cli contract_export > builder-contract.json
 | `rules.json` | 62 (규칙 18) | 칸 `a` 에 `rules` 를 건다. `data` 의 다른 키는 규칙이 없는 같은 폼의 칸이다. `value` 는 규칙이 바꾼 뒤의 값 |
 
 - `rule` 은 규칙의 이름이다. 한 규칙에 예가 여럿이면 이름이 같다. 이름의 뜻은 [contract.md](contract.md).
-- `check.json` 의 `models` 는 있는 모델, `server_functions` 는 서버의 언어가 규칙 이름으로 부를 수 있는 함수다. 목록에 없는 규칙 이름이 이 함수나 `callback_…` 이면 warning, 아니면 error 다([resources.md](resources.md) 6-1).
+- `check.json` 의 `models` 는 있는 모델, `server_functions` 는 서버의 언어가 규칙 이름으로 부를 수 있는 함수다. 목록에 없는 규칙 이름이 이 함수나 `callback_…`, 그 언어의 검사 클래스에 있는 메서드(대소문자까지 같을 때)면 warning, 아니면 error 다([resources.md](resources.md) 6-1).
 - `rules.json` 에 없는 규칙은 허용 목록에 있어도 계약이 아니다. 템플릿이 쓰지만 뺀 것은 `not_covered` 에 까닭과 함께 있다.
 - 뷰 파일이 있는지는 보지 않는다. 뷰는 언어별 구현이다.
 - PHP 실행기: `unit/ContractTest`(check·access), `unit/PageDraftTest`(draft), `integration/ContractCliTest`(rules, 실제 `Form_validation`). 검사기의 `addIssue` 를 부르는 줄과 함께 쓰는 함수의 문구 가운데 자료가 한 번도 지나지 않은 것이 있으면 실패한다. **검사기에 규칙을 더하면 자료에도 더해야 통과한다.**
