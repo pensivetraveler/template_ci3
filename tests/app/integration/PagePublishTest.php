@@ -436,6 +436,9 @@ class PagePublishTest extends ApiTestCase
         TestDb::exec("DELETE FROM tbl_page_publish WHERE method <> 'removed'");
         [$code, $output] = $run();
         $this->assertSame([0, true], [$code, strpos($output, 'no longer an editable page') !== false], $output);
+        self::insert('{', 'removed');
+        [$code, $output] = $run();
+        $this->assertSame([0, true], [$code, strpos($output, 'pubdemo/removed is no longer an editable page - the published values cannot be read') !== false], $output);
     }
 
     /** 확인하지 못한 것은 "없음"(0)도 "있음"(2)도 아니다 */
@@ -531,10 +534,11 @@ class PagePublishTest extends ApiTestCase
         };
         foreach ($clients as $name => $client) $check($client, $name);
 
-        // 열어 둔 뒤에 권한이 바뀐 사람. 조회만 있는 권한, 숨긴 메뉴, 쓰지 않는 메뉴, 시스템 관리자 전용 메뉴
+        // 열어 둔 뒤에 권한이 바뀐 사람. 조회만 있는 권한, 기본 권한에 수정이 없는 메뉴, 숨긴 메뉴, 쓰지 않는 메뉴, 시스템 관리자 전용 메뉴
         $menu = self::menuId('pageEditor');
         foreach ([
             ["UPDATE tbl_menu_auth SET menu_auth = '110111' WHERE menu_id = $menu", "UPDATE tbl_menu_auth SET menu_auth = '001000' WHERE menu_id = $menu"],
+            ["UPDATE tbl_menu SET base_auth = '110111' WHERE menu_id = $menu", "UPDATE tbl_menu SET base_auth = '001000' WHERE menu_id = $menu"],
             ["UPDATE tbl_menu_auth SET is_show = 0 WHERE menu_id = $menu", "UPDATE tbl_menu_auth SET is_show = 1 WHERE menu_id = $menu"],
             ["UPDATE tbl_menu SET is_use = 0 WHERE menu_id = $menu", "UPDATE tbl_menu SET is_use = 1 WHERE menu_id = $menu"],
             ["UPDATE tbl_menu SET is_super = 1 WHERE menu_id = $menu", "UPDATE tbl_menu SET is_super = 0 WHERE menu_id = $menu"],

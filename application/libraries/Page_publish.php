@@ -93,7 +93,9 @@ class Page_publish implements Resource_override_provider
                 }
                 // 이미 비워 둔 칸을 다시 비운 것
                 if(isset($previous[$id][$name]) && Page_draft::isSame([$previous[$id][$name]['value']], [$value])) continue;
-                $overrides[$id][$name] = ['value' => $value, 'base' => $old[$name] ?? null];
+                // 보이던 고객사 값을 또 고친 것이면 base 는 처음 고칠 때의 것이다. 원본이 바뀐 알림은 사람이 고를 때(resolve)만 끝난다
+                $isShown = isset($previous[$id][$name]) && Page_draft::isSame([$previous[$id][$name]['value']], [$shown[$name] ?? null]);
+                $overrides[$id][$name] = ['value' => $value, 'base' => $isShown ? $previous[$id][$name]['base'] ?? null : $old[$name] ?? null];
                 $changed[$name] = true;
             }
             if(!count($changed)) continue;

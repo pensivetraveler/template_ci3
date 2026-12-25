@@ -62,7 +62,7 @@ trait BuilderWebPublicBlockTrait
         if(count($query)) $this->setSeo(['noindex' => true]);
         elseif($list['page'] > 1) $this->canonicalPath .= "?page={$list['page']}";
         // 초안의 쪽·검색도 초안으로 이어진다
-        if($this->draftId !== null) $query['draft'] = (string)$this->draftId;
+        if($this->draftId !== null) $query[$this->isSiteDraft ? 'site_draft' : 'draft'] = (string)$this->draftId;
 
         return ['items' => $items, 'list' => array_intersect_key($list, ['page' => 1, 'pages' => 1, 'search' => 1]) + [
             'url' => base_url($this->uri->uri_string()), 'query' => $query, 'hasSearch' => !empty($section['search']),

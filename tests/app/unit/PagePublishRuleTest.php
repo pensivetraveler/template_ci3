@@ -69,8 +69,15 @@ class PagePublishRuleTest extends TestCase
         [$next] = self::pick(self::screen([0 => ['align' => 'end']], $merged), $overrides, $file);
         $this->assertSame(['value' => '고객', 'base' => '파일'], $next['t000001']['title']);
         $this->assertSame(['value' => 'end', 'base' => null], $next['t000001']['align']);
-        // 그 칸을 다시 고치면 지금 파일 값이 base 다
-        $this->assertSame(['value' => '또', 'base' => '개발자'], self::pick(self::screen([0 => ['title' => '또']], $merged), $overrides, $file)[0]['t000001']['title']);
+        // 그 칸을 다시 고쳐도 base 는 처음 것이다. 고르지 않은 알림이 저절로 끝나지 않는다. 고른 뒤에는 고른 때의 파일 값이다
+        [$again] = self::pick(self::screen([0 => ['title' => '또']], $merged), $overrides, $file);
+        $this->assertSame(['value' => '또', 'base' => '파일'], $again['t000001']['title']);
+        $this->assertSame(['t000001.title' => 'changed'], self::driftTypes($again, $file));
+        [$kept] = self::resolve($again, 't000001', 'title', 'keep', $file);
+        $this->assertSame(['value' => '끝', 'base' => '개발자'], self::pick(self::screen([0 => ['title' => '끝']], self::merge($kept, $file)), $kept, $file)[0]['t000001']['title']);
+        // 나오지 않던 값이면 보고 고친 것이 지금 파일 값이다
+        $wrong = ['t000001' => ['level' => ['value' => 'h9', 'base' => 'h3']]];
+        $this->assertSame(['value' => 'h2', 'base' => 'h1'], self::pick(self::screen([0 => ['level' => 'h2']]), $wrong)[0]['t000001']['level']);
     }
 
     /** 없어진 블록·칸의 값은 그리지 않지만 다음 게시에도 남는다. 버리는 것은 사람이 고른다(resolve) */

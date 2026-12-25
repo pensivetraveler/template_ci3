@@ -345,7 +345,7 @@ class Resource_checker
 
     /**
      * 덮을 값 하나의 문제 [['path' => , 'message' => ], …]. path 는 목록 안의 칸까지다(items[2].url)
-     * 꼭 있어야 하는 주소를 비우면 블록이 말없이 사라지므로 파일과 달리 빈 글자도 받지 않는다
+     * 꼭 있어야 하는 주소나 글을 비우면 블록이 말없이 사라지므로 파일과 달리 빈 글자도 받지 않는다. 비워도 되는 칸은 정의에 allow_blank 를 적는다
      */
     public function findValueIssues($value, array $prop, string $path): array
     {
@@ -354,7 +354,7 @@ class Resource_checker
         $this->checkValue($value, $prop, $path);
         $issues = array_map(function (array $issue): array { return ['path' => $issue['path'], 'message' => $issue['message']]; }, $this->issues);
         // 설정 검사의 규칙이 아니므로 addIssue 를 쓰지 않는다
-        if($value === '' && !empty($prop['required']) && isset($prop['url_ref'])) $issues[] = ['path' => $path, 'message' => 'required key is missing'];
+        if(is_string($value) && trim($value) === '' && !empty($prop['required']) && empty($prop['allow_blank'])) $issues[] = ['path' => $path, 'message' => 'required key is missing'];
         return $issues;
     }
 
@@ -825,7 +825,7 @@ class Resource_checker
         if(!in_array($item['group'] ?? 'base', ['', 'base'], true)) $this->addIssue('error', "{$path}.group", 'record-picker is not supported in a group');
     }
 
-    /** 허용 목록에 있는 함수·메서드 이름인지. PHP 처럼 대소문자를 가리지 않는다. 개발자가 적은 것은 동작하므로 warning 이고, resource_apply 는 거부한다 */
+    /** 허용 목록에 있는 함수·메서드 이름인지. PHP 의 이름은 대소문자를 가리지 않고 화면 JS 의 이름은 가린다. 개발자가 적은 것은 동작하므로 warning 이고, resource_apply 는 거부한다 */
     protected function checkCallable(string $name, string $kind, string $path): void
     {
         if($this->isListed($name, $kind)) return;
@@ -838,6 +838,8 @@ class Resource_checker
 
     private function isListed(string $name, string $kind): bool
     {
+        // 화면 JS 는 window[이름] 으로 찾는다
+        if(in_array($kind, ['onclick_kinds', 'onchange_functions', 'screen_functions'], true)) return in_array($name, $this->callables[$kind], true);
         return in_array(strtolower($name), array_map('strtolower', $this->callables[$kind]), true);
     }
 

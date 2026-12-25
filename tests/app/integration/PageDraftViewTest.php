@@ -14,6 +14,7 @@ class PageDraftViewTest extends ApiTestCase
     private const BOARD = 7501;
     private const ENV = ['PAGE_EDITOR' => 'file', 'APP_URL' => 'https://site.example.test'];
     private const ABOUT = ['about', 'index'];
+    private const ROWS = ['resource' => 'drafty', 'bind' => ['title' => 'subject'], 'limit' => 1, 'paging' => true];
 
     /** @var array [이름 => article_id] */
     private static array $ids = [];
@@ -35,6 +36,7 @@ class PageDraftViewTest extends ApiTestCase
                 'fresh' => ['widgets' => []] + $page('public'),
                 'table' => $page('public', ['category' => 'list', 'type' => 'table']),
                 'plain' => ['category' => 'blank', 'access' => 'public', 'redirectUri' => 'home'],
+                'rows' => ['widgets' => [self::widget('rows111', 'repeat', self::ROWS)]] + $page('public'),
             ]],
             'public' => [
                 'model' => 'Model_Article', 'where' => ['open_yn' => 'Y', 'board_id' => self::BOARD],
@@ -421,12 +423,20 @@ class PageDraftViewTest extends ApiTestCase
         foreach (['/draftymove', '/draftymove/main'] as $path) $this->assertSame(['초안값'], self::values($this->open("$path?draft=$id")->body, '//main//h2'), $path);
 
         TestDb::exec('INSERT INTO tbl_article (board_id, subject, content, open_yn, created_id) VALUES ('.self::BOARD.", '열린글2', 'x', 'Y', 1)");
-        $id = self::draft(['widgets' => [self::widget('rows111', 'repeat', ['resource' => 'drafty', 'bind' => ['title' => 'subject'], 'limit' => 1, 'paging' => true])]], ['drafty', 'index']);
+        $id = self::draft(['widgets' => [self::widget('rows111', 'repeat', self::ROWS)]], ['drafty', 'index']);
         $page = $this->open("/drafty?draft=$id");
         $this->assertStringEndsWith("/drafty?draft=$id&page=2", self::values($page->body, '//a[@rel="next"]/@href')[0]);
         $this->assertSame([(string)$id], self::values($page->body, '//form//input[@name="draft"]/@value'));
         $this->assertSame(['열린글2'], self::values($this->open("/drafty?draft=$id&page=2")->body, '//main//h3'));
         $this->assertSame(['rows111' => 'error'], self::blocks($this->open("/drafty?draft=$id&page=9")));
+
+        // 사이트 초안은 번호의 이름이 다르다
+        TestDb::exec("INSERT INTO tbl_page_draft (platform, class, method, doc, base_hash, created_id) VALUES ('web', '_site', '_site', '{}', '".str_repeat('0', 64)."', 1)");
+        $id = (int)TestDb::conn()->insert_id;
+        $page = $this->open("/drafty/rows?site_draft=$id");
+        $this->assertStringEndsWith("/drafty/rows?site_draft=$id&page=2", self::values($page->body, '//a[@rel="next"]/@href')[0]);
+        $this->assertSame([[(string)$id], []], [self::values($page->body, '//form//input[@name="site_draft"]/@value'), self::values($page->body, '//form//input[@name="draft"]/@value')]);
+        $this->assertSame(['열린글2'], self::values($this->open("/drafty/rows?site_draft=$id&page=2")->body, '//main//h3'));
     }
 
     /** draft 가 없는 요청은 초안 표가 없어도 된다 */
