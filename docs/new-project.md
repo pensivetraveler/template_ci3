@@ -98,6 +98,7 @@ README "엔티티 추가하기"의 표(모델·관리자 컨트롤러·API 컨�
 - 엔티티 설정은 나눠 쓰기(`config/extra/admin/admin_*_config.php`)와 엔티티 한 파일(`config/extra/admin/resources/<entity>.php`) 둘 다 된다. 새 프로젝트 엔티티는 한 파일이 merge 충돌이 적다. `docs/builder/resources.md`
 - 쓰지 않는 템플릿 메뉴(게시판·업체·Projects 등)는 `admin_nav_config.php` 에서 빼고, 메뉴 관리에서 초기화한다(초기화하면 메뉴 권한 행이 지워지므로 권한을 다시 준다)
 - 로그인 뒤 첫 화면은 `admin_base_config` 의 `loggedInRedirect`
+- `/app`(`controllers/app/Common.php`)은 앱 로그인 예시이고 404 로 닫혀 있다. 인증 없이 요청의 `userId` 로 토큰을 만들기 때문이다. 쓰려면 `index()` 에 아이디·비밀번호 확인을 넣은 뒤 `config/extra/custom_config.php` 의 `$config['app_login_example'] = true;` 로 연다. `controllers/app/` 에 따로 만든 컨트롤러(예: `/app/member`)는 이 값과 관계없이 열린다
 - 관리자 화면에 로그인할 수 있는 등급은 `admin_base_config` 의 `allowedUserCds`(기본 USR000~USR002). 업무 등급(영업·출고 등)을 새로 만들어 메뉴 권한으로 쓰면 그 코드를 더한다 — 없으면 로그인 직후 로그아웃된다. 이 등급은 `is_admin` 이 아니라서, 메뉴와 연결되지 않은 API 는 403 이다(메뉴 권한 검사 3번)
 
 ## 8. 확인하고 넘기기

@@ -10,8 +10,14 @@ class Common extends MY_Controller_APP
         $this->load->library('Jwt_token', ['config' => 'extra/jwt_config']);
     }
 
+    /**
+     * 앱 로그인(토큰 발급) 예시. 인증 없이 요청의 userId 로 토큰을 만들어 user_refresh_token 에 쓰므로 기본은 닫혀 있다 (빌더-256).
+     * 쓰는 프로젝트는 아이디·비밀번호 확인을 넣은 뒤 custom_config 의 app_login_example 을 켠다
+     */
     public function index()
     {
+        if(!$this->config->item('app_login_example')) show_404();
+
         $userId = $this->input->post('userId');
         $role = 'admin';
         $deviceId = $this->input->post('device_id');
