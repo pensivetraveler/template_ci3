@@ -403,6 +403,7 @@ class MY_Builder_WEB extends MY_Controller_WEB
     /**
      * 이 화면(route 클래스·메서드)이 읽는 route·엔티티 설정을 Resource_checker 로 본다 (docs/builder/resources.md 6장).
      * 화면은 로더가 고친 뒤의 값을 보므로 예전 mode(add·edit) 경고는 나오지 않는다 — 그것은 resource_check 가 보여 준다.
+     * 허용 목록 밖의 값(unlisted)도 개발자가 적었으면 그대로 동작하므로 여기서는 알리지 않는다. 바깥에서 받은 JSON 에만 문제다.
      */
     protected function checkScreenConfig(): array
     {
@@ -424,7 +425,8 @@ class MY_Builder_WEB extends MY_Controller_WEB
 
         try {
             $checker = new Resource_checker(null, null, $this->flag);
-            return $checker->checkResource($this->config->config, $this->flag, $this->resourceLoader->routeKey($class), $names);
+            $issues = $checker->checkResource($this->config->config, $this->flag, $this->resourceLoader->routeKey($class), $names);
+            return array_values(array_filter($issues, function ($issue) { return $issue['level'] === 'error' || empty($issue['unlisted']); }));
         } catch (Throwable $e) {
             log_message('error', __METHOD__.' : '.$e->getMessage());
             return [];

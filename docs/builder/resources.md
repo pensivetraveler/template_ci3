@@ -143,7 +143,7 @@ php index.php module/cli resource_check admin
 | 엔티티 설정의 `field` 가 모델 테이블에 없음 | 통합형 `model`, 없으면 API 컨트롤러의 `validateModel('Model_…')` 모델과 외래 키 테이블의 컬럼(DB) | warning — 조인·화면 전용 칸이 있으므로. 확인 칸(`matches[…]`)·필터 `like`·`date` 는 보지 않음. DB 가 없으면 건너뜀 |
 
 - 검사는 로더가 값을 고치기 **전**의 설정을 본다. 화면·API 는 `BuilderCommonTrait::loadConfigs()` 끝에서 `Resource_loader::normalizeConfigs()` 가 고친 값을 쓴다(예전 mode → 새 mode, id 없는 widget → 위치 id). **PHP 설정 파일은 고쳐 쓰지 않는다.**
-- **개발 환경 화면 경고**: `ENVIRONMENT=development` 이면 화면마다 그 화면이 읽는 route·엔티티 설정을 검사해 내용 위에 알림으로 보여 준다(`MY_Builder_WEB::checkScreenConfig()`, 뷰 `layout/config_issues.php`, 20개까지). 운영·시험 환경에서는 검사하지 않는다. 화면은 고친 뒤의 값을 보므로 예전 mode 경고는 이 명령에서만 나온다.
+- **개발 환경 화면 경고**: `ENVIRONMENT=development` 이면 화면마다 그 화면이 읽는 route·엔티티 설정을 검사해 내용 위에 알림으로 보여 준다(`MY_Builder_WEB::checkScreenConfig()`, 뷰 `layout/config_issues.php`, 20개까지). 운영·시험 환경에서는 검사하지 않는다. 화면은 고친 뒤의 값을 보므로 예전 mode 경고는 이 명령에서만 나온다. 허용 목록 밖의 값(6-1장)의 warning 도 이 명령에서만 나온다 — 개발자가 적은 것은 그대로 동작하고, `resource_apply` 에만 문제다.
 - 검사기는 `libraries/Resource_checker.php`(CI 에 기대지 않음 — 단위 시험 `ResourceCheckerTest`가 설정 배열만 넣어 부름). 쓰이지 않는 빌더 키(문서의 "미구현")도 schema 에 **알려진 키**로 적혀 있다 — 지우지 않는 확장 지점이다. 새 키를 코드에 더하면 schema 에도 더한다(아니면 이 명령이 "unknown key").
 - 템플릿 자체 설정은 통과해야 한다(통합 시험 `ResourceCheckCliTest`).
 
