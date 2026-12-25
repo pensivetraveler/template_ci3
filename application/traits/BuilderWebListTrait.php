@@ -219,6 +219,14 @@ trait BuilderWebListTrait
     {
         $columns = $this->getListColumns();
 
+        // 목록 블록이 고른 열만, 적은 차례대로. 보이는 열만 줄인다 — 목록 API 는 다른 칸도 그대로 준다
+        $fields = $this->methodConfig['properties']['fields'] ?? [];
+        if(is_array($fields) && count($fields)) {
+            $chosen = array_values(array_unique(array_intersect($fields, $columns)));
+            if(count($chosen) !== count($fields)) log_message('error', "settings.fields of the list '{$this->router->class}' : not a shown column of the list config - ".json_encode(array_values(array_diff($fields, $chosen))));
+            if(count($chosen)) $columns = $chosen;
+        }
+
         $list = array_reduce(array_keys($columns), function($carry, $key) use($columns) {
             $field = $columns[$key];
             $idx = array_search($field, array_column($this->listColumns, 'field'));

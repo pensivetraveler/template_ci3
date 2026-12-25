@@ -14,6 +14,7 @@ return [
         'actions' => ['type' => 'object', 'accepts' => ['object', 'bool'], 'key_ref' => 'url_name', 'values' => 'bool_value', 'description' => 'Row actions: edit, view, delete, duplicate.'],
         'buttons' => ['type' => 'object', 'accepts' => ['object', 'bool'], 'key_ref' => 'url_name', 'values' => 'method_button'],
         'exports' => ['type' => 'object', 'accepts' => ['object', 'bool'], 'key_ref' => 'url_name', 'values' => 'bool_value'],
+        'fields' => ['type' => 'list', 'items' => ['type' => 'field'], 'description' => 'Columns to show, in this order: field names of the list config. Empty: all. The list API still returns the other columns - this does not hide data.'],
         'filter' => ['type' => 'string', 'widget_ref' => 'block.filter', 'description' => 'Widget id of the block.filter on the same screen.'],
         'limit' => ['type' => 'int', 'overridable' => true, 'min' => 1, 'max' => 100, 'description' => 'Rows per page. With paging false: first rows only.'],
         'paging' => ['type' => 'bool', 'overridable' => true],

@@ -226,6 +226,7 @@ trait ResourceWidgetCheckTrait
             return;
         }
         $this->checkWidgetResource($component, $settings, isset($filterUsers[$widget['id']]), "{$path}.settings");
+        if($component === 'block.list') $this->checkListFields($settings, "{$path}.settings.fields");
         if(isset(WIDGET_DATA_FIELDS[$component])) $this->checkDataWidget($component, $settings, "{$path}.settings");
         // 블록은 이 주소를 열면서 부르고 저장도 여기로 보낸다. 다른 함수(menuList/caching, userApprovals/approve)를 가리키지 못하게 한다
         elseif(is_string($settings['api'] ?? null) && strpos($settings['api'], '/') !== false) $this->addIssue('warning', "{$path}.settings.api", 'must be one API name', ['unlisted' => true]);
@@ -391,15 +392,7 @@ trait ResourceWidgetCheckTrait
             $route = $target;
         }
         $methods = array_filter($route['methods'] ?? [], 'is_array');
-        if(is_string($settings['method'] ?? null) && $settings['method'] !== '') {
-            $name = $settings['method'];
-        }else{
-            // 지금 화면 → 기준 메서드 → 나머지 순으로 첫 표 목록 (BuilderWebBlockTrait::findBlockMethod)
-            $order = array_merge([$name, (string)($route['properties']['baseMethod'] ?? '')], array_map('strval', array_keys($methods)));
-            $name = (string)(array_values(array_filter($order, function (string $key) use ($methods): bool {
-                return ($methods[$key]['category'] ?? '') === 'list' && ($methods[$key]['type'] ?? 'table') === 'table';
-            }))[0] ?? '');
-        }
+        $name = $this->findListMethod($settings, $route, $name);
 
         $properties = array_intersect_key($settings, ['viewConfig' => 1, 'formExist' => 1]) + ($methods[$name]['properties'] ?? []);
         $names = array_map('strval', array_keys($route['methods'] ?? []));
@@ -407,6 +400,45 @@ trait ResourceWidgetCheckTrait
         if(is_array($allows) && count($allows)) $names = array_intersect($names, $allows);
         if($role === 'modal') return !empty($properties['viewConfig']) || in_array('view', $names, true);
         return !empty($properties['formExist']) || in_array('add', $names, true) || in_array('edit', $names, true);
+    }
+
+    /** 목록 블록의 바탕이 되는 메서드. 적지 않으면 지금 화면($name) → 기준 메서드 → 나머지 순으로 첫 표 목록 (BuilderWebBlockTrait::findBlockMethod) */
+    private function findListMethod(array $settings, array $route, string $name): string
+    {
+        if(is_string($settings['method'] ?? null) && $settings['method'] !== '') return $settings['method'];
+        $methods = array_filter($route['methods'] ?? [], 'is_array');
+        $order = array_merge([$name, (string)($route['properties']['baseMethod'] ?? '')], array_map('strval', array_keys($methods)));
+        return (string)(array_values(array_filter($order, function (string $key) use ($methods): bool {
+            return ($methods[$key]['category'] ?? '') === 'list' && ($methods[$key]['type'] ?? 'table') === 'table';
+        }))[0] ?? '');
+    }
+
+    /** 목록 블록이 고른 열(settings.fields)은 그 목록이 보이는 칸이어야 한다. 설정을 고르는 차례는 화면과 같다 (Resource_loader::entityConfigNames, getListColumns) */
+    protected function checkListFields(array $settings, string $path): void
+    {
+        $class = ($settings['resource'] ?? '') ?: $this->context['routeClass'];
+        $routes = $this->config['route_config'] ?? [];
+        $route = is_string($class) ? ($routes[$class] ?? $routes[strtolower($class)] ?? null) : null;
+        if(!is_array($route) || !is_array($settings['fields'] ?? null)) return;
+
+        $isOwn = strcasecmp($class, $this->context['routeClass']) === 0;
+        $method = $this->findListMethod($settings, $route, $isOwn ? (string)($this->context['methodName'] ?? '') : '');
+        $config = $route['methods'][$method] ?? [];
+        $read = function (string $kind, $add) use ($class, $method): array {
+            $toName = function (string $name): string { return strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $name)); };
+            $names = [$toName($class).'_'.$toName($method === 'index' ? $kind : $method), $toName($class), $toName($method === 'index' ? $kind : $method)];
+            if(is_string($add) && $add !== '') array_unshift($names, $add);
+            foreach ($names as $name) if(isset($this->config["{$kind}_{$name}_config"])) return array_filter((array)$this->config["{$kind}_{$name}_config"], 'is_array');
+            return [];
+        };
+        $columns = array_filter($read('list', ($settings['config'] ?? '') ?: ($config['resourceConfig'] ?? '')), function (array $item): bool { return !empty($item['list'] ?? true) && ($item['type'] ?? '') !== 'hidden'; });
+        // list 설정이 없으면 form 설정의 list => true
+        if(!$columns) $columns = array_filter($read('form', ($settings['formConfig'] ?? '') ?: ($config['properties']['formConfig'] ?? '')), function (array $item): bool { return !empty($item['list']) && ($item['type'] ?? '') !== 'common'; });
+        $columns = array_column($columns, 'field');
+        if(!$columns) return;
+        foreach (array_values($settings['fields']) as $index => $field) {
+            if(is_string($field) && !in_array($field, $columns, true)) $this->addIssue('error', "{$path}[{$index}]", "'{$field}' is not a shown column of the list config of '{$class}'");
+        }
     }
 
     /** 이 화면이 레코드 하나를 열었는지: 상세, 수정 폼 (BuilderWebBlockTrait::isRecordScreen) */

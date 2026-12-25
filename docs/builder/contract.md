@@ -313,6 +313,7 @@ password|email|passwd|token|secret|api_?key
 |---|---|---|---|
 | `widget_resource` | error | `category: blank` 화면인데 `resource` 가 없다. 목록이 가리키는 `block.filter` 는 괜찮다 | `resource` |
 | `widget_method` | error | 리소스에 없는 메서드 | `method` |
+| `list_fields` | error | `block.list` 의 `fields` 에 그 목록이 보이지 않는 칸이 있다(아래). 보이는 칸이 하나도 없으면 보지 않는다 | `fields[n]` |
 | `widget_filter` | error | `filter` 가 그 화면의 `block.filter` 가 아니거나, 앞의 목록이 이미 쓴다 | `filter` |
 | `filter_unused` | warning | 어느 `block.list` 도 가리키지 않는 `block.filter` | `W` |
 | `widget_key` | error | `block.view`·`block.comments` 에 `key` 가 없는데 리소스가 다르거나 화면이 상세·수정 폼이 아니다 | `key` |
@@ -325,6 +326,8 @@ password|email|passwd|token|secret|api_?key
 | `source_list` | error | 고르는 곳(`mode: pick`, 칸의 `picker`)의 블록이 `block.list` 가 아니다 | `source` |
 | `trigger_reload` | error | `reload` 가 그 화면의 `block.list` 가 아니다 | `reload` |
 | `trigger_filter` | error | `params.filter` 의 값이 비었거나 목록이다. `{…}` 는 `{key}` 만, `form`·`view` 화면에서만 | `params.filter.{칸}` |
+
+`list_fields` 의 칸은 `list_{이름}_config` 에서 `list` 가 `false` 가 아니고 `type` 이 `hidden` 이 아닌 것이다. 이름은 `settings.config`(없으면 메서드의 `resourceConfig`), `{클래스}_{메서드}`, `{클래스}`, `{메서드}` 가운데 처음 있는 것이고, 메서드 `index` 는 `list` 로 읽는다. 메서드는 `settings.method`, 없으면 지금 화면(같은 리소스일 때), `baseMethod`, 나머지 가운데 첫 표 목록이다. 그 설정이 없으면 `form_{이름}_config`(첫 이름은 `formConfig`, `index` 는 `form`)에서 `list` 가 참인 칸이다.
 
 `source_ref` 의 블록 id 는 `widgets` 가 있으면 그 id, 없으면 화면의 종류가 정한다. id 를 적지 않으면 첫째다. `index` 는 `baseMethod` 로 읽는다.
 

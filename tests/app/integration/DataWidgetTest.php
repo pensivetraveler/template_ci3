@@ -59,6 +59,9 @@ class DataWidgetTest extends ApiTestCase
                 $widget('w-day', 'stat', ['resource' => self::ITEM, 'date' => 'created_dt', 'unit' => 'day', 'period' => 3, 'where' => ['open_yn' => 'N']]),
                 $widget('w-chart', 'chart', $chart + ['group' => 'parent_id', 'limit' => 1, 'where' => ['open_yn' => 'Y']]),
                 $widget('list', 'list', ['resource' => 'articles']),
+                $widget('l-all', 'list', ['resource' => self::ITEM]),
+                $widget('l-two', 'list', ['resource' => self::ITEM, 'fields' => ['open_yn', 'subject']]),
+                $widget('l-one', 'list', ['resource' => self::ITEM, 'fields' => ['open_yn'], 'isRowNumber' => false]),
                 // 설정이 틀린 것
                 $widget('bad-sum', 'chart', $chart + ['group' => 'open_yn', 'aggregate' => 'sum', 'field' => 'subject']),
                 $widget('bad-col', 'chart', $chart + ['group' => 'nothing']),
@@ -364,6 +367,27 @@ class '.ucfirst($class).' extends Common
                 $this->assertSame(['msg'], array_keys($response->json));
             }
         }
+    }
+
+    /** 목록이 고른 열(settings.fields): 적은 차례대로 보이고, 번호·행 버튼·선택지는 그대로다. 자료를 숨기지는 않는다 */
+    public function testListShowsChosenColumns(): void
+    {
+        $client = $this->client('011100');
+        [$body, $widgets] = $this->open($client);
+        $columns = function (string $id) use ($widgets): array {
+            return array_map(function (array $column): string { return in_array($column['type'], ['row_num', 'actions'], true) ? $column['type'] : $column['field']; }, $widgets[$id]['LIST_COLUMNS']);
+        };
+        $this->assertSame([['row_num', 'subject', 'open_yn', 'actions'], ['row_num', 'open_yn', 'subject', 'actions'], ['open_yn', 'actions']], [$columns('l-all'), $columns('l-two'), $columns('l-one')]);
+        // 표의 머리글 수는 LIST_COLUMNS + 반응형 열 하나 (다르면 목록이 그려지지 않는다)
+        foreach (['l-all' => 5, 'l-two' => 5, 'l-one' => 3] as $id => $count) {
+            preg_match('/data-widget="'.$id.'".*?<\/table>/s', $body, $table);
+            $this->assertSame($count, preg_match_all('/<th[\s>]/', $table[0]), $id);
+        }
+        $this->assertSame($widgets['l-all']['LIST_ACTIONS'], $widgets['l-one']['LIST_ACTIONS']);
+        $this->assertSame($widgets['l-all']['LIST_COLUMNS'][2], $widgets['l-one']['LIST_COLUMNS'][0], '선택지 이름');
+
+        $rows = $client->request('GET', '/admin/api/'.self::ITEM.'?format=datatable&draw=1&pageNo=0&limit=1&orderField=open_yn&orderDir=asc')->json;
+        $this->assertArrayHasKey('subject', $rows['data'][0] ?? $rows['data'] ?? [], json_encode($rows));
     }
 
     /** 틀에 띄워 id 에 번호가 붙어도 데이터는 설정의 id 로 찾고, 일정의 상세는 기존 상세 블록이다 */

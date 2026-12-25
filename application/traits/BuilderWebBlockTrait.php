@@ -22,7 +22,7 @@ trait BuilderWebBlockTrait
 {
     /** settings 에서 메서드 설정 properties 로 넘기는 키 */
     protected array $blockPropertyKeys = [
-        'paging', 'limit', 'isCheckbox', 'isRowNumber', 'formExist', 'formConfig', 'formSubType', 'formStyle', 'viewConfig', 'tabsConfig', 'checkOwner', 'commentApi',
+        'fields', 'paging', 'limit', 'isCheckbox', 'isRowNumber', 'formExist', 'formConfig', 'formSubType', 'formStyle', 'viewConfig', 'tabsConfig', 'checkOwner', 'commentApi',
     ];
 
     /** 블록마다 따로 갖는 컨트롤러 값 (withBlock) */
