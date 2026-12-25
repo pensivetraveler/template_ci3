@@ -65,7 +65,7 @@
 													'name' => $fieldData['name'],
 													'id' => $fieldData['id'],
 												],
-												set_admin_form_value($fieldData['field'], $fieldData['default'], null),
+												set_admin_form_value($fieldData['field'], $fieldData['default'], null, false),
 												$fieldData['attributes']
 											);
 											break;
@@ -77,7 +77,7 @@
 											echo form_dropdown(
 												$fieldData['name'],
 												$fieldData['options'] ?? [],
-												set_admin_form_value($fieldData['field'], $fieldData['default'], null),
+												set_admin_form_value($fieldData['field'], $fieldData['default'], null, false),
 												array_merge([
 													'id' => $fieldData['id'],
 													'data-style' => 'btn-default'
@@ -91,7 +91,7 @@
 													'id' => $fieldData['id'],
 													'rows' => $fieldData['attributes']['rows']
 												],
-												set_admin_form_value($fieldData['field'], $fieldData['default'], null),
+												set_admin_form_value($fieldData['field'], $fieldData['default'], null, false),
 												$fieldData['attributes']
 											);
 											break;
@@ -108,7 +108,7 @@
 													'name' => $fieldData['name'],
 													'id' => $fieldData['id'],
 												],
-												set_admin_form_value($fieldData['field'], $fieldData['default'], null),
+												set_admin_form_value($fieldData['field'], $fieldData['default'], null, false),
 												$fieldData['attributes']
 											);
 									}
@@ -166,7 +166,7 @@
 													'name' => $fieldData['name'],
 													'id' => $fieldData['id'],
 												],
-												set_admin_form_value($fieldData['field'], $fieldData['default'], null),
+												set_admin_form_value($fieldData['field'], $fieldData['default'], null, false),
 												$fieldData['attributes']
 											);
 											break;
@@ -178,7 +178,7 @@
 											echo form_dropdown(
 												$fieldData['name'],
 												$fieldData['options'] ?? [],
-												set_admin_form_value($fieldData['field'], $fieldData['default'], null),
+												set_admin_form_value($fieldData['field'], $fieldData['default'], null, false),
 												array_merge([
 													'id' => $fieldData['id'],
 													'data-style' => 'btn-default'
@@ -192,7 +192,7 @@
 													'id' => $fieldData['id'],
 													'rows' => $fieldData['attributes']['rows']
 												],
-												set_admin_form_value($fieldData['field'], $fieldData['default'], null),
+												set_admin_form_value($fieldData['field'], $fieldData['default'], null, false),
 												$fieldData['attributes']
 											);
 											break;
@@ -209,7 +209,7 @@
 													'name' => $fieldData['name'],
 													'id' => $fieldData['id'],
 												],
-												set_admin_form_value($fieldData['field'], $fieldData['default'], null),
+												set_admin_form_value($fieldData['field'], $fieldData['default'], null, false),
 												$fieldData['attributes']
 											);
 									}
