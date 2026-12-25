@@ -2,7 +2,6 @@
 // 에디터 (field.quill). $fieldPosition: base·grid
 // 숨은 입력이 저장되는 값이고, app-page-field-types.js 의 field.quill 이 #{id}-quill 에 편집기를 만들어 내용을 숨은 입력에 옮긴다
 $isGrid = $fieldPosition === 'grid';
-$value = set_admin_form_value($item['field'], $item['default'], null);
 ?>
 <?php if($isGrid): ?>
 <div class="col-md-<?=$item['colspan']?> mb-6 form-validation-unit" data-field-name="<?=$item['field']??''?>">
@@ -18,13 +17,13 @@ $value = set_admin_form_value($item['field'], $item['default'], null);
 				'name' => $item['field'],
 				'id'   => $item['id'],
 			],
-			$value,
+			set_admin_form_value($item['field'], $item['default'], null, false),
 			[
 				'data-textarea-id' => "{$item['id']}-quill",
 			]
 		);?>
 		<div id="<?=$item['id']?>-quill" class="textarea-quill ms-0">
-			<?=$value?>
+			<?=set_admin_form_value($item['field'], $item['default'], null)?>
 		</div>
 		<?=get_admin_form_text($item)?>
 <?php if(!$isGrid): ?>
