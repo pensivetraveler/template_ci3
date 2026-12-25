@@ -127,7 +127,7 @@ class PageDrafts extends Common
         $errors = Page_draft::refuse($body['screen']);
         if(count($errors)) $this->refuse($errors);
         $checker = new Resource_checker(null, null, self::PLATFORM);
-        [$overrides, $errors] = Page_publish::fromScreen($file, Page_draft::clean($body['screen']), $previous, $checker);
+        [$overrides, $errors] = Page_publish::fromScreen($file, Page_draft::clean($body['screen']), $previous, $checker, $this->resourceLoader->positionIds["{$key['class']}/{$key['method']}"] ?? []);
         if(count($errors)) $this->refuse($errors);
 
         $screen = Page_publish::merge($file, $overrides, $checker);
@@ -228,10 +228,15 @@ class PageDrafts extends Common
         return $screen === null ? null : ['screen' => Page_draft::keepObjects($screen), 'warnings' => $warnings];
     }
 
-    /** 파일에서 사라진 화면의 초안도 버릴 수 있게 화면 설정은 보지 않는다 */
+    /**
+     * 파일에서 사라진 화면의 초안도 버릴 수 있다. 여는 등급을 알 수 없으므로 시스템 관리자만이다.
+     * 사이트 공통 모양(SiteDrafts)은 화면 설정이 없어 늘 이 경우이고, 앞에서 이미 시스템 관리자만 지난다(canEditSite)
+     */
     public function index_delete($key = 0)
     {
         $key = $this->screenKey();
+        $config = ($this->config->item('route_config') ?: [])[$key['class']]['methods'][$key['method']] ?? null;
+        if(!(is_array($config) ? $this->canEditScreen($config) : $this->session->userdata('user_cd') === 'USR000')) show_404();
         $values = [];
         foreach (['draft_id', 'row_version'] as $name) {
             $value = $this->input->get($name);

@@ -327,6 +327,12 @@ class Resource_loader
     public const LEGACY_MODES = ['add' => 'create', 'edit' => 'update'];
 
     /**
+     * 파일에 id 가 없어 normalizeConfigs() 가 붙인 위치 id: ['클래스/메서드' => [id, …]].
+     * id 의 글자로는 사람이 적은 것과 구별할 수 없다. 설정 값에 표시를 넣으면 초안·해시·내보내기에 섞이므로 따로 둔다
+     */
+    public array $positionIds = [];
+
+    /**
      * 분할형·통합형을 모두 넣은 뒤 한 번: 설정 파일은 그대로 두고 읽은 값만 고친다(검사기 resource_check 는 고치기 전 값을 보고 경고).
      *  - form·filter·view 칸의 required_mod[add|edit]·view_mod 의 add·edit → create·update
      *  - route 메서드 widgets 에 id 가 없으면 위치 id (예: list-1)
@@ -350,7 +356,12 @@ class Resource_loader
             foreach ($routes as $class => $route) {
                 foreach (($route['methods'] ?? []) as $method => $methodConfig) {
                     if(empty($methodConfig['widgets']) || !is_array($methodConfig['widgets'])) continue;
-                    $routes[$class]['methods'][$method]['widgets'] = self::fillWidgetIds(array_values($methodConfig['widgets']));
+                    $widgets = array_values($methodConfig['widgets']);
+                    $filled = self::fillWidgetIds($widgets);
+                    foreach ($widgets as $index => $widget) {
+                        if(is_array($widget) && !isset($widget['id'])) $this->positionIds["{$class}/{$method}"][] = $filled[$index]['id'];
+                    }
+                    $routes[$class]['methods'][$method]['widgets'] = $filled;
                 }
             }
             $config->set_item('route_config', $routes);

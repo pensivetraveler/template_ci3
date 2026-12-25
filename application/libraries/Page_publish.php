@@ -32,8 +32,9 @@ class Page_publish implements Resource_override_provider
      * @param array $file 지금 파일의 화면 (Page_draft::fromMethod)
      * @param array $screen 받은 화면. Page_draft 의 refuse 와 clean 을 지난 것
      * @param array $previous 이 화면을 열 때 덮여 있던 overrides (초안의 것, 없으면 게시한 것)
+     * @param string[] $positionIds 파일에 id 가 없어 순서로 붙인 id (Resource_loader::$positionIds)
      */
-    public static function fromScreen(array $file, array $screen, array $previous, Resource_checker $checker): array
+    public static function fromScreen(array $file, array $screen, array $previous, Resource_checker $checker, array $positionIds): array
     {
         $errors = [];
         foreach (['seo', 'sections'] as $key) {
@@ -75,7 +76,7 @@ class Page_publish implements Resource_override_provider
                     continue;
                 }
                 // 순서로 붙은 id 는 개발자가 블록을 옮기면 다른 블록을 가리킨다
-                if(strpos($id, Resource_loader::widgetPositionId($widget, $index)) === 0) {
+                if(in_array($id, $positionIds, true)) {
                     $errors[] = ['path' => "{$path}.settings.{$name}", 'message' => 'this block has no id in the file - a developer must write one first'];
                     continue;
                 }

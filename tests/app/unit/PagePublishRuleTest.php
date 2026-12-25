@@ -29,9 +29,9 @@ class PagePublishRuleTest extends TestCase
         return $screen;
     }
 
-    private static function pick(array $screen, array $previous = [], array $file = self::FILE): array
+    private static function pick(array $screen, array $previous = [], array $file = self::FILE, array $positionIds = ['text-4']): array
     {
-        [$overrides, $errors] = Page_publish::fromScreen($file, $screen, $previous, new Resource_checker(null, null, 'web'));
+        [$overrides, $errors] = Page_publish::fromScreen($file, $screen, $previous, new Resource_checker(null, null, 'web'), $positionIds);
         return [$overrides, array_column($errors, 'path')];
     }
 

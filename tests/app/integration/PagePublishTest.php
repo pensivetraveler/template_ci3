@@ -330,6 +330,15 @@ class PagePublishTest extends ApiTestCase
 
         $admin = $this->systemAdmin();
         $draft = $this->save($admin, ['title' => '관리자초안'], $query);
+        // 지우기도 조회·저장과 같은 404. 설정에서 사라진 화면의 초안은 여는 등급을 알 수 없어 시스템 관리자만 버린다
+        $target = "&draft_id={$draft['draft_id']}&row_version={$draft['row_version']}";
+        $this->assertSame(404, self::call($editor, 'DELETE', 'pageDrafts', [], $query.$target)->status);
+        TestDb::exec("UPDATE tbl_page_draft SET method = 'gone' WHERE draft_id = {$draft['draft_id']}");
+        $gone = '?class=pubdemo&method=gone'.$target;
+        $this->assertSame(404, self::call($editor, 'DELETE', 'pageDrafts', [], $gone)->status);
+        $this->assertSame([1, 0], self::counts());
+        $this->assertSame(200, self::call($admin, 'DELETE', 'pageDrafts', [], $gone)->status);
+        $draft = $this->save($admin, ['title' => '관리자초안'], $query);
         $this->assertSame(404, self::page('/pubdemo/index?draft='.$draft['draft_id'], self::ENV, $editor)->status);
         $this->assertStringContainsString('method=closed', self::page('/admin/pageEditor', self::ENV, $admin)->body);
     }
@@ -366,6 +375,35 @@ class PagePublishTest extends ApiTestCase
         // 스크립트는 저장할 때 걸러진다
         $clean = $this->ok(self::call($editor, 'PUT', 'pageDrafts', self::body($draft, ['html' => '<p onclick="x()">글<script>x()</script></p>'])));
         $this->assertStringNotContainsString('x()', $clean['screen']['widgets'][0]['settings']['html']);
+    }
+
+    /** 파일에 적은 id 는 순서로 붙인 id 처럼 생겨도 고칠 수 있다. 순서로 붙인 것은 겹쳐서 -x 가 붙었어도 거절한다 */
+    public function testIdsWrittenInTheFile(): void
+    {
+        $file = APPPATH.'config/extra/web/resources/pubdemo.php';
+        $config = include $file;
+        $text = function (?string $id): array { return ($id === null ? [] : ['id' => $id]) + ['component' => 'block.text', 'settings' => ['title' => '파일']]; };
+        // 넷째와 다섯째에는 id 가 없다: 넷째는 text-4, 다섯째는 앞에서 쓴 text-5 와 겹쳐 text-5-x
+        $config['route']['methods']['index']['widgets'] = [$text('text-10'), $text('text-2-heading'), $text('text-5'), $text(null), $text(null), $text('text-6')];
+        file_put_contents($file, "<?php\nreturn ".var_export($config, true).";\n");
+
+        $editor = $this->editor();
+        $opened = $this->open($editor);
+        $this->assertSame(['text-10', 'text-2-heading', 'text-5', 'text-4', 'text-5-x', 'text-6'], array_column($opened['screen']['widgets'], 'id'));
+        foreach ($opened['screen']['widgets'] as $widget) $this->assertEqualsCanonicalizing(['id', 'component', 'settings'], array_keys($widget), '붙였다는 표시가 섞이지 않는다');
+        $this->assertSame(Page_draft::hash($config['route']['methods']['index']), $opened['base_hash']);
+        foreach ([3, 4] as $index) {
+            $screen = $opened['screen'];
+            $screen['widgets'][$index]['settings']['title'] = '고침';
+            $response = self::call($editor, 'PUT', 'pageDrafts', self::body($opened, [], $screen));
+            $this->assertSame([422, "widgets[$index].settings.title"], [$response->status, $response->json['errors'][0]['param']], $response->body);
+        }
+        $screen = $opened['screen'];
+        foreach ([0, 1, 2, 5] as $index) $screen['widgets'][$index]['settings']['title'] = "고침$index";
+        $draft = $this->ok(self::call($editor, 'PUT', 'pageDrafts', self::body($opened, [], $screen)));
+        $this->ok(self::call($editor, 'POST', 'pagePublishes', self::publishBody($draft)), 201);
+        $this->assertSame(['text-10', 'text-2-heading', 'text-5', 'text-6'], array_keys(json_decode(TestDb::value('SELECT doc FROM tbl_page_publish'), true)['widgets']));
+        $this->assertShows('고침1');
     }
 
     /** 표에 무엇이 들어 있든 그릴 때 정의로 다시 본다 */
