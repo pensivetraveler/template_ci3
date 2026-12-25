@@ -181,7 +181,9 @@ class Cli extends Common
             $hidden += [$value => '***', substr(var_export($value, true), 1, -1) => '***'];
         }
         foreach ($issues as $index => $issue) {
-            foreach (['config', 'path', 'message'] as $key) $issues[$index][$key] = strtr((string)$issue[$key], $hidden);
+            // config 와 path 는 받는 쪽이 자리를 찾는 이름이다. DB 이름 같은 값과 겹쳐도 지우지 않는다
+            foreach (['config', 'path'] as $key) $issues[$index][$key] = (string)$issue[$key];
+            $issues[$index]['message'] = strtr((string)$issue['message'], $hidden);
         }
         $doc = ['format' => 1, 'platform' => $flag, 'errors' => $errors, 'warnings' => count($issues) - $errors, 'issues' => $issues];
         return json_encode($doc, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
@@ -600,7 +602,7 @@ class Cli extends Common
             if([$doc['platform'], $doc['class']] !== [$flag, $class]) throw new RuntimeException("the JSON is for {$doc['platform']} {$doc['class']}, not {$flag} {$class}");
             $plan = $creator->plan($flag, $class, $doc['resource']);
             $hasSavedMenu = $this->hasSavedMenu($flag, $class);
-            if($hasSavedMenu === null) $plan['notes'][] = 'no database - the menu list (tbl_menu) was not checked for this name';
+            if($hasSavedMenu === null) $plan['access'][] = 'no database - the menu list (tbl_menu) was not checked for this name. A saved menu of this name would open the new screen';
             if($hasSavedMenu) throw new RuntimeException("cannot use the name '{$class}': the menu list (tbl_menu) already has it - its permissions would open the new screen");
 
             // resource_check 가 표와 모델을 읽어 보는 것도 쓰기 전에 본다

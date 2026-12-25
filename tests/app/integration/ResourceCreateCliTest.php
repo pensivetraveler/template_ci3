@@ -217,6 +217,14 @@ class ResourceCreateCliTest extends ApiTestCase
         $this->assertStringContainsString('allowNoLogin: the JSON asks for true - written as false', self::create('admin', 'demoOther', $resource, '')[1]);
     }
 
+    /** 화면은 닫지만 이미 있는 API 는 닫지 않는다. 새 설정을 바로 읽으므로 알린다 */
+    public function testExistingApiIsTold(): void
+    {
+        [$code, $output] = self::create('admin', 'comments', self::adminResource(), 'dry');
+        $this->assertSame(0, $code, $output);
+        $this->assertStringContainsString('!! ACCESS : application/controllers/api/Comments.php already exists', $output);
+    }
+
     /** 새 리소스의 메뉴로 다른 화면의 메뉴나 권한을 바꾸지 못한다 */
     public function testMenuPointsOnlyToTheResource(): void
     {
@@ -228,6 +236,14 @@ class ResourceCreateCliTest extends ApiTestCase
         $this->assertRefused('nav.subMenu: leave it out', $with(['title' => 'a', 'subMenu' => [['title' => 'b', 'class' => 'system', 'isAuth' => false]]]));
 
         foreach (['administrators', 'Nothing', ['a']] as $parent) $this->assertRefused('nav.parent: no such group', $with(['title' => 'a', 'parent' => $parent]));
+
+        // 넣을 때는 앞에서부터 처음 맞는 항목에 넣는다. 화면인 메뉴가 묶음이 되면 그 링크가 사라진다
+        self::writeDemo('config/extra/admin/resources/demoEarly.php', "<?php\nreturn ['route' => ['methods' => ['index' => ['category' => 'blank']]], 'nav' => ['title' => 'Logs', 'order' => 0]];\n");
+        $before = $this->before;
+        $this->before = self::files();
+        $this->assertRefused('nav.parent: no such group', $with(['title' => 'a', 'parent' => 'Logs']));
+        unlink(APPPATH.'config/extra/admin/resources/demoEarly.php');
+        $this->before = $before;
 
         [$code, $output] = $with(['title' => 'a', 'parent' => 'Logs', 'isAuth' => false, 'isSuper' => false]);
         $this->assertSame(0, $code, $output);

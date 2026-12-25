@@ -1,5 +1,5 @@
 {
-  "about": "Rules of form fields on submitted text. The field under test is a, the other keys of data are fields of the same form without rules; a missing key was not sent. mode is create or update. ok: no error for a. value: a after the rules, when a rule changes it. A rule that is not here is not part of the contract.",
+  "about": "Rules of form fields on submitted text. The field under test is a, the other keys of data are fields of the same form without rules; a missing key was not sent. mode is create or update; a case without mode is create. ok: no error for a. value: a after the rules, when a rule changes it. A rule that is not here is not part of the contract.",
   "not_covered": {"is_unique":"needs the database","required_if_empty_file":"needs the database and uploaded files","dropzone_required":"runs in the browser only"},
   "cases": [
     {"rule":"trim","name":"spaces, tabs and line breaks on both ends","rules":"trim","data":{"a":" \ta b\r\n"},"value":"a b","ok":true},

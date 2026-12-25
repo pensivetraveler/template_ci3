@@ -62,6 +62,7 @@ class DocSyncTest extends TestCase
         $this->assertSame('&lt;!-- /builder --&gt; &amp;amp;', Doc_sync::cell('<!-- /builder --> &amp;'));
         $this->assertSame('\\\\\\| \\*\\*x\\*\\* \\`y\\`', Doc_sync::cell('\\| **x** `y`'));
         $this->assertSame('board_id', Doc_sync::cell('board_id'));
+        $this->assertSame('\\[안내](/help) \\_필수\\_ \\_\\_x\\_\\_ \\~\\~y\\~\\~', Doc_sync::cell('[안내](/help) _필수_ __x__ ~~y~~'), '링크·강조가 되지 않는다');
         $this->assertNotSame('', Doc_sync::cell("깨진 \xFF 글자"));
     }
 

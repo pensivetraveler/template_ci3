@@ -111,6 +111,9 @@ class Doc_sync
             // 폴더에 쓸 수 없으면 tempnam 은 시스템의 임시 폴더에 만든다. 거기서는 한 번에 바꿀 수 없다
             if($temporary === false || dirname($temporary) !== dirname($file)) throw new RuntimeException('문서의 폴더에 쓸 수 없다');
             if(file_put_contents($temporary, $plan['after']) !== strlen($plan['after']) || !chmod($temporary, fileperms($file) & 0777)) throw new RuntimeException('문서를 쓸 수 없다');
+            // 컨테이너의 root 로 불러도 호스트에서 고칠 수 있게 한다. root 가 아니면 바꾸지 못하고 부른 사람의 파일이 된다
+            @chown($temporary, fileowner($file));
+            @chgrp($temporary, filegroup($file));
             if(file_get_contents($file) !== $plan['before']) throw new RuntimeException('그 사이 문서가 바뀌었다. 다시 실행한다');
             if(!rename($temporary, $file)) throw new RuntimeException('문서를 바꿀 수 없다');
         } finally {
@@ -468,6 +471,8 @@ class Doc_sync
     private function describeOptions(array $item): string
     {
         $attributes = $item['option_attributes'] ?? [];
+        // 폼이 하는 대로(BuilderColumnsTrait) 적은 것이 있을 때만 기본값을 채운다
+        if(count($attributes)) $attributes += $this->config->item('builder_form_base_option_attributes') ?: [];
         $type = $attributes['option_type'] ?? '';
         if($type === '' || in_array($type, ['none', 'blank'], true)) return '';
         $data = $attributes['option_data'] ?? [];
@@ -553,6 +558,8 @@ class Doc_sync
     public static function cell(string $text): string
     {
         $text = trim(preg_replace('/[\x00-\x20\x7F]+/', ' ', $text));
-        return strtr(htmlspecialchars($text, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'), ['\\' => '\\\\', '|' => '\\|', '`' => '\\`', '*' => '\\*']);
+        $text = strtr(htmlspecialchars($text, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'), ['\\' => '\\\\', '|' => '\\|', '`' => '\\`', '*' => '\\*', '[' => '\\[', '~' => '\\~']);
+        // 이름 가운데의 밑줄(board_id)은 강조가 되지 않는다
+        return preg_replace_callback('/(?<![\p{L}\p{N}_])_+|_+(?![\p{L}\p{N}_])/u', function (array $match): string { return str_repeat('\\_', strlen($match[0])); }, $text);
     }
 }

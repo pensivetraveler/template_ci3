@@ -137,6 +137,7 @@ class DocSyncCliTest extends TestCase
             'route' => ['methods' => ['list' => ['category' => 'list', 'type' => 'table', 'subtype' => 'datatable', 'properties' => ['formExist' => true]]]],
             'form' => [
                 ['field' => 'a', 'label' => "가|나\n<!-- /builder --><script>", 'rules' => 'trim|required_mod[add]|regex_match[/^(x|y)$/]', 'type' => 'select', 'default' => 0, 'option_attributes' => ['option_type' => 'static', 'option_data' => ['1' => '하|나', '2' => '<b>둘</b>']]],
+                ['field' => 'sex', 'label' => '성별', 'type' => 'select', 'option_attributes' => ['option_field' => 'gender']],
                 ['field' => 'hidden_one', 'label' => '숨긴 칸', 'form' => false],
             ],
             'list' => [['field' => 'a'], ['field' => 'made_dt', 'label' => 'lang:common.created_dt']],
@@ -145,7 +146,9 @@ class DocSyncCliTest extends TestCase
         $text = $this->fill('fields admin/demoFields', 'fields admin/companies', 'fields admin/system', 'fields admin/products');
         foreach ([
             // 표를 깨는 글자, 예전 이름(add)
-            '| a | 가\\|나 &lt;!-- /builder --&gt;&lt;script&gt; | select | 등록 | regex_match[/^(x\\|y)$/] | 1 하\\|나, 2 &lt;b&gt;둘&lt;/b&gt; | 0 | 폼·목록 |',
+            '| a | 가\\|나 &lt;!-- /builder --&gt;&lt;script&gt; | select | 등록 | regex_match\\[/^(x\\|y)$/] | 1 하\\|나, 2 &lt;b&gt;둘&lt;/b&gt; | 0 | 폼·목록 |',
+            // 종류(option_type)를 적지 않은 선택지는 폼처럼 field 다
+            '| sex | 성별 | select |  |  | M 남, F 여 |',
             '| made_dt | 등록일자 |  |  |  |  |  | 목록 |',
             // 다른 이름의 설정(resourceConfig: company)
             '| company_name | 회사명 | text | ○ |  |  |  | 폼·목록 |',

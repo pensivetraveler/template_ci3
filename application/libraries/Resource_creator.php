@@ -51,19 +51,38 @@ class Resource_creator
 
         // 화면인 메뉴를 상위로 적으면 그 메뉴가 묶음이 되어 링크가 사라진다
         $parent = $resource['nav']['parent'] ?? null;
-        $isGroup = function (array $menu) use ($parent): bool { return !empty($menu['subMenu']) && in_array($parent, [$menu['title'] ?? null, $menu['class'] ?? null], true); };
-        if($parent !== null && !count(array_filter($menus, $isGroup))) throw new RuntimeException('nav.parent: no such group in the menu (an item with subMenu)');
+        if($parent !== null && empty($this->findMenu($menus, $parent)['subMenu'])) throw new RuntimeException('nav.parent: no such group in the menu (an item with subMenu)');
 
         $closed = [];
         $resource = $this->closeAccess($flag, $class, $resource, $closed);
         $plan = $this->applier->planNew($flag, $class, $resource);
         $plan['access'] = array_merge($closed, $plan['access']);
         $plan['resource'] = $resource;
+        $api = $this->findApi($class);
+        if($api !== '') $plan['access'][] = "{$api} already exists - this command does not close it, and it will read the form and list of this resource";
 
         $name = ucfirst($class);
         // 컨트롤러를 먼저 놓는다. 설정이 없는 컨트롤러는 화면을 열지 않는다
         $plan['files'] = [APPPATH."controllers/{$flag}/{$name}.php" => ['before' => null, 'after' => $this->controllerCode($flag, $class, $methods)]] + $plan['files'];
         return $plan;
+    }
+
+    /** 메뉴를 넣을 때(Resource_loader::insertNavChild) 이 이름으로 고르는 항목. 같은 이름이 여럿이면 앞의 것이다 */
+    private function findMenu(array $menus, $name): ?array
+    {
+        foreach ($menus as $menu) {
+            if(in_array($name, [$menu['title'] ?? null, $menu['class'] ?? null], true)) return $menu;
+            $found = is_array($menu['subMenu'] ?? null) ? $this->findMenu($menu['subMenu'], $name) : null;
+            if($found !== null) return $found;
+        }
+        return null;
+    }
+
+    /** 이 이름의 API 컨트롤러 파일. 없으면 '' */
+    private function findApi(string $class): string
+    {
+        foreach (glob(APPPATH.'controllers/api/*.php') ?: [] as $file) if(strtolower(basename($file, '.php')) === strtolower($class)) return str_replace(APPPATH, 'application/', $file);
+        return '';
     }
 
     /** @param array $plan plan() 의 값 */
@@ -196,14 +215,14 @@ class Resource_creator
 
         $models = array_unique(array_filter([$resource['model'] ?? '', $resource['public']['model'] ?? '']));
         foreach ($models as $model) if(!is_file(APPPATH."models/{$model}.php")) $steps[] = "모델이 없다: application/models/{$model}.php 와 그 표(docs/migrations)를 만든다";
-        $api = array_values(array_filter(glob(APPPATH.'controllers/api/*.php') ?: [], function (string $file) use ($class): bool { return strtolower(basename($file, '.php')) === strtolower($class); }));
+        $api = $this->findApi($class);
         $needsApi = false;
         foreach ($resource['route']['methods'] as $method => $config) {
             $needsApi = $needsApi || in_array($config['category'] ?? '', ['list', 'form', 'view', 'excel'], true);
             $hasScreen = in_array($method, self::BASE_SCREENS, true) || !empty($config['widgets']) || !empty($config['properties']['perform']) || !empty($config['properties']['redirectUri']);
             if(!$hasScreen) $steps[] = "화면 함수가 없다: application/controllers/{$flag}/{$name}.php 에 {$method}() 를 더한다";
         }
-        if(count($api)) $steps[] = '이미 있는 '.str_replace(APPPATH, 'application/', $api[0]).' 가 이 설정의 칸으로 받는 값을 정한다. 칸을 확인한다';
+        if($api !== '') $steps[] = "이미 있는 {$api} 가 ".'이 설정의 칸으로 받는 값을 정한다. 칸을 확인한다';
         elseif($needsApi) $steps[] = "목록·폼·상세의 API 가 없다: application/controllers/api/{$name}.php 를 만든다. 표와 모델도 있어야 한다";
 
         if(in_array($flag, Resource_checker::ACCESS_PLATFORMS, true)) $steps[] = "지금은 시스템 관리자(USR000)만 연다. 열려면 resources/{$class}.php 의 'access' 를 바꾼다";

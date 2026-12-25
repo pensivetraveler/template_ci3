@@ -93,7 +93,7 @@ class ResourceCheckCliTest extends TestCase
 echo "demo-noise\n";
 return ['route' => ['methods' => ['index' => ['category' => 'blank', 'access' => 'public', 'type' => getenv('DEMO_API_KEY'), 'subtype' => APPPATH.'x y', 'resourceConfig' => getenv('DEMO_LONG')]]]];
 PHP);
-        $env = ['DEMO_API_KEY' => "a'b c", 'DEMO_LONG' => 'long value of env'];
+        $env = ['DEMO_API_KEY' => "a'b c", 'DEMO_LONG' => 'long value of env', 'DEMO_NAME' => 'demoCheck'];
         [$textCode, $text] = self::runSplit('admin', $env);
         [$code, $output, $errors] = self::runSplit('admin json', $env);
         $doc = json_decode($output, true, 512, JSON_THROW_ON_ERROR);

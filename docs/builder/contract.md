@@ -188,7 +188,7 @@ PHP 코드를 읽지 않고 같은 결과를 내는 데 필요한 것만 적는�
 **`option_params`**: `option_type` 이 `db`·`model`·`code` 일 때 본다.
 
 - 칸을 적는 자리는 `render`·`option_data.select` 의 `id`·`text`·`add`·`extra`, 조건의 키, `groupBy` 다. `^(?:[A-Za-z_][A-Za-z0-9_]*\.)?([A-Za-z_][A-Za-z0-9_]*)$` 여야 하고, 칸 이름이 `public_closed_field` 에 걸리지 않아야 한다. 빈 문자열은 보지 않는다.
-- 조건은 `{칸: 값}` 이나 그 목록이다. 문자열이면 안 된다. 키 끝의 `=`·`!=`·`<`·`>`·`<=`·`>=`·`<>` 는 떼고 본다.
+- 조건은 `{칸: 값}` 이나 그 목록이다. 문자열이면 안 된다. 키 끝의 `=`·`!=`·`<`·`>`·`<=`·`>=`·`<>` 는 그 앞의 빈칸까지 떼고 본다.
 - `model` 의 `params` 는 `where`·`whereIn`·`whereNot`·`like`·`orderBy` 가 저마다 조건이다. `join`·`period`·`filter`·`orLike` 는 비어 있어야 한다. 나머지 종류의 `params` 는 통째로 조건이다.
 
 **`rule_target`**: 첫 묶음이 `표.칸` 이다.
@@ -393,7 +393,7 @@ password|email|passwd|token|secret|api_?key
 - **빈 값**: `''` 이거나 오지 않은 것. 아래에서 "빈 값도 본다"고 적은 규칙만 본다. 나머지는 통과다. `"0"` 은 빈 값이 아니다.
 - **빈칸만 보낸 값**: `trim` 뒤에는 빈 값이다. `trim|required_mod[…]`·`trim|password_matches[…]`·`trim|concat[…]` 도 `trim|required` 처럼 뗀 값으로 본다.
 - **값**: `trim` 만 값을 바꾼다. 뒤의 규칙과 저장은 바뀐 값을 쓴다.
-- **mode**: 서버가 정한다. 고칠 행의 식별자가 있으면 `update`, 없으면 `create`.
+- **mode**: 서버가 정한다. 고칠 행의 식별자가 있으면 `update`, 없으면 `create`. `rules.json` 에 `mode` 가 없는 예는 `create` 다.
 
 | 규칙 | 통과 |
 |---|---|
