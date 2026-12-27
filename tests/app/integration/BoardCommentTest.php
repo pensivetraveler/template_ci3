@@ -279,6 +279,7 @@ class BoardCommentTest extends ApiTestCase
     /** 관리자 화면: 회원이 쓴 댓글은 운영자가 지운다. 수정은 본인만, 관리자끼리는 본인만(시스템 관리자는 모두) */
     public function testOperatorRemovesMemberComment(): void
     {
+        self::grant('USR002', 'articles', '010000'); // 댓글은 글 메뉴의 읽기 권한으로 본다
         [$operatorId, $operator] = self::makeUser('USR002');
         $admin = self::makeUser('USR001')[1];
         [$member, $memberId] = $this->member();
