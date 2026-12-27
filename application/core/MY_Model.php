@@ -98,8 +98,8 @@ class MY_Model extends CI_Model
         $result = $this->db->trans_status();
 
         if ($result === false){
-            $query_log = $this->db->last_query();
-            log_message('error'," query :  '$query_log \r\n' ");
+            // 실패한 쿼리는 DB 드라이버가 값을 뺀 채로 남긴다 (MY_Log::maskQueryValues)
+            log_message('error', get_class($this).' : transaction rolled back');
             $this->db->trans_rollback();
         }else{
             if ($returnBool === false){
@@ -222,8 +222,8 @@ class MY_Model extends CI_Model
     {
         $error = $this->db->error();
         $this->lastDbErrorCode = (int)($error['code'] ?? 0);
-        $query_log = $this->db->last_query();
-        log_message('error', " query failed : [".($error['code'] ?? '')."] ".($error['message'] ?? '')." '$query_log' ");
+        // 쿼리와 오류 글은 DB 드라이버가 값을 뺀 채로 남긴다 (MY_Log::maskQueryValues)
+        log_message('error', get_class($this).' : query failed ['.$this->lastDbErrorCode.']');
         $this->db->trans_rollback();
 
         return false;
@@ -235,8 +235,8 @@ class MY_Model extends CI_Model
 
         if ($this->db->trans_status() === false)
         {
-            $query_log = $this->db->last_query();
-            log_message('error'," query :  '$query_log \r\n' ");
+            // 실패한 쿼리는 DB 드라이버가 값을 뺀 채로 남긴다 (MY_Log::maskQueryValues)
+            log_message('error', get_class($this).' : transaction rolled back');
             $this->db->trans_rollback();
         }
         else

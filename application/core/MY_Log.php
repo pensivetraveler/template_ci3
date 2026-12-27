@@ -55,8 +55,32 @@ class MY_Log extends CI_Log
         }
     }
 
+    /**
+     * DB 드라이버가 남기는 실패한 쿼리에서 값을 뺀다. 비밀번호 해시·환경값이 로그 파일과 에러 로그 화면에 나왔다 (v3.5 감사).
+     * 표·컬럼·쿼리 모양과 DB 오류 글은 남겨 원인을 찾을 수 있게 한다
+     */
+    public static function maskQueryValues(string $msg): string
+    {
+        $parts = explode(' - Invalid query: ', $msg, 2);
+        // DB 오류 글에도 값이 들어간다: Duplicate entry '값' for key, Incorrect ... value: '값' for column, near 'SQL 조각' at line.
+        // 글이 잘려 끝을 알 수 없으면 뒤를 모두 뺀다
+        $error = preg_replace([
+            "/(entry |value: ?|near )'.*'(?= for | at line )/s",
+            "/(entry |value: ?|near )'(?!\\?').*$/s",
+        ], "$1'?'", $parts[0]);
+        if($error === null) $error = 'Query error';
+        if(!isset($parts[1])) return $error;
+
+        $sql = preg_replace(["/'(?:[^'\\\\]++|\\\\.|'')*+'/s", '/"(?:[^"\\\\]++|\\\\.|"")*+"/s'], "'?'", $parts[1]);
+        // 짝이 맞지 않는 따옴표가 남으면 어디까지가 값인지 알 수 없다
+        if($sql === null || strpbrk(str_replace("'?'", '', $sql), "'\"") !== false) $sql = '(생략)';
+        return $error.' - Invalid query: '.$sql;
+    }
+
     public function write_log($level, $msg)
     {
+        if(is_string($msg) && strpos($msg, 'Query error: ') === 0) $msg = self::maskQueryValues($msg);
+
         $config =& get_config();
 
         if($config['sentry_log'] === TRUE) {

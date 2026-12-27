@@ -767,7 +767,7 @@ $config['api_method_config'] = [
 - `password` 유형의 값은 환경값 화면·API 응답·내보내기에 나오지 않는다. 있는지만 `cfg_val_set`(`Y`·`N`)과 "설정됨"으로 알리고, 비워 보내면 저장된 값이 남는다. 다른 유형으로 바꾸려면 값을 다시 입력해야 하고(400), 값을 없애려면 환경값을 지운다. 코드에서는 모델로 읽는다. DB 에는 평문으로 저장된다. 환경값은 유형과 관계없이 `cfg_val` 로 검색하지 못한다.
 - 저장 때 공백을 합치지 않을 칸은 모델의 `multilineList`에 넣는다 (예: `Model_Sys_Cfg::cfg_options`).
 - 가입 필드와 비밀번호 찾기 방식은 시스템 > 환경값 설정의 SYS_USER 카테고리(`tbl_sys_cfg` `big_cfg=SYS_USER`)에서 정한다. 이메일을 쓰지 않으면 비밀번호 찾기, 전화번호를 쓰지 않으면 아이디 찾기가 404다. 재설정은 `MAIL_HOST`와 `APP_URL`이 있을 때만 메일 링크(`APP_URL` 기준)로 한다. 메일 설정이 없으면 재설정 토큰을 주지 않고 비밀번호 표시(아래)로 대신한다. 이때 회원 모델 `uniqueKeyList`에 `id` 말고 고유 칸(이메일 등)이 없으면 비밀번호 찾기를 닫는다(404, 로그인 화면 링크도 숨김 — `password_find_without_mail_allowed`, 2026-11-29 결정). 값을 정하지 않으면 복호화 가능한 행은 일부를 가린 비밀번호, 아니면 "관리자에게 문의"다.
-- 이름에 `password`가 들어간 필드와 `token`·`secret`·`api_key`·`authorization`, 환경값의 `cfg_val`은 요청 로그(`tbl_rest_logs`)와 오류 응답에서 가린다 (`is_sensitive_field()`). 다른 민감 필드가 있으면 이 함수에 추가한다.
+- 이름에 `password`가 들어간 필드와 `token`·`secret`·`api_key`·`authorization`, 환경값의 `cfg_val`은 요청 로그(`tbl_rest_logs`)와 오류 응답에서 가린다 (`is_sensitive_field()`). 다른 민감 필드가 있으면 이 함수에 추가한다. 실패한 쿼리도 값을 `?`로 바꿔 로그에 남긴다.
 - `/api/auth/*`는 `.env WEB_AUTH_API`를 켠 프로젝트만 받고, 끄면 404다 (`permission.web`). `/admin/api/auth/*`와 가입은 이 값과 관계없다.
 - 회원가입은 `.env SIGNUP_USER_CD`가 있을 때만 `/api/auth/signup`으로 받고, 등급은 요청 값 대신 이 값으로 저장한다. 받는 값은 `form_signup_config`의 아이디·비밀번호·이름·이메일·전화번호이고, 템플릿에 가입 화면은 없다. 비어 있으면 404, `/admin/api/auth/signup`은 항상 404. 관리자 등급(`USR000`~`USR002`)을 넣으면 가입을 닫는다(404).
 - 새 비밀번호의 앞뒤 공백은 다듬지 않고 422 로 거부한다. 재설정·가입은 `strong_password` 규칙이(가운데 공백도), 관리자 화면의 등록·수정은 `setData()` 가 본다. 설치(`Setup::addSystemUser_post`)는 400 이다. 새 비밀번호 칸의 규칙에 `strong_password` 를 쓰면 `trim` 은 적지 않는다 — 다듬은 값으로 검사하고 보낸 그대로 저장하게 된다.
