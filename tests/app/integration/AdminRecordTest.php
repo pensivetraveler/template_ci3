@@ -539,4 +539,21 @@ class AdminRecordTest extends ApiTestCase
             $this->assertSame(404, $response->status, $label.' AJAX 404');
         }
     }
+
+    /** 컬럼 이름의 대소문자를 바꿔 보내도 비밀번호 해시와 API 키는 나오지 않는다 (v3.5 감사) */
+    public function testHiddenColumnsIgnoreCase(): void
+    {
+        $sys = $this->systemAdmin();
+        foreach (['PASSWORD', 'Password,NAME', 'password', 'USER_API_KEY', 'User_Api_Key,user_id'] as $select) {
+            $response = $sys->request('GET', '/admin/api/users?select='.$select);
+            $this->assertSame(200, $response->status, $select.' '.$response->body);
+            $this->assertNotEmpty($response->json['data'], $select);
+            foreach ($response->json['data'] as $row) {
+                $this->assertEmpty(array_intersect(['password', 'user_api_key'], array_map('strtolower', array_keys($row))), $select);
+            }
+            $this->assertStringNotContainsString('$2y$', $response->body, $select);
+        }
+        $row = $sys->request('GET', '/admin/api/users?select=NAME,USER_ID')->json['data'][0];
+        $this->assertSame(['name', 'user_id'], array_keys($row), '다른 컬럼은 모델의 이름으로 나온다');
+    }
 }
