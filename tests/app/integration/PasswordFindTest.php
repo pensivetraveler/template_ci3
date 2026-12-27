@@ -283,6 +283,52 @@ class PasswordFindTest extends ApiTestCase
         $this->assertSame(200, $sys->request('DELETE', '/admin/api/sysCfg/TEST_DD_000')->status);
     }
 
+    /** 비밀번호 유형의 환경값은 화면과 응답에 나오지 않고, 비워 보내면 저장된 값이 남는다 (179) */
+    public function testSecretValueIsNotSent(): void
+    {
+        $sys = $this->systemAdmin();
+        $secret = 'sEcret'.self::uniqueId();
+        $stored = function () { return TestDb::value("SELECT CONCAT(cfg_type, '|', cfg_val) FROM tbl_sys_cfg WHERE cmb_cfg = 'TEST_PW_KEY'"); };
+        $sys->request('POST', '/admin/api/sysCfg', ['cmb_cfg' => 'TEST_PW_000', 'big_cfg' => 'TEST_PW', 'sml_cfg' => '000', 'cfg_name' => '시험', 'cfg_type' => 'text', 'cfg_val' => '', 'cfg_desc' => '']);
+        $base = ['cmb_cfg' => 'TEST_PW_KEY', 'big_cfg' => 'TEST_PW', 'sml_cfg' => 'KEY', 'cfg_name' => '비밀', 'cfg_type' => 'password'];
+        $url = '/admin/api/sysCfg/TEST_PW_KEY';
+        $screen = '/admin/api/sysCfg?cmb_cfg=TEST_PW_KEY'; // 화면이 쓰는 주소
+        try {
+            $added = $sys->request('POST', '/admin/api/sysCfg', $base + ['cfg_val' => $secret]);
+            $this->assertSame(201, $added->status, $added->body);
+
+            foreach (['/admin/system/sysCfg', $url, $screen, $screen.'&_mode=form', '/admin/api/sysCfg?big_cfg=TEST_PW', '/admin/api/sysCfg?big_cfg=TEST_PW&select[]=cfg_val', '/admin/api/sysCfg?_mode=option&big_cfg=TEST_PW&render[id]=cmb_cfg&render[text]=cfg_val'] as $path) {
+                $response = $sys->request('GET', $path);
+                $this->assertSame(200, $response->status, $path);
+                $this->assertStringNotContainsString($secret, $response->body, $path);
+            }
+            $this->assertStringContainsString('value="설정됨"', $sys->request('GET', '/admin/system/sysCfg')->body);
+            $view = $sys->request('GET', $screen)->json['data'][0];
+            $this->assertSame(['', 'Y'], [$view['cfg_val'], $view['cfg_val_set']]);
+            $guess = $sys->request('GET', '/admin/api/sysCfg?'.http_build_query(['cfg_val' => 'no-such-value', 'big_cfg' => 'TEST_PW']))->json['data'];
+            $this->assertCount(2, $guess, '값은 조회 조건으로 쓰지 못한다');
+
+            $this->assertSame(200, $sys->request('PUT', $url, $base + ['cfg_val' => ''])->status);
+            $this->assertSame(200, $sys->request('PATCH', $url, ['cfg_name' => '이름만'] + $base)->status);
+            $this->assertSame(200, $sys->request('POST', $screen, $base + ['cfg_val' => ''])->status);
+            $this->assertSame('password|'.$secret, $stored(), '비워 보내면 그대로');
+
+            foreach (['text', 'dropdown'] as $type) {
+                $changed = $sys->request('PUT', $url, ['cfg_type' => $type, 'cfg_val' => '', 'cfg_options' => 'Y|사용'] + $base);
+                $this->assertSame(400, $changed->status, "$type 로 바꾸면 값이 드러난다");
+                $this->assertStringNotContainsString($secret, $changed->body);
+            }
+            $this->assertSame('password|'.$secret, $stored());
+
+            $this->assertSame(200, $sys->request('PUT', $url, $base + ['cfg_val' => 'changed1'])->status);
+            $this->assertSame('password|changed1', $stored());
+            $this->assertSame(200, $sys->request('PUT', $url, ['cfg_type' => 'text', 'cfg_val' => 'open'] + $base)->status);
+            $this->assertSame('open', $sys->request('GET', $screen)->json['data'][0]['cfg_val'], '다른 유형은 값을 보인다');
+        } finally {
+            TestDb::exec("DELETE FROM tbl_sys_cfg WHERE big_cfg = 'TEST_PW'");
+        }
+    }
+
     public function testCategoryRules(): void
     {
         $sys = $this->systemAdmin();

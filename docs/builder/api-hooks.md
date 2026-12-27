@@ -764,6 +764,7 @@ $config['api_method_config'] = [
 - 본문의 식별자·부모 키가 비어 있지 않은데 수정 대상과 다르면 검증 전에 403 `reason=body_key` (`checkBodyKeys()`). 등록은 부모 키를 받지 않는다. `is_unique`가 이 값으로 자기 행을 제외하므로, 그대로 두면 다른 회원의 `id`로 바꿀 수 있기 때문이다.
 - 업로드 설정에 `'private' => true`를 넣은 필드는 `application/uploads/{화면}/{연도}/`에 저장하고, `file_link`는 `{플랫폼}/{화면}/downloader/{file_id}`로 응답한다. 받으려면 로그인, 올린 화면과 같은 주소, 그 화면 읽기 권한이 필요하고, 행 단위 소유 확인은 화면 컨트롤러에서 `canDownloadFile($file)`을 재정의한다. S3를 쓰면 CDN에서 `application/uploads` 경로를 막아야 하고, nginx는 `application/` 차단을 서버 설정에 넣어야 한다. 이미 올린 파일은 옮기지 않는다.
 - 환경값 유형은 `text`, `password`, `dropdown`(`custom_options` `cfg_type`)이다. `dropdown`은 `cfg_options`에 선택지를 한 줄에 하나씩 `값|표시명`으로 저장한다 (`|표시명`은 값을 비우는 선택지). 값은 선택 상자로 고르고 탭에는 표시명이 나오며, 서버는 선택지에 있는 값만 받는다.
+- `password` 유형의 값은 환경값 화면·API 응답·내보내기에 나오지 않는다. 있는지만 `cfg_val_set`(`Y`·`N`)과 "설정됨"으로 알리고, 비워 보내면 저장된 값이 남는다. 다른 유형으로 바꾸려면 값을 다시 입력해야 하고(400), 값을 없애려면 환경값을 지운다. 코드에서는 모델로 읽는다. DB 에는 평문으로 저장된다. 환경값은 유형과 관계없이 `cfg_val` 로 검색하지 못한다.
 - 저장 때 공백을 합치지 않을 칸은 모델의 `multilineList`에 넣는다 (예: `Model_Sys_Cfg::cfg_options`).
 - 가입 필드와 비밀번호 찾기 방식은 시스템 > 환경값 설정의 SYS_USER 카테고리(`tbl_sys_cfg` `big_cfg=SYS_USER`)에서 정한다. 이메일을 쓰지 않으면 비밀번호 찾기, 전화번호를 쓰지 않으면 아이디 찾기가 404다. 재설정은 `MAIL_HOST`와 `APP_URL`이 있을 때만 메일 링크(`APP_URL` 기준)로 한다. 메일 설정이 없으면 재설정 토큰을 주지 않고 비밀번호 표시(아래)로 대신한다. 이때 회원 모델 `uniqueKeyList`에 `id` 말고 고유 칸(이메일 등)이 없으면 비밀번호 찾기를 닫는다(404, 로그인 화면 링크도 숨김 — `password_find_without_mail_allowed`, 2026-11-29 결정). 값을 정하지 않으면 복호화 가능한 행은 일부를 가린 비밀번호, 아니면 "관리자에게 문의"다.
 - 이름에 `password`가 들어간 필드와 `token`·`secret`·`api_key`·`authorization`은 요청 로그(`tbl_rest_logs`)와 오류 응답에서 가린다 (`is_sensitive_field()`). 다른 민감 필드가 있으면 이 함수에 추가한다.
@@ -783,6 +784,7 @@ $config['api_method_config'] = [
 
 - 메뉴 연결: `permission.menu` → API 클래스와 같은 `class`의 nav 메뉴(여럿이면 API 메서드와 같은 `method`, 다음은 method 없는 메뉴).
 - 권한 자리(`getApiPermissionMode()`): 목록 GET은 자리 검사 없이 메뉴 표시만(화면 목록과 같음), 단건 GET은 `read` 또는 `update`(수정 화면도 단건 조회를 씀), 식별자 없는 POST `create`, 식별자 있는 POST·PUT·PATCH `update`, DELETE `delete`. 이름 있는 엔드포인트는 `$permissionEndpointModes`(내보내기 `export`, 엑셀 `import`, `duplicate` `create`), 그 밖에는 GET 메뉴 표시만·DELETE `delete`·나머지 `update`. `permission.mode`가 있으면 그 값(`'read|update'`처럼 여럿이면 하나만 켜져도 통과, `''`이면 메뉴 표시만).
+- 댓글 API(`comments`)는 글 메뉴(`articles`)의 `read` 자리 하나로 조회·등록·수정·삭제를 모두 본다(남의 댓글은 `checkOwner` 가 막고, 내보내기는 `export`). 글 메뉴의 class 가 다르거나 다른 엔티티의 댓글로 쓰면 `permission.menu` 를 그 메뉴로 바꾼다. `CACHING_MENU=false` 면 관리자 등급만.
 - 권한 행(`getApiMenuAuth()`): 기본은 `menu_auth`에서 `grade_cd = 세션 user_cd`. 파트너별 권한처럼 다른 기준이면 프로젝트의 `api/Common`에서 오버라이드한다.
 - 403 응답: `code = FORBIDDEN_ACCESS`, `errors[0].param.reason` = `super` | `menu` | 권한 자리.
 

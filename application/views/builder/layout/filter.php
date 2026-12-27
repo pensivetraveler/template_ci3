@@ -75,7 +75,7 @@
                                     'rows' => $item['attributes']['rows']
                                 ],
                                 set_admin_form_value($item['field'], $item['default'], null, false),
-                                $item['attributes']
+                                array_diff_key($item['attributes'], ['rows' => true])
                             );
                             break;
                         case 'file' :

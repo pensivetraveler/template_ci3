@@ -53,6 +53,19 @@ class FormValueEscapeTest extends TestCase
         $this->assertSame(self::VALUE, $this->document($html)->getElementsByTagName('textarea')->item(0)->textContent);
     }
 
+    /** textarea 의 rows 는 한 번만 나온다. 드롭다운 기본값도 한 번만 이스케이프한다 (286) */
+    public function testTextareaRowsOnceAndDropdownDefault(): void
+    {
+        foreach (['side' => 3, 'page' => 3] as $formType => $rows) {
+            $html = get_form_input_by_type($this->item(['type' => 'textarea']), $formType);
+            $this->assertSame(1, preg_match_all('/\srows="/', $html), $html);
+            $this->assertStringContainsString('rows="'.$rows.'"', $html);
+        }
+        $item = $this->item(['type' => 'select', 'default' => self::VALUE, 'options' => []]);
+        $item['attributes']['data-set-default-first'] = false;
+        $this->assertSame(self::VALUE, set_dropdown_default_value($item));
+    }
+
     public function testSelectDefaultMatchesOptionWithQuotes(): void
     {
         $options = ['x' => 'X', self::VALUE => 'Y', '1' => '하나', '1a' => '하나a'];

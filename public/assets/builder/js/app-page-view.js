@@ -65,6 +65,13 @@ function renderViewValue(element, column, value) {
 		return;
 	}
 
+	// 켬·끔 스위치(views/builder/custom/onoff)는 글자로 덮지 않고 상태만 맞춘다
+	if(element.classList.contains('custom-toggle-wrapper')) {
+		const input = element.querySelector('input[type="checkbox"]');
+		if(input) input.checked = String(value ?? '') === input.value;
+		return;
+	}
+
 	if(element.tagName === 'SPAN' || element.tagName === 'DIV' || element.tagName === 'P') {
 		const text = formatViewValue(column, value);
 		element.textContent = text === '' ? '-' : text;

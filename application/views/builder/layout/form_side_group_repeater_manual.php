@@ -92,7 +92,7 @@
 													'rows' => $fieldData['attributes']['rows']
 												],
 												set_admin_form_value($fieldData['field'], $fieldData['default'], null, false),
-												$fieldData['attributes']
+												array_diff_key($fieldData['attributes'], ['rows' => true])
 											);
 											break;
 										case 'file' :
@@ -193,7 +193,7 @@
 													'rows' => $fieldData['attributes']['rows']
 												],
 												set_admin_form_value($fieldData['field'], $fieldData['default'], null, false),
-												$fieldData['attributes']
+												array_diff_key($fieldData['attributes'], ['rows' => true])
 											);
 											break;
 										case 'file' :

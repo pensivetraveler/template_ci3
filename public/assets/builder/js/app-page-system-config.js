@@ -13,12 +13,27 @@ function parseCfgOptions(text) {
 }
 
 /**
+ * 비밀번호 유형은 값을 가려 입력한다. 저장된 값은 서버가 주지 않으므로 있다는 것만 안내 글로 알린다
+ */
+function syncCfgSecretInput(input, isSecret, isSet, placeholder) {
+    input.type = isSecret ? 'password' : 'text';
+    input.autocomplete = isSecret ? 'new-password' : 'off';
+    input.placeholder = isSecret && isSet ? placeholder : '';
+}
+
+/**
  * 유형이 드롭다운이면 값 입력칸을 숨기고 선택 상자를 보여 준다. 고른 값은 입력칸에 넣어 저장 흐름은 그대로 쓴다
  */
 function syncCfgValControl(form) {
     const input = form['cfg_val'];
     form.querySelector('#cfgValSelect')?.remove();
     input.style.display = '';
+    syncCfgSecretInput(
+        input,
+        $(form['cfg_type']).val() === 'password',
+        form['_mode'].value === 'edit' && typeof record !== 'undefined' && record?.cfg_val_set === 'Y',
+        common.CFG_SECRET_PLACEHOLDER ?? '',
+    );
     if($(form['cfg_type']).val() !== 'dropdown') return;
 
     const select = document.createElement('select');
