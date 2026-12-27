@@ -6,6 +6,8 @@ require_once __DIR__.'/Model_Common.php';
 class Model_Sys_Cfg extends Model_Common
 {
     const CATEGORY_SML = '000';
+    /** 값을 화면·응답으로 내보내지 않는 유형 */
+    const SECRET_TYPE = 'password';
 
 	public string  $table = 'sys_cfg';
 	public string  $identifier = 'cmb_cfg';
@@ -26,12 +28,18 @@ class Model_Sys_Cfg extends Model_Common
 	public bool    $isCreatedId = true;
 	public bool    $isUpdatedDt = true;
 
+    /** 화면에 보일 목록. 비밀번호 유형은 값을 빼고 cfg_val_set(Y|N) 과 표시명으로만 알려 준다 */
     public function getListByBig($select = [], $dto = [])
     {
         return array_reduce($this->getList($select, $dto), function ($carry, $item) {
             if($item->sml_cfg === self::CATEGORY_SML) return $carry;
             $row = (array)$item;
+            $row['cfg_val_set'] = (string)$row['cfg_val'] !== '' ? 'Y' : 'N';
             $row['cfg_val_label'] = $row['cfg_val'];
+            if(($row['cfg_type'] ?? '') === self::SECRET_TYPE) {
+                $row['cfg_val'] = '';
+                $row['cfg_val_label'] = $row['cfg_val_set'] === 'Y' ? lang('Config Value Is Set') : '';
+            }
             if(($row['cfg_type'] ?? '') === 'dropdown') {
                 $row['cfg_val_label'] = self::parseOptions($row['cfg_options'] ?? '')[(string)$row['cfg_val']] ?? $row['cfg_val'];
             }

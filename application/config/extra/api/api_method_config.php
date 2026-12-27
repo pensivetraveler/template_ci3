@@ -73,6 +73,8 @@ $config['api_method_config'] = [
     'sysCode'  => ['*' => ['*' => ['permission' => ['menu' => 'system/sysCode']]]],
     'menuList' => ['*' => ['*' => ['permission' => ['menu' => 'system/menuList']]]],
     'menuAuth' => ['*' => ['*' => ['permission' => ['menu' => 'system/menuAuth']]]],
+    // 댓글은 메뉴가 따로 없고 글 상세 화면에서 쓴다 → 글 메뉴의 읽기 권한 (권한 자리는 Comments::getApiPermissionMode)
+    'comments' => ['*' => ['*' => ['permission' => ['menu' => 'articles']]]],
 
     // 인증·회원 API: 로그인 전에 쓰는 엔드포인트는 auth none, 키·로그 생략
     // 웹 로그인 화면이 없으면 쓰는 곳이 없어 /api/auth/* 는 .env WEB_AUTH_API 를 켠 프로젝트만 연다

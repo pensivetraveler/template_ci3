@@ -395,6 +395,7 @@ class AdminRecordTest extends ApiTestCase
     /** 남의 댓글은 API 로도 못 고친다. 답글을 고쳐도 답글로 남고, 작성자 계정이 지워져도 목록이 나온다 */
     public function testCommentOwnerReplyAndDeletedWriter(): void
     {
+        self::grant('USR001', 'articles');
         [$mineId, $mineUser] = self::makeUser('USR001');
         [$otherId] = self::makeUser('USR001');
         $mine = $this->login($mineId);
@@ -425,6 +426,38 @@ class AdminRecordTest extends ApiTestCase
 
         $this->assertSame(200, $this->systemAdmin()->request('DELETE', "/admin/api/comments/$comment")->status, '시스템 관리자는 지울 수 있다');
         TestDb::exec("DELETE FROM tbl_comment WHERE article_id = $article");
+    }
+
+    /** 댓글은 글 메뉴의 읽기 권한으로 조회하고 쓴다. 읽기 권한이 없으면 관리자 등급이라도 막는다 (177) */
+    public function testCommentNeedsArticleReadAuth(): void
+    {
+        self::grant('USR002', 'articles', '010000');
+        [$id] = self::makeUser('USR002');
+        $client = $this->login($id);
+        $article = 980000 + random_int(1, 9999);
+        $body = ['article_id' => $article, 'content' => '처음', 'parent_id' => 0, 'depth' => 0];
+        try {
+            $added = $client->request('POST', '/admin/api/comments', $body);
+            $this->assertSame(201, $added->status, $added->body);
+            $comment = (int)TestDb::value("SELECT MAX(comment_id) FROM tbl_comment WHERE article_id = $article");
+            $url = "/admin/api/comments/$comment";
+            $this->assertSame(200, $client->request('GET', "/admin/api/comments?article_id=$article")->status);
+            $this->assertSame(200, $client->request('PUT', $url, ['content' => '고침'] + $body)->status, '글 수정 권한이 없어도 자기 댓글은 고친다');
+            $this->assertSame(403, $client->request('GET', '/admin/api/comments/prepareExports')->status, '내보내기는 내보내기 권한');
+
+            // 읽기 자리만 끄고 나머지는 켠다
+            self::grant('USR002', 'articles', '101111');
+            foreach ([['GET', "/admin/api/comments?article_id=$article"], ['GET', $url], ['POST', '/admin/api/comments'], ['PUT', $url], ['DELETE', $url]] as [$method, $path]) {
+                $this->assertSame(403, $client->request($method, $path, in_array($method, ['POST', 'PUT'], true) ? $body : [])->status, "$method $path");
+            }
+            $this->assertSame("고침|N", TestDb::value("SELECT CONCAT(content, '|', del_yn) FROM tbl_comment WHERE comment_id = $comment"));
+
+            self::grant('USR002', 'articles', '010000');
+            $this->assertSame(200, $client->request('DELETE', $url)->status);
+        } finally {
+            TestDb::exec("DELETE FROM tbl_comment WHERE article_id = $article");
+            TestDb::exec("DELETE FROM tbl_menu_auth WHERE grade_cd = 'USR002' AND menu_id = ".self::menuId('articles'));
+        }
     }
 
     public function testCommentSavedWithoutMessageTable(): void
