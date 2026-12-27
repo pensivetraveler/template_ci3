@@ -6,7 +6,9 @@ if ( ! function_exists('__'))
         if (is_null($key)) return $key;
 
         $translated = lang($key);
-        if($translated === $key && strpos($key, '.') !== false) {
+        if($translated === $key && strpos($key, 'nav.') === 0 && $key !== 'nav.') {
+            $translated = substr($key, 4); // 메뉴 이름에는 마침표가 있을 수 있다
+        }else if($translated === $key && strpos($key, '.') !== false) {
             $exploded = explode('.', $key);
             if(!empty($exploded[count($exploded)-1])) {
                 $translated = $exploded[count($exploded)-1];
