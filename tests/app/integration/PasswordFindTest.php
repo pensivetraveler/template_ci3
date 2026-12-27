@@ -324,8 +324,20 @@ class PasswordFindTest extends ApiTestCase
 
             $this->assertSame(200, $sys->request('PUT', $url, $base + ['cfg_val' => 'changed1'])->status);
             $this->assertSame('password|changed1', $stored());
+            $this->assertSame(200, $sys->request('PATCH', $url, ['cfg_val' => 'changed2'] + array_diff_key($base, ['cfg_type' => 1]), [], ['Content-Type: application/json'])->status);
+            $this->assertSame('password|changed2', $stored(), '유형 없이 값만 보내도 저장한다');
+            foreach ([$secret, 'changed1', 'changed2'] as $value) {
+                $this->assertSame('0', (string)TestDb::value("SELECT COUNT(*) FROM tbl_rest_logs WHERE params LIKE '%$value%' OR uri LIKE '%$value%'"), '요청 로그에 남지 않는다');
+            }
             $this->assertSame(200, $sys->request('PUT', $url, ['cfg_type' => 'text', 'cfg_val' => 'open'] + $base)->status);
             $this->assertSame('open', $sys->request('GET', $screen)->json['data'][0]['cfg_val'], '다른 유형은 값을 보인다');
+            $rows = $sys->request('GET', '/admin/api/sysCfg?sml_cfg=KEY&big_cfg=TEST_PW&select[]=cmb_cfg&select[]=cfg_val')->json['data'];
+            $this->assertSame('open', $rows[0]['cfg_val'], '유형을 고르지 않아도 다른 유형의 값은 나온다');
+            foreach (['select=CFG_VAL', 'select=Cfg_Val,cfg_type', 'select[]=CFG_VAL&select[]=sml_cfg'] as $query) {
+                foreach (['/admin/api/sysCfg?big_cfg=TEST_PW&', '/admin/api/sysCfg/options?big_cfg=TEST_PW&'] as $path) {
+                    $this->assertStringNotContainsString('changed2', $sys->request('GET', $path.$query)->body, $path.$query);
+                }
+            }
         } finally {
             TestDb::exec("DELETE FROM tbl_sys_cfg WHERE big_cfg = 'TEST_PW'");
         }

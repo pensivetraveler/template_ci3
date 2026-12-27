@@ -21,6 +21,14 @@ class SysCfg extends Common
         if($this->flag !== 'admin') show_404();
     }
 
+    /** 값을 고르면 유형도 함께 조회한다. 유형을 모르면 transformView 가 값을 뺀다 */
+    protected function getListSelect($select, $model): array
+    {
+        $select = array_map('trim', array_filter(parent::getListSelect($select, $model), 'is_string'));
+        if(in_array('cfg_val', $select, true) && !in_array('cfg_type', $select, true)) $select[] = 'cfg_type';
+        return $select;
+    }
+
     /**
      * 비밀번호 유형의 값은 응답(목록·상세·내보내기)에 싣지 않고 있는지만 cfg_val_set(Y|N) 으로 알린다.
      * 유형을 함께 조회하지 않아 알 수 없으면 값을 뺀다
