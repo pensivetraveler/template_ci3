@@ -126,6 +126,23 @@ test('시스템 설정: 블록이 둘이어도 버튼은 자기 폼·자기 주�
     assert.deepStrictEqual(plain(calls.deleted), [[{ cmb_cfg: 'SYS_X' }, '/api/a'], [{ cmb_cfg: 'SYS_000' }, '/api/b']]);
 });
 
+test('시스템 설정: 비밀번호 유형은 가려 입력하고 저장된 값이 있으면 그렇다고만 알린다 (179)', () => {
+    const { blocks: [a] } = loadConfig();
+    const form = a.children[0];
+    const block = { form: { id: 'a-form', form, record: { cfg_val_set: 'Y' } }, config: { SECRET_PLACEHOLDER: '설정됨' } };
+    const { context } = loadConfig();
+    const sync = vm.runInContext('BuilderSystemConfig.prototype.syncValueControl', context);
+    form.cfg_type.value = 'password';
+    sync.call(block);
+    assert.deepStrictEqual([form.cfg_val.type, form.cfg_val.placeholder], ['password', '설정됨']);
+    block.form.record = null;
+    sync.call(block);
+    assert.strictEqual(form.cfg_val.placeholder, '');
+    form.cfg_type.value = 'text';
+    sync.call(block);
+    assert.strictEqual(form.cfg_val.type, 'text');
+});
+
 test('시스템 설정: 드롭다운이면 선택 상자를 보이고 고른 값을 입력칸에 넣는다', () => {
     const { blocks: [a, b] } = loadConfig();
     const form = a.children[0];

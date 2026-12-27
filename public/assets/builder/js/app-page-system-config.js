@@ -11,11 +11,20 @@ function parseCfgOptions(text) {
 }
 
 /**
+ * 비밀번호 유형은 값을 가려 입력한다. 저장된 값은 서버가 주지 않으므로 있다는 것만 안내 글로 알린다
+ */
+function syncCfgSecretInput(input, isSecret, isSet, placeholder) {
+    input.type = isSecret ? 'password' : 'text';
+    input.autocomplete = isSecret ? 'new-password' : 'off';
+    input.placeholder = isSecret && isSet ? placeholder : '';
+}
+
+/**
  * 시스템 설정 블록(block.system-config): 카테고리 탭의 환경값 목록, 환경값 폼, 카테고리 폼.
  * 뷰는 layout/block_system_config.php. 버튼은 [data-config-action] 으로 이 요소 안에서만 찾는다.
  *
  * 설정(common.WIDGETS[id]): form = 환경값 폼 widget id, big = 카테고리(소구분 000) 폼 widget id,
- *   DISABLED_OPTIONS = {환경값 키: 고를 수 없는 선택지}
+ *   DISABLED_OPTIONS = {환경값 키: 고를 수 없는 선택지}, SECRET_PLACEHOLDER = 저장된 비밀번호 값이 있을 때의 안내 글
  */
 class BuilderSystemConfig {
     constructor(element, id, config) {
@@ -163,6 +172,7 @@ class BuilderSystemConfig {
         const id = `${this.form.id}-cfg_val-select`;
         form.querySelector(`#${id}`)?.remove();
         input.style.display = '';
+        syncCfgSecretInput(input, $(form['cfg_type']).val() === 'password', this.form.record?.cfg_val_set === 'Y', this.config.SECRET_PLACEHOLDER ?? '');
         if($(form['cfg_type']).val() !== 'dropdown') return;
 
         const select = document.createElement('select');

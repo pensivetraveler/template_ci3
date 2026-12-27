@@ -124,3 +124,31 @@ test('파일 삭제·순서의 종류는 list_delete 의 글자, true 면 칸 �
     assert.equal(type(field('thumbnail')), 'thumbnail');
     for (const value of [true, false, '', undefined]) assert.equal(type(field(value)), 'photo');
 });
+
+test('상세 화면의 켬·끔 스위치는 글자로 덮지 않고 상태만 맞춘다 (286)', () => {
+    const ctx = context();
+    load('builder/js/app-page-view.js', 'isViewFileList', Object.assign(ctx, { isArray: Array.isArray, BuilderWidgets: { contextOf: () => ({}) } }));
+    load('builder/js/app-page-view.js', 'formatViewValue', ctx);
+    const render = load('builder/js/app-page-view.js', 'renderViewValue', ctx);
+    const input = { value: 'Y', checked: false };
+    const toggle = { tagName: 'DIV', classList: { contains: (name) => name === 'custom-toggle-wrapper' }, querySelector: () => input };
+    for (const [value, checked] of [['Y', true], ['N', false], ['Y', true], [null, false]]) {
+        render(toggle, { field: 'use_yn' }, value);
+        assert.equal(input.checked, checked);
+        assert.equal(toggle.textContent, undefined);
+    }
+    const text = { tagName: 'DIV', classList: { contains: () => false } };
+    render(text, { field: 'memo' }, '글');
+    assert.equal(text.textContent, '글');
+});
+
+test('비밀번호 유형의 환경값 칸은 가려 입력하고, 값이 있다는 것만 알린다 (179)', () => {
+    const sync = load('builder/js/app-page-system-config.js', 'syncCfgSecretInput', context());
+    const input = {};
+    sync(input, true, true, '설정됨');
+    assert.deepEqual(input, { type: 'password', autocomplete: 'new-password', placeholder: '설정됨' });
+    sync(input, true, false, '설정됨');
+    assert.equal(input.placeholder, '');
+    sync(input, false, true, '설정됨');
+    assert.deepEqual(input, { type: 'text', autocomplete: 'off', placeholder: '' });
+});
