@@ -669,7 +669,7 @@ function restructure_admin_form_data($form_data, $form_type = 'side', $form_sub_
 function set_dropdown_default_value($item)
 {
     $default = $item['attributes']['data-set-default-first'] ? array_key_first($item['options']) : $item['default'];
-    return set_admin_form_value($item['field'], $default, null);
+    return set_admin_form_value($item['field'], $default, null, false);
 }
 
 /**
@@ -752,7 +752,7 @@ function get_form_input_by_type($item, $formType): string
                     'rows' => $item['attributes']['rows']
                 ],
                 set_admin_form_value($item['field'], $item['default']??'', null, false),
-                $item['attributes']
+                array_diff_key($item['attributes'], ['rows' => true])
             );
         case 'file' :
             return form_upload([
