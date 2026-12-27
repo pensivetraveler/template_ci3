@@ -62,6 +62,7 @@ template_ci3 는 수정할 때마다가 아니라 **정해진 단계에서** 외
 | `v6.0` | 태그가 붙은 커밋(`git rev-list -n1 v6.0`) | v6 첫 단계(ffb15d5 `v5.0` → 태그): 시각 빌더 — 화면·사이트 모양의 초안과 적용 명령, 고객사가 정해진 칸만 고쳐 게시하는 단계(`PAGE_EDITOR=publish`), 이력·되돌리기·원본이 바뀐 값, 이미지, 사용 안내 | 의도 불일치+보안, 위험 대상, 이슈마다 Codex 감사 + 끝에 Codex(codex-third-account)+Fable 병행 전체 감사(Codex 는 3영역) 1차+재감사 1회. 재감사에서 둘 다 새 high 없음 → 종료 | 0 (1차의 2건 해결) | 2026-12-25 |
 | `v6.1` | 태그가 붙은 커밋(`git rev-list -n1 v6.1`) | `v6.0` 뒤 v3.5 유지 수정 합침(비밀번호 해시·환경값 노출, 댓글 권한, 로그의 비밀값, 폼 결함). 새 기능 없음 | 의도 불일치+보안, 위험 대상, Codex(codex-third-account)+Fable 병행 1회(v4.1~v8.1 함께). Codex 지적 0, Fable high·medium 0·low 2 → 종료 | 0 | 2026-12-28 |
 | `v7.0` | 태그가 붙은 커밋(`git rev-list -n1 v7.0`) | v7(258cbfc1 `v6.0` → 태그): 바깥이 쓰는 계약 JSON 과 시험 자료(`contract_export`, `tests/contract`), 문서의 표를 설정에서 채우는 `doc_sync`, JSON 으로 새 리소스를 만드는 `resource_create`, 검사·메뉴 JSON. 모두 개발용 명령이고 웹 요청의 코드는 바뀌지 않는다 | 의도 불일치+보안, Codex(codex-third-account)+Fable 병행 전체 감사(1영역) 1차. 둘 다 high 없음 → 종료 | 0 | 2026-12-25 |
+| `v7.1` | 태그가 붙은 커밋(`git rev-list -n1 v7.1`) | `v7.0` 뒤 v3.5 유지 수정 합침(비밀번호 해시·환경값 노출, 댓글 권한, 로그의 비밀값, 폼 결함). 새 기능 없음 | 의도 불일치+보안, 위험 대상, Codex(codex-third-account)+Fable 병행 1회(v4.1~v8.1 함께). Codex 지적 0, Fable high·medium 0·low 2 → 종료 | 0 | 2026-12-28 |
 
 ### v3.0 진행 (영역별, 모두 끝나면 위 표에 태그 줄)
 
