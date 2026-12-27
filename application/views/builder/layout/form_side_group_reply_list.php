@@ -12,7 +12,7 @@
                         'rows' => $reply_content['attributes']['rows']
                     ],
                     set_admin_form_value($reply_content['field'], $reply_content['default'], null, false),
-                    $reply_content['attributes']
+                    array_diff_key($reply_content['attributes'], ['rows' => true])
                 );
                 echo form_label(lang($reply_content['label']), $reply_content['id']);
             ?>
