@@ -115,11 +115,11 @@ class SystemBlockTest extends ApiTestCase
         $this->assertStringNotContainsString(self::SECRET, $response->body, $path);
     }
 
-    /** 가려 보이는 값은 password 칸의 값으로 한 번만 나가고 설정(JS)에는 없다 */
-    private function assertSecretOnlyInPasswordInput(string $html, string $id): void
+    /** 비밀번호 유형의 값은 HTML 에도 설정(JS)에도 없고, 있다는 것만 보인다 (179) */
+    private function assertSecretNotSent(string $html, string $id): void
     {
-        $this->assertSame(1, substr_count($html, self::SECRET), $id);
-        $this->assertMatchesRegularExpression('/<input type="password" name="SBT_KEY" value="'.self::SECRET.'" id="'.$id.'-SBT_KEY"[^>]* readonly>/', $html);
+        $this->assertStringNotContainsString(self::SECRET, $html, $id);
+        $this->assertMatchesRegularExpression('/<input type="text" name="SBT_KEY" value="설정됨" id="'.$id.'-SBT_KEY"[^>]* readonly>/u', $html);
     }
 
     public function testOriginalScreens(): void
@@ -127,7 +127,7 @@ class SystemBlockTest extends ApiTestCase
         $body = $this->page($this->systemAdmin(), 'system/sysCfg');
         $config = $this->widgets($body)['sys-cfg'];
         $this->assertSame(['block.system-config', 'sys-cfg-form', 'big-cfg-form'], [$config['component'], $config['form'], $config['big']]);
-        $this->assertSecretOnlyInPasswordInput($body, 'sys-cfg');
+        $this->assertSecretNotSent($body, 'sys-cfg');
         $this->assertStringContainsString('&lt;i&gt;Key', $body);
 
         $body = $this->page($this->systemAdmin(), 'system/sysCode');
@@ -149,7 +149,7 @@ class SystemBlockTest extends ApiTestCase
         foreach (['c1-form', 'c1-big'] as $id) $this->assertSame(['block.form', 'c1'], [$widgets[$id]['component'], $widgets[$id]['owner']]);
         $this->assertContains('cfg_val', array_column($widgets['c1-form']['FORM_DATA'], 'field'));
         $this->assertStringContainsString('&lt;b&gt;Config', $body);
-        $this->assertSecretOnlyInPasswordInput($body, 'c1');
+        $this->assertSecretNotSent($body, 'c1');
 
         $this->assertSame(['block.system-code', 'd1-list', 'd1-big'], [$widgets['d1']['component'], $widgets['d1']['list'], $widgets['d1']['big']]);
         $this->assertStringEndsWith('/admin/api/sysCode', $widgets['d1']['CONTEXT']['API_URI']);
@@ -278,7 +278,7 @@ class SystemBlockTest extends ApiTestCase
             $this->assertDoesNotMatchRegularExpression('/<script|\son[a-z]+=/i', preg_replace('/<!--.*?-->/s', '', $data['html']));
             $this->assertNotEmpty(preg_grep("/{$script}\\.js$/", $data['assets']));
             $this->assertStringNotContainsString(self::SECRET, json_encode($data['widgets']));
-            if ($method === 'sysCfg') $this->assertSecretOnlyInPasswordInput($data['html'], $main);
+            if ($method === 'sysCfg') $this->assertSecretNotSent($data['html'], $main);
 
             foreach (['modal', 'offcanvas'] as $layout) $this->assertDenied(403, $client, "system/fragment/$method?layout=$layout");
             $this->assertDenied(400, $client, "system/fragment/$method?mode=pick");
