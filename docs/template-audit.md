@@ -53,6 +53,7 @@ template_ci3 는 수정할 때마다가 아니라 **정해진 단계에서** 외
 | `v3.2` | 태그가 붙은 커밋(`git rev-list -n1 v3.2`) | v3.1 뒤 유지 수정(ac772b9 → 태그): 그룹 리피터 select2 클래스·행 추가 초기화, asset 빈 파일 자동 생성 중단, cleave-version placeholder·year_month 에셋, worktree-setup.sh 대상 브랜치 | 의도 불일치+보안, 위험 대상, **Codex(codex-subscription) 만** — 병행 Fable 이 한도(12-10 까지)로 빠짐, 사용자 결정 2026-12-08. 1차+재감사 2회, 2회차에 새 high·medium 없음 → 종료 | 0 (모두 해결) | 2026-12-08 |
 | `v3.3` | 태그가 붙은 커밋(`git rev-list -n1 v3.3`) | v3.2 뒤 유지 수정(8c54eb6 → 태그): 리피터 폼 초기화·select2-repeater·다중 select 값·기본값 되돌리기, 개발 환경 쿠키 Secure(https 일 때만), CI 프로파일러 onclick → nonce, 샘플 설정 group_attributes.key, test.sh 정리 | 의도 불일치+보안, 위험 대상, Codex(codex-subscription)+Fable 병행 1차. 둘 다 high·medium 0 → 종료 | 0 | 2026-12-10 |
 | `v3.4` | 태그가 붙은 커밋(`git rev-list -n1 v3.4`) | v3.3 뒤 유지 수정(8907bbb → 태그, 커밋 약 30개): 열린 세션의 등급·탈퇴 반영, 가입·재설정·Origin, 댓글·메뉴·내려받기 권한, 저장 실패를 성공으로 답하던 것, 반복 묶음·min·max·빈칸 검사, 메뉴 이름 XSS 와 폼 속성 이스케이프, deleteRepeater | 의도 불일치+보안, 위험 대상, Codex(codex-third-account)+Fable 병행 1차, 재감사 3회(Codex). 3회차 지적 0 → 종료 | 0 (재감사에서 나온 1건 해결) | 2026-12-25 |
+| `v3.5` | 태그가 붙은 커밋(`git rev-list -n1 v3.5`) | v3.4 뒤 유지 수정(46fe4fe → 태그): 댓글 권한, 비밀번호 유형 환경값 가리기, 폼 결함, 오류 안내 글, 그리고 감사에서 찾은 비밀번호 해시 노출 | 의도 불일치+보안, 위험 대상, Codex(codex-third-account)+Fable 병행 1차·재감사 1회차, 재감사 2회차(Codex). 2회차 지적 0 → 종료 | 0 (1차 2건·재감사 1건 해결) | 2026-12-28 |
 
 ### v3.0 진행 (영역별, 모두 끝나면 위 표에 태그 줄)
 
@@ -64,6 +65,19 @@ template_ci3 는 수정할 때마다가 아니라 **정해진 단계에서** 외
 | 5 빌더 화면 스크립트 | (영역 3 과 함께) | (영역 3 과 함께) | 아래 | 2026-11-30 |
 | 사용자 결정 4건(영역 1·2 남은 것) | c0fe5ed → a173eee (빌더-94) | 위험 대상, Codex+Fable 병행 1회. 둘 다 high 0 → 종료 | 영역 1·2 결과 마지막 항목 | 2026-12-03 |
 | 미검증 확인 중 찾은 결함(CSP 404·주소 검색·편집기) | a173eee → 43939d5 (빌더-9) | 위험 대상, Codex+Fable 병행 1회. Codex 지적 0, Fable high 0·medium 0·low 4 → 종료 | 아래 "빌더-9 결과" | 2026-12-03 |
+
+v3.5 결과 (2026-12-28):
+- 범위: v3.4 태그 뒤 수정 전체(`git log v3.4..v3.5`).
+- 회차별: 1차 high 2(Fable: 열 이름을 대문자로 보내면 감추는 처리를 비켜 가 비밀번호 유형 환경값이 나옴 — 확인해 보니 회원 비밀번호 해시도 나왔고 v3.4 이전부터 있던 틈. Codex: 환경값 원문이 요청 로그에 남음)·medium 1·low 1 → 0d40437 → 재감사 1회차 1건(실패한 쿼리의 값이 로그 파일에 남음. Codex high, Fable low) → 0928313 → 2회차 지적 0 → 종료.
+- 시험: `scripts/test.sh all` 두 환경 247개 실패 0(건너뜀 개발 3·운영 2). 해시·환경값 노출 시험은 수정을 되돌리면 실패하는 것을 확인했다.
+- 확인 못 한 것: 환경값 화면의 비밀번호 유형 입력 칸과 상세 화면의 켬·끔 칸은 브라우저로 보지 않았다.
+
+v3.4 → v3.5 로 받는 프로젝트가 볼 것(DB 변경 없음):
+- **먼저 옮긴다**: `core/MY_Builder_API.php` 의 `getListSelect()`·`unsetFields()`·`transformList()`·`transformView()`. v3.4 이하에서는 회원 메뉴의 읽기 권한이 있는 관리자가 `GET /admin/api/users?select=PASSWORD` 로 회원 비밀번호 해시를 볼 수 있다. `getListSelect()` 를 재정의했으면 `parent` 를 부르는지 본다. 노출이 의심되면 비밀번호를 다시 정하게 한다.
+- 이미 쌓인 기록은 고쳐지지 않는다: `tbl_rest_logs.params` 에 든 `cfg_val` 과, `application/logs` 의 `Query error`·`query failed`·`query :` 줄에 비밀번호 유형 환경값·해시가 있을 수 있다. 백업 뒤 지울지 프로젝트가 정하고, 비밀번호 유형 환경값을 저장한 적이 있으면 그 값을 새로 발급한다.
+- 댓글 API 는 글 메뉴(`articles`)의 read 권한을 본다. 댓글을 관리하는 등급에 글 읽기 권한이 있는지 본다. 글 메뉴의 이름이 다르면 `api_method_config.php` 의 `comments` 를 맞춘다.
+- 비밀번호 유형 환경값은 화면·응답에 나오지 않고 `cfg_val_set` 만 나온다. 비워 저장하면 그대로 두고, 유형을 바꾸려면 값을 다시 넣는다. `Model_Sys_Cfg.php`·`api/SysCfg.php`·`admin/System.php`·`system_config.php`·`app-page-system-config.js`·언어 파일을 함께 옮긴다.
+- 실패한 쿼리는 로그에 값이 `?` 로 남는다(`core/MY_Log.php`).
 
 v3.4 결과 (2026-12-25):
 - 범위: v3.3 태그 뒤 유지 수정 전체(`git log v3.3..v3.4`). 커밋 대부분은 그때그때 따로 감사했고, 이번에는 수정끼리 부딪히는 곳과 빠진 자리를 보았다. 빌더-283(b30b857)은 이번이 첫 감사다.
