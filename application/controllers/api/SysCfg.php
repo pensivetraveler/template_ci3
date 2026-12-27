@@ -9,6 +9,9 @@ class SysCfg extends Common
     {
         parent::__construct();
 
+        // 비밀번호 유형의 값을 검색 결과 유무로 한 글자씩 알아낼 수 없게 조건으로 받지 않는다
+        $this->deniedRequestFields[] = 'cfg_val';
+
         $this->routeTitle = '환경값 설정';
 
         $this->load->model('Model_Sys_Cfg', 'Model');
@@ -16,6 +19,21 @@ class SysCfg extends Common
         $this->setProperties($this->Model);
 
         if($this->flag !== 'admin') show_404();
+    }
+
+    /**
+     * 비밀번호 유형의 값은 응답(목록·상세·내보내기)에 싣지 않고 있는지만 cfg_val_set(Y|N) 으로 알린다.
+     * 유형을 함께 조회하지 않아 알 수 없으면 값을 뺀다
+     */
+    protected function transformView($data): object
+    {
+        $data = parent::transformView($data);
+        if(!property_exists($data, 'cfg_val')) return $data;
+
+        $data->cfg_val_set = (string)$data->cfg_val !== '' ? 'Y' : 'N';
+        if(($data->cfg_type ?? Model_Sys_Cfg::SECRET_TYPE) === Model_Sys_Cfg::SECRET_TYPE) $data->cfg_val = '';
+
+        return $data;
     }
 
     /**
@@ -45,6 +63,7 @@ class SysCfg extends Common
         $this->useBigCfgForm();
         list($key, $data) = parent::beforePost($key, $model);
         $this->checkRowKeys($key, $data);
+        $data = $this->keepSecretValue($key, $data);
         $this->checkCfgValue($key, $data);
 
         return [$key, $data];
@@ -55,6 +74,7 @@ class SysCfg extends Common
         $this->useBigCfgForm();
         list($key, $data) = parent::beforePut($key, $model);
         $this->checkRowKeys($key, $data);
+        $data = $this->keepSecretValue($key, $data);
         $this->checkCfgValue($key, $data);
 
         return [$key, $data];
@@ -64,6 +84,7 @@ class SysCfg extends Common
     {
         list($key, $data) = parent::beforePatch($key, $model);
         $this->checkRowKeys($key, $data);
+        $data = $this->keepSecretValue($key, $data);
         $this->checkCfgValue($key, $data);
 
         return [$key, $data];
@@ -120,12 +141,36 @@ class SysCfg extends Common
     }
 
     /**
+     * 저장된 비밀번호 유형의 값은 화면이 모르므로, 비워 보내면 그대로 두고 새로 적은 값만 저장한다.
+     * 유형을 바꾸면 저장된 값이 화면에 드러나므로 값을 다시 적게 한다. 값을 없애려면 환경값을 지운다
+     */
+    private function keepSecretValue($key, array $data): array
+    {
+        $row = $this->getStoredRow($key);
+        if(!$row || $row->cfg_type !== Model_Sys_Cfg::SECRET_TYPE || (string)$row->cfg_val === '') return $data;
+        if(trim((string)($data['cfg_val'] ?? '')) !== '') return $data;
+
+        if(($data['cfg_type'] ?? $row->cfg_type) !== Model_Sys_Cfg::SECRET_TYPE) {
+            $this->cfgError('cfg_val', '', '비밀번호 유형을 다른 유형으로 바꾸려면 환경설정 값을 다시 입력하세요.');
+        }
+        unset($data['cfg_val']);
+        return $data;
+    }
+
+    private function getStoredRow($key): ?object
+    {
+        $cmbCfg = (string)($this->idData['cmb_cfg'] ?? $key);
+        if($cmbCfg === '' || $cmbCfg === '0') return null;
+        $row = $this->Model->getData([], ['where' => ['cmb_cfg' => $cmbCfg]]);
+        return is_object($row) ? $row : null;
+    }
+
+    /**
      * 드롭다운은 선택지가 있어야 하고 값은 선택지 중 하나여야 한다. 수정 화면은 바뀐 칸만 보내므로 보내지 않은 칸은 저장된 값으로 본다
      */
     private function checkDropdownValue($key, array $data): void
     {
-        $cmbCfg = (string)($this->idData['cmb_cfg'] ?? $key);
-        $row = $cmbCfg !== '' && $cmbCfg !== '0' ? $this->Model->getData([], ['where' => ['cmb_cfg' => $cmbCfg]]) : null;
+        $row = $this->getStoredRow($key);
 
         if(($data['cfg_type'] ?? ($row->cfg_type ?? '')) !== 'dropdown') return;
 

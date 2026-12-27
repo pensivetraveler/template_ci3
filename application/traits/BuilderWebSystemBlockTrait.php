@@ -26,6 +26,7 @@ trait BuilderWebSystemBlockTrait
             'big' => $bigId,
             // 복호화할 수 없는 저장 방식에서는 비밀번호 표시를 고를 수 없다 (서버 검사는 SysCfg::checkCfgValue)
             'DISABLED_OPTIONS' => PASSWORD_DECRYPTABLE ? [] : ['SYS_USER_PASSWORD_FIND_MODE' => ['show']],
+            'SECRET_PLACEHOLDER' => lang('Config Value Is Set, Enter To Change'),
         ]);
     }
 
