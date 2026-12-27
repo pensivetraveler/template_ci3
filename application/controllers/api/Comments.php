@@ -25,6 +25,25 @@ class Comments extends Common
 		];
 	}
 
+    /**
+     * 댓글은 글 상세 화면의 일부라 조회·쓰기 모두 글 메뉴의 읽기 권한으로 본다 (2026-12-27 결정, 남의 댓글은 checkOwner 가 막는다).
+     * 내보내기·가져오기는 그 권한을 그대로 본다
+     */
+    protected function getApiPermissionMode(string $http, string $object, array $arguments): string
+    {
+        $mode = parent::getApiPermissionMode($http, $object, $arguments);
+        return in_array($mode, ['export', 'import'], true) ? $mode : 'read';
+    }
+
+    /** 메뉴 권한 데이터를 쓰지 않는 설정(CACHING_MENU=false)에서는 볼 권한 행이 없으므로 예전처럼 관리자 등급만 */
+    protected function checkApiPermission(string $http, string $object, array $arguments): void
+    {
+        parent::checkApiPermission($http, $object, $arguments);
+
+        if(env('CACHING_MENU') || $this->flag !== 'admin' || !$this->session->userdata('user_id')) return;
+        if(!$this->session->userdata('is_sys_admin') && !$this->session->userdata('is_admin')) $this->denyApiPermission('admin');
+    }
+
     protected function beforeList($data): array
     {
         $data['where']['depth'] = 0;
