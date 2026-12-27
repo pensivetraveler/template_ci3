@@ -390,10 +390,10 @@ const picked = await BuilderModal.open({ source: 'companies/list', mode: 'pick',
 혼자 놓기: `['id' => 'c5m2t8n', 'component' => 'block.comments', 'settings' => ['resource' => 'articles', 'key' => 7]]`. `key` 를 비우면 그 화면이 연 레코드다. 공통 settings 와 `commentApi` 를 쓰고, `title` 은 "댓글" 글자를 대신한다.
 
 - **물려받지 않는 것**: `widgets` 에 놓은 상세와 목록의 모달 상세는 화면 메서드의 `isComments`·`readApi` 를 물려받지 않는다. 댓글이나 열람 기록이 필요하면 그 블록의 settings 에 적는다. 화면 자체의 fragment(`articles/fragment/view`)는 화면과 같다.
-- **권한**: 댓글이 달린 레코드의 상세를 볼 수 있어야 한다 — `block.view` 와 같은 검사(다른 리소스면 그 메뉴의 `read`). 볼 수 없으면 HTML 도 설정도 없다. **댓글 API 의 권한은 따로다**: `api/Comments` 는 메뉴에 없는 class 라 관리자 등급이면 통과하고, 글의 메뉴 권한은 보지 않는다([api-hooks.md](api-hooks.md)). 블록을 숨기는 것이 API 를 막지는 않는다.
+- **권한**: 댓글이 달린 레코드의 상세를 볼 수 있어야 한다 — `block.view` 와 같은 검사(다른 리소스면 그 메뉴의 `read`). 볼 수 없으면 HTML 도 설정도 없다. **댓글 API 의 권한은 따로다**: `api/Comments` 는 글 메뉴의 `read` 를 본다([api-hooks.md](api-hooks.md)). 블록을 숨기는 것이 API 를 막지는 않는다.
 - **다른 리소스에 붙이기**: 댓글 API 는 `{식별자}={키}` 로 조회하고 같은 이름의 칸으로 저장한다(예: `products` 는 `product_id`). 그래서 식별자가 하나인 리소스만 되고, 기본 `comments` 는 식별자가 `article_id` 일 때만 쓴다. 아니면 댓글을 그리지 않고 error 로그를 남긴다(검사기도 error). 새 댓글 API 의 목록은 그 조건이 없으면 거절하게 만든다 — 목록 API 는 모르는 조건을 버리고 전체를 준다.
-- 응답 모양은 `api/Comments` 와 같아야 한다: `comment_id`·`content`·`created_dt`·`creater{name, id}`·`mine_yn`·`is_admin`·`reply_list`. `removable_yn`(지울 수 있는지)은 없으면 `mine_yn` 으로 본다.
-- **수정과 삭제**(`api/Comments`): 수정은 자기 댓글만. 삭제는 자기 댓글과, 관리자 화면 등급이 아닌 사람(회원, 지운 계정)이 쓴 댓글·답글. 관리자끼리는 서로 지울 수 없고 시스템 관리자는 모두 지운다. 화면은 `removable_yn` 이 참인 댓글에만 삭제 버튼을 둔다.
+- 응답 모양은 `api/Comments` 와 같아야 한다: `comment_id`·`content`·`created_dt`·`creater{name, id}`·`mine_yn`·`is_admin`·`reply_list`. `editable_yn`(고칠 수 있는지)·`removable_yn`(지울 수 있는지)은 없으면 `mine_yn` 으로 본다.
+- **수정과 삭제**(`api/Comments`): 자기 댓글은 누구나. 관리자 화면 등급이 아닌 사람(회원, 지운 계정)이 쓴 댓글·답글은 **관리자(`USR001`)가 글 메뉴의 `read` 만으로 고치고 지운다**. 파트너(`USR002`)와 프로젝트가 더한 등급은 글 메뉴의 `delete` 가 있을 때 지우기만 한다(2026-12-28 결정). 관리자끼리는 서로 고치거나 지울 수 없고 시스템 관리자는 모두 된다. 고쳐도 글쓴이는 그대로이고, 사용자 페이지에 관리자가 고쳤다는 표시는 없다. 화면은 `editable_yn`·`removable_yn` 이 참인 댓글에만 버튼을 둔다.
 - 댓글 내용·작성자는 사용자가 쓴 글자라 이스케이프해 넣는다. 글 본문은 틀이 `article` 이고 form 설정의 `subtype` 이 `quill` 인 칸(저장 때 서버가 정화)만 HTML 로 넣고(`VIEW_HTML`), 나머지는 글자다.
 - 요소는 `data-comment="…"` 로 찾는다. 옛 id(`#formComment`·`#comment-container`·`#comment-list` 등)와 전역 함수(`getCommentList()`·`setCommentList()` 등)는 없다 → `BuilderWidgets.get('view-detail-comments').reload()`.
 

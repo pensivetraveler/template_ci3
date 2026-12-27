@@ -276,10 +276,10 @@ class BoardCommentTest extends ApiTestCase
         $this->assertSame(404, self::post($owner, "remove/$commentId")->status);
     }
 
-    /** 관리자 화면: 회원이 쓴 댓글은 운영자가 지운다. 수정은 본인만, 관리자끼리는 본인만(시스템 관리자는 모두) */
+    /** 관리자 화면: 회원이 쓴 댓글은 글 메뉴의 삭제 권한이 있는 운영자(파트너)가 지운다. 수정은 본인만, 관리자끼리는 본인만(시스템 관리자는 모두) */
     public function testOperatorRemovesMemberComment(): void
     {
-        self::grant('USR002', 'articles', '010000'); // 댓글은 글 메뉴의 읽기 권한으로 본다
+        self::grant('USR002', 'articles', '010100');
         [$operatorId, $operator] = self::makeUser('USR002');
         $admin = self::makeUser('USR001')[1];
         [$member, $memberId] = $this->member();
@@ -295,15 +295,21 @@ class BoardCommentTest extends ApiTestCase
                 foreach (array_merge([$comment], $comment['reply_list']) as $row) {
                     // 등급은 화면에 내지 않는다
                     $this->assertSame(['name', 'id'], array_keys($row['creater']));
-                    $flags[$row['comment_id']] = [$row['mine_yn'], $row['removable_yn']];
+                    $flags[$row['comment_id']] = [$row['mine_yn'], $row['editable_yn'], $row['removable_yn']];
                 }
             }
             return $flags;
         };
         $client = $this->login($operatorId);
-        $expected = [$ids['member'] => [false, true], $ids['admin'] => [false, false], $ids['mine'] => [true, true], $ids['gone'] => [false, true], $ids['missing'] => [false, true], $replies['member'] => [false, true], $replies['admin'] => [false, false]];
+        $expected = [$ids['member'] => [false, false, true], $ids['admin'] => [false, false, false], $ids['mine'] => [true, true, true], $ids['gone'] => [false, false, true], $ids['missing'] => [false, false, true], $replies['member'] => [false, false, true], $replies['admin'] => [false, false, false]];
         $this->assertEquals($expected, $flags($client));
-        $this->assertSame([[false, true]], array_values(array_unique($flags($this->systemAdmin()), SORT_REGULAR)));
+
+        // 삭제 권한이 없으면 읽기·쓰기 권한이 있어도 자기 댓글만
+        self::grant('USR002', 'articles', '111011');
+        foreach ($flags($client) as $id => $flag) $this->assertSame(array_fill(0, 3, $id === $ids['mine']), $flag);
+        foreach ([$ids['member'], $ids['gone'], $replies['member']] as $id) $this->assertSame(403, $client->request('DELETE', "/admin/api/comments/$id")->status);
+        self::grant('USR002', 'articles', '010100');
+        $this->assertSame([[false, true, true]], array_values(array_unique($flags($this->systemAdmin()), SORT_REGULAR)));
 
         $edit = ['article_id' => $articleId, 'content' => '고침', 'parent_id' => 0, 'depth' => 0];
         foreach ([$ids['member'], $ids['admin'], $ids['gone'], $replies['member']] as $id) $this->assertSame(403, $client->request('PUT', "/admin/api/comments/$id", $edit)->status);
@@ -324,6 +330,56 @@ class BoardCommentTest extends ApiTestCase
         foreach (['지운 댓글입니다.', '관리자 답글'] as $word) $this->assertStringContainsString($word, $page->body);
         $this->assertStringNotContainsString('비밀이었던', $page->body);
         $this->assertSame(200, $this->systemAdmin()->request('DELETE', "/admin/api/comments/{$ids['admin']}")->status);
+    }
+
+    /** 관리자(USR001)는 글 메뉴의 읽기 권한만으로 회원의 댓글을 등록·수정·삭제한다. 다른 관리자의 것은 아니다 */
+    public function testAdminManagesMemberComment(): void
+    {
+        self::grant('USR001', 'articles', '010000');
+        [$adminId, $admin] = self::makeUser('USR001');
+        $memberId = $this->member()[1];
+        $partner = self::makeUser('USR002')[1];
+        $articleId = self::addArticle('public');
+        $member = self::addComment($articleId, '회원', $memberId);
+        $reply = self::addComment($articleId, '회원 답글', $memberId, $member);
+        $missing = self::addComment($articleId, '없는 계정', 99999999);
+        $others = [self::addComment($articleId, '다른 관리자', self::makeUser('USR001')[1]), self::addComment($articleId, '파트너', $partner)];
+        $client = $this->login($adminId);
+        try {
+            $body = ['article_id' => $articleId, 'content' => '고침', 'parent_id' => 0, 'depth' => 0];
+            $this->assertSame(201, $client->request('POST', '/admin/api/comments', ['content' => '등록'] + $body)->status);
+            $this->assertSame((string)$admin, TestDb::value("SELECT created_id FROM tbl_comment WHERE article_id = $articleId AND content = '등록'"));
+
+            $flags = [];
+            foreach ($client->request('GET', "/admin/api/comments?article_id=$articleId")->json['data'] as $comment) {
+                foreach (array_merge([$comment], $comment['reply_list']) as $row) $flags[$row['comment_id']] = [$row['mine_yn'], $row['editable_yn'], $row['removable_yn']];
+            }
+            foreach ([$member, $reply, $missing] as $id) $this->assertSame([false, true, true], $flags[$id]);
+            foreach ($others as $id) $this->assertSame([false, false, false], $flags[$id]);
+
+            foreach ($others as $id) {
+                foreach (['PUT', 'POST', 'PATCH'] as $method) $this->assertSame(403, $client->request($method, "/admin/api/comments/$id", $body)->status, $method);
+                $this->assertSame(403, $client->request('DELETE', "/admin/api/comments/$id")->status);
+                $this->assertSame('N', self::row($id)['del_yn']);
+                $this->assertNotSame('고침', self::row($id)['content']);
+            }
+
+            // 내용만 바뀌고 글쓴이와 답글 자리는 그대로다
+            foreach ([$reply => 'PUT', $member => 'POST', $missing => 'PATCH'] as $id => $method) {
+                $before = self::row($id);
+                $response = $client->request($method, "/admin/api/comments/$id", ['created_id' => $admin] + $body);
+                $this->assertSame(200, $response->status, "$method $response->body");
+                $after = self::row($id);
+                $this->assertSame('고침', $after['content']);
+                foreach (['created_id', 'parent_id', 'depth', 'article_id', 'created_dt', 'del_yn'] as $column) $this->assertSame($before[$column], $after[$column], $column);
+            }
+            foreach ([$reply, $member, $missing] as $id) {
+                $this->assertSame(200, $client->request('DELETE', "/admin/api/comments/$id")->status);
+                $this->assertSame('Y', self::row($id)['del_yn']);
+            }
+        } finally {
+            self::grant('USR001', 'articles');
+        }
     }
 
     public function testParentAndDeletedComment(): void
