@@ -73,8 +73,8 @@ const config = (more) => ({ component: 'block.comments', COMMENT_API_URI: '/api/
 const comment = (more) => ({ comment_id: 1, content: 'a', created_dt: '2026-12-24 01:02:03', creater: { name: 'n', id: 'i' }, mine_yn: true, is_admin: false, reply_list: [], ...more });
 
 /** 댓글 하나의 버튼 */
-function button(name, { id = '7', mine = 'true', removable = mine, content = '글' } = {}) {
-    const item = { getAttribute: (key) => ({ 'data-comment-id': id, 'data-mine-yn': mine, 'data-removable-yn': removable })[key], querySelector: () => ({ innerText: content }) };
+function button(name, { id = '7', mine = 'true', editable = mine, removable = mine, content = '글' } = {}) {
+    const item = { getAttribute: (key) => ({ 'data-comment-id': id, 'data-mine-yn': mine, 'data-editable-yn': editable, 'data-removable-yn': removable })[key], querySelector: () => ({ innerText: content }) };
     return { closest: () => item, classList: { contains: (value) => value === `btn-comment-${name}` } };
 }
 const click = (element, selector, target) => element.handlers.find((item) => item.selector === selector).handler({ target });
@@ -97,10 +97,12 @@ test('내 댓글에만 수정·삭제가, 답글에는 답글 버튼이 없다',
     const count = (name) => elements.a.parts.list.innerHTML.split(`btn-comment-${name}"`).length - 1;
     requests[0].success({ data: [comment({ mine_yn: false, reply_list: [comment()] })] });
     assert.deepStrictEqual([count('reply'), count('edit'), count('delete')], [1, 1, 1]);
-    // 지울 수 있는지는 서버의 값으로. 수정은 그래도 내 것만
+    // 고치고 지울 수 있는지는 서버의 값으로. 값이 없으면 내 것만
     requests[0].success({ data: [comment({ mine_yn: false, removable_yn: true, reply_list: [comment({ mine_yn: false, removable_yn: false })] })] });
     assert.deepStrictEqual([count('reply'), count('edit'), count('delete')], [1, 0, 1]);
-    assert.match(elements.a.parts.list.innerHTML, /data-mine-yn="false" data-removable-yn="true"/);
+    assert.match(elements.a.parts.list.innerHTML, /data-mine-yn="false" data-editable-yn="false" data-removable-yn="true"/);
+    requests[0].success({ data: [comment({ mine_yn: false, editable_yn: true, removable_yn: true, reply_list: [comment({ mine_yn: false, editable_yn: true, removable_yn: true })] })] });
+    assert.deepStrictEqual([count('reply'), count('edit'), count('delete')], [1, 2, 2]);
     requests[0].success({ data: [] });
     assert.strictEqual(elements.a.parts.list.innerHTML, '');
 });
@@ -154,6 +156,9 @@ test('등록·답글·수정·삭제 요청은 전과 같다', () => {
     assert.deepStrictEqual([requests.length, requests[3].method], [4, 'delete']);
     click(elements.a, '.btn-comment', button('edit', { id: '8', mine: 'false', removable: 'true' }));
     assert.deepStrictEqual([form.comment_id.value, alerts.at(-1).type], [0, 'warning']);
+    // 고칠 수 있는 남의 댓글
+    click(elements.a, '.btn-comment', button('edit', { id: '9', mine: 'false', editable: 'true' }));
+    assert.strictEqual(form.comment_id.value, '9');
 });
 
 test('지우면 이벤트·검증·요청이 남지 않고, 늦게 온 응답이 그리지 않는다', () => {
