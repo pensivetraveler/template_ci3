@@ -5,8 +5,9 @@ require_once __DIR__.'/Common.php';
 
 class Comments extends Common
 {
-	// 수정은 자기 댓글만(시스템 관리자는 예외). 삭제는 회원이 쓴 것도 된다 (canRemoveOthers)
+	// 자기 댓글만 고치고 지운다. 남의 댓글은 canManageOthers 가 정한다
 	protected bool $checkOwner = true;
+	private ?bool $articleDeleteAuth = null;
 
 	function __construct()
 	{
@@ -26,7 +27,7 @@ class Comments extends Common
 	}
 
     /**
-     * 댓글은 글 상세 화면의 일부라 조회·쓰기 모두 글 메뉴의 읽기 권한으로 본다 (2026-12-27 결정, 남의 댓글은 checkOwner 가 막는다).
+     * 댓글은 글 상세 화면의 일부라 조회·쓰기 모두 글 메뉴의 읽기 권한으로 본다 (2026-12-27 결정, 남의 댓글은 canManageOthers 가 정한다).
      * 내보내기·가져오기는 그 권한을 그대로 본다
      */
     protected function getApiPermissionMode(string $http, string $object, array $arguments): string
@@ -96,12 +97,14 @@ class Comments extends Common
             $item->creater = $userMap[(string)$createdId] ?? $this->unknownCreater();
             $item->is_admin = in_array($createdId, $adminList);
             $item->mine_yn = $userId === (int)$createdId;
-            $item->removable_yn = $item->mine_yn || $this->canRemoveOthers($gradeMap[(string)$createdId] ?? null);
+            $item->editable_yn = $item->mine_yn || $this->canManageOthers('update', $gradeMap[(string)$createdId] ?? null);
+            $item->removable_yn = $item->mine_yn || $this->canManageOthers('delete', $gradeMap[(string)$createdId] ?? null);
 
             $replies = $replyMap[$item->comment_id] ?? [];
             foreach ($replies as $reply) {
                 $reply->mine_yn = $userId === (int)$reply->created_id;
-                $reply->removable_yn = $reply->mine_yn || $this->canRemoveOthers($gradeMap[(string)$reply->created_id] ?? null);
+                $reply->editable_yn = $reply->mine_yn || $this->canManageOthers('update', $gradeMap[(string)$reply->created_id] ?? null);
+                $reply->removable_yn = $reply->mine_yn || $this->canManageOthers('delete', $gradeMap[(string)$reply->created_id] ?? null);
                 $reply->is_admin = in_array($reply->created_id, $adminList);
                 $reply->creater = $userMap[(string)$reply->created_id] ?? $this->unknownCreater();
             }
@@ -118,24 +121,45 @@ class Comments extends Common
 	}
 
 	/**
-	 * 남의 댓글을 지울 수 있는지: 관리자 화면 등급은 회원이 쓴 것을, 시스템 관리자는 모두. 화면의 버튼(removable_yn)과 삭제가 함께 쓴다
+	 * 남의 댓글을 고치거나 지울 수 있는지 (2026-12-28 결정). 화면의 버튼(editable_yn·removable_yn)과 저장·삭제가 함께 쓴다
+	 *  - 시스템 관리자: 모두
+	 *  - 관리자(USR001): 관리자 화면 등급이 아닌 사람이 쓴 것을 고치고 지운다. 글 메뉴의 읽기 권한이면 된다
+	 *  - 그 밖의 관리자 화면 등급(파트너 등): 같은 댓글을 지우기만 하고, 글 메뉴의 삭제 권한이 있어야 한다
+	 * @param string $mode update | delete
 	 * @param string|null $authorGrade 글쓴이의 등급. 계정이 없으면(지운 계정도) null
 	 */
-	private function canRemoveOthers(?string $authorGrade): bool
+	private function canManageOthers(string $mode, ?string $authorGrade): bool
 	{
 		if($this->session->userdata('is_sys_admin')) return true;
-		return is_admin_screen_grade((string)$this->session->userdata('user_cd')) && ($authorGrade === null || !is_admin_screen_grade($authorGrade));
+		$grade = (string)$this->session->userdata('user_cd');
+		if(!is_admin_screen_grade($grade) || ($authorGrade !== null && is_admin_screen_grade($authorGrade))) return false;
+		return $grade === 'USR001' || ($mode === 'delete' && $this->hasArticleDeleteAuth());
 	}
 
-	protected function remove($key, $data, $bool)
+	/** 글 메뉴의 삭제 권한. 권한 데이터를 쓰지 않는 설정이면 checkApiPermission 과 같이 통과 */
+	private function hasArticleDeleteAuth(): bool
 	{
-		$comment = count($this->idData) ? $this->Model->getDataWhere([], $this->idData) : null;
+		if($this->articleDeleteAuth !== null) return $this->articleDeleteAuth;
+
+		$menu = $this->findApiMenu($this->apiMethodFeature['permission']['menu'] ?? null, 'index');
+		if(!count($menu)) return $this->articleDeleteAuth = false;
+		if(!env('CACHING_MENU') || (array_key_exists('isAuth', $menu) && !$menu['isAuth'])) return $this->articleDeleteAuth = true;
+
+		$auth = $this->getApiMenuAuth($menu);
+		return $this->articleDeleteAuth = $auth && (int)($auth->is_show ?? 0) === 1 && is_auth_avaliable('delete', (string)$auth->menu_auth);
+	}
+
+	protected function checkOwnerTarget(?array $idData = null): void
+	{
+		$target = $idData ?? $this->idData;
+		$comment = count($target) ? $this->Model->getDataWhere([], $target) : null;
 		if(is_object($comment)) {
 			$author = $this->Model_User->getDataWhere([], ['user_id' => (int)$comment->created_id]);
-			if($this->canRemoveOthers(is_object($author) ? (string)$author->user_cd : null)) $this->checkOwner = false;
+			$mode = strtolower($this->input->method()) === 'delete' ? 'delete' : 'update';
+			if($this->canManageOthers($mode, is_object($author) ? (string)$author->user_cd : null)) return;
 		}
 
-		parent::remove($key, $data, $bool);
+		parent::checkOwnerTarget($idData);
 	}
 
 	/** 수정은 내용만 바꾼다. 화면은 수정할 때 parent_id·depth 를 0 으로 보내므로 그대로 저장하면 답글이 일반 댓글이 된다 */
