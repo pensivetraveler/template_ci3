@@ -77,14 +77,14 @@ class ApiMethodTest extends ApiTestCase
     {
         $menuId = self::menuId('administrators');
         $title = TestDb::value("SELECT title FROM tbl_menu WHERE menu_id = $menuId");
-        TestDb::exec("UPDATE tbl_menu SET title = '수강 신청' WHERE menu_id = $menuId");
+        TestDb::exec("UPDATE tbl_menu SET title = '수강 신청 Ver. 2' WHERE menu_id = $menuId");
         try {
             $body = $this->systemAdmin()->request('GET', '/admin/api/menuAuth?filters%5Bwhere%5D%5Bgrade_cd%5D=USR002')->body;
         } finally {
             TestDb::exec("UPDATE tbl_menu SET title = '".TestDb::esc((string)$title)."' WHERE menu_id = $menuId");
         }
         $body = json_encode(json_decode($body), JSON_UNESCAPED_UNICODE);
-        $this->assertStringContainsString('수강 신청', $body);
+        $this->assertStringContainsString('수강 신청 Ver. 2', $body);
         $this->assertStringNotContainsString('nav.', $body);
     }
 
