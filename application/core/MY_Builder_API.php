@@ -345,12 +345,21 @@ class MY_Builder_API extends MY_Controller_API
         }
     }
 
+    /** 응답 행에서 컬럼을 뺀다. DB 는 컬럼 이름의 대소문자를 가리지 않으므로 여기서도 가리지 않는다 */
+    protected function unsetFields(object $row, array $fields): void
+    {
+        $fields = array_map('strtolower', $fields);
+        foreach (array_keys(get_object_vars($row)) as $name) {
+            if(in_array(strtolower((string)$name), $fields, true)) unset($row->{$name});
+        }
+    }
+
     protected function transformList($list): array
     {
         foreach ($list as $key=>$item) {
             $list[$key] = $this->transformView($item);
             if(is_object($list[$key])) {
-                foreach ($this->hiddenListFields as $field) unset($list[$key]->{$field});
+                $this->unsetFields($list[$key], $this->hiddenListFields);
             }
         }
         return $list;
@@ -463,7 +472,7 @@ class MY_Builder_API extends MY_Controller_API
             }
         }
 
-        foreach ($this->hiddenResponseFields as $field) unset($data->{$field});
+        $this->unsetFields($data, $this->hiddenResponseFields);
 
         if(count($this->fileList) > 0) {
             foreach ($this->fileList as $key) {
@@ -816,11 +825,21 @@ class MY_Builder_API extends MY_Controller_API
      * 목록 조회용 select 를 정리한다.
      * MY_Model::getListPDO() 는 select 컬럼이 1개면 행 객체 대신 값 배열을 돌려주는데,
      * 목록·내보내기는 transformList()/transformView() 가 행 객체를 받아야 하므로 식별자 컬럼을 함께 조회한다.
+     * 대소문자만 다르게 보낸 컬럼은 모델의 이름으로 맞춘다. DB 는 보낸 글자 그대로를 열 이름으로 돌려줘,
+     * select=PASSWORD 면 이름으로 감추고 바꾸는 처리를 모두 비켜 갔다 (v3.5 감사).
      */
     protected function getListSelect($select, $model): array
     {
         if(is_string($select)) $select = explode(',', $select);
-        if(!is_array($select) || count($select) !== 1) return is_array($select) ? $select : [];
+        if(!is_array($select)) return [];
+
+        $names = array_merge($this->hiddenResponseFields, $this->hiddenListFields,
+            method_exists($model, 'getRequestColumnList') ? $model->getRequestColumnList() : []);
+        $names = array_combine(array_map('strtolower', $names), $names);
+        $select = array_values(array_unique(array_map(function ($column) use ($names) {
+            return is_string($column) ? ($names[strtolower(trim($column))] ?? $column) : $column;
+        }, $select), SORT_REGULAR));
+        if(count($select) !== 1) return $select;
 
         $keys = array_values(array_filter(array_unique(array_merge(
             [$model->identifier ?? ''],
