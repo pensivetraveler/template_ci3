@@ -64,6 +64,7 @@ template_ci3 는 수정할 때마다가 아니라 **정해진 단계에서** 외
 | `v7.0` | 태그가 붙은 커밋(`git rev-list -n1 v7.0`) | v7(258cbfc1 `v6.0` → 태그): 바깥이 쓰는 계약 JSON 과 시험 자료(`contract_export`, `tests/contract`), 문서의 표를 설정에서 채우는 `doc_sync`, JSON 으로 새 리소스를 만드는 `resource_create`, 검사·메뉴 JSON. 모두 개발용 명령이고 웹 요청의 코드는 바뀌지 않는다 | 의도 불일치+보안, Codex(codex-third-account)+Fable 병행 전체 감사(1영역) 1차. 둘 다 high 없음 → 종료 | 0 | 2026-12-25 |
 | `v7.1` | 태그가 붙은 커밋(`git rev-list -n1 v7.1`) | `v7.0` 뒤 v3.5 유지 수정 합침(비밀번호 해시·환경값 노출, 댓글 권한, 로그의 비밀값, 폼 결함). 새 기능 없음 | 의도 불일치+보안, 위험 대상, Codex(codex-third-account)+Fable 병행 1회(v4.1~v8.1 함께). Codex 지적 0, Fable high·medium 0·low 2 → 종료 | 0 | 2026-12-28 |
 | `v8.0` | 태그가 붙은 커밋(`git rev-list -n1 v8.0`) | v8(51d16bae `v7.0` → 태그): 통계 카드·차트의 조건(`where`), 목록의 보일 열(`fields`), 만든 화면의 제목을 메뉴 이름으로, 편집기의 화면 이름, `resource_create` 의 접근 알림 줄이기, 실제로 사이트 하나를 만들어 본 기록([builder/v8-trial.md](builder/v8-trial.md)). PMS 안의 화면과 관리자 화면의 시각 편집은 넣지 않았다 | 의도 불일치+보안, Codex(codex-third-account)+Fable 병행 전체 감사(1영역) 1차. 둘 다 high 없음 → 종료 | 0 | 2026-12-25 |
+| `v8.1` | 태그가 붙은 커밋(`git rev-list -n1 v8.1`) | `v8.0` 뒤 v3.5 유지 수정 합침(비밀번호 해시·환경값 노출, 댓글 권한, 로그의 비밀값, 폼 결함). 새 기능 없음 | 의도 불일치+보안, 위험 대상, Codex(codex-third-account)+Fable 병행 1회(v4.1~v8.1 함께). Codex 지적 0, Fable high·medium 0·low 2 → 종료 | 0 | 2026-12-28 |
 
 ### v3.0 진행 (영역별, 모두 끝나면 위 표에 태그 줄)
 
